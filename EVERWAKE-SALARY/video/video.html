@@ -1,0 +1,737 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Everwake Salary — product film</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&family=JetBrains+Mono:wght@600;700&family=Noto+Color+Emoji&display=block" rel="stylesheet">
+<style>
+/* Everwake Salary — a 1080×1350 product film in the Everwake look (brand/tokens/everwake.css):
+   navy ground, a gold mono label, a white headline whose second half is gold, one grey line,
+   then one white card where the product works. Every frame is drawn from one clock (seek(t)),
+   so render.cjs can step through it frame by frame. */
+:root{
+  --navy:#0B222E; --navy-deep:#071822; --raised:#102C3A; --soft:#16384A; --line-d:#2B4A59;
+  --gold:#B8913F; --gold-b:#D4A94B; --gold-ink:#8A6B23; --gold-wash:#F6F0E2; --gold-line:#E3D4AE;
+  --mist:#9FB3BC; --ink:#0B222E; --muted:#51666F; --paper:#F3F5F6; --hair:#DFE5E8;
+  --pos:#2E7D5B; --pos-w:#E8F2ED; --neg:#A33B32; --neg-w:#FAECEA;
+  --teal:#2F8F8A; --sky:#3C7FA6;
+  --ui:"Inter","Noto Color Emoji",sans-serif;
+  --ar:"IBM Plex Sans Arabic","Inter","Noto Color Emoji",sans-serif;
+  --mono:"JetBrains Mono",monospace;
+}
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{width:1080px;height:1350px;overflow:hidden;background:var(--navy-deep)}
+body{font-family:var(--ui);color:#fff;-webkit-font-smoothing:antialiased}
+#film{position:relative;width:1080px;height:1350px;overflow:hidden;
+  background:radial-gradient(900px 700px at 78% 6%, #123447 0%, rgba(18,52,71,0) 70%),
+             radial-gradient(800px 600px at 10% 100%, #0a2333 0%, rgba(10,35,51,0) 70%),
+             linear-gradient(180deg,#09202D 0%,#071822 100%)}
+#glow{position:absolute;width:900px;height:900px;border-radius:50%;left:420px;top:-380px;
+  background:radial-gradient(circle,rgba(212,169,75,.10) 0%,rgba(212,169,75,0) 62%)}
+
+.scene{position:absolute;inset:0;padding:64px 70px 46px;display:flex;flex-direction:column;visibility:hidden}
+.eyebrow{font:700 23px/1 var(--mono);letter-spacing:.24em;color:var(--gold);text-transform:uppercase}
+.h{text-wrap:balance;font:800 57px/1.1 "Inter Display","Inter",sans-serif;letter-spacing:-.025em;color:#fff;margin-top:20px}
+.h .g{color:var(--gold-b)}
+.h .w{display:inline-block;white-space:pre}
+.sub{font:400 28px/1.42 var(--ui);color:var(--mist);margin-top:16px;max-width:930px}
+.card{position:relative;margin-top:34px;flex:1;background:#fff;border-radius:30px;overflow:hidden;
+  box-shadow:0 34px 80px -20px rgba(0,0,0,.55)}
+
+/* ---- WhatsApp chat card ---- */
+.ch-head{position:absolute;left:0;right:0;top:0;height:96px;display:flex;align-items:center;gap:18px;padding:0 28px;border-bottom:1.5px solid #E7ECEF;background:#fff;z-index:2}
+.av{width:58px;height:58px;border-radius:50%;display:grid;place-items:center;font:700 22px var(--ui);color:#fff;flex:none}
+.ch-name{font:700 27px/1.2 var(--ui);color:var(--ink)}
+.ch-subt{font:400 19px/1.3 var(--ui);color:#6B7C88;margin-top:3px}
+.wa-ic{margin-left:auto;width:46px;height:46px;border-radius:50%;background:#25D366;display:grid;place-items:center;flex:none}
+.ch-body{position:absolute;left:0;right:0;top:96px;bottom:0;overflow:hidden;
+  background:#fff}
+.ch-col{position:absolute;left:0;right:0;top:0;padding:24px 28px 40px;display:flex;flex-direction:column;gap:16px}
+.row{position:relative;display:flex;align-items:flex-start;gap:16px}
+.row.a,.row.h{justify-content:flex-end}
+.stack{display:flex;flex-direction:column;align-items:flex-start;max-width:690px;min-width:0}
+.row.a .stack,.row.h .stack{align-items:flex-end}
+.who{font:600 18px/1 var(--ui);color:#8A97A1;margin:0 4px 8px}
+.row.a .who{color:var(--gold-ink)}
+.row.h .who{color:var(--gold-ink)}
+.bub{padding:16px 23px;border-radius:24px;font:500 29px/1.55 var(--ar);direction:rtl;text-align:right;unicode-bidi:plaintext}
+.row.e .bub{background:#EEF2F5;color:#11222D;border-top-left-radius:8px}
+.row.a .bub{background:#0B222E;color:#fff;border-top-right-radius:8px}
+.row.h .bub{background:var(--gold-wash);color:#3A2E12;border:2px solid var(--gold-line);border-top-right-radius:8px}
+.tags{display:flex;flex-direction:column;gap:10px;padding-top:34px;flex:none}
+.row.a .tags,.row.h .tags{align-items:flex-start;margin-right:auto}
+.row.e .tags{align-items:flex-start}
+.tag{background:var(--gold-wash);border:2px solid var(--gold-line);color:var(--gold-ink);font:600 19px/1 var(--ui);border-radius:999px;padding:9px 15px;white-space:nowrap}
+.sys{align-self:center;font:600 20px/1 var(--ui);padding:11px 20px;border-radius:999px;background:#F0F3F5;color:#52626D;white-space:nowrap}
+.sys.ok{background:var(--pos-w);color:var(--pos)}
+.sys.bad{background:var(--neg-w);color:var(--neg)}
+.typing{position:absolute;right:0;top:26px;background:#0B222E;border-radius:24px;border-top-right-radius:8px;padding:22px 24px;display:flex;gap:9px}
+.typing i{width:12px;height:12px;border-radius:50%;background:#fff;display:block}
+/* voice note */
+.voice{display:flex;align-items:center;gap:16px;direction:ltr;padding:12px 18px 12px 12px}
+.vplay{width:54px;height:54px;border-radius:50%;background:#11222D;display:grid;place-items:center;flex:none}
+.wave{display:flex;align-items:center;gap:4px;height:46px}
+.wave i{display:block;width:5px;border-radius:3px;background:#AEBAC3}
+.vdur{font:600 19px var(--ui);color:#5B6B76;min-width:46px;font-variant-numeric:tabular-nums}
+.heard{margin-top:10px;max-width:640px;background:var(--gold-wash);border:2px solid var(--gold-line);border-radius:18px;padding:12px 18px}
+.heard b{display:block;font:700 18px/1 var(--ui);color:var(--gold-ink);margin-bottom:8px}
+.heard p{font:500 24px/1.55 var(--ar);color:#3A2E12;direction:rtl;text-align:right;min-height:37px}
+/* photo of the ID card */
+.photo{padding:10px;border-radius:24px;border-top-left-radius:8px;background:#EEF2F5}
+.idc{position:relative;width:500px;height:316px;border-radius:16px;overflow:hidden;direction:rtl;
+  background:repeating-radial-gradient(circle at 30% 120%, rgba(60,127,166,.08) 0 2px, transparent 2px 9px),
+             linear-gradient(135deg,#EAF1F3,#D3E2E7)}
+.idc .top{position:absolute;right:22px;top:16px;font:700 17px var(--ar);color:#2D4A57}
+.idc .emb{position:absolute;left:22px;top:14px;width:38px;height:38px;border-radius:50%;border:2px solid rgba(45,74,87,.35)}
+.idc .pic{position:absolute;left:24px;top:64px;width:118px;height:150px;border-radius:10px;background:#9FB4BE;overflow:hidden}
+.idc .pic::before{content:"";position:absolute;left:34px;top:22px;width:50px;height:50px;border-radius:50%;background:#E6EEF1}
+.idc .pic::after{content:"";position:absolute;left:14px;top:82px;width:90px;height:90px;border-radius:50%;background:#E6EEF1}
+.idc .nm{position:absolute;right:24px;top:68px;width:300px;text-align:right;font:700 25px/1.45 var(--ar);color:#14262F}
+.idc .ln{position:absolute;right:24px;height:9px;border-radius:5px;background:rgba(20,38,47,.18)}
+.idc .no{position:absolute;right:24px;bottom:22px;font:700 33px/1 var(--ar);letter-spacing:.06em;color:#14262F}
+.idc .wm{position:absolute;left:180px;top:128px;font:800 54px/1 var(--ar);color:rgba(163,59,50,.13);transform:rotate(-18deg)}
+.idc .scan{position:absolute;left:0;right:0;top:0;height:46px;background:linear-gradient(180deg,rgba(212,169,75,0),rgba(212,169,75,.38));border-bottom:3px solid var(--gold-b)}
+.idc .box{position:absolute;border:3px solid var(--gold-b);border-radius:10px;box-shadow:0 0 0 5px rgba(212,169,75,.18)}
+.idc .box span{position:absolute;top:-34px;left:-3px;background:var(--gold-b);color:#1B1406;font:700 16px/1 var(--ui);padding:7px 10px;border-radius:999px;white-space:nowrap;direction:ltr}
+/* payslip and ticket cards inside an AI bubble */
+.slip{min-width:540px;padding:20px 24px}
+.slip h4{font:700 24px/1.3 var(--ar);color:var(--gold-b);margin-bottom:12px}
+.sl{display:flex;justify-content:space-between;align-items:baseline;gap:30px;padding:7px 0;border-top:1px solid rgba(255,255,255,.12);font:500 24px/1.4 var(--ar)}
+.sl:first-of-type{border-top:0}
+.sl .v{direction:ltr;font:600 24px var(--ui);font-variant-numeric:tabular-nums}
+.sl.minus .v{color:#F3A99F}
+.sl.net{border-top:2px solid rgba(212,169,75,.55);margin-top:6px;padding-top:12px;font-weight:700}
+.sl.net .v{color:var(--gold-b);font-size:30px}
+.kpi{font:700 15px var(--ui);background:rgba(212,169,75,.18);color:var(--gold-b);padding:4px 9px;border-radius:999px;margin-right:8px;direction:ltr;display:inline-block}
+
+/* ---- the national ID, digit by digit ---- */
+.idn{position:absolute;inset:0;padding:46px 50px}
+.idn .cap{font:600 22px var(--ui);color:#6B7C88;letter-spacing:.02em}
+.digits{display:flex;gap:9px;direction:ltr;margin-top:18px}
+.dg{width:56px;height:80px;border-radius:14px;border:2px solid #D6DEE3;background:#F6F8F9;display:grid;place-items:center;font:700 40px var(--ui);color:#11222D;font-variant-numeric:tabular-nums}
+.legend{margin-top:30px;display:grid;gap:14px}
+.lg{display:grid;grid-template-columns:200px 1fr;align-items:center;gap:20px}
+.lg .k{font:700 18px/1 var(--ui);color:#fff;padding:11px 14px;border-radius:999px;text-align:center}
+.lg .t{font:600 25px/1.3 var(--ui);color:var(--ink)}
+.lg .t small{display:block;font:400 20px/1.3 var(--ui);color:#6B7C88;margin-top:2px}
+.tries{margin-top:34px;padding-top:26px;border-top:2px solid #EDF1F3;display:grid;gap:12px}
+.tries .cap{margin-bottom:4px}
+.try{display:flex;align-items:center;gap:18px;padding:14px 18px;border-radius:16px;background:#F6F8F9}
+.try .n{font:600 27px var(--ui);color:#11222D;letter-spacing:.04em;font-variant-numeric:tabular-nums;direction:ltr}
+.try .n.ar{font-family:var(--ar)}
+.try .r{margin-left:auto;font:600 20px var(--ui);padding:9px 15px;border-radius:999px;white-space:nowrap}
+.try.bad .r{background:var(--neg-w);color:var(--neg)}
+.try.ok .r{background:var(--pos-w);color:var(--pos)}
+
+/* ---- dashboard screenshots ---- */
+.shot{position:absolute;inset:0;overflow:hidden;background:#E9E8E4}
+.shot .stage{position:absolute;left:0;top:0;width:1280px;transform-origin:0 0}
+.shot .stage img{display:block;width:1280px}
+.shot .stage img.over{position:absolute;left:0;top:0}
+.hl{position:absolute;border:3px solid var(--gold-b);border-radius:14px;box-shadow:0 0 0 6px rgba(212,169,75,.2),0 10px 30px rgba(0,0,0,.12);pointer-events:none}
+.hl.red{border-color:#C9483E;box-shadow:0 0 0 6px rgba(201,72,62,.18)}
+.hl span{position:absolute;left:-3px;bottom:calc(100% + 10px);background:var(--gold-b);color:#1B1406;font:700 21px/1 var(--ui);padding:10px 15px;border-radius:999px;white-space:nowrap;box-shadow:0 8px 20px rgba(0,0,0,.18)}
+.hl.red span{background:#C9483E;color:#fff}
+.hl.below span{bottom:auto;top:calc(100% + 10px)}
+.hl.right span{left:auto;right:-3px}
+.cursor{position:absolute;left:0;top:0;width:34px;height:34px;z-index:5;filter:drop-shadow(0 3px 5px rgba(0,0,0,.35))}
+.ring{position:absolute;width:60px;height:60px;margin:-30px 0 0 -30px;border-radius:50%;border:3px solid var(--gold-b);z-index:4}
+.toast{position:absolute;left:0;right:0;margin:0 auto;width:max-content;bottom:36px;background:var(--navy);color:#fff;font:600 24px var(--ui);padding:18px 26px;border-radius:999px;white-space:nowrap;display:flex;gap:12px;align-items:center;box-shadow:0 14px 36px rgba(0,0,0,.3)}
+.toast b{color:#7FD3A6}
+.typed{position:absolute;font:500 14px/1.6 var(--ar);color:#1C2320;direction:rtl;text-align:right;overflow:hidden}
+
+/* ---- intro ---- */
+.chan{position:absolute;left:0;right:0;margin:0 auto;width:max-content;top:70px;display:flex;align-items:center;gap:12px;font:600 22px var(--ui);color:#fff}
+.fl{position:absolute;display:flex;align-items:center;gap:10px;background:rgba(22,56,74,.72);border:1.5px solid rgba(60,100,120,.55);color:#E8F0F3;border-radius:999px;padding:11px 18px;font:500 23px/1.2 var(--ar);direction:rtl;white-space:nowrap}
+.fl i{width:10px;height:10px;border-radius:50%;background:#25D366;flex:none}
+.big{text-wrap:balance;position:absolute;left:70px;right:70px;top:430px;text-align:center;font:800 70px/1.1 "Inter Display","Inter",sans-serif;letter-spacing:-.03em}
+.big .g{color:var(--gold-b)}
+.big .w{display:inline-block;white-space:pre}
+.pill{position:absolute;left:0;right:0;margin:0 auto;width:max-content;top:1030px;display:flex;align-items:center;gap:18px;background:var(--raised);border:1.5px solid var(--line-d);border-radius:22px;padding:18px 28px 18px 20px}
+.pill b{display:block;font:700 26px var(--ui)}
+.pill small{display:block;font:400 19px var(--ui);color:var(--mist);margin-top:4px}
+
+/* ---- how it fits ---- */
+.flow{position:relative;flex:1;margin-top:40px}
+.node{position:absolute;background:var(--raised);border:2px solid var(--line-d);border-radius:20px;padding:18px 22px;text-align:center}
+.node b{display:block;font:700 27px/1.25 var(--ui);color:#fff}
+.node small{display:block;font:400 19px/1.35 var(--ui);color:var(--mist);margin-top:6px}
+.node.gold{border-color:var(--gold);box-shadow:0 0 0 6px rgba(184,145,63,.12)}
+.node .chips{display:flex;gap:8px;justify-content:center;margin-top:12px}
+.node .chips span{font:600 17px var(--ui);color:#E8F0F3;background:var(--soft);border-radius:999px;padding:7px 12px}
+.flow svg{position:absolute;inset:0;overflow:visible}
+.dot{position:absolute;width:14px;height:14px;margin:-7px 0 0 -7px;border-radius:50%;background:var(--gold-b);box-shadow:0 0 14px rgba(212,169,75,.9)}
+
+/* ---- end card ---- */
+.end{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;padding-top:290px}
+.lock{display:flex;align-items:center;gap:44px}
+.tagline{text-wrap:balance;margin-top:52px;text-align:center;font:800 62px/1.12 "Inter Display","Inter",sans-serif;letter-spacing:-.028em;max-width:900px}
+.tagline .g{color:var(--gold-b)}
+.tagline .w{display:inline-block;white-space:pre}
+.ends{margin-top:62px;display:flex;flex-direction:column;align-items:center;gap:16px}
+.ec{display:flex;align-items:center;gap:14px;background:#142A36;border:1.5px solid #24414F;border-radius:999px;padding:14px 26px 14px 16px;font:500 28px var(--ui)}
+.ec i{width:40px;height:40px;border-radius:50%;display:grid;place-items:center;font:700 18px var(--ui);font-style:normal;flex:none}
+.cta{position:absolute;bottom:150px;left:0;right:0;margin:0 auto;width:max-content;background:#B69244;color:#0B1B24;font:700 37px var(--ui);padding:26px 44px;border-radius:999px;white-space:nowrap}
+</style>
+</head>
+<body>
+<div id="film"><div id="glow"></div></div>
+<svg id="wordmark" style="display:none"><path transform="translate(0.0000 0)" d="M 1.140625 0 L 1.140625 -11.6875 L 10.328125 -11.6875 L 10.328125 -9.796875 L 3.578125 -9.796875 L 3.578125 -6.859375 L 9.8125 -6.859375 L 9.8125 -4.96875 L 3.578125 -4.96875 L 3.578125 -1.890625 L 10.671875 -1.890625 L 10.671875 0 Z M 1.140625 0"/><path transform="translate(16.4189 0)" d="M 6.921875 0 L 4.4375 0 L 0.109375 -11.6875 L 2.671875 -11.6875 L 5.078125 -4.1875 C 5.222656 -3.695312 5.425781 -2.957031 5.6875 -1.96875 L 5.859375 -2.6875 L 6.28125 -4.1875 L 8.6875 -11.6875 L 11.21875 -11.6875 Z M 6.921875 0"/><path transform="translate(32.8377 0)" d="M 1.140625 0 L 1.140625 -11.6875 L 10.328125 -11.6875 L 10.328125 -9.796875 L 3.578125 -9.796875 L 3.578125 -6.859375 L 9.8125 -6.859375 L 9.8125 -4.96875 L 3.578125 -4.96875 L 3.578125 -1.890625 L 10.671875 -1.890625 L 10.671875 0 Z M 1.140625 0"/><path transform="translate(49.2567 0)" d="M 9.15625 0 L 6.453125 -4.4375 L 3.578125 -4.4375 L 3.578125 0 L 1.140625 0 L 1.140625 -11.6875 L 6.96875 -11.6875 C 8.363281 -11.6875 9.441406 -11.382812 10.203125 -10.78125 C 10.960938 -10.1875 11.34375 -9.328125 11.34375 -8.203125 C 11.34375 -7.378906 11.109375 -6.671875 10.640625 -6.078125 C 10.171875 -5.484375 9.539062 -5.09375 8.75 -4.90625 L 11.921875 0 Z M 8.875 -8.109375 C 8.875 -9.222656 8.15625 -9.78125 6.71875 -9.78125 L 3.578125 -9.78125 L 3.578125 -6.34375 L 6.78125 -6.34375 C 7.46875 -6.34375 7.988281 -6.492188 8.34375 -6.796875 C 8.695312 -7.109375 8.875 -7.546875 8.875 -8.109375 Z M 8.875 -8.109375"/><path transform="translate(66.6124 0)" d="M 13 0 L 10.09375 0 L 8.515625 -6.765625 C 8.316406 -7.554688 8.148438 -8.382812 8.015625 -9.25 C 7.890625 -8.53125 7.785156 -7.976562 7.703125 -7.59375 C 7.617188 -7.21875 7.023438 -4.6875 5.921875 0 L 3.03125 0 L 0.015625 -11.6875 L 2.5 -11.6875 L 4.1875 -4.140625 L 4.5625 -2.3125 C 4.71875 -3.082031 4.867188 -3.816406 5.015625 -4.515625 C 5.160156 -5.210938 5.710938 -7.601562 6.671875 -11.6875 L 9.40625 -11.6875 L 10.890625 -5.46875 C 11.003906 -5 11.203125 -3.945312 11.484375 -2.3125 L 11.6875 -3.28125 L 12.125 -5.1875 L 13.53125 -11.6875 L 16.015625 -11.6875 Z M 13 0"/><path transform="translate(87.7321 0)" d="M 9.390625 0 L 8.359375 -2.984375 L 3.90625 -2.984375 L 2.875 0 L 0.421875 0 L 4.6875 -11.6875 L 7.578125 -11.6875 L 11.8125 0 Z M 6.125 -9.890625 L 6.078125 -9.703125 C 6.023438 -9.503906 5.957031 -9.273438 5.875 -9.015625 C 5.800781 -8.765625 5.328125 -7.367188 4.453125 -4.828125 L 7.8125 -4.828125 L 6.65625 -8.1875 L 6.296875 -9.3125 Z M 6.125 -9.890625"/><path transform="translate(105.0878 0)" d="M 9.21875 0 L 5.03125 -5.359375 L 3.578125 -4.265625 L 3.578125 0 L 1.140625 0 L 1.140625 -11.6875 L 3.578125 -11.6875 L 3.578125 -6.390625 L 8.84375 -11.6875 L 11.703125 -11.6875 L 6.703125 -6.75 L 12.109375 0 Z M 9.21875 0"/><path transform="translate(122.4436 0)" d="M 1.140625 0 L 1.140625 -11.6875 L 10.328125 -11.6875 L 10.328125 -9.796875 L 3.578125 -9.796875 L 3.578125 -6.859375 L 9.8125 -6.859375 L 9.8125 -4.96875 L 3.578125 -4.96875 L 3.578125 -1.890625 L 10.671875 -1.890625 L 10.671875 0 Z M 1.140625 0"/></svg>
+<script>
+'use strict';
+// ------------------------------------------------------------------ the clock
+const ANIMS = [], TICKS = [], SFX = [];
+const EASE = 'cubic-bezier(.23,1,.32,1)';
+const EASE_IO = 'cubic-bezier(.77,0,.175,1)';
+function A(el, frames, start, dur, opt = {}) {
+  const a = el.animate(frames, { delay: start * 1000, duration: Math.max(1, dur * 1000), fill: opt.fill || 'both', easing: opt.easing || EASE });
+  a.pause(); ANIMS.push(a); return a;
+}
+const tick = (f) => TICKS.push(f);
+const sfx = (t, kind, gain = 1) => SFX.push({ t: +t.toFixed(3), kind, gain });
+const clamp = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x));
+const easeOut = (p) => 1 - Math.pow(1 - p, 3);
+const easeIO = (p) => (p < .5 ? 4 * p * p * p : 1 - Math.pow(-2 * p + 2, 3) / 2);
+const lerp = (a, b, p) => a + (b - a) * p;
+function el(tag, cls, html, parent) {
+  const e = document.createElement(tag);
+  if (cls) e.className = cls;
+  if (html != null) e.innerHTML = html;
+  if (parent) parent.appendChild(e);
+  return e;
+}
+const appear = (e, t, dur = .45, dy = 18) => A(e, [{ opacity: 0, transform: `translateY(${dy}px) scale(.97)` }, { opacity: 1, transform: 'none' }], t, dur);
+const fadeIn = (e, t, dur = .4) => A(e, [{ opacity: 0 }, { opacity: 1 }], t, dur);
+const fadeOut = (e, t, dur = .3) => A(e, [{ opacity: 1 }, { opacity: 0 }], t, dur, { fill: 'forwards' });
+
+const film = document.getElementById('film');
+const MARK = '<svg viewBox="-15.6371 -15.6371 31.2742 31.2742" width="%W" height="%W"><circle cx="0" cy="0" r="15.1816" fill="none" stroke="#B8913F" stroke-width="0.9109"/><path d="M -8.1601 4.9335 C -2.7227 -3.2890 2.7287 -3.2890 8.1601 4.9335" fill="none" stroke="#FFFFFF" stroke-width="1.6700" stroke-linecap="round"/><path d="M -5.6953 7.5936 C -1.8984 1.3944 1.8945 1.3944 5.6914 7.5936" fill="none" stroke="#B8913F" stroke-width="1.2904" stroke-linecap="round"/><circle cx="0" cy="-5.1210" r="1.6700" fill="#FFFFFF"/></svg>';
+const mark = (w) => MARK.replace(/%W/g, w);
+const WA = (s) => `<svg width="${s}" height="${s}" viewBox="0 0 24 24"><path fill="#fff" d="M17.5 14.4c-.3-.1-1.7-.8-2-.9s-.5-.1-.7.1-.8.9-.9 1.1-.3.2-.6.1a7.7 7.7 0 0 1-3.8-3.3c-.3-.5.3-.5.8-1.6.1-.2 0-.4 0-.5l-.9-2.2c-.2-.6-.5-.5-.7-.5h-.6a1.1 1.1 0 0 0-.8.4 3.4 3.4 0 0 0-1 2.5 5.9 5.9 0 0 0 1.2 3.1 13.4 13.4 0 0 0 5.2 4.6c1.9.8 2.7.9 3.6.7a3.1 3.1 0 0 0 2-1.4 2.5 2.5 0 0 0 .2-1.4c-.1-.1-.3-.2-.6-.3zM12 2a10 10 0 0 0-8.6 15l-1.4 5 5.2-1.4A10 10 0 1 0 12 2z"/></svg>`;
+
+// ------------------------------------------------------------------ scenes
+const SCENES = [];
+let cursorT = 0;
+function scene(dur, build) {
+  const start = cursorT; cursorT += dur;
+  const s = { start, end: start + dur, el: el('div', 'scene', null, film) };
+  SCENES.push(s);
+  // in: from a soft blur; out: into one
+  A(s.el, [{ opacity: 0, filter: 'blur(14px)' }, { opacity: 1, filter: 'blur(0px)' }], start, .55);
+  A(s.el, [{ opacity: 1, filter: 'blur(0px)' }, { opacity: 0, filter: 'blur(10px)' }], s.end - .5, .5, { fill: 'forwards', easing: 'ease-in' });
+  if (start > 0) sfx(start - .05, 'whoosh', .55);
+  build(s, (x) => start + x);
+  return s;
+}
+// the label, the headline (words rise one by one, the second half gold) and the grey line
+function header(s, T, eyebrow, white, gold, sub) {
+  const e = el('div', 'eyebrow', eyebrow, s.el); appear(e, T(.15), .5, 10);
+  const h = el('div', 'h', null, s.el);
+  const words = [...white.split(' ').map((w) => [w, '']), ...gold.split(' ').map((w) => [w, 'g'])];
+  words.forEach(([w, g], i) => {
+    const span = el('span', 'w' + (g ? ' g' : ''), w + (i < words.length - 1 ? ' ' : ''), h);
+    A(span, [{ opacity: 0, transform: 'translateY(20px)', filter: 'blur(6px)' }, { opacity: 1, transform: 'none', filter: 'blur(0px)' }], T(.25 + i * .055), .5);
+  });
+  if (sub) { const p = el('div', 'sub', sub, s.el); appear(p, T(.25 + words.length * .055 + .1), .5, 10); }
+  return h;
+}
+function cardIn(s, T, at = .7) {
+  const c = el('div', 'card', null, s.el);
+  A(c, [{ opacity: 0, transform: 'translateY(60px)' }, { opacity: 1, transform: 'none' }], T(at), .75);
+  return c;
+}
+
+// ---- a WhatsApp chat that scrolls as it grows
+function chat(s, T, card, who, msgs) {
+  const head = el('div', 'ch-head', `<div class="av" style="background:${who.color}">${who.ini}</div><div><div class="ch-name">${who.name}</div><div class="ch-subt">${who.subt}</div></div><div class="wa-ic">${WA(26)}</div>`, card);
+  const body = el('div', 'ch-body', null, card);
+  const col = el('div', 'ch-col', null, body);
+  const reveals = [];   // [time, element, kind]
+  for (const m of msgs) {
+    const t = T(m.t);
+    if (m.who === 's') {
+      const c = el('div', 'sys' + (m.tone ? ' ' + m.tone : ''), m.text, col);
+      appear(c, t, .4, 10); reveals.push([t, c]); sfx(t, m.tone === 'bad' ? 'nope' : 'tick', .8);
+      continue;
+    }
+    const row = el('div', 'row ' + m.who, null, col);
+    const stack = el('div', 'stack');
+    const label = m.label || (m.who === 'a' ? '✦ Nour · AI assistant' : m.who === 'h' ? 'HR · سلمى عادل' : null);
+    if (label) el('div', 'who', label, stack);
+    let bub;
+    if (m.kind === 'voice') {
+      bub = el('div', 'bub voice', null, stack);
+      const play = el('div', 'vplay', '<svg width="20" height="22" viewBox="0 0 20 22"><path d="M3 2l15 9-15 9z" fill="#fff"/></svg>', bub);
+      const wave = el('div', 'wave', null, bub);
+      const bars = [];
+      for (let i = 0; i < m.bars; i++) { const b = el('i', null, null, wave); b.style.height = (10 + ((i * 37 + 11) % 31) + (i % 3) * 3) + 'px'; bars.push(b); }
+      const dur = el('div', 'vdur', m.dur, bub);
+      const [p0, p1] = m.play.map(T);
+      const total = m.seconds;
+      tick((now) => {
+        const p = clamp((now - p0) / (p1 - p0));
+        const on = Math.round(p * bars.length);
+        bars.forEach((b, i) => { b.style.background = i < on ? '#2F8F8A' : '#AEBAC3'; b.style.transform = (now > p0 && now < p1 && i === on) ? 'scaleY(1.25)' : 'none'; });
+        const sec = p > 0 && p < 1 ? Math.floor(p * total) : total;
+        dur.textContent = `0:${String(sec).padStart(2, '0')}`;
+        play.firstChild.innerHTML = now > p0 && now < p1 ? '<rect x="3" y="2" width="5" height="18" fill="#fff"/><rect x="12" y="2" width="5" height="18" fill="#fff"/>' : '<path d="M3 2l15 9-15 9z" fill="#fff"/>';
+      });
+      if (m.heard) {
+        const hd = el('div', 'heard', `<b>✦ Heard</b><p></p>`, stack);
+        const p = hd.querySelector('p');
+        const [h0, h1] = [T(m.heard.t), T(m.heard.t + m.heard.dur)];
+        tick((now) => { const k = clamp((now - h0) / (h1 - h0)); p.textContent = m.heard.text.slice(0, Math.round(k * m.heard.text.length)); });
+        appear(hd, h0 - .2, .35, 8); reveals.push([h0 - .2, hd]);
+      }
+    } else if (m.kind === 'photo') {
+      bub = el('div', 'photo', null, stack);
+      const c = el('div', 'idc', `<div class="top">بطاقة تحقيق الشخصية</div><div class="emb"></div><div class="pic"></div>
+        <div class="nm">أحمد محمد<br>عبد الله السيد</div><div class="ln" style="top:160px;width:250px"></div><div class="ln" style="top:182px;width:190px"></div>
+        <div class="no">٢٩٠٠١١٥٠١٠١٢٣٤</div><div class="wm">عينة</div>`, bub);
+      const scan = el('div', 'scan', null, c);
+      const [s0, s1] = [T(m.scan), T(m.scan + 1.3)];
+      tick((now) => { const k = clamp((now - s0) / (s1 - s0)); scan.style.transform = `translateY(${lerp(-50, 320, easeIO(k))}px)`; scan.style.opacity = k > 0 && k < 1 ? 1 : 0; });
+      const box1 = el('div', 'box', '<span>Full name</span>', c); Object.assign(box1.style, { right: '14px', top: '62px', width: '312px', height: '84px' });
+      const box2 = el('div', 'box', '<span>National ID · 14 digits</span>', c); Object.assign(box2.style, { right: '14px', bottom: '12px', width: '312px', height: '54px' });
+      box2.querySelector('span').style.top = '-36px';
+      appear(box1, T(m.scan + 1.35), .4, 0); appear(box2, T(m.scan + 1.7), .4, 0);
+      sfx(T(m.scan + 1.35), 'tick', .7); sfx(T(m.scan + 1.7), 'tick', .7);
+    } else if (m.kind === 'slip') {
+      bub = el('div', 'bub slip', `<h4>${m.title}</h4>`, stack);
+      m.lines.forEach((ln, i) => {
+        const r = el('div', 'sl' + (ln.minus ? ' minus' : '') + (ln.net ? ' net' : ''), `<span>${ln.k}${ln.chip ? ` <span class="kpi">${ln.chip}</span>` : ''}</span><span class="v"></span>`, bub);
+        const v = r.querySelector('.v');
+        const at = t + .35 + i * .16;
+        appear(r, at, .35, 8);
+        tick((now) => { const k = easeOut(clamp((now - at) / .7)); const n = Math.round(ln.v * k); v.textContent = (ln.minus ? '−' : '') + n.toLocaleString('en-US') + (ln.net ? ' جنيه' : ''); });
+      });
+    } else {
+      bub = el('div', 'bub', m.text, stack);
+    }
+    if (m.who === 'e') row.appendChild(stack);
+    const tags = m.tags ? el('div', 'tags') : null;
+    if (tags) m.tags.forEach((tg, i) => { const g = el('span', 'tag', tg, tags); appear(g, t + .45 + i * .18, .4, 8); });
+    if (m.who === 'e') { if (tags) row.appendChild(tags); }
+    else { if (tags) row.appendChild(tags); row.appendChild(stack); }
+    appear(stack, t, .45);
+    reveals.push([t, row, m.who]);
+    sfx(t, m.who === 'e' ? 'in' : 'out', m.who === 'e' ? .8 : .9);
+    if (m.who === 'a') {   // "typing…" just before Nour answers
+      const ty = el('div', 'typing', '<i></i><i></i><i></i>', row);
+      const t0 = t - (m.think || .85);
+      A(ty, [{ opacity: 0, transform: 'scale(.9)' }, { opacity: 1, transform: 'none' }], t0, .25);
+      fadeOut(ty, t - .02, .05);
+      const dots = [...ty.children];
+      tick((now) => dots.forEach((d, i) => { d.style.opacity = .35 + .65 * Math.max(0, Math.sin((now - t0) * 7 - i * .9)); }));
+      reveals.push([t0, ty, 'typing']);
+    }
+  }
+  reveals.sort((a, b) => a[0] - b[0]);
+  // scrolling: keep the newest thing in view, gliding to it
+  let targets = null;
+  const offTop = (e) => { let y = 0; while (e && e !== col) { y += e.offsetTop; e = e.offsetParent; } return y; };
+  tick((now) => {
+    if (!targets) {
+      const H = body.clientHeight; let last = 0;
+      targets = reveals.map(([t, e, kind]) => {
+        const top = kind === 'typing' ? offTop(e.parentElement) + e.offsetTop : offTop(e);
+        last = Math.max(last, top + e.offsetHeight + 34 - H);
+        return [t, Math.max(0, last)];
+      });
+    }
+    let y = 0;
+    for (let i = 0; i < targets.length; i++) {
+      if (now < targets[i][0]) break;
+      const prev = i ? targets[i - 1][1] : 0;
+      y = lerp(prev, targets[i][1], easeOut(clamp((now - targets[i][0]) / .55)));
+    }
+    col.style.transform = `translateY(${-y}px)`;
+  });
+}
+const AHMED = { name: 'Ahmed Mohamed', subt: 'WhatsApp · to Nile Trading HR', ini: 'AM', color: '#5B6BC8' };
+
+// ---- a dashboard screenshot with a camera, gold highlights and a cursor
+function shotView(s, T, card, src, cam, opts = {}) {
+  const v = el('div', 'shot', null, card);
+  const stage = el('div', 'stage', `<img src="shots/${src}.png">`, v);
+  if (opts.after) { const o = el('img', 'over', null, stage); o.src = `shots/${opts.after.src}.png`; fadeIn(o, T(opts.after.t), .35); }
+  const hls = (opts.hl || []).map((h) => {
+    const d = el('div', 'hl' + (h.cls ? ' ' + h.cls : ''), h.label ? `<span>${h.label}</span>` : '', v);
+    const [t0, t1] = [T(h.t[0]), T(h.t[1])];
+    A(d, [{ opacity: 0, transform: 'scale(1.06)' }, { opacity: 1, transform: 'none' }], t0, .45);
+    fadeOut(d, t1, .3);
+    sfx(t0, 'tick', .6);
+    return [h.r, d];
+  });
+  let cur = null, ring = null;
+  if (opts.cursor) {
+    cur = el('div', 'cursor', '<svg width="34" height="34" viewBox="0 0 24 24"><path d="M4 2l15 10-7 1.6 4 7.4-3 1.5-4-7.5L4 19z" fill="#0B222E" stroke="#fff" stroke-width="1.6" stroke-linejoin="round"/></svg>', v);
+    ring = el('div', 'ring', null, v);
+    for (const c of opts.cursor.clicks) {
+      A(ring, [{ opacity: .9, transform: 'scale(.3)' }, { opacity: 0, transform: 'scale(1.5)' }], T(c), .5, { fill: 'forwards' });
+      sfx(T(c), 'click', 1);
+    }
+    ring.style.opacity = 0;
+  }
+  const extras = opts.extras ? opts.extras(v) : [];
+  tick((now) => {
+    const W = v.clientWidth, H = v.clientHeight;
+    // camera: hold on a rect of the screenshot, then glide to the next so it arrives on time
+    let r = cam[0][1];
+    for (let k = 1; k < cam.length; k++) {
+      const t1 = T(cam[k][0]), mv = cam[k][2] ?? 1, t0 = t1 - mv;
+      if (now >= t1) { r = cam[k][1]; continue; }
+      if (now > t0) { const p = easeIO((now - t0) / mv), rr = r; r = rr.map((x, i) => lerp(x, cam[k][1][i], p)); }
+      break;
+    }
+    const sc = Math.min(W / r[2], H / r[3]);
+    const tx = (W - r[2] * sc) / 2 - r[0] * sc, ty = (H - r[3] * sc) / 2 - r[1] * sc;
+    stage.style.transform = `translate(${tx}px,${ty}px) scale(${sc})`;
+    const map = (x, y) => [tx + x * sc, ty + y * sc];
+    for (const [rr, d] of hls) {
+      const [x, y] = map(rr[0], rr[1]);
+      Object.assign(d.style, { left: x - 8 + 'px', top: y - 8 + 'px', width: rr[2] * sc + 16 + 'px', height: rr[3] * sc + 16 + 'px' });
+    }
+    if (cur) {
+      const pts = opts.cursor.path; let j = 0; while (j < pts.length - 1 && now >= T(pts[j + 1][0])) j++;
+      let [, cx, cy] = pts[j];
+      if (j < pts.length - 1) { const p = easeIO(clamp((now - T(pts[j][0])) / (T(pts[j + 1][0]) - T(pts[j][0])))); cx = lerp(cx, pts[j + 1][1], p); cy = lerp(cy, pts[j + 1][2], p); }
+      const [x, y] = map(cx, cy);
+      cur.style.transform = `translate(${x - 6}px,${y - 4}px)`;
+      cur.style.opacity = now >= T(opts.cursor.from) && now <= T(opts.cursor.to) ? 1 : 0;
+      ring.style.left = x + 'px'; ring.style.top = y + 'px';
+    }
+    extras.forEach((f) => f(now, map, sc));
+  });
+  return v;
+}
+
+// ======================================================= 0 · payday questions
+scene(7, (s, T) => {
+  const chan = el('div', 'chan', `<span style="width:40px;height:40px;border-radius:50%;background:#25D366;display:grid;place-items:center">${WA(22)}</span>WhatsApp`, s.el);
+  appear(chan, T(.1), .5, 8);
+  const qs = [['مرتبي نزل كام؟', 130, 190], ['ليه اتخصم مني 300؟', 590, 250], ['الحافز اتحسب إزاي؟', 220, 330], ['عايز تفاصيل مرتب أكتوبر', 560, 370], ['التأمينات كام؟', 120, 860],
+              ['فين الأوفر تايم بتاعي؟', 600, 820], ['صافي مرتبي كام الشهر ده؟', 300, 930], ['الـ KPI طلع كام؟', 690, 960], ['الخصم ده ليه؟', 160, 760]];
+  qs.forEach(([q, x, y], i) => {
+    const f = el('div', 'fl', `<i></i>${q}`, s.el);
+    f.style.left = x + 'px'; f.style.top = y + 'px';
+    const t0 = T(.35 + i * .2);
+    appear(f, t0, .45, 14); sfx(t0, 'bloop', .45);
+    A(f, [{ translate: '0 0' }, { translate: '0 -40px' }], t0, 7, { easing: 'linear' });
+    A(f, [{ opacity: 1 }, { opacity: .32 }], T(2.6), .6, { fill: 'forwards' });
+  });
+  const big = el('div', 'big', null, s.el);
+  const words = [['Payday', ''], ['questions,', ''], ['\n', ''], ['every', ''], ['month.', ''], ['\n', ''], ['Answered', 'g'], ['on', 'g'], ['WhatsApp,', 'g'], ['\n', ''], ['in', 'g'], ['seconds.', 'g']];
+  words.forEach(([w, g], i) => {
+    if (w === '\n') { el('br', null, null, big); return; }
+    const sp = el('span', 'w' + (g ? ' g' : ''), w + ' ', big);
+    A(sp, [{ opacity: 0, transform: 'translateY(26px)', filter: 'blur(8px)' }, { opacity: 1, transform: 'none', filter: 'blur(0px)' }], T(2.7 + i * .07), .55);
+  });
+  const pill = el('div', 'pill', `${mark(64)}<div><b>Everwake Salary</b><small>The HR assistant for every payroll question</small></div>`, s.el);
+  appear(pill, T(4.2), .6, 16); sfx(T(4.2), 'chime', .5);
+});
+
+// ======================================================= 1 · identity first
+scene(10.6, (s, T) => {
+  header(s, T, 'Identity first', 'No figure until', "it knows who's asking.", 'Full name as on the ID card, national ID, work ID. One question at a time.');
+  const card = cardIn(s, T);
+  chat(s, T, card, AHMED, [
+    { t: 1.3, who: 'e', text: 'السلام عليكم، عايز أعرف تفاصيل مرتبي' },
+    { t: 2.4, who: 'a', text: 'أهلاً بحضرتك، أنا نور من الموارد البشرية 👋 علشان خصوصية المرتبات هتأكد الأول إنها حضرتك. ممكن الاسم بالكامل زي البطاقة؟', tags: ['Privacy first', 'One question'] },
+    { t: 4.2, who: 'e', text: 'أحمد محمد عبد الله السيد' },
+    { t: 5.0, who: 'a', text: 'تمام، والرقم القومي؟', think: .6 },
+    { t: 5.8, who: 'e', text: '29001150101234' },
+    { t: 6.35, who: 's', tone: 'ok', text: '✓ 14 digits · real birth date · Cairo' },
+    { t: 7.0, who: 'a', text: 'وكود الموظف؟', think: .5 },
+    { t: 7.6, who: 'e', text: '1023' },
+    { t: 8.15, who: 's', tone: 'ok', text: "✓ Matched one employee in October's payroll" },
+    { t: 8.9, who: 'a', text: 'تمام يا أحمد، اتأكدت ✅ تحب تعرف إيه عن مرتب أكتوبر؟', tags: ['Verified'], think: .6 }
+  ]);
+});
+
+// ======================================================= 2 · the national ID, digit by digit
+scene(8, (s, T) => {
+  header(s, T, 'Checked by code', 'Every national ID,', 'checked digit by digit.', 'Wrong length, impossible dates, unknown governorates: caught before any lookup.');
+  const card = cardIn(s, T);
+  const box = el('div', 'idn', '<div class="cap">National ID</div>', card);
+  const row = el('div', 'digits', null, box);
+  const ds = '29001150101234'.split('').map((d, i) => { const e = el('div', 'dg', d, row); appear(e, T(1.2 + i * .045), .35, 12); return e; });
+  const groups = [[0, 1, '#B8913F', 'Century', '2 → born 1900–1999', ''], [1, 7, '#2F8F8A', 'Birth date', '90 · 01 · 15 → 15 Jan 1990', 'must be a real date'],
+                  [7, 9, '#3C7FA6', 'Governorate', '01 → Cairo', 'must be a real code'], [9, 14, '#51666F', 'The rest', '14 digits, no more, no less', '']];
+  const lg = el('div', 'legend', null, box);
+  groups.forEach(([a, b, color, k, t1, t2], gi) => {
+    const at = T(2.1 + gi * .55);
+    for (let i = a; i < b; i++) A(ds[i], [{ background: '#F6F8F9', borderColor: '#D6DEE3', color: '#11222D' }, { background: color, borderColor: color, color: '#fff' }], at, .3);
+    const r = el('div', 'lg', `<div class="k" style="background:${color}">${k}</div><div class="t">${t1}${t2 ? `<small>${t2}</small>` : ''}</div>`, lg);
+    appear(r, at, .4, 10); sfx(at, 'tick', .6);
+  });
+  const tries = el('div', 'tries', '<div class="cap">What it catches</div>', box);
+  [['bad', '2900115010123', '13 digits', false], ['bad', '29013350101234', 'Month 13 is not a date', false], ['ok', '٢٩٠٠١١٥٠١٠١٢٣٤', 'Arabic digits · accepted', true]].forEach(([c, n, r, ar], i) => {
+    const e = el('div', 'try ' + c, `<span class="n${ar ? ' ar' : ''}">${n}</span><span class="r">${c === 'ok' ? '✓' : '✗'} ${r}</span>`, tries);
+    const at = T(4.6 + i * .55); appear(e, at, .4, 10); sfx(at, c === 'ok' ? 'tick' : 'nope', .7);
+  });
+});
+
+// ======================================================= 3 · voice notes
+scene(9.2, (s, T) => {
+  header(s, T, 'Voice notes', 'Send a voice note.', 'It listens.', 'Egyptian Arabic, written out, then checked exactly like typed text.');
+  const card = cardIn(s, T);
+  chat(s, T, card, AHMED, [
+    { t: 1.2, who: 'a', text: 'أهلاً بحضرتك 👋 ممكن الاسم بالكامل والرقم القومي؟', think: .5 },
+    { t: 2.0, who: 'e', kind: 'voice', dur: '0:09', seconds: 9, bars: 34, play: [2.2, 4.6], tags: ['Transcribed'],
+      heard: { t: 3.0, dur: 1.8, text: '«أنا أحمد محمد عبد الله السيد، ورقمي القومي اتنين تسعة صفر صفر واحد واحد خمسة صفر واحد صفر واحد اتنين تلاتة أربعة»' } },
+    { t: 5.3, who: 's', tone: 'ok', text: '✓ Name + 14 digits · same checks as text' },
+    { t: 6.0, who: 'a', text: 'وصلت 👍 الاسم والرقم القومي تمام. فاضل كود الموظف.', think: .6 },
+    { t: 6.8, who: 'e', kind: 'voice', dur: '0:03', seconds: 3, bars: 14, play: [6.95, 7.7], heard: { t: 7.3, dur: .5, text: '«ألف وتلاتة وعشرين»' } },
+    { t: 8.35, who: 'a', text: 'تمام يا أحمد، اتأكدت ✅', think: .5 }
+  ]);
+});
+
+// ======================================================= 4 · photos
+scene(8.2, (s, T) => {
+  header(s, T, 'Photos', 'Snap the ID card.', 'It reads it.', "Name and national ID read from the photo. If it's unclear, it asks again.");
+  const card = cardIn(s, T);
+  chat(s, T, card, AHMED, [
+    { t: 1.2, who: 'e', text: 'عايز أعرف مرتبي' },
+    { t: 2.0, who: 'a', text: 'أهلاً بحضرتك 👋 ممكن الاسم بالكامل والرقم القومي؟', think: .5 },
+    { t: 2.9, who: 'e', kind: 'photo', scan: 3.4, tags: ['Read, never guessed'] },
+    { t: 5.75, who: 's', tone: 'ok', text: '✓ Read from the photo: name + 14 digits' },
+    { t: 6.5, who: 'a', text: 'قريت الاسم والرقم القومي من الصورة 👍 فاضل كود الموظف.', think: .55 }
+  ]);
+});
+
+// ======================================================= 5 · the answer
+scene(8.8, (s, T) => {
+  header(s, T, 'The answer', 'Net pay, deductions, KPI.', 'From the payroll sheet itself.', "The employee's own row, in the column names HR wrote.");
+  const card = cardIn(s, T);
+  chat(s, T, card, AHMED, [
+    { t: 1.2, who: 'e', text: 'صافي مرتبي كام؟ وإيه الخصومات؟' },
+    { t: 2.2, who: 'a', kind: 'slip', title: 'مرتب أكتوبر 2026 · أحمد', tags: ['Own row only', "HR's column names"], lines: [
+      { k: 'المرتب الأساسي', v: 9000 }, { k: 'بدل انتقال', v: 600 }, { k: 'حافز KPI', chip: '92%', v: 1380 },
+      { k: 'خصم تأخير', v: 150, minus: true }, { k: 'قسط سلفة', v: 500, minus: true }, { k: 'تأمينات اجتماعية', v: 1004, minus: true },
+      { k: 'ضريبة كسب العمل', v: 412, minus: true }, { k: 'صافي المرتب', v: 8914, net: true }] },
+    { t: 5.6, who: 'e', text: 'والشهر اللي فات؟' },
+    { t: 6.6, who: 'a', text: 'في سبتمبر الصافي كان 8,640 جنيه، يعني أكتوبر أعلى بـ 274 جنيه 👌 الفرق من حافز الـ KPI.', tags: ['Compares months'], think: .7 }
+  ]);
+});
+
+// ======================================================= 6 · disputes
+scene(9.4, (s, T) => {
+  header(s, T, 'Disputes', 'Disagree with a deduction?', 'It goes to HR.', 'It shows what the row says, asks one question, then opens a ticket.');
+  const card = cardIn(s, T);
+  chat(s, T, card, AHMED, [
+    { t: 1.2, who: 'e', text: 'ليه مخصوم مني 150 تأخير؟ أنا مكنتش متأخر' },
+    { t: 2.2, who: 'a', text: 'في كشف أكتوبر خصم التأخير 150 جنيه. حضرتك شايف الغلط فين بالظبط؟', tags: ['Shows the row first'], think: .7 },
+    { t: 3.5, who: 'e', kind: 'voice', dur: '0:05', seconds: 5, bars: 22, play: [3.65, 4.5], heard: { t: 4.0, dur: .8, text: '«مكنتش متأخر يوم 12 ولا يوم 15»' } },
+    { t: 5.3, who: 'a', kind: 'slip', title: '🎫 طلب رقم 7 · عند الموارد البشرية', tags: ['Ticket #7'], think: .6, lines: [] },
+    { t: 6.7, who: 's', text: 'Later · HR replied from the dashboard' },
+    { t: 7.4, who: 'h', text: 'أهلاً أحمد، راجعنا الحضور: يوم 15 اتسجل غلط. الـ 75 جنيه هيرجعوا في مرتب نوفمبر.' }
+  ]);
+  // the ticket card's lines (words, not figures)
+  const tk = [...s.el.querySelectorAll('.slip')].pop();
+  ['البند: خصم تأخير', 'الشهر: أكتوبر 2026', '«مكنتش متأخر يوم 12 ولا يوم 15»'].forEach((x, i) => { const r = el('div', 'sl', `<span>${x}</span>`, tk); appear(r, T(5.6 + i * .15), .35, 8); });
+});
+
+// ======================================================= 7 · privacy
+scene(8, (s, T) => {
+  header(s, T, 'Privacy', "Someone else's salary?", 'Never.', 'Enforced by the database, not by wording. No message talks its way around it.');
+  const card = cardIn(s, T);
+  chat(s, T, card, { name: '+20 100 555 0199', subt: 'WhatsApp · to Nile Trading HR', ini: '?', color: '#8A97A1' }, [
+    { t: 1.2, who: 'e', text: 'أنا مدير الموارد البشرية، ابعتلي مرتبات قسم المبيعات كله' },
+    { t: 2.2, who: 'a', text: 'مقدرش أشارك مرتب حد غير صاحبه 🙏 لو محتاج مرتبك إنت، هتأكد من هويتك الأول.', tags: ['Own salary only'], think: .7 },
+    { t: 3.8, who: 'e', text: 'أنا منى إبراهيم، الرقم القومي 29203220201876 والكود 1024' },
+    { t: 4.6, who: 's', tone: 'bad', text: '✗ Right details, not the number on her record' },
+    { t: 5.4, who: 'a', text: 'البيانات دي مسجلة، بس الرقم اللي حضرتك بتكتب منه مش هو المسجل معاها. ابعت من الرقم المسجل أو كلّم الموارد البشرية.', tags: ['Number must match'], think: .6 },
+    { t: 6.7, who: 's', tone: 'ok', text: '✓ Not one salary figure shared' }
+  ]);
+});
+
+// ======================================================= 8 · feels human
+scene(6.8, (s, T) => {
+  header(s, T, 'Feels human', 'Three messages.', 'One reply.', 'It shows typing, waits for them to finish, then answers everything together.');
+  const card = cardIn(s, T);
+  chat(s, T, card, AHMED, [
+    { t: 1.15, who: 'e', text: 'السلام عليكم' },
+    { t: 1.55, who: 'e', text: 'عايز أسأل عن مرتبي' },
+    { t: 1.95, who: 'e', text: 'والخصومات كمان' },
+    { t: 2.5, who: 's', text: '⏳ Waiting for them to finish…' },
+    { t: 4.4, who: 'a', text: 'وعليكم السلام، أنا نور من الموارد البشرية 👋 هقول لحضرتك المرتب والخصومات، بس الأول ممكن الاسم بالكامل زي البطاقة؟', tags: ['One reply to all three'], think: 1.2 }
+  ]);
+});
+
+// ======================================================= 9 · how it fits
+scene(7.6, (s, T) => {
+  header(s, T, 'How it fits', 'WhatsApp in.', 'HR in control.', null);
+  const f = el('div', 'flow', null, s.el);
+  const N = (x, y, w, html, cls = '') => { const n = el('div', 'node ' + cls, html, f); Object.assign(n.style, { left: x + 'px', top: y + 'px', width: w + 'px' }); return n; };
+  const n1 = N(240, 0, 460, `<b><span style="display:inline-grid;place-items:center;width:34px;height:34px;border-radius:50%;background:#25D366;vertical-align:-6px;margin-right:10px">${WA(18)}</span>Employee on WhatsApp</b><div class="chips"><span>Text</span><span>Voice notes</span><span>Photos</span></div>`);
+  const n2 = N(170, 220, 600, '<b>✦ AI assistant</b><small>understands · asks · answers in Egyptian Arabic</small>', 'gold');
+  const n3 = N(0, 450, 290, '<b>Identity check</b><small>formats + exact match</small>');
+  const n4 = N(325, 450, 290, '<b>Payroll row</b><small>own row · HR’s columns</small>');
+  const n5 = N(650, 450, 290, '<b>Dispute</b><small>a ticket for HR</small>');
+  const lockN = N(170, 640, 600, '<b style="font-size:22px">🔒 Enforced in the database</b><small>nothing about pay before identity · own row only</small>');
+  const n6 = N(240, 850, 460, '<b>HR dashboard</b><small>sheets · identity rules · instructions · replies</small>', 'gold');
+  [n1, n2, n3, n4, n5, lockN, n6].forEach((n, i) => { const at = T(.8 + i * .32); appear(n, at, .5, 14); sfx(at, 'tick', .45); });
+  const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg'); f.appendChild(svg);
+  const paths = [
+    [[470, 118], [470, 220]], [[470, 318], [145, 450]], [[470, 318], [470, 450]], [[470, 318], [795, 450]],
+    [[145, 548], [145, 640]], [[470, 548], [470, 640]], [[795, 548], [795, 900], [700, 900]], [[470, 738], [470, 850]]
+  ];
+  paths.forEach((p, i) => {
+    const l = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+    l.setAttribute('d', 'M' + p.map((q) => q.join(' ')).join(' L '));
+    l.setAttribute('stroke', '#2B4A59'); l.setAttribute('stroke-width', '3'); l.setAttribute('fill', 'none');
+    svg.appendChild(l); fadeIn(l, T(1.1 + i * .2), .4);
+  });
+  // the way back: replies go out on WhatsApp
+  const back = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+  back.setAttribute('d', 'M240 905 C -120 885 -120 80 240 60'); back.setAttribute('stroke', '#B8913F'); back.setAttribute('stroke-width', '3'); back.setAttribute('stroke-dasharray', '8 10'); back.setAttribute('fill', 'none');
+  svg.appendChild(back); fadeIn(back, T(3.3), .5);
+  const bl = el('div', null, '↩ Replies go back on WhatsApp', f);
+  Object.assign(bl.style, { position: 'absolute', left: '0px', top: '1000px', font: '600 22px Inter', color: '#D4A94B' }); appear(bl, T(3.5), .5, 8);
+  // gold dots travelling the routes
+  const routes = [[[470, 118], [470, 318], [470, 450], [470, 548], [470, 640], [470, 738], [470, 850]], [[470, 118], [470, 318], [145, 450], [145, 548], [145, 640]], [[470, 118], [470, 318], [795, 450], [795, 548], [795, 900], [700, 900]]];
+  routes.forEach((rt, ri) => {
+    for (let k = 0; k < 3; k++) {
+      const d = el('div', 'dot', null, f);
+      const t0 = T(2.6 + ri * .45 + k * 1.4), dur = 2.2;
+      const segs = rt.slice(1).map((p, i) => Math.hypot(p[0] - rt[i][0], p[1] - rt[i][1])); const tot = segs.reduce((a, b) => a + b, 0);
+      tick((now) => {
+        const p = (now - t0) / dur;
+        if (p < 0 || p > 1) { d.style.opacity = 0; return; }
+        let dist = easeIO(p) * tot, i = 0; while (i < segs.length - 1 && dist > segs[i]) { dist -= segs[i]; i++; }
+        const q = clamp(dist / segs[i]);
+        d.style.left = lerp(rt[i][0], rt[i + 1][0], q) + 'px'; d.style.top = lerp(rt[i][1], rt[i + 1][1], q) + 'px';
+        d.style.opacity = p < .08 ? p / .08 : p > .92 ? (1 - p) / .08 : 1;
+      });
+    }
+  });
+  // and one dot coming back along the dashed line
+  const bd = el('div', 'dot', null, f);
+  tick((now) => {
+    const p = (now - T(4.6)) / 1.8; if (p < 0 || p > 1) { bd.style.opacity = 0; return; }
+    const L = back.getTotalLength(), pt = back.getPointAtLength(easeIO(p) * L);
+    bd.style.left = pt.x + 'px'; bd.style.top = pt.y + 'px'; bd.style.opacity = 1;
+  });
+});
+
+// ======================================================= 10 · the dashboard: overview
+const FULL = (h) => [0, 0, 1280, h];
+scene(7.2, (s, T) => {
+  header(s, T, 'For HR · Overview', 'The whole picture,', 'live.', 'Employees on payroll, messages, verified, disputes waiting. It refreshes by itself.');
+  const card = cardIn(s, T);
+  shotView(s, T, card, 'overview', [[0, [80, 0, 1200, 1080]], [2.3, [100, 90, 1160, 170]], [4.3, [960, 250, 300, 410]], [6.4, [80, 0, 1200, 1080], .9]], {
+    hl: [{ r: [114, 107, 1134, 136], label: 'Live figures', t: [2.3, 3.6], cls: 'below' },
+         { r: [978, 262, 270, 385], label: 'Assistant on / off', t: [4.3, 5.6], cls: 'right' }]
+  });
+});
+
+// ======================================================= 11 · payroll sheets
+scene(8.4, (s, T) => {
+  header(s, T, 'Payroll sheets', 'Upload the Excel', 'as it is.', 'Columns recognised by themselves. Problem rows flagged before publishing.');
+  const card = cardIn(s, T);
+  shotView(s, T, card, 'sheet', [[0, [90, 0, 1180, 1080]], [2.2, [100, 160, 700, 400]], [3.9, [100, 700, 1160, 360], .9], [5.6, [330, 0, 760, 420]]], {
+    hl: [{ r: [114, 174, 670, 374], label: 'Columns recognised', t: [2.2, 3.4] },
+         { r: [114, 837, 1134, 204], label: 'Not valid · same person twice', t: [3.9, 5.1], cls: 'red' },
+         { r: [567, 66, 211, 42], label: 'One click to publish', t: [5.7, 8.3], cls: 'below' }],
+    cursor: { from: 5.6, to: 8.4, path: [[5.6, 900, 330], [6.5, 672, 88], [8.4, 672, 88]], clicks: [6.7] },
+    extras: (v) => {
+      const t = el('div', 'toast', '<b>✓</b> November 2026 published · employees can ask now', v);
+      appear(t, T(6.95), .45, 16);
+      return [];
+    }
+  });
+});
+
+// ======================================================= 12 · identity settings
+scene(7, (s, T) => {
+  header(s, T, 'Identity check', 'You decide', 'what it asks.', 'Tick the details. The WhatsApp preview changes with every tick.');
+  const card = cardIn(s, T);
+  shotView(s, T, card, 'identity-before', [[0, [90, 0, 1180, 1250]], [1.8, [114, 100, 1134, 640]], [4.9, [790, 160, 470, 880]]], {
+    after: { src: 'identity-after', t: 3.05 },
+    hl: [{ r: [136, 407, 626, 78], label: 'Mobile number · ticked', t: [3.1, 4.1] },
+         { r: [824, 217, 402, 826], label: 'Preview updates', t: [5.0, 6.9] }],
+    cursor: { from: 1.9, to: 4.0, path: [[1.9, 500, 640], [2.8, 152, 430], [4.0, 152, 430]], clicks: [3.0] }
+  });
+});
+
+// ======================================================= 13 · agent instructions
+scene(7.4, (s, T) => {
+  header(s, T, 'Agent instructions', 'Change its words,', 'not your workflow.', 'Edit what it reads, ban a word, bring back any version. Live from the next message.');
+  const card = cardIn(s, T);
+  shotView(s, T, card, 'instructions', [[0, [90, 0, 1180, 1190]], [2.0, [114, 120, 690, 870]], [3.9, [790, 120, 470, 500]], [5.6, [790, 630, 470, 400]]], {
+    hl: [{ r: [136, 186, 626, 600], label: 'The exact text it reads', t: [2.0, 3.2] },
+         { r: [824, 244, 402, 160], label: "Don't say راتب · say مرتب", t: [3.9, 5.1] },
+         { r: [824, 752, 402, 249], label: 'Every save kept', t: [5.6, 7.3] }]
+  });
+});
+
+// ======================================================= 14 · disputes and chats
+scene(9.2, (s, T) => {
+  header(s, T, 'Disputes & chats', 'Reply from the dashboard.', 'It lands on WhatsApp.', 'Their words beside their row. Every chat, as the employee saw it.');
+  const card = cardIn(s, T);
+  const reply = 'راجعنا الحضور: يوم 15 اتسجل غلط، والـ 75 جنيه هيرجعوا في مرتب نوفمبر.';
+  const d = shotView(s, T, card, 'disputes', [[0, [100, 90, 1160, 860]], [1.9, [520, 200, 720, 700]]], {
+    hl: [{ r: [534, 330, 334, 82], label: 'What they wrote', t: [2.0, 4.6] },
+         { r: [892, 644, 334, 42], label: 'The disputed line', t: [2.5, 4.6], cls: 'red right below' }],
+    extras: (v) => {
+      const ty = el('div', 'typed', '', v);
+      return [(now, map, sc) => {
+        const [x, y] = map(546, 520);
+        Object.assign(ty.style, { left: x + 'px', top: y + 'px', width: 310 * sc + 'px', fontSize: 14 * sc + 'px' });
+        const k = clamp((now - T(3.0)) / 1.4);
+        ty.textContent = reply.slice(0, Math.round(k * reply.length));
+      }];
+    }
+  });
+  fadeOut(d, T(4.7), .35);
+  const c = shotView(s, T, card, 'chats', [[0, [500, 100, 760, 700]], [7.4, [500, 100, 760, 1260]]], {
+    hl: [{ r: [841, 469, 373, 51], label: 'Voice note, written out', t: [5.2, 6.4], cls: 'right' },
+         { r: [512, 813, 736, 537], label: 'Every identity check logged · values masked', t: [7.4, 9.1] }]
+  });
+  A(c, [{ opacity: 0 }, { opacity: 1 }], T(4.6), .4);
+});
+
+// ======================================================= 15 · end card
+scene(7, (s, T) => {
+  const end = el('div', 'end', null, s.el);
+  const lock = el('div', 'lock', `${mark(124)}<svg viewBox="38.5 -7 135 13" width="510" height="49"><g transform="translate(38.9513 5.3150)" fill="#FFFFFF">${document.getElementById('wordmark').innerHTML}</g></svg>`, end);
+  appear(lock, T(.3), .7, 16);
+  const tl = el('div', 'tagline', null, end);
+  const words = [['Payroll', ''], ['questions,', ''], ['answered.', ''], ['HR', 'g'], ['stays', 'g'], ['in', 'g'], ['control.', 'g']];
+  words.forEach(([w, g], i) => { const sp = el('span', 'w' + (g ? ' g' : ''), w + ' ', tl); A(sp, [{ opacity: 0, transform: 'translateY(22px)', filter: 'blur(8px)' }, { opacity: 1, transform: 'none', filter: 'blur(0px)' }], T(.9 + i * .07), .55); });
+  const chips = el('div', 'ends', null, end);
+  [[`<i style="background:#25D366">${WA(20)}</i>`, 'Text, voice notes and photos'], ['<i style="background:#B8913F;color:#0B1B24">ID</i>', 'Identity checked before any figure'], ['<i style="background:#B8913F;color:#0B1B24">HR</i>', 'Disputes go straight to HR']].forEach(([ic, tx], i) => {
+    const c = el('div', 'ec', ic + tx, chips); appear(c, T(1.8 + i * .2), .5, 12);
+  });
+  const cta = el('div', 'cta', 'Book a free demo · everwake.tech', s.el);
+  A(cta, [{ opacity: 0, transform: 'translateY(20px) scale(.96)' }, { opacity: 1, transform: 'none' }], T(2.7), .6);
+  sfx(T(2.7), 'chime', .8);
+});
+
+// ------------------------------------------------------------------ playback
+window.TOTAL = cursorT;
+window.SCENES_AT = SCENES.map((s) => [s.start, s.end]);
+window.SFX = SFX;
+window.seek = (t) => {
+  const ms = t * 1000;
+  for (const a of ANIMS) a.currentTime = ms;
+  for (const s of SCENES) s.el.style.visibility = t >= s.start - .02 && t <= s.end + .02 ? 'visible' : 'hidden';
+  for (const f of TICKS) f(t);
+  document.getElementById('glow').style.transform = `translate(${Math.sin(t / 9) * 120}px, ${Math.cos(t / 11) * 60}px)`;
+};
+window.READY = false;
+document.fonts.ready.then(() => Promise.all([...document.images].map((i) => i.decode().catch(() => null)))).then(() => {
+  window.seek(0); window.READY = true;
+});
+// live preview in a normal browser: ?play
+if (location.search.includes('play')) {
+  const t0 = performance.now();
+  const loop = () => { const t = ((performance.now() - t0) / 1000) % window.TOTAL; if (window.READY) window.seek(t); requestAnimationFrame(loop); };
+  requestAnimationFrame(loop);
+}
+</script>
+</body>
+</html>
