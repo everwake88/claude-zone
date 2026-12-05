@@ -4,6 +4,7 @@ import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, 
 import { lalezar, readex } from '@/lib/fonts';
 import { inkOf, mix, onColor } from '@/lib/menu-art';
 import { kgText } from './kg';
+import { GiftCoupon, loadReward, rewardKey, usableNow, WelcomeSheet, type FriendLink, type Retention, type SavedReward } from './QrWelcome';
 
 // The branch's menu on the customer's phone, from a QR code on the counter
 // or a table. They pick dishes and choices, then pay by card or cash at the
@@ -30,11 +31,14 @@ export interface QrMenuData {
   categories: { id: string | null; name_ar: string | null; name_en: string | null; items: QrItem[] }[];
   offers: { title_ar: string; title_en: string | null; description_ar: string | null; every_nth_order: number | null }[];
   pairs: Record<string, string[]>;
+  retention?: Retention | null;          // the welcome gift, how "ready" reaches them (019)
 }
 interface Line { key: string; code: string; quantity: number; choices: { level: number; selected: string[] }[]; notes: string }
 interface Quote {
   ok: boolean; error?: string; detail?: string; subtotal: number; discount_total: number; vat: number | null; total: number;
   offers: { id: string; title: string; amount: number }[]; gifts: { name: string; quantity: number; unit: string }[];
+  reward?: { ok: boolean; code: string; error?: string; title_ar?: string; title_en?: string | null; min_subtotal?: number | null;
+             usable_on?: string; expired_on?: string } | null;
 }
 
 // Arabic counts the way they are said: صنف واحد، صنفين، 3 أصناف، 11 صنف
@@ -51,6 +55,11 @@ const W = {
     place: 'ابعت الطلب', total: 'الإجمالي', vat: (p: number) => `الأسعار من غير ضريبة ${p}%`, empty: 'لسه مفيش حاجة في طلبك',
     subtotal: 'الأصناف', vatLine: 'ضريبة', gift: 'هدية', goesWith: 'بيتطلب معاه غالباً', addIt: 'ضيفه', perKg: 'الكيلو', sending: 'بنبعت طلبك…',
     langSwitch: 'English', close: 'اقفل', remove: 'شيله من الطلب', fav: 'من أشهر أكلاتنا', less: 'أقل', more: 'زوّد',
+    claimGift: 'هدية ليك — دوس وخدها', haveCode: 'عندك كود هدية؟', codeLabel: 'كود الهدية', apply: 'استخدمه', removeCode: 'شيل الكود',
+    codeOn: (t: string) => `الكود اتطبق: ${t}`,
+    codeErrors: { NOT_FOUND: 'الكود ده مش صحيح', USED: 'الكود ده اتستخدم قبل كده', OFFER_OFF: 'العرض ده مبقاش متاح',
+                  EXPIRED: (d?: string) => d ? `الكود خلص يوم ${d}` : 'الكود خلص', NOT_YET: (d?: string) => d ? `الكود يشتغل من ${d}` : 'الكود لسه مبدأش',
+                  NOT_APPLIED: (m?: number | null) => m ? `الكود محتاج طلب بـ ${m} على الأقل` : 'في عرض أحسن متطبق على طلبك — الكود هيفضل معاك' },
     errors: { SOLD_OUT: 'صنف خلص من شوية: ', CHOICE_MISSING: 'محتاج تختار: ', BRANCH_CLOSED: 'الفرع مقفول دلوقتي', BRANCH_BUSY: 'الفرع مش واخد طلبات دلوقتي',
               NOT_ON_MENU: 'صنف مش متاح دلوقتي', DINE_IN_ONLY: 'الصنف ده للأكل في المكان بس: ', default: 'الطلب موصلش، جرّب تاني' } as Record<string, string>
   },
@@ -65,6 +74,11 @@ const W = {
     place: 'Send order', total: 'Total', vat: (p: number) => `Prices exclude ${p}% VAT`, empty: 'Nothing in your order yet',
     subtotal: 'Items', vatLine: 'VAT', gift: 'Free', goesWith: 'Often ordered with it', addIt: 'Add', perKg: 'kg', sending: 'Sending your order…',
     langSwitch: 'عربي', close: 'Close', remove: 'Remove from order', fav: 'A house favourite', less: 'Fewer', more: 'More',
+    claimGift: 'A gift for you — tap to claim', haveCode: 'Have a gift code?', codeLabel: 'Gift code', apply: 'Use it', removeCode: 'Remove code',
+    codeOn: (t: string) => `Code applied: ${t}`,
+    codeErrors: { NOT_FOUND: 'That code isn’t right', USED: 'That code has already been used', OFFER_OFF: 'That offer has ended',
+                  EXPIRED: (d?: string) => d ? `That code ended on ${d}` : 'That code has ended', NOT_YET: (d?: string) => d ? `That code works from ${d}` : 'That code hasn’t started yet',
+                  NOT_APPLIED: (m?: number | null) => m ? `That code needs an order of at least ${m}` : 'A better offer already applies — you keep the code' },
     errors: { SOLD_OUT: 'Just sold out: ', CHOICE_MISSING: 'Please choose: ', BRANCH_CLOSED: 'The branch is closed right now', BRANCH_BUSY: 'The branch is not taking orders right now',
               NOT_ON_MENU: 'A dish is not available right now', DINE_IN_ONLY: 'Only served at a table: ', default: 'The order did not go through. Try again.' } as Record<string, string>
   }
@@ -104,8 +118,13 @@ export function brandVars(color: string | null): CSSProperties {
   return { '--brand': brand, '--brand-on': onColor(brand), '--brand-wash': mix(brand, '#FFFFFF', 0.9), '--brand-deep': inkOf(brand) } as CSSProperties;
 }
 
-export function QrMenu({ data, code }: { data: QrMenuData; code: string }) {
-  const [lang, setLang] = useState<'ar' | 'en'>(data.restaurant.language === 'en' ? 'en' : 'ar');
+export function QrMenu({ data, code, initialLang }: { data: QrMenuData; code: string; initialLang?: 'ar' | 'en' }) {
+  const [lang, setLangState] = useState<'ar' | 'en'>(initialLang || (data.restaurant.language === 'en' ? 'en' : 'ar'));
+  // remembered for the order page too (its alerts, rating and friend card), and the next visit
+  const setLang = (l: 'ar' | 'en') => {
+    setLangState(l);
+    try { document.cookie = `qr_lang=${l}; path=/q; max-age=31536000; samesite=lax`; } catch { /* cookies off */ }
+  };
   const w = W[lang];
   const sym = data.restaurant.currency_symbol || 'ج';
   const items = useMemo(() => new Map(data.categories.flatMap(c => c.items).map(i => [i.code, i])), [data]);
@@ -125,11 +144,40 @@ export function QrMenu({ data, code }: { data: QrMenuData; code: string }) {
   // the cart survives a refresh (this phone only)
   useEffect(() => { try { const s = localStorage.getItem('qr-cart-' + code); if (s) setLines(JSON.parse(s)); } catch { /* private mode */ } }, [code]);
   useEffect(() => { try { localStorage.setItem('qr-cart-' + code, JSON.stringify(lines)); } catch { /* private mode */ } }, [lines, code]);
+
+  // the welcome gift: the guest's code if this phone has one; the gift (or a
+  // friend's, from their link) before the menu if not — once per visit
+  const [reward, setReward] = useState<SavedReward | null>(null);
+  const [friend, setFriend] = useState<FriendLink | null>(null);
+  const [welcomeOpen, setWelcomeOpen] = useState(false);
+  const welcome = data.retention?.welcome || null;
+  const laterKey = 'qr-gift-later-' + data.branch.id;
+  useEffect(() => {
+    const mine = loadReward(data.branch.id);
+    setReward(mine);
+    let later = false;
+    try { later = sessionStorage.getItem(laterKey) === '1'; } catch { /* private mode */ }
+    const ref = new URLSearchParams(window.location.search).get('ref');
+    let gone = false;
+    if (ref && !mine) {
+      fetch(`/api/q/${code}/welcome?ref=${encodeURIComponent(ref)}`).then(r => r.json()).then((f: FriendLink) => {
+        if (gone) return;
+        if (f?.ok) { setFriend(f); setWelcomeOpen(true); } else if (welcome && !later) setWelcomeOpen(true);
+      }).catch(() => null);
+    } else if (welcome && !mine && !later) {
+      const t = setTimeout(() => !gone && setWelcomeOpen(true), 500);
+      return () => { gone = true; clearTimeout(t); };
+    }
+    return () => { gone = true; };
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [code, data.branch.id]);
+  const closeWelcome = () => { setWelcomeOpen(false); try { sessionStorage.setItem(laterKey, '1'); } catch { /* private mode */ } };
+
   // a sheet open: the page behind stays still
   useEffect(() => {
-    document.body.style.overflow = open || cartOpen ? 'hidden' : '';
+    document.body.style.overflow = open || cartOpen || welcomeOpen ? 'hidden' : '';
     return () => { document.body.style.overflow = ''; };
-  }, [open, cartOpen]);
+  }, [open, cartOpen, welcomeOpen]);
   // the suggestion steps aside by itself
   useEffect(() => { if (!suggest) return; const t = setTimeout(() => setSuggest(null), 9000); return () => clearTimeout(t); }, [suggest]);
 
@@ -269,9 +317,20 @@ export function QrMenu({ data, code }: { data: QrMenuData; code: string }) {
           </div>
         </div>
 
-        {/* offers, as coupons */}
-        {data.offers.length > 0 && (
+        {/* offers, as coupons — the guest's own gift first */}
+        {(data.offers.length > 0 || reward || (welcome && !reward)) && (
           <div className="no-bar mt-5 flex snap-x gap-3 overflow-x-auto px-4">
+            {reward && <GiftCoupon reward={reward} lang={lang} onOpen={lines.length ? () => { setCartOpen(true); setSuggest(null); } : undefined} />}
+            {welcome && !reward && (
+              <button type="button" onClick={() => setWelcomeOpen(true)}
+                className="flex w-[78%] max-w-72 shrink-0 snap-start gap-3 rounded-2xl bg-[var(--brand)] p-3.5 text-start text-[var(--brand-on)] transition-transform duration-150 ease-out active:scale-[.98]">
+                <span className="flex size-10 shrink-0 items-center justify-center rounded-full bg-[var(--brand-on)] text-[var(--brand)]"><Gift className="size-5" aria-hidden /></span>
+                <span className="min-w-0">
+                  <span className="block font-semibold leading-snug">{(lang === 'en' && welcome.title_en) || welcome.title_ar}</span>
+                  <span className="mt-0.5 block text-xs opacity-90">{w.claimGift}</span>
+                </span>
+              </button>
+            )}
             {data.offers.map((o, i) => (
               <div key={i} className="flex w-[78%] max-w-72 shrink-0 snap-start gap-3 rounded-2xl border-2 border-dashed border-[var(--brand)] bg-[var(--brand-wash)] p-3.5">
                 <span className="flex size-10 shrink-0 items-center justify-center rounded-full bg-[var(--brand)] text-[var(--brand-on)]">
@@ -405,7 +464,11 @@ export function QrMenu({ data, code }: { data: QrMenuData; code: string }) {
                           onAdd={(l, el) => { setOpen(null); addLine(l, el); }} />}
       {cartOpen && (
         <CartSheet data={data} code={code} w={w} lang={lang} lines={lines} setLines={setLines} items={items} linePrice={linePrice}
-                   total={total} sym={sym} blocked={closed || busy} onClose={() => setCartOpen(false)} />
+                   total={total} sym={sym} blocked={closed || busy} onClose={() => setCartOpen(false)} reward={reward} />
+      )}
+      {welcomeOpen && (welcome || friend) && (
+        <WelcomeSheet Sheet={Sheet} lang={lang} code={code} branchId={data.branch.id} gift={welcome} friend={friend}
+                      onClose={closeWelcome} onClaimed={r => setReward(r)} />
       )}
     </div>
   );
@@ -561,9 +624,9 @@ function ItemSheet({ item, w, lang, sym, onClose, onAdd }:
   );
 }
 
-function CartSheet({ data, code, w, lang, lines, setLines, items, linePrice, total, sym, blocked, onClose }: {
+function CartSheet({ data, code, w, lang, lines, setLines, items, linePrice, total, sym, blocked, onClose, reward }: {
   data: QrMenuData; code: string; w: Words; lang: 'ar' | 'en'; lines: Line[]; setLines: (f: (l: Line[]) => Line[]) => void; items: Map<string, QrItem>;
-  linePrice: (l: Line) => number; total: number; sym: string; blocked: boolean; onClose: () => void }) {
+  linePrice: (l: Line) => number; total: number; sym: string; blocked: boolean; onClose: () => void; reward: SavedReward | null }) {
   const [name, setName] = useState('');
   const [phone, setPhone] = useState('');
   const [method, setMethod] = useState<'card' | 'cash' | null>(data.pay.card && !data.pay.cash ? 'card' : data.pay.cash && !data.pay.card ? 'cash' : null);
@@ -571,9 +634,16 @@ function CartSheet({ data, code, w, lang, lines, setLines, items, linePrice, tot
   const [err, setErr] = useState('');
   const [quote, setQuote] = useState<Quote | null>(null);
   const payRef = useRef<HTMLFieldSetElement>(null);
+  // a gift code: the guest's own one is used by itself when it works today
+  const [giftOpen, setGiftOpen] = useState(false);
+  const [giftInput, setGiftInput] = useState('');
+  const [giftCode, setGiftCode] = useState('');
   useEffect(() => { try { setName(localStorage.getItem('qr-name') || ''); setPhone(localStorage.getItem('qr-phone') || ''); } catch { /* private mode */ } }, []);
+  useEffect(() => {
+    if (reward && usableNow(reward)) { setGiftOpen(true); setGiftInput(reward.code); setGiftCode(reward.code); }
+  }, [reward]);
   const request = lines.map(l => ({ code: l.code, quantity: l.quantity, choices: l.choices, notes: l.notes }));
-  const asked = JSON.stringify(request) + phone;
+  const asked = JSON.stringify(request) + phone + '|' + giftCode;
   const errorText = (j: { error?: string; detail?: string }) => (w.errors[j.error || ''] || w.errors.default) + (j.detail && w.errors[j.error || ''] ? j.detail : '');
   // the server's price for this cart (offers, loyalty, VAT): what the button charges
   useEffect(() => {
@@ -581,7 +651,7 @@ function CartSheet({ data, code, w, lang, lines, setLines, items, linePrice, tot
     const ctl = new AbortController();
     const timer = setTimeout(() => {
       fetch(`/api/q/${code}/checkout`, { method: 'POST', headers: { 'content-type': 'application/json' }, signal: ctl.signal,
-        body: JSON.stringify({ items: request, phone, quote: true }) })
+        body: JSON.stringify({ items: request, phone, quote: true, reward: giftCode || undefined }) })
         .then(r => r.json()).then((j: Quote) => { setQuote(j.ok ? j : null); setErr(j.ok ? '' : errorText(j)); })
         .catch(() => null);
     }, 350);
@@ -600,10 +670,14 @@ function CartSheet({ data, code, w, lang, lines, setLines, items, linePrice, tot
     setBusy(true); setErr('');
     try { localStorage.setItem('qr-name', name); localStorage.setItem('qr-phone', phone); } catch { /* private mode */ }
     const res = await fetch(`/api/q/${code}/checkout`, { method: 'POST', headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({ items: request, method, name, phone }) });
+      body: JSON.stringify({ items: request, method, name, phone, reward: giftCode || undefined }) });
     const j = await res.json().catch(() => ({})) as { ok?: boolean; token?: string; pay_url?: string; pay_error?: string; error?: string; detail?: string };
     if (!j.ok || !j.token) { setErr(errorText(j)); setBusy(false); return; }
-    try { localStorage.removeItem('qr-cart-' + code); } catch { /* private mode */ }
+    try {
+      localStorage.removeItem('qr-cart-' + code);
+      // the gift went into this order: it is used (cancelled, it comes back on its own)
+      if (quote?.reward?.ok && reward && quote.reward.code === reward.code) localStorage.removeItem(rewardKey(data.branch.id));
+    } catch { /* private mode */ }
     if (j.pay_url) { window.location.href = j.pay_url; return; }
     window.location.href = `/q/t/${j.token}${j.pay_error ? '?pay=failed' : ''}`;
   };
@@ -684,6 +758,39 @@ function CartSheet({ data, code, w, lang, lines, setLines, items, linePrice, tot
 
       {lines.length > 0 && (
         <div className="space-y-5 px-4 pb-6 pt-6">
+          {/* a gift code: the welcome gift, a friend's gift */}
+          {!giftOpen ? (
+            <button type="button" onClick={() => setGiftOpen(true)}
+              className="flex h-11 items-center gap-2 rounded-full px-1 text-[15px] font-semibold text-[var(--brand-deep)] underline decoration-dashed underline-offset-4">
+              <Ticket className="size-4" aria-hidden /> {w.haveCode}
+            </button>
+          ) : (() => {
+            const rw = giftCode && quote?.reward && quote.reward.code === giftCode.toUpperCase() ? quote.reward : null;
+            const e = w.codeErrors;
+            const why = rw && !rw.ok ? (rw.error === 'EXPIRED' ? e.EXPIRED(rw.expired_on) : rw.error === 'NOT_YET' ? e.NOT_YET(rw.usable_on)
+              : rw.error === 'NOT_APPLIED' ? e.NOT_APPLIED(rw.min_subtotal) : rw.error === 'USED' ? e.USED : rw.error === 'OFFER_OFF' ? e.OFFER_OFF : e.NOT_FOUND) : '';
+            return (
+              <div>
+                <label htmlFor="qr-gift" className="mb-1.5 block text-sm font-medium">{w.codeLabel}</label>
+                <form className="flex gap-2" onSubmit={ev => { ev.preventDefault(); buzz(6); setGiftCode(giftInput.trim().toUpperCase()); }}>
+                  <input id="qr-gift" value={giftInput} onChange={ev => setGiftInput(ev.target.value.toUpperCase())} dir="ltr" maxLength={12}
+                    autoCapitalize="characters" autoComplete="off" spellCheck={false} aria-describedby={rw ? 'qr-gift-state' : undefined}
+                    aria-invalid={!!rw && !rw.ok}
+                    className={`${field} flex-1 font-semibold tracking-[0.08em] ${rw && !rw.ok ? 'border-[#B4232A]' : ''}`} />
+                  <button type="submit" disabled={!giftInput.trim()}
+                    className="h-12 shrink-0 rounded-2xl bg-[#1D1C1A] px-5 font-semibold text-white transition-transform duration-150 ease-out active:scale-[.97] disabled:opacity-40">
+                    {w.apply}
+                  </button>
+                </form>
+                {rw && (rw.ok ? (
+                  <p id="qr-gift-state" className="mt-2 flex items-center justify-between gap-2 text-sm font-medium text-[#1F7A52]">
+                    <span className="flex items-center gap-1.5"><Check className="size-4 shrink-0" strokeWidth={3} aria-hidden /> {w.codeOn((lang === 'en' && rw.title_en) || rw.title_ar || '')}</span>
+                    <button type="button" onClick={() => { setGiftCode(''); setGiftInput(''); }} className="h-9 shrink-0 px-1 text-[#6E6A64] underline underline-offset-2">{w.removeCode}</button>
+                  </p>
+                ) : <p id="qr-gift-state" role="alert" className="mt-2 text-sm font-medium text-[#B4232A]">{why}</p>)}
+              </div>
+            );
+          })()}
           <div className="grid gap-3 sm:grid-cols-2">
             <label className="block">
               <span className="mb-1.5 block text-sm font-medium">{w.name} <span className="font-normal text-[#6E6A64]">({w.optionalField})</span></span>

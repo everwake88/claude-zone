@@ -1615,3 +1615,47 @@ test('the writer-only Main: no planning step, the writer thinks at medium whatev
   const out2 = await new AsyncFunction('$input', '$', 'Buffer', two.nodes.find(n => n.name === 'Agent Request').parameters.jsCode)({ first: () => ({ json: {} }) }, $, Buffer);
   assert.equal(out2[0].json.body.reasoning.effort, 'low');
 });
+
+test('a guest\'s own gift code on WhatsApp: works from its day, until its day, once — and the hidden offer code alone does nothing', async () => {
+  const phone = '201022223333';
+  const intake = (await callB64(db, 'intake', (await runCode('main/normalize_inbound.js',
+    { input: evolutionPayload({ phone, text: 'hi' }) }))[0].b64_intake)).r;
+  const tenant = intake.tenant_id;
+  const offer = (await sql(db, `insert into everwake.offers (tenant_id, title_ar, kind, scope, value, promo_code)
+    values ($1, 'هدية ترحيب: 30ج خصم', 'amount_off', 'order', 30, 'RW-TEST01') returning id as r`, [tenant])).r;
+  const cust = (await sql(db, `select customer_id as r from everwake.conversations where tenant_id = $1 and wa_id = $2`, [tenant, intake.wa_id])).r;
+  const give = (code, source, from, until) => sql(db, `insert into everwake.rewards (tenant_id, customer_id, offer_id, code, source, usable_from, expires_at)
+    values ($1, $2, $3, $4, $5, now() + $6::interval, now() + $7::interval) returning id as r`, [tenant, cust, offer, code, source, from, until]);
+  await give('K7QX3M', 'welcome', '-1 hour', '14 days');
+  await give('NYT234', 'birthday', '1 day', '15 days');
+  await give('EXP234', 'manual', '-20 days', '-1 day');
+
+  let r = await manageCart(db, intake, 'set_branch', [], 'المعادي');
+  r = await manageCart(db, intake, 'add', [{ menu_id: 'M001', quantity: 0.5 }]);
+  assert.equal(r.subtotal, 240);
+  r = await manageCart(db, intake, 'apply_code', [{ promo_code: 'RW-TEST01' }]);
+  assert.equal(r.status, 'CODE_NOT_VALID', 'the offer\'s own hidden code is not a gift code');
+  r = await manageCart(db, intake, 'apply_code', [{ promo_code: 'nyt 234' }]);
+  assert.equal(r.status, 'CODE_NOT_YET');
+  assert.match(r.usable_from, /^\d{1,2}\/\d{1,2}$/);
+  r = await manageCart(db, intake, 'apply_code', [{ promo_code: 'EXP234' }]);
+  assert.equal(r.status, 'CODE_EXPIRED');
+  r = await manageCart(db, intake, 'apply_code', [{ promo_code: 'k7q-x3m' }]);
+  assert.equal(r.status, 'CODE_APPLIED', 'typed any which way');
+  assert.equal(r.discount_total, 30);
+  const draft = (await sql(db, `select jsonb_build_object('cart', cart, 'offers', applied_offers) as r from everwake.orders
+    where tenant_id = $1 and wa_id = $2 and status = 'draft'`, [tenant, intake.wa_id])).r;
+  assert.equal(draft.cart.reward_code, 'K7QX3M', 'the order carries the gift code');
+
+  // a later call keeps it (the discount stays), and placing the order uses it up
+  r = await manageCart(db, intake, 'add', [{ menu_id: 'M009', quantity: 1 }]);
+  assert.equal(r.discount_total, 30);
+  await sql(db, `update everwake.orders set status = 'placed', placed_at = now(), order_no = 'T-GIFT',
+                   applied_offers = jsonb_build_array(jsonb_build_object('id', $3::text, 'amount', 30))
+                 where tenant_id = $1 and wa_id = $2 and status = 'draft' returning id as r`, [tenant, intake.wa_id, offer]);
+  assert.ok((await sql(db, `select redeemed_at is not null as r from everwake.rewards where code = 'K7QX3M'`)).r, 'used by the order');
+  r = await manageCart(db, intake, 'add', [{ menu_id: 'M001', quantity: 0.5 }]);
+  assert.equal(r.discount_total, 0, 'a new order does not carry a used gift');
+  r = await manageCart(db, intake, 'apply_code', [{ promo_code: 'K7QX3M' }]);
+  assert.equal(r.status, 'CODE_USED');
+});

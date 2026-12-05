@@ -1,5 +1,5 @@
 'use client';
-import { MessageCircle, Search } from 'lucide-react';
+import { Gift, MessageCircle, Search, Star } from 'lucide-react';
 import Link from 'next/link';
 import { useCallback, useEffect, useState } from 'react';
 import { Badge, Button, Drawer, Field, Input, PageHeader, Select, Spinner, Textarea, useAction } from '@/components/ui';
@@ -11,6 +11,10 @@ import { sb } from '@/lib/supabase/client';
 import type { Address, Customer, Order } from '@/lib/types';
 
 type Sort = 'last_seen_at' | 'orders_count' | 'total_spent' | 'first_seen_at';
+interface GiftRow { id: number; code: string; source: string; usable_from: string; expires_at: string; redeemed_at: string | null;
+                    offers: { title_ar: string; title_en: string | null } | null; orders: { order_no: string } | null }
+interface RatingRow { id: number; stars: number; comment: string | null; created_at: string; orders: { order_no: string } | null }
+const GIFT_SOURCE: Record<string, string> = { welcome: 'Welcome gift', friend: 'From a friend', referral: 'For bringing a friend', birthday: 'Birthday', winback: 'We miss you', manual: 'Given by hand' };
 
 export default function CustomersPage() {
   const { tenant, base } = useTenant();
@@ -25,6 +29,10 @@ export default function CustomersPage() {
   const [convId, setConvId] = useState<number | null>(null);
   const [notes, setNotes] = useState('');
   const [tags, setTags] = useState('');
+  const [birthday, setBirthday] = useState('');
+  const [email, setEmail] = useState('');
+  const [gifts, setGifts] = useState<GiftRow[]>([]);
+  const [ratings, setRatings] = useState<RatingRow[]>([]);
   const { busy, run } = useAction();
   const t = useT();
 
@@ -39,17 +47,25 @@ export default function CustomersPage() {
 
   const show = async (c: Customer) => {
     setOpen(c); setNotes(c.staff_notes || ''); setTags((c.tags || []).join('، '));
-    const [o, a, cv] = await Promise.all([
+    setBirthday(c.birthday || ''); setEmail(c.email || ''); setGifts([]); setRatings([]);
+    const [o, a, cv, g, f] = await Promise.all([
       sb().from('orders').select('*').eq('customer_id', c.id).neq('status', 'draft').order('placed_at', { ascending: false }).limit(20),
       sb().from('customer_addresses').select('*').eq('customer_id', c.id).order('last_used_at', { ascending: false }),
-      sb().from('conversations').select('id').eq('tenant_id', tenant.id).eq('wa_id', c.wa_id).maybeSingle()
+      sb().from('conversations').select('id').eq('tenant_id', tenant.id).eq('wa_id', c.wa_id).maybeSingle(),
+      sb().from('rewards').select('id, code, source, usable_from, expires_at, redeemed_at, offers(title_ar, title_en), orders!rewards_redeemed_order_id_fkey(order_no)')
+        .eq('customer_id', c.id).order('created_at', { ascending: false }).limit(20),
+      sb().from('feedback').select('id, stars, comment, created_at, orders(order_no)').eq('customer_id', c.id).order('created_at', { ascending: false }).limit(10)
     ]);
     setOrders((o.data || []) as Order[]); setAddresses((a.data || []) as Address[]); setConvId((cv.data as { id: number } | null)?.id || null);
+    setGifts((g.data || []) as unknown as GiftRow[]); setRatings((f.data || []) as unknown as RatingRow[]);
   };
 
   const save = () => run(async () => {
     if (!open) return;
-    const { error } = await sb().from('customers').update({ staff_notes: notes || null, tags: tags.split(/[,،]/).map(s => s.trim()).filter(Boolean) }).eq('id', open.id);
+    const mail = email.trim();
+    if (mail && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(mail)) throw new Error(t('The email does not look right.'));
+    const { error } = await sb().from('customers').update({ staff_notes: notes || null, tags: tags.split(/[,،]/).map(s => s.trim()).filter(Boolean),
+                                                            birthday: birthday || null, email: mail || null }).eq('id', open.id);
     if (error) throw new Error(error.message);
     await load();
   }, t('Saved'));
@@ -58,6 +74,19 @@ export default function CustomersPage() {
     if (error) throw new Error(error.message);
     setAddresses(x => x.filter(y => y.id !== a.id));
   }, t('Address removed'));
+  // staff can stop the offers for a guest who asks (only the guest can turn them on)
+  const stopOffers = () => run(async () => {
+    if (!open) return;
+    const { error } = await sb().from('customers').update({ marketing_opt_in: false }).eq('id', open.id);
+    if (error) throw new Error(error.message);
+    setOpen({ ...open, marketing_opt_in: false }); await load();
+  }, t('No more offers to this guest'));
+  const giftState = (g: GiftRow) => {
+    if (g.redeemed_at) return { tone: 'positive' as const, text: g.orders?.order_no ? t('Used on {no}', { no: g.orders.order_no }) : t('Used') };
+    if (new Date(g.expires_at) < new Date()) return { tone: 'neutral' as const, text: t('Ran out {date}', { date: day(g.expires_at, tenant.timezone) }) };
+    if (new Date(g.usable_from) > new Date()) return { tone: 'caution' as const, text: t('Works from {date}', { date: day(g.usable_from, tenant.timezone) }) };
+    return { tone: 'gold' as const, text: t('Until {date}', { date: day(g.expires_at, tenant.timezone) }) };
+  };
 
   return (
     <div>
@@ -109,6 +138,51 @@ export default function CustomersPage() {
             </div>
             <p className="text-muted">{phoneLabel(open.wa_id, open.phone, open.phone_hidden)}{open.alt_phone ? ` · ${open.alt_phone}` : ''}{open.language ? ' · ' + (open.language === 'en' ? t('writes in English') : t('writes in Arabic')) : ''}</p>
             {open.food_prefs && <p dir="auto">{t('Avoids: {prefs}', { prefs: open.food_prefs })}</p>}
+            <section className="space-y-3">
+              <p className="label-caps">{t('Gifts and offers')}</p>
+              <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg bg-paper p-3">
+                <span className="flex items-center gap-2">
+                  {open.marketing_opt_out ? <Badge tone="critical">{t('Said STOP')}</Badge>
+                    : open.marketing_opt_in ? <Badge tone="positive">{t('Gets offers on WhatsApp')}</Badge>
+                    : <Badge tone="neutral">{t('Did not ask for offers')}</Badge>}
+                </span>
+                {open.marketing_opt_in && !open.marketing_opt_out && <button className="text-xs text-critical" onClick={stopOffers} disabled={busy}>{t('Stop offers')}</button>}
+              </div>
+              <div className="grid grid-cols-2 gap-3">
+                <Field label={t('Birthday')}><Input type="date" dir="ltr" value={birthday} onChange={e => setBirthday(e.target.value)} /></Field>
+                <Field label={t('Email')}><Input type="email" dir="ltr" value={email} onChange={e => setEmail(e.target.value)} /></Field>
+              </div>
+              {gifts.length > 0 && (
+                <ul className="space-y-1.5">
+                  {gifts.map(g => {
+                    const st = giftState(g);
+                    return (
+                      <li key={g.id} className="flex items-center gap-2.5 rounded-lg bg-paper p-2">
+                        <Gift className="size-4 shrink-0 text-gold-ink" aria-hidden />
+                        <span className="min-w-0 flex-1">
+                          <span className="block truncate" dir="auto">{g.offers ? ((tenant.default_language === 'en' && g.offers.title_en) || g.offers.title_ar) : '—'}</span>
+                          <span className="block text-xs text-muted"><bdi dir="ltr" className="font-mono">{g.code}</bdi> · {t(GIFT_SOURCE[g.source] || g.source)}</span>
+                        </span>
+                        <Badge tone={st.tone}>{st.text}</Badge>
+                      </li>
+                    );
+                  })}
+                </ul>
+              )}
+              {ratings.length > 0 && (
+                <ul className="space-y-1.5">
+                  {ratings.map(r => (
+                    <li key={r.id} className="rounded-lg bg-paper p-2">
+                      <span className="flex items-center gap-2 text-xs text-muted">
+                        <span className="flex items-center gap-0.5 font-semibold text-ink" dir="ltr">{r.stars}<Star className="size-3.5 fill-[#F2B01E] text-[#A86B00]" aria-hidden /></span>
+                        {r.orders?.order_no && <span>{r.orders.order_no}</span>} · {day(r.created_at, tenant.timezone)}
+                      </span>
+                      {r.comment && <p className="mt-1" dir="auto">{r.comment}</p>}
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </section>
             <Field label={t('Notes for your team')}><Textarea value={notes} onChange={e => setNotes(e.target.value)} /></Field>
             <Field label={t('Tags')} hint={t('Comma separated, e.g. VIP, corporate.')}><Input value={tags} onChange={e => setTags(e.target.value)} /></Field>
             <section>

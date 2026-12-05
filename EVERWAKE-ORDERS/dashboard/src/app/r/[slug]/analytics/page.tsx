@@ -5,6 +5,7 @@ import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import { useEffect, useMemo, useState } from 'react';
 import { AreaChart, ChartTable, Columns, Funnel, Heatmap, Legend, RankList, Ring, SplitBar, StackColumns } from '@/components/charts';
 import { MissedSales } from '@/components/growth/MissedSales';
+import { GuestsSection } from '@/components/insights/GuestsSection';
 import { ChangeLine, changeOf, Kpi, type Change } from '@/components/insights/Kpi';
 import { Card, Empty, Input, Spinner, Tabs } from '@/components/ui';
 import { useTenant } from '@/components/tenant';
@@ -266,6 +267,8 @@ export default function Analytics() {
 
           <CustomersRow t={t} cur={cur} prev={prev} vs={vs} hourly={p.hourly} series={series} fmtDay={fmtDay} dayOfKey={(k: string) => new Date(k + 'T12:00:00Z')}
             n={n} m={m} base={base} />
+
+          <GuestsSection tenantId={tenant.id} span={{ from: p.from, to: p.to, prevFrom: p.prevFrom, prevTo: p.prevTo }} vs={vs} n={n} m={m} base={base} tz={tz} />
 
           <div className="grid gap-4 xl:grid-cols-3">
             <Card className="xl:col-span-2" title={t('Dishes that sell')} action={<Link href={`${base}/menu`} className="text-sm text-gold-ink hover:underline">{t('Open the menu')}</Link>}>

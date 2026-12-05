@@ -13,6 +13,10 @@ const KIND: Record<Offer['kind'], string> = {
   percent_off: '% off', amount_off: 'Amount off', fixed_price: 'Special price', free_delivery: 'Free delivery', free_item: 'Free item'
 };
 const DAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+// a reward-only offer: given to one guest at a time by a personal code (the welcome
+// gift, a friend's gift, a birthday) — its hidden code (RW-…) keeps it off the menu
+const isReward = (code: string | null | undefined) => !!code && code.startsWith('RW-');
+const rewardCode = () => 'RW-' + Array.from(crypto.getRandomValues(new Uint8Array(6)), b => 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'[b % 32]).join('');
 // an ISO time shown in the browser's own clock, for <input type="datetime-local">
 const localInput = (iso: string | null | undefined) =>
   iso ? new Date(new Date(iso).getTime() - new Date().getTimezoneOffset() * 60000).toISOString().slice(0, 16) : '';
@@ -98,7 +102,8 @@ export default function OffersPage() {
                   <p className="text-sm text-muted">{describe(o)}</p>
                   <div className="mt-2 flex flex-wrap gap-1">
                     <Badge tone="gold">{t(KIND[o.kind])}</Badge>
-                    {o.promo_code && <Badge tone="navy">{t('code {code}', { code: o.promo_code })}</Badge>}
+                    {isReward(o.promo_code) ? <Badge tone="navy">{t('Reward only')}</Badge>
+                      : o.promo_code && <Badge tone="navy">{t('code {code}', { code: o.promo_code })}</Badge>}
                     {o.first_order_only && <Badge>{t('first order')}</Badge>}
                     {o.every_nth_order && <Badge tone="gold">{t('every {n}th order', { n: o.every_nth_order })}</Badge>}
                     {o.stackable && <Badge>{t('stacks with others')}</Badge>}
@@ -119,7 +124,13 @@ export default function OffersPage() {
       <Drawer open={!!edit} onClose={() => setEdit(null)} wide title={edit?.id ? t('Edit offer') : t('New offer')} footer={<Button variant="gold" busy={busy} onClick={save}>{t('Save offer')}</Button>}>
         {edit && (
           <div className="grid gap-4 sm:grid-cols-2">
-            <Field label={t('Title (Arabic)')} className="sm:col-span-2"><Input dir="rtl" value={edit.title_ar || ''} onChange={e => set('title_ar', e.target.value)} placeholder="بطاطس هدية مع أي وجبة" /></Field>
+            <Field label={t('Title (Arabic)')}><Input dir="rtl" value={edit.title_ar || ''} onChange={e => set('title_ar', e.target.value)} placeholder="بطاطس هدية مع أي وجبة" /></Field>
+            <Field label={t('Title (English)')} hint={t('Shown on the English QR menu. Empty = the Arabic title.')}><Input dir="ltr" value={edit.title_en || ''} onChange={e => set('title_en', e.target.value)} placeholder="Free fries with any meal" /></Field>
+            <div className="rounded-xl bg-gold-wash/60 p-3 sm:col-span-2">
+              <Checkbox checked={isReward(edit.promo_code)} onChange={v => set('promo_code', v ? (isReward(edit.promo_code) ? edit.promo_code! : rewardCode()) : null)}
+                label={t('Reward only — given to a guest with their own code')} />
+              <p className="mt-1 ps-7 text-xs text-muted">{t('Not on the menu or mentioned by the agent. Use it for the welcome gift, a friend’s gift or a birthday gift in Settings → Guests coming back.')}</p>
+            </div>
             <Field label={t('How the agent should describe it')} className="sm:col-span-2"><Textarea dir="rtl" rows={2} value={edit.description_ar || ''} onChange={e => set('description_ar', e.target.value)} /></Field>
             <Field label={t('Type')}>
               <Select value={edit.kind} onChange={e => set('kind', e.target.value as Offer['kind'])}>
@@ -164,7 +175,9 @@ export default function OffersPage() {
             <Field label={t('Loyalty: every how many orders? (optional)')} hint={t('10 = the customer’s 10th, 20th, 30th… order gets it, on WhatsApp and the QR menu. The agent tells them how close they are.')}>
               <Input type="number" min={2} value={edit.every_nth_order ?? ''} onChange={e => set('every_nth_order', e.target.value === '' ? null : Number(e.target.value))} placeholder="10" />
             </Field>
-            <Field label={t('Promo code (optional)')} hint={t('Only customers who send this code get it; the agent never reveals it.')}><Input dir="ltr" value={edit.promo_code || ''} onChange={e => set('promo_code', e.target.value.toUpperCase())} placeholder="RAMADAN20" /></Field>
+            {!isReward(edit.promo_code) && (
+              <Field label={t('Promo code (optional)')} hint={t('Only customers who send this code get it; the agent never reveals it.')}><Input dir="ltr" value={edit.promo_code || ''} onChange={e => set('promo_code', e.target.value.toUpperCase().replace(/^RW-/, ''))} placeholder="RAMADAN20" /></Field>
+            )}
             <Field label={t('Starts')}><Input type="datetime-local" value={localInput(edit.starts_at)} onChange={e => set('starts_at', e.target.value ? new Date(e.target.value).toISOString() : null)} /></Field>
             <Field label={t('Ends')}><Input type="datetime-local" value={localInput(edit.ends_at)} onChange={e => set('ends_at', e.target.value ? new Date(e.target.value).toISOString() : null)} /></Field>
             <div className="sm:col-span-2">

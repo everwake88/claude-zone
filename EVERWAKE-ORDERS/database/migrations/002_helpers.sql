@@ -119,6 +119,8 @@ returns jsonb language sql immutable as $$
       'status_accepted_en', 'Great 👨‍🍳 Your order {order_no} is confirmed by our {branch} branch and is being prepared now.{eta}',
       'status_ready_ar', 'طلبك رقم {order_no} جاهز للاستلام من فرع {branch} ✅',
       'status_ready_en', 'Your order {order_no} is ready for pickup at our {branch} branch ✅',
+      'status_ready_table_ar', 'طلبك رقم {order_no} جاهز ✅ جايلك على ترابيزة {table}.',
+      'status_ready_table_en', 'Your order {order_no} is ready ✅ It is coming to table {table}.',
       'status_out_for_delivery_ar', 'طلبك رقم {order_no} خرج مع مندوب التوصيل وفي الطريق ليك 🛵',
       'status_out_for_delivery_en', 'Your order {order_no} is out for delivery and on its way to you 🛵',
       'status_delivered_ar', 'بالهنا والشفا! لو احتجت أي حاجة إحنا هنا.',

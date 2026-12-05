@@ -480,10 +480,40 @@ const menuChanged = !!(menuChanges.removed.length || menuChanges.repriced.length
 // =========================================================================
 let promoCodes = arr(ledger.promo_codes).map(c => str(c).toUpperCase());
 let codeResult = null;
+// a guest's own gift code (019: a welcome gift, a friend's, a birthday…): 6 letters and digits,
+// theirs only, usable from a day to a day, once. It unlocks its offer's hidden "RW-" code.
+const cleanCode = (c) => str(c).toUpperCase().replace(/[^A-Z0-9]/g, '');
+const isRewardPromo = (c) => /^RW-/i.test(str(c));
+const rewards = arr(db.rewards);
+const dayText = (iso) => { try { return new Intl.DateTimeFormat('en-GB', { timeZone: tz, day: 'numeric', month: 'numeric' }).format(new Date(iso)); } catch (e) { return str(iso).slice(0, 10); } };
+const rewardProblem = (r) => !r ? 'CODE_NOT_VALID' : r.used ? 'CODE_USED' : new Date(r.expires_at).getTime() <= Date.now() ? 'CODE_EXPIRED'
+  : new Date(r.usable_from).getTime() > Date.now() ? 'CODE_NOT_YET' : r.offer_active === false ? 'CODE_NOT_ACTIVE_NOW' : '';
+// the gift code this cart carries: still theirs and still good, or it comes off
+let rewardCode = cleanCode(ledger.reward_code) || null;
+const heldReward = rewardCode ? rewards.find(r => cleanCode(r.code) === rewardCode) : null;
+if (rewardCode && rewardProblem(heldReward)) rewardCode = null;
+// a hidden reward code is never kept without the guest's own code that unlocks it
+promoCodes = promoCodes.filter(c => !isRewardPromo(c) || (rewardCode && heldReward && str(heldReward.promo_code).toUpperCase() === c));
 if (action === 'apply_code') {
-  const wanted = str(obj(patchItems[0]).promo_code || obj(patchItems[0]).code || patchItems[0]).toUpperCase().replace(/\s+/g, '');
-  const offer = arr(all.offers).find(o => o.promo_code && str(o.promo_code).toUpperCase().replace(/\s+/g, '') === wanted);
-  if (!wanted || !offer) codeResult = { status: 'CODE_NOT_VALID', code: wanted };
+  const raw = str(obj(patchItems[0]).promo_code || obj(patchItems[0]).code || patchItems[0]);
+  const wanted = raw.toUpperCase().replace(/\s+/g, '');
+  const offer = isRewardPromo(wanted) ? null
+    : arr(all.offers).find(o => o.promo_code && !isRewardPromo(o.promo_code) && str(o.promo_code).toUpperCase().replace(/\s+/g, '') === wanted);
+  const gift = offer ? null : rewards.find(r => cleanCode(r.code) === cleanCode(raw));
+  if (gift) {
+    const problem = rewardProblem(gift);
+    const facts = { code: cleanCode(raw), offer: gift.title, usable_from: dayText(gift.usable_from), expires: dayText(gift.expires_at) };
+    if (problem) codeResult = { status: problem, ...facts };
+    else {
+      const promo = str(gift.promo_code).toUpperCase();
+      promoCodes = promoCodes.filter(c => !isRewardPromo(c));
+      if (promo) promoCodes.push(promo);
+      rewardCode = cleanCode(gift.code);
+      const o = arr(all.offers).find(x => str(x.id) === str(gift.offer_id));
+      codeResult = { status: 'CODE_APPLIED', ...facts, gift_code: true, min_subtotal: (o && o.min_subtotal) || null };
+    }
+  }
+  else if (!wanted || !offer) codeResult = { status: 'CODE_NOT_VALID', code: wanted };
   else if (!offerActiveNow(offer, now, targetBranchId || null)) codeResult = { status: 'CODE_NOT_ACTIVE_NOW', code: wanted, offer: offer.title_ar };
   else if (offer.first_order_only && num(db.orders_count) > 0) codeResult = { status: 'CODE_FIRST_ORDER_ONLY', code: wanted, offer: offer.title_ar };
   else {
@@ -689,6 +719,10 @@ const offerResult = applyOffers(items, all.offers, {
   now, branchId: targetBranchId || null, ordersCount: num(db.orders_count), promoCodes,
   deliveryFee: deliveryFee || 0, menuItems
 });
+// the gift code goes on the order only while its offer really applies (placing it uses the gift)
+const rewardOffer = rewardCode ? str(obj(rewards.find(r => cleanCode(r.code) === rewardCode)).offer_id) : '';
+const rewardApplied = !!rewardOffer && offerResult.applied.some(a => str(a.id) === rewardOffer);
+const cartOut = rewardApplied ? { items, reward_code: rewardCode } : { items };
 // gifts the offers give: real lines at no charge, so the kitchen sees them
 let giftSeq = 0;
 for (const g of offerResult.gifts) {
@@ -823,6 +857,7 @@ const ledgerPatch = {
   pending_items: pendingAfter,
   line_seq: lineSeq,
   promo_codes: promoCodes,
+  reward_code: rewardCode,
   cart_log: prevCartLog.concat([{ at: nowIso, action, branch: targetBranchId || null, lines: items.length, subtotal, ...(addSig ? { sig: addSig } : {}) }]).slice(-15)
 };
 const statePatch = {};
@@ -879,7 +914,7 @@ return [{
     is_quote: isQuote,
     b64_place: placeNow ? b64(place.payload) : '',
     b64_cart: b64({ tenant_id: args.tenant_id, wa_id: args.wa_id, branch_id: targetBranchId || null,
-                    zone_id: zoneHere ? zoneHere.id : null, cart: { items }, totals,
+                    zone_id: zoneHere ? zoneHere.id : null, cart: cartOut, totals,
                     ledger_patch: ledgerPatch, state_patch: statePatch }),
     ready_to_place: items.some(i => !i.gift) && !pendingAfter.length && !missingDetails.length && !!targetBranchId
   }

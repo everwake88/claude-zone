@@ -564,8 +564,9 @@ function buildOutbox() {
     '## Everwake · Outbox',
     'Everything the dashboard and the system send — staff replies from the inbox, order status messages, the "we\'re back" message after the agent is switched on again — is written to `everwake.outbox` first, so nothing is lost while WhatsApp or n8n is down.',
     'Runs **every minute** (plus housekeeping: idle takeovers return to the agent, stuck locks and sends are freed, expired out-of-stock items come back) and **immediately** when the dashboard pings **POST /webhook/everwake-outbox** (header auth: the *Everwake Outbox Secret* credential, the same value as the dashboard\'s N8N_OUTBOX_SECRET).',
-    'Failed sends retry 3 times, 30 s apart, then show as failed in the dashboard with the reason.'
-  ].join('\n'), [0, 0], 1400, 240, 5));
+    'Failed sends retry 3 times, 30 s apart, then show as failed in the dashboard with the reason.',
+    'QR guests\' **ring my phone** alerts are sent by the dashboard; when one is due that it did not send itself (the reminder a minute after "ready", a status set elsewhere), **Wake Push Sender** calls the dashboard\'s `/api/push/run`.'
+  ].join('\n'), [0, -120], 1400, 260, 5));
   w.add({ name: 'Every Minute', type: 'n8n-nodes-base.scheduleTrigger', typeVersion: 1.2, position: [0, 340],
           parameters: { rule: { interval: [{ field: 'minutes', minutesInterval: 1 }] } } });
   w.add({ name: 'Ping From Dashboard', type: 'n8n-nodes-base.webhook', typeVersion: 2.1, position: [0, 560],
@@ -603,8 +604,15 @@ function buildOutbox() {
   w.add(pg('Save Webhook Result', b64sql('integration_result'), '={{ [ $json.b64_result ] }}', [1540, 900]));
   w.add(sticky('Sticky — Webhooks', '### The restaurant\'s own system (POS / ERP / CRM)\nEvery order and every dish switched off or on is POSTed to the URL set in Settings → Integrations, signed: `X-Everwake-Signature: sha256=<HMAC-SHA256 of the body with the endpoint\'s secret>`. Not 2xx → tried again after 1, 2, 4… minutes.',
                [400, 1080], 1300, 140, 6));
+  // the QR "ring my phone" pushes due that the dashboard did not send itself (019)
+  w.add(code('One Item Per Push Sender', 'outbox/push_origins.js', [440, 160]));
+  w.add({ name: 'Wake Push Sender', type: 'n8n-nodes-base.httpRequest', typeVersion: 4.4, position: [660, 160],
+          parameters: { method: 'POST', url: '={{ $json.url }}',
+                        options: { timeout: 20000, response: { response: { fullResponse: false, neverError: true, responseFormat: 'json' } } } },
+          onError: 'continueRegularOutput' });
   w.chain('Every Minute', 'Housekeeping', 'Claim Batch');
   w.link('Housekeeping', 'Claim Webhooks');
+  w.chain('Housekeeping', 'One Item Per Push Sender', 'Wake Push Sender');
   w.link('Ping From Dashboard', 'Claim Batch'); w.link('Ping From Dashboard', 'Claim Webhooks');
   w.chain('Claim Webhooks', 'One Webhook Per Item', 'Sign Webhook', 'Send Webhook', 'Webhook Result', 'Save Webhook Result');
   w.chain('Claim Batch', 'One Item Per Message', 'Send Loop');

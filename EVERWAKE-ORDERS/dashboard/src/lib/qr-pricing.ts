@@ -17,6 +17,13 @@ export interface PricingContext {
   ok: boolean; error?: string; tenant_id: string; branch_id: string; branch_state: string; timezone: string;
   vat_percent: number | null; currency: string; items: Record<string, MenuEntry>; choices: Record<string, { levels: Level[] }> | null;
   offers: Obj[] | null; orders_count: number; table: string | null;
+  // a reward code typed at checkout (019): checked by the database
+  reward?: RewardCheck | null;
+}
+export interface RewardCheck {
+  ok: boolean; error?: 'NOT_FOUND' | 'USED' | 'EXPIRED' | 'OFFER_OFF' | 'NOT_YET'; code?: string;
+  offer_id?: string; promo_code?: string; title_ar?: string; title_en?: string | null; min_subtotal?: number | null;
+  usable_on?: string; expired_on?: string; expires_on?: string;
 }
 export interface CartRequestLine { code: string; quantity: number; choices?: { level: number; selected: string[] }[]; notes?: string }
 export interface PricedLine {
@@ -56,14 +63,16 @@ function offerActiveNow(o: Obj, now: { day: number; minutes: number }, branchId:
 }
 
 function applyOffers(lines: PricedLine[], offers: Obj[], ctx: { now: { day: number; minutes: number }; branchId: string;
-                     ordersCount: number; items: Record<string, MenuEntry> }) {
+                     ordersCount: number; items: Record<string, MenuEntry>; promoCodes: string[] }) {
+  const codes = ctx.promoCodes.map(c => c.toUpperCase());
   const paid = lines.filter(l => !l.gift);
   const subtotal = paid.reduce((s, l) => s + l.line_total, 0);
   const results: { id: string; title: string; kind: string; amount: number; gift: { code: string; name: string; quantity: number; value: number; unit: string; item_id: string } | null;
                    stackable: boolean; priority: number }[] = [];
   for (const o of offers) {
     if (!offerActiveNow(o, ctx.now, ctx.branchId)) continue;
-    if (o.promo_code) continue;                                   // codes are for the WhatsApp chat
+    // an offer with a code applies only when its code came with the cart (a guest's reward code)
+    if (o.promo_code && !codes.includes(String(o.promo_code).toUpperCase())) continue;
     if (o.first_order_only && ctx.ordersCount > 0) continue;
     if (o.every_nth_order && (ctx.ordersCount + 1) % Number(o.every_nth_order) !== 0) continue;
     const scoped = o.scope === 'items' ? paid.filter(l => ((o.item_codes as string[]) || []).includes(l.code))
@@ -101,7 +110,7 @@ function applyOffers(lines: PricedLine[], offers: Obj[], ctx: { now: { day: numb
 }
 
 // ---- the cart ------------------------------------------------------------------------
-export function priceCart(ctx: PricingContext, request: CartRequestLine[]): Priced {
+export function priceCart(ctx: PricingContext, request: CartRequestLine[], promoCodes: string[] = []): Priced {
   const fail = (error: string, detail?: string): Priced =>
     ({ ok: false, error, detail, lines: [], subtotal: 0, discount_total: 0, applied_offers: [], vat: null, total: 0 });
   if (!Array.isArray(request) || !request.length) return fail('EMPTY');
@@ -150,7 +159,7 @@ export function priceCart(ctx: PricingContext, request: CartRequestLine[]): Pric
     });
   }
   const offers = applyOffers(lines, (ctx.offers || []) as Obj[], {
-    now: localNow(ctx.timezone), branchId: ctx.branch_id, ordersCount: Number(ctx.orders_count || 0), items });
+    now: localNow(ctx.timezone), branchId: ctx.branch_id, ordersCount: Number(ctx.orders_count || 0), items, promoCodes });
   let g = 0;
   for (const gift of offers.gifts) {
     lines.push({ line_id: 'G' + (++g), item_id: gift.item_id || null, code: gift.code, item_name: gift.name, display_name: gift.name,

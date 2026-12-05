@@ -1,4 +1,4 @@
-import { BookOpenText, Bot, ClipboardList, CreditCard, FileBarChart, MessagesSquare, Palette, PlugZap, QrCode, Smartphone, UsersRound } from 'lucide-react';
+import { BookOpenText, Bot, ClipboardList, CreditCard, FileBarChart, HeartHandshake, MessagesSquare, Palette, PlugZap, QrCode, Smartphone, UsersRound } from 'lucide-react';
 
 // Every settings area: its name, its group in the settings list, and in one plain line what it changes.
 export const SETTINGS_SECTIONS = [
@@ -12,6 +12,8 @@ export const SETTINGS_SECTIONS = [
     about: 'Connect Paymob so customers can pay by card or mobile wallet through a link.' },
   { key: 'qr', group: 'Orders and payment', label: 'QR ordering in the branch', icon: QrCode,
     about: 'A QR code for the counter and each table: customers see the menu, order and pay from their phone, and the kitchen gets it.' },
+  { key: 'guests', group: 'Orders and payment', label: 'Guests coming back', icon: HeartHandshake,
+    about: 'How QR guests hear their order is ready, a welcome gift, ratings and Google reviews, bring-a-friend and WhatsApp follow-ups.' },
   { key: 'integrations', group: 'Connections', label: 'Your POS and systems', icon: PlugZap,
     about: 'Send every order to your POS, ERP or CRM (Odoo, Foodics…), and let it update stock and order status here.' },
   { key: 'messages', group: 'Orders and payment', label: 'Automatic messages', icon: MessagesSquare,

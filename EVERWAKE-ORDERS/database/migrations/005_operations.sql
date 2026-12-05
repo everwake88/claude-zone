@@ -420,6 +420,10 @@ begin
   if coalesce(p_notify, true) then
     v_lang := everwake.customer_language(o.tenant_id, o.wa_id);
     v_tpl := s -> 'templates' ->> ('status_' || p_status || '_' || v_lang);
+    -- a QR order at a table (016): it comes to them, they don't fetch it
+    if p_status = 'ready' and o.table_label is not null then
+      v_tpl := coalesce(nullif(s -> 'templates' ->> ('status_ready_table_' || v_lang), ''), v_tpl);
+    end if;
     -- on its way with one of the restaurant's drivers: their name, number and how far
     if p_status = 'out_for_delivery' then v_line := everwake.driver_line(o, v_lang); end if;
     if nullif(btrim(coalesce(v_tpl, '')), '') is not null or v_line is not null then
@@ -434,6 +438,7 @@ begin
         'reason', case when nullif(btrim(coalesce(p_note, '')), '') is null then ''
                        when v_lang = 'en' then ' ' || btrim(p_note) || '.'
                        else ' ' || btrim(p_note) || '.' end,
+        'table', coalesce(o.table_label, ''),
         'name', ''));
       v_body := concat_ws(E'\n', nullif(btrim(coalesce(v_body, '')), ''), v_line);
       v_q := everwake.queue_customer_message(o.tenant_id, o.wa_id, 'order_status', v_body,
@@ -522,7 +527,7 @@ end $$;
 create or replace function everwake.housekeeping()
 returns jsonb language plpgsql as $$
 declare
-  n_release int; n_locks int; n_stuck int; n_buf int; n_snap int := 0; n_busy int; n_rep int; n_pay int; n_qr int;
+  n_release int; n_locks int; n_stuck int; n_buf int; n_snap int := 0; n_busy int; n_rep int; n_pay int; n_qr int; n_fu int;
   r record;
 begin
   -- a takeover nobody touched for a while goes back to the agent
@@ -576,7 +581,15 @@ begin
     from gone where p.checkout_id = gone.id and p.status in ('creating', 'pending');
   get diagnostics n_qr = row_count;
 
+  -- guests who come back (019): WhatsApp follow-ups, paced; pushes and phones from the last days forgotten
+  n_fu := everwake.retention_followups();
+  delete from everwake.push_queue where created_at < now() - interval '2 days';
+  delete from everwake.push_subscriptions where created_at < now() - interval '2 days';
+
   return jsonb_build_object('takeovers_released', n_release, 'locks_cleared', n_locks, 'outbox_requeued', n_stuck,
                             'buffer_cleared', n_buf, 'busy_cleared', n_busy, 'snapshots_rebuilt', n_snap,
-                            'reports_queued', n_rep, 'payments_due', n_pay, 'qr_payments_expired', n_qr);
+                            'reports_queued', n_rep, 'payments_due', n_pay, 'qr_payments_expired', n_qr,
+                            'followups_queued', n_fu,
+                            -- dashboards with "ready" pushes waiting: the outbox workflow wakes them (019)
+                            'push_origins', everwake.push_due_origins());
 end $$;

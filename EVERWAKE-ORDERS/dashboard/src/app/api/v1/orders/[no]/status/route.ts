@@ -1,5 +1,6 @@
 import type { NextRequest } from 'next/server';
 import { apiError, apiReply, apiTenant } from '@/lib/api-key';
+import { sendDuePushes } from '@/lib/push';
 import { adminClient } from '@/lib/supabase/server';
 
 export const dynamic = 'force-dynamic';
@@ -18,5 +19,6 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ no:
   const { data, error } = await adminClient().rpc('api_set_order_status', {
     p_tenant: auth.tenant, p_order_no: decodeURIComponent(no), p_status: body.status, p_note: body.note ? String(body.note).slice(0, 300) : null });
   if (error) return apiError(422, 'NOT_ALLOWED', error.message);
+  if (body.status === 'ready' || body.status === 'out_for_delivery') await sendDuePushes();
   return apiReply(data);
 }

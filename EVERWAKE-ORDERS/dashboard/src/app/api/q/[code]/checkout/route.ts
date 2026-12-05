@@ -11,24 +11,36 @@ export const dynamic = 'force-dynamic';
 // Cash: the customer shows their ticket at the counter; the cashier's
 // "paid" tap sends it to the kitchen. With "quote", it only prices the cart,
 // so the cart shows the offers, VAT and total the customer will really pay.
+// A reward code (the welcome gift, a friend's gift) prices its offer in; the
+// order uses the code up only when that offer really applied.
 export async function POST(req: NextRequest, { params }: { params: Promise<{ code: string }> }) {
   const { code } = await params;
   if (!/^[0-9a-f]{6,20}$/.test(code)) return NextResponse.json({ ok: false, error: 'NOT_FOUND' }, { status: 404 });
   const body = await req.json().catch(() => ({})) as {
-    items?: CartRequestLine[]; method?: 'card' | 'cash'; name?: string; phone?: string; notes?: string; quote?: boolean };
+    items?: CartRequestLine[]; method?: 'card' | 'cash'; name?: string; phone?: string; notes?: string; quote?: boolean; reward?: string };
   const admin = adminClient();
-  const { data: ctxData, error } = await admin.rpc('qr_pricing_context', { p_code: code, p_phone: body.phone || null });
+  const rewardCode = typeof body.reward === 'string' ? body.reward.trim().slice(0, 20) : '';
+  const { data: ctxData, error } = await admin.rpc('qr_pricing_context', {
+    p_code: code, p_phone: body.phone || null, p_reward: rewardCode || null });
   const ctx = ctxData as PricingContext | null;
   if (error || !ctx?.ok) return NextResponse.json({ ok: false, error: ctx?.error || 'NOT_FOUND' }, { status: 404 });
 
-  const priced = priceCart(ctx, (body.items || []).slice(0, 40));
+  const rw = ctx.reward && ctx.reward.ok && ctx.reward.promo_code ? ctx.reward : null;
+  const priced = priceCart(ctx, (body.items || []).slice(0, 40), rw ? [rw.promo_code!] : []);
   if (!priced.ok) return NextResponse.json({ ok: false, error: priced.error, detail: priced.detail }, { status: body.quote ? 200 : 400 });
+  const rewardApplied = !!rw && priced.applied_offers.some(o => String(o.id) === String(rw.offer_id));
+  // what the cart says about the code: used here, or why not
+  const reward = !rewardCode ? null : rewardApplied ? { ok: true, code: rw!.code, title_ar: rw!.title_ar, title_en: rw!.title_en }
+    : rw ? { ok: false, code: rw.code, error: 'NOT_APPLIED', min_subtotal: rw.min_subtotal ?? null }
+    : { ok: false, code: ctx.reward?.code || rewardCode.toUpperCase(), error: ctx.reward?.error || 'NOT_FOUND',
+        usable_on: ctx.reward?.usable_on, expired_on: ctx.reward?.expired_on };
   if (body.quote) return NextResponse.json({
     ok: true, subtotal: priced.subtotal, discount_total: priced.discount_total, vat: priced.vat, total: priced.total,
-    offers: priced.applied_offers, gifts: priced.lines.filter(l => l.gift).map(l => ({ name: l.item_name, quantity: l.quantity, unit: l.unit })) });
+    offers: priced.applied_offers, gifts: priced.lines.filter(l => l.gift).map(l => ({ name: l.item_name, quantity: l.quantity, unit: l.unit })),
+    reward });
 
   const { data: made, error: e2 } = await admin.rpc('qr_checkout_create', { p: {
-    code, cart: { items: priced.lines }, payment_method: body.method === 'card' ? 'card' : 'cash',
+    code, cart: { items: priced.lines, ...(rewardApplied ? { reward_code: rw!.code } : {}) }, payment_method: body.method === 'card' ? 'card' : 'cash',
     totals: { subtotal: priced.subtotal, discount_total: priced.discount_total, applied_offers: priced.applied_offers,
               vat: priced.vat, total: priced.total },
     customer: { full_name: (body.name || '').slice(0, 60), phone: (body.phone || '').slice(0, 20) },

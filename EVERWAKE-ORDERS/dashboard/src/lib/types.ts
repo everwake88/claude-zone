@@ -51,6 +51,25 @@ export interface Settings {
   templates?: Record<string, string>;
   // ordering from a QR code in the branch (016): how those customers may pay
   qr_ordering?: { cash?: boolean; card?: boolean };
+  // guests who come back (019): Settings → Guests coming back
+  retention?: Partial<RetentionSettings>;
+}
+
+// tenants.settings.retention, merged over everwake.default_retention()
+export interface FollowupSetting {
+  on: boolean; days_before?: number; after_days?: number; offer_id?: string | null; valid_days?: number; text_ar: string; text_en: string;
+}
+export interface RetentionSettings {
+  ready_alert: { push: boolean; whatsapp: boolean; call: boolean };
+  welcome: { on: boolean; offer_id: string | null; valid_days: number; usable: 'today' | 'next_visit'; ask_birthday: boolean; ask_email: boolean;
+             optin_default: boolean; send_whatsapp: boolean; text_ar: string; text_en: string };
+  feedback: { on: boolean; google_url: string; low_stars: number; notify_owner: boolean };
+  referral: { on: boolean; offer_id: string | null; friend_offer_id: string | null; valid_days: number; reward_text_ar: string; reward_text_en: string };
+  followups: { expiry: FollowupSetting; birthday: FollowupSetting; winback: FollowupSetting; referral: FollowupSetting };
+  quiet_hours: { from: string; to: string };
+  max_per_week: number;
+  stop_footer_ar: string; stop_footer_en: string;
+  site_url: string;
 }
 
 export interface Window { open: string; close: string }
@@ -139,6 +158,8 @@ export interface Customer {
   display_name: string | null; full_name: string | null; alt_phone: string | null; language: string | null;
   food_prefs: string | null; staff_notes: string | null; tags: string[]; is_blocked: boolean;
   orders_count: number; total_spent: number; last_order_at: string | null; first_seen_at: string; last_seen_at: string;
+  // guests coming back (019): the gift form, and whether they get offers on WhatsApp
+  birthday?: string | null; email?: string | null; marketing_opt_in?: boolean; marketing_opt_out?: boolean;
 }
 export interface Address {
   id: number; customer_id: number; area: string | null; street: string | null; building: string | null; floor: string | null;

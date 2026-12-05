@@ -1,4 +1,5 @@
 import type { Metadata } from 'next';
+import { cookies } from 'next/headers';
 import { notFound } from 'next/navigation';
 import { QrMenu, type QrMenuData } from '@/components/qr/QrMenu';
 import { adminClient } from '@/lib/supabase/server';
@@ -22,5 +23,6 @@ export default async function QrPage({ params }: { params: Promise<{ code: strin
   const { code } = await params;
   const m = await load(code);
   if (!m) notFound();
-  return <QrMenu data={m} code={code} />;
+  const picked = (await cookies()).get('qr_lang')?.value;
+  return <QrMenu data={m} code={code} initialLang={picked === 'en' || picked === 'ar' ? picked : undefined} />;
 }

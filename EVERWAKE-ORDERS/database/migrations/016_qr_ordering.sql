@@ -218,11 +218,12 @@ begin
        where o.tenant_id = t.id and o.is_active and o.promo_code is null
          and (o.ends_at is null or o.ends_at > now()) and (o.starts_at is null or o.starts_at <= now())
          and (cardinality(o.branch_ids) = 0 or b.id = any (o.branch_ids))), '[]'::jsonb),
-    'pairs', everwake.item_pairs(t.id));
+    'pairs', everwake.item_pairs(t.id),
+    'retention', everwake.retention_public(t.id));    -- the welcome gift, how "ready" reaches them (019)
 end $$;
 
 -- what the server needs to price a QR cart (the dashboard prices it, the same way the agent's cart does)
-create or replace function everwake.qr_pricing_context(p_code text, p_phone text default null)
+create or replace function everwake.qr_pricing_context(p_code text, p_phone text default null, p_reward text default null)
 returns jsonb language plpgsql as $$
 declare
   q everwake.qr_codes%rowtype;
@@ -250,7 +251,9 @@ begin
     'orders_count', coalesce((select count(*) from everwake.orders o
                                where o.tenant_id = t.id and o.customer_id = v_cust
                                  and o.status not in ('draft', 'rejected', 'cancelled')), 0),
-    'table', q.table_label);
+    'table', q.table_label,
+    -- a gift code the guest typed (019): its offer's hidden code lets the offer apply
+    'reward', case when nullif(btrim(coalesce(p_reward, '')), '') is not null then everwake.reward_check(t.id, p_reward) end);
 end $$;
 
 -- ---------------------------------------------------------------------
@@ -470,6 +473,13 @@ begin
                          from everwake.order_events e where e.order_id = o.id and e.status = 'note'), '[]'::jsonb),
     'whatsapp', jsonb_build_object('number', wa, 'linked', c.wa_id is not null,
                                    'code', 'Q-' || substr(c.token, 1, 10)),
+    -- guests who come back (019): how "ready" reaches them, their rating, the friend card
+    'alerts', everwake.retention_public(t.id) -> 'ready_alert',
+    'pushed', exists (select 1 from everwake.push_subscriptions ps where ps.token = c.token),
+    'feedback', jsonb_build_object('on', coalesce((everwake.retention_public(t.id) ->> 'feedback')::boolean, true),
+                                   'stars', (select f.stars from everwake.feedback f where f.order_id = o.id),
+                                   'low', coalesce((everwake.retention_settings(t.settings) -> 'feedback' ->> 'low_stars')::int, 3)),
+    'can_refer', c.customer_id is not null,
     'loyalty', (select jsonb_build_object('every', ofr.every_nth_order, 'title_ar', ofr.title_ar,
                                           'orders', (select count(*) from everwake.orders x
                                                       where x.tenant_id = t.id and x.customer_id = c.customer_id

@@ -1,5 +1,5 @@
 'use client';
-import { Copy, Download, ExternalLink, Flame, Monitor, Plus, Printer, QrCode, Trash2 } from 'lucide-react';
+import { ChevronRight, Copy, Download, ExternalLink, Flame, HeartHandshake, Monitor, Plus, Printer, QrCode, Trash2 } from 'lucide-react';
 import Link from 'next/link';
 import { useCallback, useEffect, useState } from 'react';
 import { useTenantRow } from '@/components/settings/useTenantRow';
@@ -204,6 +204,14 @@ export default function QrSettings() {
           <li>{t('Open the kitchen screen on a tablet in the kitchen: cash orders wait in “At the counter” until the cashier taps Paid; paid orders go straight to New.')}</li>
           <li>{t('When the kitchen marks an order Ready, the customer’s phone rings, and WhatsApp tells them too if they asked for it. Put the ready screen on a TV so everyone sees their number.')}</li>
         </ol>
+        <Link href={`${base}/settings/guests`} className="mt-4 flex items-center gap-3 rounded-xl border border-hairline p-3.5 transition-colors duration-150 hover:bg-paper">
+          <HeartHandshake className="size-5 shrink-0 text-gold-ink" aria-hidden />
+          <span className="min-w-0 flex-1">
+            <span className="block text-sm font-medium text-ink">{t('Guests coming back')}</span>
+            <span className="block text-xs text-muted">{t('How guests hear their order is ready, a welcome gift, ratings and Google reviews, bring-a-friend and WhatsApp follow-ups.')}</span>
+          </span>
+          <ChevronRight className="size-4 shrink-0 text-muted rtl:rotate-180" aria-hidden />
+        </Link>
       </Card>
     </div>
   );

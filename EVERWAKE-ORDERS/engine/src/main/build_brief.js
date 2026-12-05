@@ -111,8 +111,10 @@ const pairLines = cartItems.filter(i => arr(pairs[i.code]).length).slice(0, 4).m
 const discountLines = arr(activeOrder.applied_offers).map(a => `  offer applied: ${a.title}${num(a.amount) ? ' −' + money$(a.amount) : ''}${a.gift ? ` (free ${a.gift.name})` : ''}`);
 
 // ---- offers running now ------------------------------------------------------------
-const offersNow = arr(allLookup.offers).filter(o => offerActiveNow(o, now, branchId || null));
 const promoCodes = arr(ledger.promo_codes).map(c => str(c).toUpperCase());
+// a gift given by a guest's own code (019, "RW-…"): never on offer, only shown once their code unlocked it
+const offersNow = arr(allLookup.offers).filter(o => offerActiveNow(o, now, branchId || null)
+  && !(/^RW-/i.test(str(o.promo_code)) && !promoCodes.includes(str(o.promo_code).toUpperCase())));
 const offerLines = offersNow.map(o => {
   const cond = [o.min_subtotal ? `orders over ${money$(o.min_subtotal)}` : '', o.first_order_only ? 'first order only' : '',
                 o.every_nth_order ? `every ${o.every_nth_order}th order — this customer's next order is their #${num(customer.orders_count) + 1}` : '',

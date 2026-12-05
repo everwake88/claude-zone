@@ -7,12 +7,12 @@
       "typeVersion": 1,
       "position": [
         0,
-        0
+        -120
       ],
       "parameters": {
-        "content": "## Everwake · Outbox\nEverything the dashboard and the system send — staff replies from the inbox, order status messages, the \"we're back\" message after the agent is switched on again — is written to `everwake.outbox` first, so nothing is lost while WhatsApp or n8n is down.\nRuns **every minute** (plus housekeeping: idle takeovers return to the agent, stuck locks and sends are freed, expired out-of-stock items come back) and **immediately** when the dashboard pings **POST /webhook/everwake-outbox** (header auth: the *Everwake Outbox Secret* credential, the same value as the dashboard's N8N_OUTBOX_SECRET).\nFailed sends retry 3 times, 30 s apart, then show as failed in the dashboard with the reason.",
+        "content": "## Everwake · Outbox\nEverything the dashboard and the system send — staff replies from the inbox, order status messages, the \"we're back\" message after the agent is switched on again — is written to `everwake.outbox` first, so nothing is lost while WhatsApp or n8n is down.\nRuns **every minute** (plus housekeeping: idle takeovers return to the agent, stuck locks and sends are freed, expired out-of-stock items come back) and **immediately** when the dashboard pings **POST /webhook/everwake-outbox** (header auth: the *Everwake Outbox Secret* credential, the same value as the dashboard's N8N_OUTBOX_SECRET).\nFailed sends retry 3 times, 30 s apart, then show as failed in the dashboard with the reason.\nQR guests' **ring my phone** alerts are sent by the dashboard; when one is due that it did not send itself (the reminder a minute after \"ready\", a status set elsewhere), **Wake Push Sender** calls the dashboard's `/api/push/run`.",
         "width": 1400,
-        "height": 240,
+        "height": 260,
         "color": 5
       },
       "id": "d2342c47-53e1-5c0e-a0a4-90ea8a764d1c"
@@ -439,6 +439,44 @@
         "color": 6
       },
       "id": "16f89104-ec01-5519-ab5d-fa40961aca08"
+    },
+    {
+      "name": "One Item Per Push Sender",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        440,
+        160
+      ],
+      "parameters": {
+        "jsCode": "// =====================================================================\n// EVERWAKE — Outbox · NODE: One Item Per Push Sender\n// The QR waiting page's \"ring my phone\" pushes are sent by the dashboard\n// (it holds the push keys). A push the dashboard did not send itself — the\n// reminder a minute after \"ready\", a status set from the driver app or by\n// the agent — is due in everwake.push_queue; housekeeping lists the\n// dashboards that have one due, and each is woken: POST <origin>/api/push/run.\n// =====================================================================\n// ---- shared: basics ----------------------------------------------------\nconst obj = (v) => (v && typeof v === 'object' && !Array.isArray(v)) ? v : {};\nconst arr = (v) => Array.isArray(v) ? v : (v ? [v] : []);\nconst str = (v) => String(v == null ? '' : v).trim();\nconst num = (v, d = 0) => { const n = Number(v); return Number.isFinite(n) ? n : d; };\nconst money = (n) => Math.round(num(n) * 100) / 100;\nconst fmt = (n) => String(money(n));\nconst b64 = (o) => Buffer.from(JSON.stringify(o), 'utf8').toString('base64');\nconst parseJson = (v, d) => {\n  if (v && typeof v === 'object') return v;\n  try { const x = JSON.parse(v); return x == null ? d : x; } catch (e) { return d; }\n};\n// a Postgres node returns { r: <jsonb> }; a missing row returns {}\nconst row = (j) => obj(parseJson(obj(j).r, {}));\n// an Egyptian number as people write it: 201001234567 → 01001234567\nconst localPhone = (p) => str(p).replace(/^\\+?20(1\\d{9})$/, '0$1');\n// a villa or a house has no floor or apartment to ask for\nconst HOUSE_RE = /فيلا|فيلّا|ڤيلا|villa|بيت مستقل|دوبلكس|duplex|تاون ?هاوس|توين ?هاوس|town ?house|twin ?house/i;\n// …and nobody climbs to a flat when the customer comes down for it or lowers a basket\n// (\"هنزل السبت\", \"حد هينزل يستلم\", \"لما توصل متطلعش\")\nconst COMES_DOWN_RE = /السبت|سبت|هنزل|هينزل|هننزل|حنزل|نازل|نازلين|هستلم تحت|هنستلم تحت|استلم تحت|متطلعش|ما تطلعش|مش محتاج تطلع|تحت البيت|تحت العمارة|على الباب تحت|comes? down|basket/i;\nconst fieldNeeded = (f, d) => !(['address_floor', 'address_apartment'].includes(f)\n  && (HOUSE_RE.test([d.address_building, d.address_street, d.address_notes, d.address_landmark].map(str).join(' '))\n      || !!str(d.comes_down)\n      || COMES_DOWN_RE.test([d.address_notes, d.order_notes].map(str).join(' '))));\n// a weight the Egyptian way: 0.5 → نص كيلو, 1.5 → كيلو ونص\nconst kiloText = (q) => {\n  const n = Math.round(num(q) * 100) / 100, whole = Math.floor(n), part = Math.round((n - whole) * 100) / 100;\n  const frac = { 0.25: 'ربع', 0.5: 'نص', 0.75: 'تلت تربع' }[part];\n  if (part && !frac) return `${fmt(n)} كيلو`;\n  if (!whole) return `${frac} كيلو`;\n  const w = whole === 1 ? 'كيلو' : whole === 2 ? '2 كيلو' : `${whole} كيلو`;\n  return frac ? `${w} و${frac}` : w;\n};\nconst r = obj($input.first().json).r;\nconst res = typeof r === 'string' ? obj(parseJson(r, {})) : obj(r);\nconst origins = arr(res.push_origins).map(str).filter(o => /^https:\\/\\/[A-Za-z0-9.-]+(:\\d+)?$/.test(o));\nreturn [...new Set(origins)].map(origin => ({ json: { url: origin + '/api/push/run' } }));\n"
+      },
+      "id": "43910469-b16a-5ebd-ae73-cdea4e46be5c"
+    },
+    {
+      "name": "Wake Push Sender",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.4,
+      "position": [
+        660,
+        160
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $json.url }}",
+        "options": {
+          "timeout": 20000,
+          "response": {
+            "response": {
+              "fullResponse": false,
+              "neverError": true,
+              "responseFormat": "json"
+            }
+          }
+        }
+      },
+      "onError": "continueRegularOutput",
+      "id": "e25e4b4d-51f8-598e-ad61-c9ae040e6215"
     }
   ],
   "pinData": {},
@@ -464,6 +502,22 @@
           },
           {
             "node": "Claim Webhooks",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "One Item Per Push Sender",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "One Item Per Push Sender": {
+      "main": [
+        [
+          {
+            "node": "Wake Push Sender",
             "type": "main",
             "index": 0
           }

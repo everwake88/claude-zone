@@ -312,6 +312,14 @@ begin
     if v_link is not null then return base || v_link; end if;
   end if;
 
+  -- "STOP" / "START": no more offers on WhatsApp, or offers again (019); answered here, no agent
+  if v_text ~* '^\s*(stop|unsubscribe|إيقاف|ايقاف|وقف العروض|إلغاء الاشتراك|الغاء الاشتراك)\s*[.!]*\s*$' then
+    return base || everwake.marketing_reply(t.id, cust.id, cust.wa_id, true);
+  end if;
+  if v_text ~* '^\s*(start|subscribe)\s*[.!]*\s*$' and cust.marketing_opt_out then
+    return base || everwake.marketing_reply(t.id, cust.id, cust.wa_id, false);
+  end if;
+
   if cust.is_blocked then
     return base || jsonb_build_object('route', 'ignore', 'reason', 'blocked');
   end if;
@@ -989,7 +997,16 @@ begin
                     where o.tenant_id = p_tenant and o.status <> 'draft'
                       and (o.customer_id = any(v_ids) or (o.customer ->> 'phone') = any(coalesce(v_phones, '{}')))
                     order by o.placed_at desc nulls last limit 1),
-    'current_review_hash', everwake.review_hash(p_tenant, p_wa));
+    'current_review_hash', everwake.review_hash(p_tenant, p_wa),
+    -- their personal gift codes (019): apply_code checks a code against these
+    'rewards', coalesce((select jsonb_agg(jsonb_build_object(
+                  'code', x.code, 'promo_code', o.promo_code, 'title', o.title_ar, 'offer_id', o.id,
+                  'usable_from', x.usable_from, 'expires_at', x.expires_at, 'used', x.redeemed_at is not null,
+                  'offer_active', o.is_active) order by x.created_at desc)
+                  from everwake.rewards x join everwake.offers o on o.id = x.offer_id
+                 where x.tenant_id = p_tenant and x.customer_id = any(v_ids)
+                   and x.expires_at > now() - interval '7 days' and (x.redeemed_at is null or x.redeemed_at > now() - interval '7 days')),
+                '[]'::jsonb));
 end $$;
 
 -- writes the draft order and merges the tool's keys into the state (one

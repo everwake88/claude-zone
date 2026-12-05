@@ -105,10 +105,17 @@ if (r.action === 'apply_code') {
   return out({
     status: c.status || 'CODE_NOT_VALID',
     code: c.code, offer: c.offer || null, min_subtotal: c.min_subtotal || null,
+    // a guest's own gift code (019): the days it works
+    usable_from: c.gift_code || c.status === 'CODE_NOT_YET' ? c.usable_from : undefined,
+    valid_until: c.gift_code || ['CODE_NOT_YET', 'CODE_EXPIRED'].includes(c.status) ? c.expires : undefined,
     cart: r.cart_lines,
     ...totals,
     fact: c.status === 'CODE_APPLIED'
-      ? 'The code is saved for this order; discount_total shows what it takes off now (0 until its conditions are met).'
+      ? (c.gift_code ? 'Their gift code is saved for this order and is used when it is placed; ' : 'The code is saved for this order; ')
+        + 'discount_total shows what it takes off now (0 until its conditions are met).'
+      : c.status === 'CODE_NOT_YET' ? 'Their gift code works from usable_from (day/month), not yet today — tell them kindly; it was not applied.'
+      : c.status === 'CODE_EXPIRED' ? 'Their gift code ran out on valid_until (day/month); it was not applied.'
+      : c.status === 'CODE_USED' ? 'This gift code was already used on an order; it was not applied.'
       : 'The code was not applied.'
   });
 }

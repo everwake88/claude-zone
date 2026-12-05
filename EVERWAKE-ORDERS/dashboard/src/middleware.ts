@@ -5,8 +5,9 @@ import { LANG_COOKIE } from './lib/lang-cookie';
 
 // customers' pages and the outside callers need no sign-in, so they skip the session work entirely:
 // payment pages and Paymob's notices, ordering from a QR code, the restaurant's own system (an API key),
-// the engine's AI calls on their way to OpenAI (the AI meter)
-const OPEN = ['/login', '/auth', '/api/health', '/p/', '/api/pay/', '/q/', '/api/q/', '/api/v1/'];
+// the engine's AI calls on their way to OpenAI (the AI meter), the QR page's service worker and its
+// pushes (the minute job wakes /api/push/run)
+const OPEN = ['/login', '/auth', '/api/health', '/p/', '/api/pay/', '/q/', '/api/q/', '/api/v1/', '/sw.js', '/api/push/'];
 
 // Keeps the Supabase session fresh and sends anyone who is not signed in to
 // /login. Drivers' pages have their own sign-in.
