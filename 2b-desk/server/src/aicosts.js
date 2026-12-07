@@ -9,7 +9,6 @@ import { dayWindow } from './views.js';
 // billed by audio minutes; n8n does not report the length, so this is an estimate).
 export const DEFAULT_PRICES = {
   'gpt-6-luna': { input: 0.1, cached_input: 0.01, cache_write: 0.125, output: 0.5 },
-  'gpt-4o-mini': { input: 0.15, cached_input: 0.075, output: 0.6 },
   'whisper-1': { per_call: 0.003 },
 };
 export const DEFAULT_RATE = 50; // EGP for 1 USD — set the real one on the page

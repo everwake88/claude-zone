@@ -63,7 +63,7 @@ const EXECUTIONS = [
   execution(1001, WA, {
     'Code: Normalize Inbound': [nodeRun(main({ json: { push_name: 'Omar' } }))],
     'Code: Build Agent Input': [nodeRun(main({ json: waInput() }))],
-    'Look At Photo (OpenAI)': [nodeRun(main({ json: { model: 'gpt-4o-mini-2024-07-18', choices: [{}], usage: { prompt_tokens: 1400, completion_tokens: 100, prompt_tokens_details: { cached_tokens: 0 } } } }))],
+    'Look At Photo (OpenAI)': [nodeRun(main({ json: { model: 'gpt-6-luna', choices: [{}], usage: { prompt_tokens: 1400, completion_tokens: 100, prompt_tokens_details: { cached_tokens: 0 } } } }))],
     'OpenAI Chat Model': [
       llmRun(10, { input: 6100, output: 80, cacheRead: 0, reasoning: 40 }),
       llmRun(30, { input: 6900, output: 350, cacheRead: 5800, reasoning: 120 }),
@@ -155,7 +155,7 @@ test('summarises tokens, outcome and customer for each execution', () => {
   assert.deepEqual(sent.calls.map((c) => [c.node, c.model, c.input, c.cached, c.output, c.reasoning]), [
     ['OpenAI Chat Model', 'gpt-6-luna', 6100, 0, 80, 40],
     ['OpenAI Chat Model', 'gpt-6-luna', 6900, 5800, 350, 120],
-    ['Look At Photo (OpenAI)', 'gpt-4o-mini-2024-07-18', 1400, 0, 100, undefined],
+    ['Look At Photo (OpenAI)', 'gpt-6-luna', 1400, 0, 100, undefined],
   ]);
 
   const dropped = byId[1002];
@@ -181,7 +181,7 @@ test('summarises tokens, outcome and customer for each execution', () => {
   const expected =
     (6100 * 0.1 + 80 * 0.5) / 1e6 +
     ((6900 - 5800) * 0.1 + 5800 * 0.01 + 350 * 0.5) / 1e6 +
-    (1400 * 0.15 + 100 * 0.6) / 1e6;
+    (1400 * 0.1 + 100 * 0.5) / 1e6;
   assert.ok(Math.abs(k.usd - expected) < 1e-12, `${k.usd} vs ${expected}`);
 });
 
