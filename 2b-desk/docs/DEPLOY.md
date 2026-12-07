@@ -64,6 +64,7 @@ In the app → **Environment Variables**:
 | `ADMIN_USERNAME` | `admin` (or your own) |
 | `ADMIN_PASSWORD` | a strong password, 8+ characters |
 | `ADMIN_NAME` | your name |
+| `AI_COSTS_USERS` | optional — usernames that see the **AI costs** page, e.g. `abdel_admin` |
 
 Every setting is explained in `server/.env.example`.
 

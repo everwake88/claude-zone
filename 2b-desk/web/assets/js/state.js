@@ -46,7 +46,7 @@ export function customerName(c) {
 
 function parseRoute() {
   const parts = location.hash.replace(/^#\/?/, '').split('/').filter(Boolean);
-  const page = ['inbox', 'live', 'reports', 'team', 'settings'].includes(parts[0]) ? parts[0] : 'inbox';
+  const page = ['inbox', 'live', 'reports', 'team', 'settings', 'ai-costs'].includes(parts[0]) ? parts[0] : 'inbox';
   return {
     page,
     id: page === 'inbox' && parts[1] ? Number(parts[1]) : null,

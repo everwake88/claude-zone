@@ -183,6 +183,7 @@ function Nav() {
     ${item('live', 'live', 'Live', late || queued ? html`<span class=${`badge ${late ? 'hot' : ''}`}>${late || queued}</span>` : null)}
     ${item('reports', 'chart', 'Reports')}
     ${item('team', 'users', 'Team')}
+    ${me.can_see_ai_costs ? item('ai-costs', 'coins', 'AI costs') : null}
     ${me.user.role === 'admin' ? item('settings', 'sliders', 'Settings') : null}
   </nav>`;
 }

@@ -240,6 +240,31 @@ The desk calls `N8N_SEND_URL` with header `X-Desk-Secret: <N8N_SEND_SECRET>`:
 and expects `{ "ok": true, "external_message_id": "..." }` or
 `{ "ok": false, "error": "why" }`.
 
+## Optional — AI costs page (10 min)
+
+The desk can show what every AI reply cost, on a page only the usernames in
+`AI_COSTS_USERS` see. The **2B — AI Cost Collector** workflow
+(`n8n/ai-cost-collector.json`) reads the agent workflows' executions every
+minute and sends the tokens of each reply to the desk.
+
+1. Desk app → Environment Variables: `AI_COSTS_USERS=your.username`, redeploy.
+2. n8n → **Settings → n8n API → Create an API key**.
+3. n8n → Credentials → New → **Header Auth**: name it
+   `n8n API key (X-N8N-API-KEY)`, Name `X-N8N-API-KEY`, Value = the key.
+4. Import `n8n/ai-cost-collector.json`. Replace `https://YOUR-DESK-ADDRESS`
+   in the two **Desk:** nodes and pick the `2B Desk ingest (X-Desk-Secret)`
+   credential there; pick the API key credential in the two **n8n:** nodes.
+5. In **Code: Workflows to check**, set each agent's `workflow_id` (the last
+   part of the workflow's address in n8n) and **Activate**.
+6. Open the desk → **AI costs** → *1 USD = …* to set the exchange rate and
+   check the model prices.
+
+Each reply is **Sent**, **Dropped** (written, then thrown away because the
+customer wrote again before it went out; the next run answers everything) or
+**Failed**. Keep *Save successful executions* on for the agent workflows: the
+collector reads them. If n8n does not report cached tokens, the page says so
+and prices every input token at the full rate.
+
 ## Known limits (next steps)
 
 - **Voice notes and images** from a customer who is with a colleague: the

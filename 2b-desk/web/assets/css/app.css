@@ -544,6 +544,35 @@ table.t .r { text-align: right; font-variant-numeric: tabular-nums; }
 .alerts-banner { display: flex; align-items: center; gap: 10px; background: var(--brand-wash); color: var(--brand-ink); padding: 8px 16px; font-size: 13px; font-weight: 600; border-bottom: 1px solid var(--line); }
 .alerts-banner .btn { margin-left: auto; }
 
+/* ---------- AI costs ---------- */
+.ai-range { display: inline-flex; align-items: center; gap: 6px; }
+.ai-range .input { width: auto; height: 36px; }
+.cost { display: inline-grid; justify-items: end; line-height: 1.25; white-space: nowrap; }
+.cost small { color: var(--text-3); font-size: 11px; }
+.ai-bar { grid-template-columns: 130px 1fr 110px; }
+.ai-filters { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; padding-bottom: 6px; }
+.ai-filters select.input { width: auto; height: 36px; }
+.ai-filters .search { flex: 1; min-width: 200px; }
+.ai-filters .search .input { height: 36px; min-width: 0; }
+table.ai-runs tr.ai-run { cursor: pointer; }
+table.ai-runs tr.ai-run.open td { background: var(--surface-2); }
+table.ai-runs tr.ai-run-detail > td { background: var(--surface-2); padding: 4px 12px 18px; }
+table.ai-runs tr.ai-run-detail:hover > td { background: var(--surface-2); }
+.ai-snip { display: block; max-width: 280px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ai-detail { display: grid; gap: 12px; }
+.ai-detail h4 { margin: 0 0 6px; font-size: 12px; color: var(--text-3); text-transform: uppercase; letter-spacing: .05em; }
+.ai-text { background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; white-space: pre-wrap; overflow-wrap: anywhere; max-height: 260px; overflow: auto; font-size: 13px; line-height: 1.6; }
+.ai-meta { display: flex; flex-wrap: wrap; gap: 8px 18px; align-items: center; font-size: 12.5px; color: var(--text-2); }
+.ai-meta .tag { margin-right: 4px; }
+table.ai-calls { background: var(--surface); border: 1px solid var(--line); border-radius: 10px; }
+table.ai-calls th { background: var(--surface); }
+table.ai-prices .input { height: 34px; min-width: 90px; }
+table.ai-prices td:first-child .input { min-width: 150px; }
+table.ai-prices .input.r { text-align: right; }
+.ai-pager { display: flex; justify-content: flex-end; align-items: center; gap: 8px; padding-top: 12px; font-size: 13px; }
+.ai-pager .muted { margin-right: auto; }
+.linkish { border: 0; background: none; padding: 0; font: inherit; color: var(--brand-ink); text-decoration: underline; cursor: pointer; }
+
 /* ---------- responsive ---------- */
 @media (max-width: 1280px) {
   .inbox { grid-template-columns: 320px minmax(0, 1fr); }
@@ -583,6 +612,10 @@ table.t .r { text-align: right; font-variant-numeric: tabular-nums; }
   .topbar .btn .tag { margin-left: -2px; }
   .hide-sm { display: none !important; }
   .bar-row { grid-template-columns: 90px 1fr 56px; }
+  .ai-bar { grid-template-columns: 100px 1fr 90px; }
+  .ai-range { width: 100%; }
+  .ai-range .input { flex: 1; min-width: 0; }
+  .ai-snip { max-width: 160px; }
   .kpi b { font-size: 22px; }
 }
 @media (min-width: 861px) { .only-sm { display: none !important; } }

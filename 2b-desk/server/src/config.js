@@ -31,6 +31,9 @@ export const config = {
   n8nSendUrl: env.N8N_SEND_URL || '',
   n8nSendSecret: env.N8N_SEND_SECRET || '',
 
+  // Usernames that see the "AI costs" page (comma separated). Nobody else does, admins included.
+  aiCostsUsers: list(env.AI_COSTS_USERS),
+
   // Only needed when the dashboard is hosted somewhere else (Vercel, Cloudflare).
   corsOrigins: list(env.CORS_ORIGINS),
 

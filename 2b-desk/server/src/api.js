@@ -7,6 +7,7 @@ import { CONV_FIELDS, CONV_FROM, teamSnapshot, publicUser, dayWindow } from './v
 import { publicSettings } from './settings.js';
 import { dayReport, agentsCsv } from './reports.js';
 import { journey } from './journey.js';
+import { canSeeAiCosts, ingestRuns, getCursors, aiCostReport, loadPricing, savePricing } from './aicosts.js';
 
 const THREAD_NOTES = [
   'opened', 'assigned', 'returned', 'transfer_requested', 'transfer_accepted', 'transfer_declined',
@@ -49,6 +50,9 @@ export function createApi({ db, desk, settings, clock, config, hub = null, log =
   const requireAdmin = (auth) => {
     if (auth.user.role !== 'admin') throw forbidden('Admins only.');
   };
+  const requireAiCosts = (auth) => {
+    if (!canSeeAiCosts(auth.user, config)) throw forbidden('This page is not available for your account.');
+  };
   const id = (v) => {
     const n = Number(v);
     if (!Number.isSafeInteger(n) || n <= 0) throw notFound();
@@ -84,6 +88,11 @@ export function createApi({ db, desk, settings, clock, config, hub = null, log =
     ingest: true, limit: 512 * 1024,
   });
   router.add('POST', '/api/ingest/message', async ({ body }) => desk.ingestMessage(body), { ingest: true });
+  // From the "2B — AI Cost Collector" workflow.
+  router.add('GET', '/api/ingest/ai-runs/cursor', async () => getCursors(db), { ingest: true });
+  router.add('POST', '/api/ingest/ai-runs', async ({ body }) => ingestRuns(db, body), {
+    ingest: true, limit: 8 * 1024 * 1024,
+  });
 
   // ---- me --------------------------------------------------------------------
 
@@ -91,7 +100,10 @@ export function createApi({ db, desk, settings, clock, config, hub = null, log =
     await desk.logout(auth);
     return { ok: true };
   });
-  router.add('GET', '/api/me', async ({ auth }) => desk.me(auth));
+  router.add('GET', '/api/me', async ({ auth }) => ({
+    ...(await desk.me(auth)),
+    can_see_ai_costs: canSeeAiCosts(auth.user, config),
+  }));
   router.add('POST', '/api/me/status', async ({ auth, body }) => ({ state: await desk.setStatus(auth, body.status) }));
   router.add('POST', '/api/me/heartbeat', async ({ auth }) => {
     await desk.touch(auth);
@@ -303,6 +315,32 @@ export function createApi({ db, desk, settings, clock, config, hub = null, log =
     },
     { raw: true },
   );
+
+  // ---- AI costs (only the usernames in AI_COSTS_USERS) ----------------------
+
+  router.add('GET', '/api/ai-costs', async ({ auth, query }) => {
+    requireAiCosts(auth);
+    const s = await settings.get();
+    return aiCostReport(db, {
+      at: clock.now(),
+      tz: s.timezone,
+      from: query.get('from'),
+      to: query.get('to'),
+      page: query.get('page'),
+      outcome: query.get('outcome') || null,
+      channel: query.get('channel') || null,
+      q: query.get('q') || '',
+      sort: query.get('sort') === 'cost' ? 'cost' : 'time',
+    });
+  });
+  router.add('GET', '/api/ai-costs/pricing', async ({ auth }) => {
+    requireAiCosts(auth);
+    return loadPricing(db);
+  });
+  router.add('PUT', '/api/ai-costs/pricing', async ({ auth, body }) => {
+    requireAiCosts(auth);
+    return savePricing(db, body);
+  });
 
   router.add('GET', '/api/users', async ({ auth }) => {
     requireSupervisor(auth);

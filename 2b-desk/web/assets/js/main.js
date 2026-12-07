@@ -9,6 +9,7 @@ import { Live } from './ui/live.js';
 import { Reports } from './ui/reports.js';
 import { Team } from './ui/team.js';
 import { Settings } from './ui/settings.js';
+import { AiCosts } from './ui/aicosts.js';
 import { Toasts } from './ui/toasts.js';
 import { TransferModal } from './ui/transfer.js';
 import { JourneyDrawer } from './ui/journey.js';
@@ -30,6 +31,7 @@ function Shell() {
       : page === 'reports' ? html`<${Reports} />`
       : page === 'team' ? html`<${Team} />`
       : page === 'settings' ? html`<${Settings} />`
+      : page === 'ai-costs' ? html`<${AiCosts} />`
       : html`<${Inbox} />`}
     <${Toasts} />
     ${transferFor ? html`<${TransferModal} convId=${transferFor} />` : null}
