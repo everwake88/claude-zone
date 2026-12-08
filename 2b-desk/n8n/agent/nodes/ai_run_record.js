@@ -16,6 +16,8 @@ const agentCalls = finished ? arr(fin.ai_calls) : arr(loop.calls);
 const mediaCalls = CONFIG.media_node ? arr(firstOf(CONFIG.media_node).media_calls) : [];
 const calls = mediaCalls.concat(agentCalls).slice(0, 60);
 const steps = finished ? arr(fin.intermediateSteps) : arr(loop.steps);
+// what the reply's hidden tags did (photos, link, memory), listed with the tools
+const tagTools = ran('Code: Reply Tags') ? arr(firstOf('Code: Reply Tags').tools).map(str) : [];
 
 const itemsOf = (names) => arr(names).flatMap((n) => (ran(n) ? allRuns(n) : []));
 const sent = itemsOf(CONFIG.send_nodes);
@@ -61,7 +63,7 @@ return [{
       messages_in: Number.isFinite(count) && count > 0 ? count : null,
       incoming_text: str(src.incoming_text) || null,
       reply_text: str(formatted.full_text || fin.output) || null,
-      tools: steps.map((s) => str(obj(obj(s).action).tool)).filter(Boolean),
+      tools: steps.map((s) => str(obj(obj(s).action).tool)).concat(tagTools).filter(Boolean),
       calls,
       llm_calls: agentCalls.length,
       model,

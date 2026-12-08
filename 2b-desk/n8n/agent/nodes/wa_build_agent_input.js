@@ -7,39 +7,22 @@
 // NEW_MESSAGES holds everything the customer sent since Ziad's last reply:
 // this burst, plus earlier messages whose reply was dropped (they wrote
 // again before it went out) or failed, from the last 30 minutes.
+// Also decided here: how hard the model thinks this turn (effort), and
+// whether a ❤️ on their message answers it (react: no AI call at all).
 // =====================================================================
 const ctx = $json.ctx || {};
 const burst = String($json.merged_text || '').trim();
 const claimed = Math.max(1, Number($json.claimed_count) || 1);
 const hist = Array.isArray(ctx.history) ? ctx.history.filter((h) => h && h.role) : [];
 
-// Cairo wall-clock time ("2026-12-07 14:05") or an ISO time, in milliseconds.
-function toMillis(at) {
-  if (at == null || at === '') return NaN;
-  const s = String(at).trim();
-  if (/[zZ]|[+-]\d\d:?\d\d$/.test(s)) return Date.parse(s);
-  const m = s.match(/^(\d{4})-(\d\d)-(\d\d)[ T](\d\d):(\d\d)(?::(\d\d))?/);
-  if (!m) return NaN;
-  const asUtc = Date.UTC(+m[1], +m[2] - 1, +m[3], +m[4], +m[5], +(m[6] || 0));
-  const cairo = new Date(asUtc).toLocaleString('en-US', { timeZone: 'Africa/Cairo', hourCycle: 'h23' });
-  const back = Date.parse(cairo + ' UTC');
-  return asUtc - (back - asUtc);
-}
 // A photo or voice note is stored as a marker; the model reads what it was.
 const clean = (t) => String(t || '')
   .replace(/\[\[2BMEDIA:image:[^\]]*\]\]/g, '[Photo]')
   .replace(/\[\[2BMEDIA:audio:[^\]]*\]\]/g, '[Voice note]')
+  .replace(/\[\[2BREACT:([^\]]*)\]\]/g, '[reacted $1 to the message]')
   .trim();
 
-// The customer messages after Ziad's last reply: the newest `claimed` are this burst
-// (already in NEW_MESSAGES); the ones before them were never answered.
-let tail = 0;
-while (tail < hist.length && hist[hist.length - 1 - tail].role === 'customer') tail++;
-const trailing = hist.slice(hist.length - tail);
-const notAnswered = trailing.slice(0, Math.max(0, trailing.length - claimed));
-const recent = (h) => Date.now() - toMillis(h.at) < 30 * 60000;
-const unanswered = notAnswered.filter(recent);
-const earlier = hist.slice(0, hist.length - tail).concat(notAnswered.filter((h) => !recent(h)));
+const { earlier, unanswered } = splitHistory(hist, claimed);
 const incoming = unanswered.map((h) => clean(h.text)).filter(Boolean).concat(burst ? [burst] : []).join('\n');
 
 // Minutes since the last message before this burst.
@@ -72,33 +55,34 @@ const j = (v) => JSON.stringify(v == null ? null : v);
 const list = (a) => (Array.isArray(a) && a.length ? a.join(', ') : 'unknown');
 const budget = (ctx.budget_min || ctx.budget_max) ? (ctx.budget_min || '?') + ' - ' + (ctx.budget_max || '?') + ' EGP' : 'unknown';
 
-// THE CHAT in blocks that read exactly the same next turn, so OpenAI's cache finds them:
-// - a block ends just before a "checkpoint" message (about one in four, chosen by the
-//   message itself, so it is the same on every turn);
-// - while the chat is short it starts at its first message; once it is longer, it starts
-//   at a "milestone" (about one message in sixteen) and keeps that start until the
-//   milestone leaves the last 40 messages: the start moves only now and then (in tests,
-//   about 4 turns in 5 read the earlier part of the chat from the cache);
-// - the newest part (after the last checkpoint) is its own block and grows turn by turn.
+// THE CHAT in blocks that read the same next turn (see chatBlocks).
 const lineOf = (h) => '[' + h.at + '] ' + (h.role === 'customer' ? 'العميل' : 'زياد') + ': ' + clean(h.text);
-const hash = (s) => { let x = 2166136261; for (let i = 0; i < s.length; i++) { x ^= s.charCodeAt(i); x = Math.imul(x, 16777619); } return x >>> 0; };
-const markOf = (h) => hash(String(h.at) + '|' + h.role + '|' + String(h.text));
-const isCheckpoint = (h) => markOf(h) % 4 === 0;
-const isMilestone = (h) => markOf(h) % 16 === 0;
-let shown = earlier;
-if (earlier.length >= 20) {
-  const milestone = earlier.findIndex((h, i) => i > 0 && isMilestone(h));
-  const checkpoint = earlier.findIndex((h, i) => i >= earlier.length - 22 && isCheckpoint(h));
-  shown = milestone > 0 && earlier.length - milestone >= 14 ? earlier.slice(milestone)
-    : checkpoint >= 0 ? earlier.slice(checkpoint) : earlier.slice(-18);
-}
-const blocks = [[]];
-shown.forEach((h, i) => { if (i > 0 && isCheckpoint(h)) blocks.push([]); blocks[blocks.length - 1].push(lineOf(h)); });
-const HEAD = '<CONVERSATION_HISTORY>';
-const chat_blocks = shown.length
-  ? blocks.map((lines, i) => (i === 0 ? HEAD + '\n' : '') + lines.join('\n'))
-  : [HEAD + '\n(no earlier messages)'];
-const history_text = shown.length ? shown.map(lineOf).join('\n') : '(no earlier messages)';
+const { chat_blocks, history_text } = chatBlocks(earlier, lineOf, '<CONVERSATION_HISTORY>');
+
+// How hard the model thinks this turn.
+const { effort, why: effort_reason } = turnEffort(incoming, { stage: ctx.stage });
+
+// ❤️ instead of a reply: the new messages only thank or acknowledge Ziad's last message,
+// and that message asked nothing (a "تمام" after a question is an answer, not a thank-you).
+const ACK = new Set(('شكرا شكراً شكرًا شكرن جزيلا جزيلاً متشكر متشكرة متشكرين مشكور مشكورة تسلم تسلمي تسلموا ايدك إيدك '
+  + 'الله يسلمك يسلم ربنا يخليك يخليكي حبيبي ميرسي ليك ليكي لحضرتك اوي أوي خالص كتير تمام كده ماشي اوك أوك اوكي أوكي '
+  + 'يا زياد باشا فندم افندم أفندم ريس غالي merci thanks thank you thx tnx ty ok okay okey k').split(' '));
+const EMOJI = /[\u{1F000}-\u{1FAFF}\u{2600}-\u{27BF}\u{FE0F}\u{200D}]/gu;
+const ackOnly = (t) => {
+  const s = String(t || '').trim();
+  if (!s || /[?؟]/.test(s) || /\[\[2BMEDIA|\[(Photo|Voice note)/.test(s)) return false;
+  const words = s.replace(EMOJI, ' ').replace(/[.!،,…:;"'()«»\-_~]+/g, ' ').toLowerCase().split(/\s+/).filter(Boolean);
+  if (!words.length) return s.replace(EMOJI, '').trim() === '';
+  return words.every((w) => ACK.has(w) || (w.length > 2 && w[0] === 'و' && ACK.has(w.slice(1))));
+};
+const lastEarlier = earlier[earlier.length - 1];
+const inbound = (() => { try { return $('Code: Normalize Inbound').first().json; } catch (e) { return {}; } })();
+const hookKey = (() => { try { const w = $('Webhook').first().json; return ((w.body || w).data || {}).key || {}; } catch (e) { return {}; } })();
+const react_key = inbound.wa_message_id
+  ? { remoteJid: String(hookKey.remoteJid || ctx.wa_jid || ''), fromMe: false, id: String(inbound.wa_message_id) }
+  : null;
+const react = !!react_key && !unanswered.length && !!lastEarlier && lastEarlier.role !== 'customer'
+  && !/[?؟]/.test(String(lastEarlier.text || '')) && ackOnly(burst);
 
 const agent_rest = [
   '</CONVERSATION_HISTORY>',
@@ -111,6 +95,7 @@ const agent_rest = [
   'category: ' + (ctx.current_category || 'unknown'),
   '</CUSTOMER_STATE>',
   '',
+  ...focusBlock($json.focus_card),
   '<KNOWN_ABOUT_CUSTOMER note="memory from earlier messages; use it naturally, it may have changed, it is not a search filter">',
   'name: ' + (ctx.name || 'unknown'),
   'budget: ' + budget,
@@ -159,7 +144,11 @@ return { json: {
   agent_rest,
   agent_prompt,
   incoming_text: incoming,
+  effort,
+  effort_reason,
+  react,
+  react_key,
   unanswered_count: unanswered.length,
   message_count_in_batch: claimed + unanswered.length,
-  received_at: (() => { try { return $('Code: Normalize Inbound').first().json.received_at || null; } catch (e) { return null; } })(),
+  received_at: inbound.received_at || null,
 } };

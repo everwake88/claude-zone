@@ -1,4 +1,4 @@
-# Agents V4 — our own OpenAI loop
+# Agents V4 / V5 — our own OpenAI loop
 
 `build.mjs` turns your exported agent workflows into V4. It reads the AI Agent node's
 system message, its connected tools and its OpenAI credential, and replaces the AI
@@ -39,6 +39,33 @@ Your exports and the files built from them contain your addresses and credential
 ids: keep them out of git. Settings (model, effort, max tokens, rounds) are at the top
 of `build.mjs`; the Code nodes' source is in `nodes/`.
 
+## V5
+
+`build-v5.mjs` turns your **V4** files into V5 without moving any node (new nodes go in
+free space; only `send_product_photos`, `get_product_link` and
+`update_customer_profile` are removed):
+
+```
+Build Agent Input → IF: Just Thanks? → HTTP: React With Heart → Postgres: Log Reaction   (WhatsApp)
+                                    → Code: Agent Request → …the loop…
+IF: Wrote Again Before Sending? / IF: Reply Ready? → Code: Reply Tags
+   → Postgres: Reply Actions → Format & Chunk Reply / Format Social Reply
+```
+
+- `nodes/prompt_shared.js`: the cache-friendly chat blocks (both agents), the effort
+  per turn and the product-in-focus block.
+- `nodes/reply_tags.js` reads `[[photos:ID]]`, `[[link:ID]]`, `[[save:k=v|…]]`;
+  `agent.fn_reply_actions` does them; `nodes/reply_apply.js` (pasted into the Format
+  node) puts each link in its tag's place and lists what the tags did like tool calls.
+- The system message: the sentences about the three tools are rewritten as tags and a
+  *HIDDEN TAGS* section is added (`v5Instructions`).
+- `agent-v5.sql`: `fn_product_card` (read only) and `fn_reply_actions`.
+
+```sh
+node build-v5.mjs whatsapp "2B — WhatsApp AI Sales Agent V4.json" "WhatsApp V5.json"
+node build-v5.mjs meta     "2B — Meta Comments & DM Agent V4.json" "Meta V5.json"
+```
+
 ## Test
 
 ```sh
@@ -48,3 +75,4 @@ node --test --test-concurrency=1 test/*.test.mjs
 `loop.test.mjs` builds both agents from small stand-in workflows and runs their Code
 nodes in a tiny n8n with made-up OpenAI answers. `turns.test.mjs` runs
 `agent-v4.sql` against Postgres (`TEST_DATABASE_URL`, default the local `desk_test`).
+`v5.test.mjs` builds V5 from those V4 builds and runs its turns, and `agent-v5.sql`.

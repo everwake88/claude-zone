@@ -203,7 +203,8 @@ test('a turn with parallel tool calls: right requests, right reply, exact usage 
   const [, fc1, fc2, out1, out2] = req2.input.slice(2);
   assert.equal(out1.call_id, fc1.call_id);
   assert.equal(out2.call_id, fc2.call_id);
-  assert.deepEqual(JSON.parse(out1.output), { results: [{ id: 11, name: 'Lenovo IdeaPad', price: 25000 }], echo: { keywords: 'laptop study', budget_max: '30000' } });
+  assert.equal(out1.output, 'Matches, best first:\n#11 Lenovo IdeaPad | 25,000 EGP | in stock', 'a product search reads as one line per product');
+  assert.deepEqual(ex.$('find_products').first().json.echo, { keywords: 'laptop study', budget_max: '30000' });
   assert.deepEqual(req2.input.slice(0, 2), req.input, 'the start of the request never changes within a turn');
 
   // Agent Finish: the shape Format & Chunk read from the AI Agent before
@@ -346,7 +347,8 @@ test('earlier unanswered messages join this burst; old ones stay in the chat', (
 });
 
 test('the chat blocks read the same on the next turn, so the cache finds them', () => {
-  const chat = (n, seed = 0) => Array.from({ length: n }, (_, i) => ({ role: i % 2 ? 'agent' : 'customer', text: `رسالة ${seed}-${i}`, at: minutesAgo(400 - i) }));
+  // fixed times: where the chat splits into blocks depends on each message's text and time
+  const chat = (n, seed = 0) => Array.from({ length: n }, (_, i) => ({ role: i % 2 ? 'agent' : 'customer', text: `رسالة ${seed}-${i}`, at: cairo(Date.UTC(2026, 11, 1, 8) + i * 60000) }));
   const { wf } = waTurn();
   const blocksFor = (h) => {
     const ex = new Execution();

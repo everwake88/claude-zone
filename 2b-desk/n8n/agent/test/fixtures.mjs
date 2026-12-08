@@ -28,20 +28,54 @@ const TOOLS = [
   node('handoff_to_human', 'n8n-nodes-base.httpRequestTool', {
     toolDescription: 'Hand this customer to a colleague.', method: 'POST', url: 'https://desk.example.test/api/ingest/handoff',
     authentication: 'genericCredentialType', genericAuthType: 'httpHeaderAuth', sendBody: true, specifyBody: 'json',
-    jsonBody: "={{ JSON.stringify({ category: $fromAI('category', 'One of: sales, complaint.', 'string'), summary: $fromAI('summary', 'Short note.', 'string') }) }}",
+    jsonBody: "={{ JSON.stringify({ category: $fromAI('category', 'One of: sales, complaint.', 'string'), summary: $fromAI('summary', 'Short note.', 'string'), history: ((($('Postgres: Load Context').first().json.ctx) || {}).history || []).slice(-20) }) }}",
     options: { timeout: 10000 },
   }, { credentials: deskCred, typeVersion: 4.2 }),
 ];
 const toolConnections = Object.fromEntries(TOOLS.map((t) => [t.name, tool(t.name)]));
 
-const agentNodes = (text) => [
+// The three tools V5 turns into hidden tags (the real agents have them; V4 kept them).
+const TAG_TOOLS = [
+  node('send_product_photos', 'n8n-nodes-base.postgresTool', {
+    descriptionType: 'manual', toolDescription: 'Queue the product photos.', operation: 'executeQuery',
+    query: "SELECT agent.fn_queue_images(($1::jsonb->>'customer_id')::bigint, ($1::jsonb->>'product_id')::bigint) AS result;",
+    options: { queryReplacement: "={{ JSON.stringify({ customer_id: $('Code: Build Agent Input').first().json.customer_id, product_id: $fromAI('product_id', 'Product id.', 'number') }) }}" },
+  }, { credentials: pgCred }),
+  node('get_product_link', 'n8n-nodes-base.postgresTool', {
+    descriptionType: 'manual', toolDescription: 'The product link.', operation: 'executeQuery',
+    query: "SELECT agent.fn_get_link(($1::jsonb->>'customer_id')::bigint, ($1::jsonb->>'product_id')::bigint) AS result;",
+    options: { queryReplacement: "={{ JSON.stringify({ customer_id: $('Code: Build Agent Input').first().json.customer_id, product_id: $fromAI('product_id', 'Product id.', 'number') }) }}" },
+  }, { credentials: pgCred }),
+  node('update_customer_profile', 'n8n-nodes-base.postgresTool', {
+    descriptionType: 'manual', toolDescription: 'Save what you learned.', operation: 'executeQuery',
+    query: "SELECT agent.fn_update_profile(($1::jsonb->>'customer_id')::bigint, NULLIF($1::jsonb->>'stage','')) AS result;",
+    options: { queryReplacement: "={{ JSON.stringify({ customer_id: $('Code: Build Agent Input').first().json.customer_id, stage: $fromAI('stage', 'Stage.', 'string', '') }) }}" },
+  }, { credentials: pgCred }),
+];
+const SYSTEM_V4 = `=You are Ziad, a sales assistant.
+# TOOLS
+Call tools silently; never tell the customer you are checking. When two calls don't depend on each other (for example update_customer_profile and find_products, or product_details for two products), make them in the same step.
+- product_details: right before you describe a product. It tells you what was already shared.
+- send_product_photos: once per product, in the turn you present it. force = true only when they ask to see the photos again.
+- get_product_link: only on buying intent (how to buy, "هاخده"). The link goes on its own final line.
+- update_customer_profile: in the same turn you learn a budget or a use, and whenever you ask a question (save its key).
+# DECISION BOUNDARIES
+- sales: a clear commitment to buy. Call get_product_link first and put the link on its own line, even if you sent it before.
+# CONTEXT YOU RECEIVE EACH TURN
+- CUSTOMER_STATE: introduce, stage, and the product in focus.`;
+
+// tagTools: true for all three, or the names to include (FB/IG has no photos tool)
+const tagToolsOf = (tagTools) => (tagTools === true ? TAG_TOOLS : TAG_TOOLS.filter((t) => (tagTools || []).includes(t.name)));
+const agentNodes = (text, { tagTools = false } = {}) => [
   node('AI Agent', '@n8n/n8n-nodes-langchain.agent', {
-    promptType: 'define', text, options: { systemMessage: '=You are Ziad, a sales assistant.', maxIterations: 15, returnIntermediateSteps: true },
+    promptType: 'define', text, options: { systemMessage: tagTools ? SYSTEM_V4 : '=You are Ziad, a sales assistant.', maxIterations: 15, returnIntermediateSteps: true },
   }, { onError: 'continueErrorOutput', typeVersion: 1.7, position: [1000, 500] }),
   node('OpenAI Chat Model', '@n8n/n8n-nodes-langchain.lmChatOpenAi', { model: 'gpt-6-luna' },
     { credentials: { openAiApi: { id: 'oa1', name: 'OpenAi account' } } }),
   ...TOOLS,
+  ...tagToolsOf(tagTools),
 ];
+const tagConnections = (tagTools) => Object.fromEntries(tagToolsOf(tagTools).map((t) => [t.name, tool(t.name)]));
 
 const FORMAT_CODE = `const src = $('Code: Build Agent Input').first().json;
 let text = ($json.output || $json.text || '').toString().trim();
@@ -49,7 +83,8 @@ const steps = $json.intermediateSteps || [];
 const tools = steps.map(s => s && s.action && s.action.tool).filter(Boolean);
 return [{ json: { chunk: text, full_text: text, phone: src.phone, customer_id: src.customer_id, batch_id: src.batch_id, tools_used: tools, model_name: 'gpt-6-luna', latency_ms: 5 } }];`;
 
-export function whatsappWorkflow() {
+// tagTools: the full V3 agent (with the three tools V5 turns into tags), for building V4 then V5.
+export function whatsappWorkflow({ tagTools = false } = {}) {
   return {
     name: '2B — WhatsApp AI Sales Agent V3',
     nodes: [
@@ -69,7 +104,7 @@ export function whatsappWorkflow() {
       node('Combine customer messages', 'n8n-nodes-base.code', { jsCode: 'return $input.all();' }),
       node('Postgres: Load Context', 'n8n-nodes-base.postgres', { operation: 'executeQuery', query: 'SELECT agent.fn_load_context($1, 20) AS ctx' }, { credentials: pgCred }),
       node('Code: Build Agent Input', 'n8n-nodes-base.code', { jsCode: 'return $input.all();' }),
-      ...agentNodes("={{ $('Code: Build Agent Input').first().json.agent_prompt }}"),
+      ...agentNodes("={{ $('Code: Build Agent Input').first().json.agent_prompt }}", { tagTools }),
       node('Code: Format & Chunk Reply', 'n8n-nodes-base.code', { jsCode: FORMAT_CODE }),
       node('HTTP: Send Text', 'n8n-nodes-base.httpRequest', { url: 'https://evo.example.test/message/sendText/x' }),
       node('HTTP: Fallback Reply', 'n8n-nodes-base.httpRequest', { url: 'https://evo.example.test/message/sendText/x' }),
@@ -90,19 +125,26 @@ export function whatsappWorkflow() {
       'HTTP: Send Text': main('Postgres: Log Outbound'),
       'OpenAI Chat Model': { ai_languageModel: [[{ node: 'AI Agent', type: 'ai_languageModel', index: 0 }]] },
       ...toolConnections,
+      ...tagConnections(tagTools),
     },
     settings: { executionOrder: 'v1', saveDataSuccessExecution: 'all' },
   };
 }
 
-export function metaWorkflow() {
+// tagTools: the full agent as V4 left it (tag tools, the real Load Context, the chat
+// history in the template), for building V5.
+export function metaWorkflow({ tagTools = false } = {}) {
   const B = "$('Code: Build Agent Input').first().json";
+  const history = tagTools ? `<CONVERSATION_HISTORY last_25>\n{{ ${B}.history_text }}\n</CONVERSATION_HISTORY>\n\n` : '';
   return {
     name: '2B — Meta Comments & DM Agent (FB + IG)',
     nodes: [
-      node('Postgres: Load Context', 'n8n-nodes-base.postgres', { query: 'SELECT 1' }, { credentials: pgCred }),
+      node('Postgres: Load Context', 'n8n-nodes-base.postgres', {
+        operation: 'executeQuery',
+        query: "SELECT agent.fn_load_context($1::jsonb->>'jid', 25)                    AS ctx,\n       agent.fn_social_last_post(($1::jsonb->>'customer_id')::bigint)    AS post_ctx,\n       $1::jsonb->>'merged_text'                                         AS merged_text;",
+      }, { credentials: pgCred }),
       node('Code: Build Agent Input', 'n8n-nodes-base.code', { jsCode: 'return $input.all();' }),
-      ...agentNodes(`=<POST_CONTEXT>\n{{ ${B}.post_context }}\n</POST_CONTEXT>\nname: {{ ${B}.name || ${B}.sender_name || 'غير معروف' }}\nfacts: {{ JSON.stringify(${B}.profile?.facts || {}) }}\nA \`tick\` and \${not} a placeholder, path C:\\temp\n<NEW_CUSTOMER_MESSAGE>\n{{ ${B}.incoming_text }}\n</NEW_CUSTOMER_MESSAGE>`),
+      ...agentNodes(`=<POST_CONTEXT>\n{{ ${B}.post_context }}\n</POST_CONTEXT>\nname: {{ ${B}.name || ${B}.sender_name || 'غير معروف' }}\nfacts: {{ JSON.stringify(${B}.profile?.facts || {}) }}\nA \`tick\` and \${not} a placeholder, path C:\\temp\n${history}<NEW_CUSTOMER_MESSAGE>\n{{ ${B}.incoming_text }}\n</NEW_CUSTOMER_MESSAGE>`, { tagTools: tagTools && ['get_product_link', 'update_customer_profile'] }),
       node('Code: Format Social Reply', 'n8n-nodes-base.code', { jsCode: FORMAT_CODE.replace("'gpt-6-luna'", "'gpt-5.6-luna'") }),
       node('HTTP: Send DM', 'n8n-nodes-base.httpRequest', { url: 'https://graph.example.test/me/messages' }),
       node('HTTP: Fallback DM', 'n8n-nodes-base.httpRequest', { url: 'https://graph.example.test/me/messages' }),
@@ -117,6 +159,7 @@ export function metaWorkflow() {
       'HTTP: Send DM': main('Postgres: Log Outbound'),
       'OpenAI Chat Model': { ai_languageModel: [[{ node: 'AI Agent', type: 'ai_languageModel', index: 0 }]] },
       ...toolConnections,
+      ...tagConnections(tagTools && ['get_product_link', 'update_customer_profile']),
     },
     settings: { executionOrder: 'v1' },
   };

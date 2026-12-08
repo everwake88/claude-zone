@@ -18,19 +18,22 @@ import crypto from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
-const readNode = (f) => fs.readFileSync(path.join(here, 'nodes', f), 'utf8');
+export const readNode = (f) => fs.readFileSync(path.join(here, 'nodes', f), 'utf8');
 
 export const MODEL = 'gpt-6-luna';
 export const EFFORT = 'medium';
 export const MAX_OUTPUT_TOKENS = 4000;
 export const MAX_ROUNDS = 10;
 
+// WhatsApp's Build Agent Input: the prompt helpers, then the node.
+export const waInputCode = () => readNode('prompt_shared.js') + '\n' + readNode('wa_build_agent_input.js');
+
 // A Code node's source: its CONFIG, the shared helpers, then the node itself.
 export function codeOf(file, config) {
   return (config ? `const CONFIG = ${JSON.stringify(config)};\n` : '') + readNode('shared.js') + '\n' + readNode(file);
 }
 
-const idOf = (name) => {
+export const idOf = (name) => {
   const h = crypto.createHash('sha1').update('2b-v4:' + name).digest('hex');
   return `${h.slice(0, 8)}-${h.slice(8, 12)}-5${h.slice(13, 16)}-a${h.slice(17, 20)}-${h.slice(20, 32)}`;
 };
@@ -136,7 +139,7 @@ function toolNode(node) {
 
 // ---------------------------------------------------------------- workflow editing
 
-class Flow {
+export class Flow {
   constructor(wf) { this.wf = wf; }
   node(name) {
     const n = this.wf.nodes.find((x) => x.name === name);
@@ -178,25 +181,25 @@ class Flow {
   }
 }
 
-const code = (jsCode, extra = {}) => ({ parameters: { jsCode }, type: 'n8n-nodes-base.code', typeVersion: 2, ...extra });
-const pg = (query, queryReplacement, credentials, extra = {}) => ({
+export const code = (jsCode, extra = {}) => ({ parameters: { jsCode }, type: 'n8n-nodes-base.code', typeVersion: 2, ...extra });
+export const pg = (query, queryReplacement, credentials, extra = {}) => ({
   parameters: { operation: 'executeQuery', query, options: { queryReplacement } },
   type: 'n8n-nodes-base.postgres', typeVersion: 2.6, credentials, ...extra,
 });
-const cond = (leftValue, operator, rightValue = '') => ({
+export const cond = (leftValue, operator, rightValue = '') => ({
   id: idOf('cond:' + leftValue + JSON.stringify(operator) + rightValue), leftValue, rightValue, operator,
 });
-const ifNode = (conditions) => ({
+export const ifNode = (conditions) => ({
   parameters: {
     conditions: { options: { caseSensitive: true, leftValue: '', typeValidation: 'loose', version: 2 }, conditions, combinator: 'and' },
     looseTypeValidation: true, options: {},
   },
   type: 'n8n-nodes-base.if', typeVersion: 2.2,
 });
-const isTrue = (expr) => cond(expr, { type: 'boolean', operation: 'true', singleValue: true });
-const equals = (expr, value) => cond(expr, { type: 'string', operation: 'equals' }, value);
+export const isTrue = (expr) => cond(expr, { type: 'boolean', operation: 'true', singleValue: true });
+export const equals = (expr, value) => cond(expr, { type: 'string', operation: 'equals' }, value);
 
-function switchNode(outputs) {
+export function switchNode(outputs) {
   return {
     parameters: {
       rules: {
@@ -378,7 +381,7 @@ export function buildWhatsApp(wf) {
   load.parameters.options = {
     queryReplacement: "={{ [$('Code: Normalize Inbound').first().json.wa_jid,$json.merged_text,$json.claimed_count,$json.batch_id,$json.max_buffer_id] }}",
   };
-  f.node('Code: Build Agent Input').parameters.jsCode = readNode('wa_build_agent_input.js');
+  f.node('Code: Build Agent Input').parameters.jsCode = waInputCode();
   f.node('Attachment interpretation').parameters.jsCode = codeOf('wa_attachment_interpretation.js');
   f.node('Combine customer messages').parameters.jsCode = readNode('wa_combine_messages.js');
 

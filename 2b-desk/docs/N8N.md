@@ -277,6 +277,35 @@ Each reply is **Sent**, **Dropped** (written, then thrown away because the custo
 wrote again before it went out; the next run answers everything) or **Failed** (the
 model or the send failed; the fallback line went out).
 
+## AI agents V5 — fewer paid rounds, lighter thinking (10 min)
+
+V5 is built from your V4 files by `n8n/agent/build-v5.mjs` and keeps every node where
+you put it. What changes:
+
+- **Effort per message.** Small talk, thanks and simple questions ("فين الفرع؟")
+  think at *low*; anything about choosing, budget, specs, price, a photo or a long
+  message at *medium* (unsure means medium). The whole turn keeps one effort. The
+  costs page shows each call's effort.
+- **Photos, the link and the customer memory are hidden tags** in the reply
+  (`[[photos:ID]]`, `[[link:ID]]`, `[[save:budget_max=30000|asked=use_case]]`)
+  instead of tool calls, so they need no extra paid round. *Code: Reply Tags* reads
+  them out and *Postgres: Reply Actions* does them in one call
+  (`agent.fn_reply_actions`), after the last "did they write again?" check; the
+  link takes the tag's place. The three tool nodes are gone.
+- **The product in focus comes with the chat** (`agent.fn_product_card`: main specs,
+  stock, warranty, what was already shared), so a follow-up question about it needs
+  no `product_details` call. Its price shows only once it was told.
+- **WhatsApp: a ❤️ instead of a reply.** "شكرا", "تمام", 👍 after a message of Ziad's
+  that asked nothing gets a ❤️ on the customer's message and no AI call at all.
+- **Tool results as short lines**: a product search or a product's details reach the
+  model in about half the tokens.
+- **FB/IG: the chat goes first** in the prompt, in the same cache-friendly blocks as
+  WhatsApp (40 messages instead of 25, most of them read from the cache).
+
+1. Agent database: run `n8n/agent/agent-v5.sql` once (two functions; safe to run again).
+2. n8n: open each agent → **⋯ → Import from File** → the V5 file → **Save**, keep it
+   active.
+
 ## Known limits (next steps)
 
 - **Voice notes and images** from a customer who is with a colleague: the

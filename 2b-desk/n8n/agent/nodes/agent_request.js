@@ -6,15 +6,18 @@
 // and its tool calls) and what each tool answered. The start never changes
 // within a turn, so OpenAI's prompt cache covers it on every round.
 // store: false — nothing is kept at OpenAI between calls.
+// The effort (how hard the model thinks) is chosen per turn by the prompt
+// node and stays the same for every round of the turn.
 // =====================================================================
-// CONFIG (filled in by the build): model, effort, max_output_tokens, cache_key,
-// input_node, instructions, tools
+// CONFIG (filled in by the build): model, effort, efforts, max_output_tokens,
+// cache_key, input_node, instructions, tools
 const j = $input.first().json;
 const loop = j.agent_loop ? obj(j.agent_loop) : (() => {
   const b = firstOf(CONFIG.input_node);
   const blocks = arr(b.chat_blocks);
   const rest = blocks.length ? b.agent_rest : b.agent_prompt;
-  return { round: 0, calls: [], steps: [], pending: [], input: cachedInput(CONFIG.instructions, blocks, rest) };
+  const effort = arr(CONFIG.efforts).includes(b.effort) ? b.effort : CONFIG.effort;
+  return { round: 0, effort, calls: [], steps: [], pending: [], input: cachedInput(CONFIG.instructions, blocks, rest) };
 })();
 
 return [{
@@ -27,7 +30,7 @@ return [{
       tools: CONFIG.tools,
       tool_choice: 'auto',
       parallel_tool_calls: true,
-      reasoning: { effort: CONFIG.effort },
+      reasoning: { effort: loop.effort || CONFIG.effort },
       include: ['reasoning.encrypted_content'],
       max_output_tokens: CONFIG.max_output_tokens,
       store: false,
