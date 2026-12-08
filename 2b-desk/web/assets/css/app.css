@@ -566,8 +566,10 @@ table.ai-runs tr.ai-run-detail:hover > td { background: var(--surface-2); }
 .ai-meta .tag { margin-right: 4px; }
 table.ai-calls { background: var(--surface); border: 1px solid var(--line); border-radius: 10px; }
 table.ai-calls th { background: var(--surface); }
-table.ai-prices .input { height: 34px; min-width: 90px; }
-table.ai-prices td:first-child .input { min-width: 150px; }
+table.ai-prices .input { height: 34px; min-width: 66px; padding-left: 8px; padding-right: 8px; }
+table.ai-prices td:first-child .input { min-width: 132px; }
+table.ai-prices th { white-space: normal; line-height: 1.25; vertical-align: bottom; }
+table.ai-prices td, table.ai-prices th { padding-left: 5px; padding-right: 5px; }
 table.ai-prices .input.r { text-align: right; }
 .ai-pager { display: flex; justify-content: flex-end; align-items: center; gap: 8px; padding-top: 12px; font-size: 13px; }
 .ai-pager .muted { margin-right: auto; }

@@ -80,10 +80,10 @@ server/           Node.js 20+ service: API, realtime, routing + SLA engine, repo
   src/desk.js       the rules: routing, 15-minute chain, transfers, presence
   src/reports.js    the day report and the busy / idle verdict
   migrations/       the "desk" schema
-  test/             45 tests against a real Postgres
+  test/             tests against a real Postgres
   scripts/          create / import users, demo data
 web/              the dashboard — static files, no build step (Preact + htm, vendored)
-n8n/              import-ready sender and AI-cost collector workflows + nodes to paste into your two agents
+n8n/              import-ready sender workflow, nodes to paste into your agents, and agent/ (V4 builder + SQL)
 docs/             DECISIONS · DEPLOY · N8N · HOW-IT-WORKS
 Dockerfile        one container: server + dashboard
 docker-compose.yml  try it locally with its own Postgres

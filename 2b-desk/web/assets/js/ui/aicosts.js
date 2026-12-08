@@ -76,9 +76,9 @@ function Calls({ calls }) {
   return html`<div class="table-wrap"><table class="t ai-calls">
     <thead><tr><th>Step</th><th>Model</th><th class="r">Input</th><th class="r">Cached</th><th class="r">Cache write</th><th class="r">Output</th><th class="r">Reasoning</th></tr></thead>
     <tbody>${calls.map((c, i) => html`<tr key=${i}>
-      <td>${c.node || '—'}${c.estimated ? html` <span class="tag warn" title="n8n only had an estimate for this call">estimate</span>` : null}</td>
+      <td>${c.node || '—'}${c.round ? html` <span class="muted">· round ${c.round}</span>` : null}${c.estimated ? html` <span class="tag warn" title="n8n only had an estimate for this call">estimate</span>` : null}${c.error ? html` <span class="tag warn" title=${c.error}>failed${c.status ? ` (${c.status})` : ''}</span>` : null}</td>
       <td>${c.model || '—'}</td>
-      <td class="r">${tokens(c.input)}</td>
+      <td class="r">${c.seconds != null ? `${c.seconds} s audio` : tokens(c.input)}</td>
       <td class="r">${cell(c.cached)}</td>
       <td class="r">${cell(c.cache_write)}</td>
       <td class="r">${tokens(c.output)}</td>
@@ -116,7 +116,7 @@ function PricingModal({ onClose, onSaved }) {
   const [rate, setRate] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState(null);
-  const FIELDS = [['input', 'Input'], ['cached_input', 'Cached input'], ['cache_write', 'Cache write'], ['output', 'Output'], ['per_call', 'Per call ($)']];
+  const FIELDS = [['input', 'Input'], ['cached_input', 'Cached input'], ['cache_write', 'Cache write'], ['output', 'Output'], ['per_minute', 'Per audio min ($)'], ['per_call', 'Per call ($)']];
 
   useEffect(() => {
     get('/api/ai-costs/pricing')
@@ -163,9 +163,9 @@ function PricingModal({ onClose, onSaved }) {
         <td><button class="btn ghost icon sm" onClick=${() => setRows(rows.filter((_, j) => j !== i))} aria-label="Remove"><${Icon} name="x" /></button></td>
       </tr>`)}</tbody>
     </table></div>
-    <button class="btn sm" style=${{ marginTop: '10px' }} onClick=${() => setRows([...rows, { model: '', input: '', cached_input: '', cache_write: '', output: '', per_call: '' }])}>
+    <button class="btn sm" style=${{ marginTop: '10px' }} onClick=${() => setRows([...rows, { model: '', input: '', cached_input: '', cache_write: '', output: '', per_minute: '', per_call: '' }])}>
       <${Icon} name="plus" cls="sm" />Add a model</button>
-    <p class="muted" style=${{ fontSize: '12px', marginTop: '10px' }}>Cache write empty = 1.25 × input (OpenAI's 30-minute cache). Per call is for things not billed by tokens; whisper-1 is billed per audio minute, so its per-call price is an estimate.</p>` : html`<div class="muted">Loading…</div>`}
+    <p class="muted" style=${{ fontSize: '12px', marginTop: '10px' }}>Cache write empty = 1.25 × input (OpenAI's 30-minute cache). Per audio minute prices voice notes by their length (whisper-1); per call is a flat estimate for a call that reports neither tokens nor a length.</p>` : html`<div class="muted">Loading…</div>`}
   <//>`;
 }
 
@@ -233,7 +233,6 @@ export function AiCosts() {
   const r = report;
   const rate = r?.usd_egp_rate ?? 0;
   const t = r?.totals;
-  const lastSeen = r?.collector?.updated_at ? now() - new Date(r.collector.updated_at).getTime() : null;
   const oneDay = r && r.from === r.to;
 
   return html`<div class="page"><div class="page__inner">
@@ -255,8 +254,7 @@ export function AiCosts() {
     ${error ? html`<div class="callout warn">${error}</div>` : null}
     ${!r && !error ? html`<div class="muted">Loading…</div>` : null}
     ${r ? html`
-      ${!r.collector.updated_at ? html`<div class="callout"><${Icon} name="info" cls="sm" /><div>No data from n8n yet. Import the <b>2B — AI Cost Collector</b> workflow, pick its credentials and activate it. Runs appear here within a minute.</div></div>`
-        : lastSeen > 10 * 60_000 ? html`<div class="callout warn"><${Icon} name="alert" cls="sm" /><div>n8n last sent data ${human(lastSeen)} ago. Check that the <b>2B — AI Cost Collector</b> workflow is active.</div></div>` : null}
+      ${!r.latest ? html`<div class="callout"><${Icon} name="info" cls="sm" /><div>No data from n8n yet. The V4 agents send every reply here the moment it is done: import them and send the agent a message.</div></div>` : null}
       ${r.rate_is_default ? html`<div class="callout warn"><${Icon} name="info" cls="sm" /><div>The EGP amounts use a placeholder rate of ${money(rate)}. <button class="linkish" onClick=${() => setPricing(true)}>Set today's rate</button>.</div></div>` : null}
       ${r.unpriced_models.length ? html`<div class="callout warn"><${Icon} name="alert" cls="sm" /><div>No price is set for <b>${r.unpriced_models.join(', ')}</b>, so those calls count as 0. <button class="linkish" onClick=${() => setPricing(true)}>Add the price</button>.</div></div>` : null}
       ${t.runs && !t.cache_known_runs ? html`<div class="callout"><${Icon} name="info" cls="sm" /><div>n8n did not report cached tokens for these runs, so every input token is priced at the full rate. Real costs are lower when the cache hits; OpenAI's Usage page shows the cached tokens per day.</div></div>` : null}

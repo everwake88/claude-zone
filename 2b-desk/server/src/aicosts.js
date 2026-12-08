@@ -1,21 +1,21 @@
-// What the AI agents cost: one row per n8n execution that called the model,
-// sent by the "2B — AI Cost Collector" workflow. Only the people listed in
-// AI_COSTS_USERS can see it.
+// What the AI agents cost: one row per n8n execution that reached the AI. The V4
+// agents send it themselves as each turn ends, with the exact tokens OpenAI reported
+// for every call. Only the people listed in AI_COSTS_USERS can see it.
 import { badRequest } from './errors.js';
 import { dayWindow } from './views.js';
 
 // USD per 1M tokens. cache_write defaults to 1.25 x input (OpenAI's 30-minute cache).
-// per_call is a flat price for calls that are not billed by tokens (whisper-1 is
-// billed by audio minutes; n8n does not report the length, so this is an estimate).
+// per_minute is for audio billed by its length (whisper-1); per_call is a flat price
+// for a call that reports neither tokens nor a length (an estimate).
 export const DEFAULT_PRICES = {
   'gpt-6-luna': { input: 0.1, cached_input: 0.01, cache_write: 0.125, output: 0.5 },
-  'whisper-1': { per_call: 0.003 },
+  'whisper-1': { per_minute: 0.006, per_call: 0.003 },
 };
 export const DEFAULT_RATE = 50; // EGP for 1 USD — set the real one on the page
 
 const OUTCOMES = new Set(['sent', 'dropped', 'failed']);
 const CHANNELS = new Set(['whatsapp', 'messenger', 'instagram']);
-const PRICE_FIELDS = ['input', 'cached_input', 'cache_write', 'output', 'per_call'];
+const PRICE_FIELDS = ['input', 'cached_input', 'cache_write', 'output', 'per_minute', 'per_call'];
 
 export function canSeeAiCosts(user, config) {
   const allowed = (config.aiCostsUsers || []).map((u) => u.toLowerCase());
@@ -55,7 +55,9 @@ export function costOf(calls, prices) {
     const inP = n(p.input);
     const cachedP = p.cached_input != null ? n(p.cached_input) : inP;
     const writeP = p.cache_write != null ? n(p.cache_write) : inP * 1.25;
-    usd += (plain * inP + cached * cachedP + write * writeP + n(c.output) * n(p.output)) / 1e6 + n(p.per_call);
+    // audio: by its length when the call reported it, else the flat per-call estimate
+    const flat = c.seconds != null && p.per_minute != null ? (n(c.seconds) / 60) * n(p.per_minute) : n(p.per_call);
+    usd += (plain * inP + cached * cachedP + write * writeP + n(c.output) * n(p.output)) / 1e6 + flat;
     // Against paying the normal input price for everything.
     saved += (cached * (inP - cachedP) - write * (writeP - inP)) / 1e6;
   }
@@ -165,7 +167,8 @@ const time = (v) => {
 
 function cleanCall(c) {
   if (!c || typeof c !== 'object') return null;
-  return {
+  const seconds = Number(c.seconds);
+  const out = {
     node: str(c.node, 120),
     model: str(c.model, 80)?.toLowerCase() ?? null,
     input: int(c.input) ?? 0,
@@ -175,6 +178,15 @@ function cleanCall(c) {
     reasoning: int(c.reasoning),
     estimated: c.estimated === true,
   };
+  // what else the agents report about a call: audio length, thinking effort, the
+  // loop round, OpenAI's HTTP status, how long it took and why it failed
+  if (c.seconds != null && c.seconds !== '' && Number.isFinite(seconds) && seconds >= 0) out.seconds = Math.round(seconds * 10) / 10;
+  if (str(c.effort, 20)) out.effort = str(c.effort, 20);
+  if (int(c.round) != null) out.round = int(c.round);
+  if (int(c.status) != null) out.status = int(c.status);
+  if (int(c.ms) != null) out.ms = int(c.ms);
+  if (str(c.error, 300)) out.error = str(c.error, 300);
+  return out;
 }
 
 export function cleanRun(r) {
@@ -219,12 +231,11 @@ export function cleanRun(r) {
   };
 }
 
-// Upserts runs (a re-sent execution replaces its row) and moves the cursors on.
+// Upserts runs (a re-sent execution replaces its row).
 export async function ingestRuns(db, body) {
   const runs = Array.isArray(body?.runs) ? body.runs : [];
   if (runs.length > 500) throw badRequest('Send at most 500 runs at a time.');
   const clean = runs.map(cleanRun);
-  const cursors = body?.cursors && typeof body.cursors === 'object' ? body.cursors : {};
   const { prices } = await loadPricing(db);
   await db.tx(async (c) => {
     for (const r of clean) {
@@ -254,27 +265,8 @@ export async function ingestRuns(db, body) {
         ],
       );
     }
-    for (const [wf, last] of Object.entries(cursors)) {
-      const id = Number(last);
-      if (!/^[A-Za-z0-9_-]{1,64}$/.test(wf) || !Number.isSafeInteger(id) || id < 0) continue;
-      await c.q(
-        `INSERT INTO desk.ai_cursors (workflow_id, last_execution_id) VALUES ($1, $2)
-         ON CONFLICT (workflow_id) DO UPDATE
-           SET last_execution_id = GREATEST(desk.ai_cursors.last_execution_id, EXCLUDED.last_execution_id),
-               updated_at = now()`,
-        [wf, id],
-      );
-    }
   });
   return { ok: true, stored: clean.length };
-}
-
-export async function getCursors(db) {
-  const rows = await db.q('SELECT workflow_id, last_execution_id, updated_at FROM desk.ai_cursors');
-  return {
-    cursors: Object.fromEntries(rows.map((r) => [r.workflow_id, r.last_execution_id])),
-    updated_at: rows.reduce((a, r) => (!a || r.updated_at > a ? r.updated_at : a), null),
-  };
 }
 
 // ---------------------------------------------------------------- report
@@ -324,7 +316,7 @@ export async function aiCostReport(db, { at, tz, from = null, to = null, page = 
   const filtered = where.join(' AND ');
   const pageNo = Math.max(1, Math.min(1000, Number(page) || 1));
 
-  const [totals, byChannel, byDay, byHour, models, runs, count, cursors] = await Promise.all([
+  const [totals, byChannel, byDay, byHour, models, runs, count, latest] = await Promise.all([
     db.one(
       `SELECT count(*)::int AS runs,
               count(*) FILTER (WHERE outcome = 'sent')::int AS sent,
@@ -405,7 +397,8 @@ export async function aiCostReport(db, { at, tz, from = null, to = null, page = 
       params,
     ),
     db.one(`SELECT count(*)::int AS n FROM desk.ai_runs r WHERE ${filtered}`, params),
-    getCursors(db),
+    // the newest run n8n sent, whatever the period shown
+    db.one(`SELECT execution_id, received_at FROM desk.ai_runs ORDER BY received_at DESC LIMIT 1`),
   ]);
 
   const t = totals;
@@ -448,6 +441,6 @@ export async function aiCostReport(db, { at, tz, from = null, to = null, page = 
     page: pageNo,
     pages: Math.max(1, Math.ceil(count.n / PAGE)),
     matching: count.n,
-    collector: cursors,
+    latest: latest ? { execution_id: latest.execution_id, received_at: latest.received_at } : null,
   };
 }

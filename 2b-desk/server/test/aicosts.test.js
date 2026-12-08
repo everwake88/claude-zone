@@ -2,7 +2,7 @@
 import { test, after, before, describe } from 'node:test';
 import assert from 'node:assert/strict';
 import { createServer } from '../src/index.js';
-import { priceFor, costOf, ingestRuns, aiCostReport, savePricing, getCursors, DEFAULT_PRICES } from '../src/aicosts.js';
+import { priceFor, costOf, ingestRuns, aiCostReport, savePricing, DEFAULT_PRICES } from '../src/aicosts.js';
 import { setup, teardown, sharedDb, fakeClock } from './helpers.js';
 import { hashPassword } from '../src/auth.js';
 
@@ -61,6 +61,12 @@ describe('prices', () => {
     close(k.usd, 0.003 + (6000 * 0.1 + 300 * 0.5) / 1e6);
     assert.deepEqual(k.unpriced, ['mystery-model']);
   });
+
+  test('a voice note is priced by its length when the agent reports it', () => {
+    close(costOf([{ model: 'whisper-1', seconds: 45 }], DEFAULT_PRICES).usd, (45 / 60) * 0.006);
+    close(costOf([{ model: 'whisper-1', seconds: 0 }], DEFAULT_PRICES).usd, 0);
+    close(costOf([{ model: 'whisper-1' }], DEFAULT_PRICES).usd, 0.003, 1e-12);
+  });
 });
 
 describe('storing runs and the report', () => {
@@ -71,8 +77,8 @@ describe('storing runs and the report', () => {
 
   test('the same execution sent twice is stored once, with the newer data', async () => {
     const r = run({ execution_id: 1 });
-    await ingestRuns(t.db, { runs: [r], cursors: { 'wa-flow': 1 } });
-    await ingestRuns(t.db, { runs: [{ ...r, reply_text: 'updated' }], cursors: { 'wa-flow': 1 } });
+    await ingestRuns(t.db, { runs: [r] });
+    await ingestRuns(t.db, { runs: [{ ...r, reply_text: 'updated' }] });
     const rows = await t.db.q('SELECT * FROM desk.ai_runs WHERE execution_id = 1');
     assert.equal(rows.length, 1);
     assert.equal(rows[0].reply_text, 'updated');
@@ -81,11 +87,23 @@ describe('storing runs and the report', () => {
     close(Number(rows[0].cost_usd), (6000 * 0.1 + 300 * 0.5) / 1e6, 1e-9);
   });
 
-  test('cursors only move forward', async () => {
-    await ingestRuns(t.db, { runs: [], cursors: { 'wa-flow': 50, 'meta-flow': 7 } });
-    await ingestRuns(t.db, { runs: [], cursors: { 'wa-flow': 20 } });
-    const { cursors } = await getCursors(t.db);
-    assert.deepEqual(cursors, { 'wa-flow': 50, 'meta-flow': 7 });
+  test('each call keeps what the agent reported about it', async () => {
+    await ingestRuns(t.db, { runs: [run({
+      execution_id: 2,
+      calls: [
+        { node: 'Transcribe Voice Note (OpenAI)', model: 'whisper-1', input: 0, output: 0, seconds: 12.34, status: 200, ms: 900 },
+        luna({ node: 'AI agent', cached: 5000, cache_write: 600, reasoning: 120, effort: 'medium', round: 1, status: 200, ms: 3100 }),
+        luna({ node: 'AI agent', input: 0, output: 0, effort: 'medium', round: 2, status: 429, ms: 400, error: 'Rate limit reached', junk: 'x' }),
+      ],
+    })] });
+    const row = await t.db.one('SELECT calls, cached_tokens, cost_usd FROM desk.ai_runs WHERE execution_id = 2');
+    assert.deepEqual(row.calls[0], { node: 'Transcribe Voice Note (OpenAI)', model: 'whisper-1', input: 0, cached: null, cache_write: null, output: 0, reasoning: null, estimated: false, seconds: 12.3, status: 200, ms: 900 });
+    assert.deepEqual(row.calls[1], { node: 'AI agent', model: 'gpt-6-luna', input: 6000, cached: 5000, cache_write: 600, output: 300, reasoning: 120, estimated: false, effort: 'medium', round: 1, status: 200, ms: 3100 });
+    assert.equal(row.calls[2].error, 'Rate limit reached');
+    assert.equal(row.calls[2].status, 429);
+    assert.equal(row.calls[2].junk, undefined);
+    assert.equal(row.cached_tokens, 5000);
+    close(Number(row.cost_usd), (12.3 / 60) * 0.006 + (400 * 0.1 + 5000 * 0.01 + 600 * 0.125 + 300 * 0.5) / 1e6, 1e-9);
   });
 
   test('bad input is refused with a clear message', async () => {
@@ -214,15 +232,15 @@ describe('who can see it, over HTTP', () => {
   }
   const login = async (username, password) => (await call('POST', '/api/auth/login', { body: { username, password } })).data.token;
 
-  test('n8n sends runs with the ingest secret, and reads its cursor back', async () => {
+  test('the agents send each run with the ingest secret', async () => {
     const denied = await call('POST', '/api/ingest/ai-runs', { body: { runs: [run()] } });
     assert.equal(denied.status, 401);
     const headers = { 'x-desk-secret': SECRET };
-    const ok = await call('POST', '/api/ingest/ai-runs', { headers, body: { runs: [run({ execution_id: 500 })], cursors: { 'wa-flow': 500 } } });
+    const ok = await call('POST', '/api/ingest/ai-runs', { headers, body: { runs: [run({ execution_id: 500 })] } });
     assert.equal(ok.status, 200);
     assert.equal(ok.data.stored, 1);
-    const cur = await call('GET', '/api/ingest/ai-runs/cursor', { headers });
-    assert.equal(cur.data.cursors['wa-flow'], 500);
+    // the collector's read position is gone with the collector
+    assert.equal((await call('GET', '/api/ingest/ai-runs/cursor', { headers })).status, 404);
   });
 
   test('only abdel_admin sees the page; another admin gets 403', async () => {
@@ -238,6 +256,8 @@ describe('who can see it, over HTTP', () => {
     const rep = await call('GET', '/api/ai-costs?from=2026-10-11', { token: abdel });
     assert.equal(rep.status, 200);
     assert.equal(rep.data.totals.sent, 1);
+    assert.equal(Number(rep.data.latest.execution_id), 500, 'the page shows when n8n last sent a run');
+    assert.ok(rep.data.latest.received_at);
     assert.equal(rep.data.runs[0].execution_id, 500);
     const saved = await call('PUT', '/api/ai-costs/pricing', { token: abdel, body: { usd_egp_rate: 49 } });
     assert.equal(saved.data.usd_egp_rate, 49);

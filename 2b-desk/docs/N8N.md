@@ -240,30 +240,42 @@ The desk calls `N8N_SEND_URL` with header `X-Desk-Secret: <N8N_SEND_SECRET>`:
 and expects `{ "ok": true, "external_message_id": "..." }` or
 `{ "ok": false, "error": "why" }`.
 
-## Optional — AI costs page (10 min)
+## AI agents V4 — exact AI costs and one reply per burst (20 min)
 
-The desk can show what every AI reply cost, on a page only the usernames in
-`AI_COSTS_USERS` see. The **2B — AI Cost Collector** workflow
-(`n8n/ai-cost-collector.json`) reads the agent workflows' executions every
-minute and sends the tokens of each reply to the desk.
+V4 of both agents calls OpenAI itself, from a small loop of normal n8n nodes, instead
+of n8n's AI Agent node. Same system message, same tools, same model settings; what
+changes:
 
-1. Desk app → Environment Variables: `AI_COSTS_USERS=your.username`, redeploy.
-2. n8n → **Settings → n8n API → Create an API key**.
-3. n8n → Credentials → New → **Header Auth**: name it
-   `n8n API key (X-N8N-API-KEY)`, Name `X-N8N-API-KEY`, Value = the key.
-4. Import `n8n/ai-cost-collector.json`. Replace `https://YOUR-DESK-ADDRESS`
-   in the two **Desk:** nodes and pick the `2B Desk ingest (X-Desk-Secret)`
-   credential there; pick the API key credential in the two **n8n:** nodes.
-5. In **Code: Workflows to check**, set each agent's `workflow_id` (the last
-   part of the workflow's address in n8n) and **Activate**.
-6. Open the desk → **AI costs** → *1 USD = …* to set the exchange rate and
-   check the model prices.
+- **Exact costs, no collector.** Every OpenAI answer carries the tokens OpenAI billed
+  (input, cached, cache write, output, thinking). At the end of each turn the agent
+  sends one record to the desk (`POST /api/ingest/ai-runs`, same `X-Desk-Secret`
+  credential as the mirror), so the **AI costs** page fills in as replies go out.
+  n8n no longer needs to keep successful executions.
+- **The prompt is laid out for OpenAI's cache.** The instructions come first, then
+  the chat in blocks that read the same on the next turn, then this turn's facts.
+- **Replies are saved again.** The old *Postgres: Log Outbound* never ran
+  `fn_log_outbound` (Postgres skips a `WITH` part nobody reads), so Ziad's replies
+  were missing from the agent's own history. Fixed in both agents.
+- **WhatsApp: one reply per burst.** The wait drops from 20 to 10 seconds. If the
+  customer writes again while a reply is being written, that reply is dropped (its
+  queued photos are not sent and "already shared" goes back to how it was) and the
+  next one answers everything at once. Dropped replies show on the costs page with
+  what they cost.
 
-Each reply is **Sent**, **Dropped** (written, then thrown away because the
-customer wrote again before it went out; the next run answers everything) or
-**Failed**. Keep *Save successful executions* on for the agent workflows: the
-collector reads them. If n8n does not report cached tokens, the page says so
-and prices every input token at the full rate.
+The files are built from your own exports by `n8n/agent/build.mjs` (see
+`n8n/agent/README.md`), so they keep your addresses and credentials.
+
+1. Agent database: run `n8n/agent/agent-v4.sql` once (it only adds the `agent.turns`
+   table and four functions; safe to run again).
+2. Desk app: `AI_COSTS_USERS=your.username` in Environment Variables, redeploy.
+3. n8n: open each agent → **⋯ → Import from File** → the V4 file → **Save**, keep it
+   active. Click any node with a red warning and pick its credential again.
+4. Send the agent a message. Within seconds the reply shows on **AI costs**.
+5. **AI costs** → *1 USD = …*: set the exchange rate and check the prices.
+
+Each reply is **Sent**, **Dropped** (written, then thrown away because the customer
+wrote again before it went out; the next run answers everything) or **Failed** (the
+model or the send failed; the fallback line went out).
 
 ## Known limits (next steps)
 

@@ -7,7 +7,7 @@ import { CONV_FIELDS, CONV_FROM, teamSnapshot, publicUser, dayWindow } from './v
 import { publicSettings } from './settings.js';
 import { dayReport, agentsCsv } from './reports.js';
 import { journey } from './journey.js';
-import { canSeeAiCosts, ingestRuns, getCursors, aiCostReport, loadPricing, savePricing } from './aicosts.js';
+import { canSeeAiCosts, ingestRuns, aiCostReport, loadPricing, savePricing } from './aicosts.js';
 
 const THREAD_NOTES = [
   'opened', 'assigned', 'returned', 'transfer_requested', 'transfer_accepted', 'transfer_declined',
@@ -88,8 +88,7 @@ export function createApi({ db, desk, settings, clock, config, hub = null, log =
     ingest: true, limit: 512 * 1024,
   });
   router.add('POST', '/api/ingest/message', async ({ body }) => desk.ingestMessage(body), { ingest: true });
-  // From the "2B — AI Cost Collector" workflow.
-  router.add('GET', '/api/ingest/ai-runs/cursor', async () => getCursors(db), { ingest: true });
+  // From the AI agents (V4): one record per turn, sent as the turn ends.
   router.add('POST', '/api/ingest/ai-runs', async ({ body }) => ingestRuns(db, body), {
     ingest: true, limit: 8 * 1024 * 1024,
   });
