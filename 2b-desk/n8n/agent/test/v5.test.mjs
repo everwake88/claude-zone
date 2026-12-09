@@ -257,6 +257,15 @@ test('hidden tags: photos queued, link put in place, memory saved; the customer 
   assert.equal(run.outcome, 'sent');
   assert.deepEqual(run.tools, ['find_products', 'send_product_photos', 'get_product_link', 'update_customer_profile', 'update_customer_profile']);
   assert.equal(run.reply_text, fmt.full_text);
+  // what each tool was asked and what it answered, tags marked as costing no round
+  assert.deepEqual(run.tool_calls, [
+    { tool: 'find_products', input: { keywords: 'laptop', budget_max: '30000' }, result: '1 found: #11 Lenovo IdeaPad 3' },
+    { tool: 'send_product_photos', input: { product_id: 11 }, result: '3 photos sent', tag: true },
+    { tool: 'get_product_link', input: { product_id: 11 }, result: 'link added to the reply', tag: true },
+    { tool: 'update_customer_profile', input: { fact_key: 'job', fact_value: 'طالب' }, result: 'saved', tag: true },
+    { tool: 'update_customer_profile', input: { budget_max: 30000, use_cases: 'study', asked: 'top_priority' }, result: 'saved', tag: true },
+    { tool: 'update_customer_profile', input: { stage: 'closing' }, result: 'saved', tag: true },
+  ]);
 });
 
 test('hidden tags: if the database step fails, the link is left out and no tag shows', () => {
@@ -267,6 +276,34 @@ test('hidden tags: if the database step fails, the link is left out and no tag s
   ex.record('Postgres: Reply Actions', [{ error: 'connection terminated' }]);
   const fmt = ex.code(wf, 'Code: Format & Chunk Reply', [{}])[0].json;
   assert.equal(fmt.full_text, 'ده لينك الجهاز:');
+  ex.record('HTTP: Send Text', [{ key: { id: 'X1' } }]);
+  ex.record('Postgres: Log Outbound', [{ run_id: 1 }]);
+  const run = ex.code(wf, 'Code: AI Run Record', [{}])[0].json.runs[0];
+  assert.deepEqual(run.tool_calls, [
+    { tool: 'send_product_photos', input: { product_id: 11, again: true }, result: null, tag: true },
+    { tool: 'get_product_link', input: { product_id: 11 }, result: null, tag: true },
+  ]);
+});
+
+test('the costs page learns why a photo was not sent again', () => {
+  const { wf, ex } = v5Turn();
+  runLoop(ex, wf, {
+    tools: { find_products: () => ({ results: { nothing_in_budget: true, instruction: 'Say so.', cheapest_available: [{ id: 12, name: 'HP 250', price: 21000, in_stock: true }] } }) },
+    answers: [
+      answer({ calls: [{ name: 'find_products', args: { keywords: 'laptop', budget_max: '15000' } }] }),
+      answer({ text: 'أرخص جهاز عندنا HP 250 [[photos:12]]' }),
+    ],
+  });
+  ex.code(wf, 'Code: Reply Tags', [{}]);
+  ex.record('Postgres: Reply Actions', [{ done: JSON.stringify({ links: {}, photos: [{ product_id: 12, result: { status: 'already_sent', instruction: 'x' } }], saves: 0 }) }]);
+  ex.code(wf, 'Code: Format & Chunk Reply', [{}]);
+  ex.record('HTTP: Send Text', [{ key: { id: 'X1' } }]);
+  ex.record('Postgres: Log Outbound', [{ run_id: 1 }]);
+  const run = ex.code(wf, 'Code: AI Run Record', [{}])[0].json.runs[0];
+  assert.deepEqual(run.tool_calls, [
+    { tool: 'find_products', input: { keywords: 'laptop', budget_max: '15000' }, result: 'nothing in budget; cheapest: #12 HP 250' },
+    { tool: 'send_product_photos', input: { product_id: 12 }, result: 'already sent before, not sent again', tag: true },
+  ]);
 });
 
 test('tool results come back as short lines', () => {

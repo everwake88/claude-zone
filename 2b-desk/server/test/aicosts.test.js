@@ -2,7 +2,7 @@
 import { test, after, before, describe } from 'node:test';
 import assert from 'node:assert/strict';
 import { createServer } from '../src/index.js';
-import { priceFor, costOf, ingestRuns, aiCostReport, savePricing, DEFAULT_PRICES } from '../src/aicosts.js';
+import { priceFor, costOf, ingestRuns, aiCostReport, aiChat, savePricing, DEFAULT_PRICES } from '../src/aicosts.js';
 import { setup, teardown, sharedDb, fakeClock } from './helpers.js';
 import { hashPassword } from '../src/auth.js';
 
@@ -106,6 +106,32 @@ describe('storing runs and the report', () => {
     close(Number(row.cost_usd), (12.3 / 60) * 0.006 + (400 * 0.1 + 5000 * 0.01 + 600 * 0.125 + 300 * 0.5) / 1e6, 1e-9);
   });
 
+  test('what each tool was asked is kept, small and clean', async () => {
+    const long = { keywords: 'x'.repeat(900) };
+    await ingestRuns(t.db, { runs: [run({
+      execution_id: 3,
+      tool_calls: [
+        { tool: 'find_products', input: { keywords: 'gaming laptop', budget_max: 45000 }, result: '2 found: #5 ASUS TUF, #9 HP Victus' },
+        { tool: 'send_product_photos', input: { product_id: 5 }, result: 'already sent before, not sent again', tag: true },
+        { tool: 'product_details', input: long },
+        { tool: 'get_product_link', input: 'raw text args' },
+        { input: { no: 'tool name' } },
+        'junk',
+      ],
+    })] });
+    const row = await t.db.one('SELECT tool_calls FROM desk.ai_runs WHERE execution_id = 3');
+    assert.deepEqual(row.tool_calls[0], { tool: 'find_products', input: { keywords: 'gaming laptop', budget_max: 45000 }, result: '2 found: #5 ASUS TUF, #9 HP Victus', tag: false });
+    assert.deepEqual(row.tool_calls[1], { tool: 'send_product_photos', input: { product_id: 5 }, result: 'already sent before, not sent again', tag: true });
+    assert.equal(typeof row.tool_calls[2].input, 'string', 'a huge input is cut down to text');
+    assert.ok(row.tool_calls[2].input.length <= 401);
+    assert.equal(row.tool_calls[2].result, null);
+    assert.equal(row.tool_calls[3].input, 'raw text args');
+    assert.equal(row.tool_calls.length, 4, 'entries without a tool name are dropped');
+    // older agents send no tool_calls
+    await ingestRuns(t.db, { runs: [run({ execution_id: 4 })] });
+    assert.deepEqual((await t.db.one('SELECT tool_calls FROM desk.ai_runs WHERE execution_id = 4')).tool_calls, []);
+  });
+
   test('bad input is refused with a clear message', async () => {
     await assert.rejects(ingestRuns(t.db, { runs: [run({ outcome: 'maybe' })] }), /outcome/);
     await assert.rejects(ingestRuns(t.db, { runs: [run({ channel: 'telegram' })] }), /channel/);
@@ -161,6 +187,69 @@ describe('storing runs and the report', () => {
     assert.equal(both.totals.runs, 2);
     assert.deepEqual(both.by_day.map((d) => [d.day, d.sent]), [['2026-10-10', 1], ['2026-10-11', 1]]);
     await assert.rejects(aiCostReport(t.db, { at: t.clock.now(), tz: 'Africa/Cairo', from: '2026-10-12', to: '2026-10-11' }), /after/);
+  });
+
+  test('by customer: one row per chat, its cost in the period and since it started', async () => {
+    await t.db.q('DELETE FROM desk.ai_runs');
+    const mona = { external_id: 'mona@s.whatsapp.net', customer_name: 'Mona' };
+    const sara = { channel: 'instagram', external_id: 'ig-sara', customer_name: 'Sara' };
+    const cached = [luna({ cached: 5000 })];
+    await ingestRuns(t.db, {
+      runs: [
+        // Mona: one reply the day before (23:58 Cairo), three today, one of them dropped
+        run({ execution_id: 40, ...mona, started_at: '2026-10-10T20:58:00Z', incoming_text: 'مساء الخير' }),
+        run({ execution_id: 41, ...mona, started_at: '2026-10-11T07:00:00Z', outcome: 'dropped' }),
+        run({ execution_id: 42, ...mona, started_at: '2026-10-11T07:00:30Z', incoming_text: 'للالعاب والجرافيك', calls: cached }),
+        run({ execution_id: 43, ...mona, started_at: '2026-10-11T07:02:00Z', incoming_text: 'قارن بين الاسوس والماك', tool_calls: [{ tool: 'product_details', input: { product_id: 5 } }] }),
+        // Sara: one expensive reply
+        run({ execution_id: 50, ...sara, started_at: '2026-10-11T06:00:00Z', calls: [luna({ input: 60000, output: 3000 })] }),
+        // a chat whose agent did not know who wrote
+        run({ execution_id: 60, external_id: null, customer_name: null, started_at: '2026-10-11T05:00:00Z' }),
+      ],
+    });
+    const plain = (6000 * 0.1 + 300 * 0.5) / 1e6;
+    const cachedRun = (1000 * 0.1 + 5000 * 0.01 + 300 * 0.5) / 1e6;
+
+    const rep = await aiCostReport(t.db, { at: t.clock.now(), tz: 'Africa/Cairo', view: 'chats' });
+    assert.equal(rep.view, 'chats');
+    assert.deepEqual(rep.runs, [], 'the reply list is not read for this view');
+    assert.equal(rep.matching, 3);
+    assert.deepEqual(rep.chats.map((c) => c.external_id), ['mona@s.whatsapp.net', 'ig-sara', null], 'newest chat first');
+    const m = rep.chats[0];
+    assert.equal(m.customer_name, 'Mona');
+    assert.equal(m.channel, 'whatsapp');
+    assert.deepEqual([m.runs, m.sent, m.dropped, m.failed], [3, 2, 1, 0], 'today only');
+    close(m.cost_usd, plain * 2 + cachedRun, 1e-9);
+    close(m.per_reply_usd, (plain * 2 + cachedRun) / 2, 1e-9);
+    assert.equal(m.last_text, 'قارن بين الاسوس والماك');
+    assert.equal(m.all_runs, 4, 'since the chat started, yesterday included');
+    close(m.all_cost_usd, plain * 3 + cachedRun, 1e-9);
+    assert.equal(new Date(m.since).toISOString(), '2026-10-10T20:58:00.000Z');
+    close(m.cache_hit_share, 5000 / 6000);
+
+    const byCost = await aiCostReport(t.db, { at: t.clock.now(), tz: 'Africa/Cairo', view: 'chats', sort: 'cost' });
+    assert.equal(byCost.chats[0].external_id, 'ig-sara');
+    const ig = await aiCostReport(t.db, { at: t.clock.now(), tz: 'Africa/Cairo', view: 'chats', channel: 'instagram' });
+    assert.deepEqual(ig.chats.map((c) => c.customer_name), ['Sara']);
+    // a search finds the chat and still counts all of its replies in the period
+    const found = await aiCostReport(t.db, { at: t.clock.now(), tz: 'Africa/Cairo', view: 'chats', q: 'الماك' });
+    assert.deepEqual(found.chats.map((c) => [c.customer_name, c.runs]), [['Mona', 3]]);
+    const byRun = await aiCostReport(t.db, { at: t.clock.now(), tz: 'Africa/Cairo', view: 'chats', q: '#50' });
+    assert.deepEqual(byRun.chats.map((c) => c.customer_name), ['Sara']);
+
+    // the whole chat, oldest first, whatever the period
+    const chat = await aiChat(t.db, { channel: 'whatsapp', externalId: 'mona@s.whatsapp.net' });
+    assert.equal(chat.customer_name, 'Mona');
+    assert.deepEqual(chat.runs.map((r) => r.execution_id), [40, 41, 42, 43]);
+    assert.equal(chat.runs[0].incoming_text, 'مساء الخير');
+    assert.deepEqual(chat.runs[3].tool_calls, [{ tool: 'product_details', input: { product_id: 5 }, result: null, tag: false }]);
+    assert.equal(chat.totals.runs, 4);
+    assert.equal(chat.totals.sent, 3);
+    close(chat.totals.cost_usd, plain * 3 + cachedRun, 1e-9);
+    assert.equal(chat.older, 0);
+    assert.deepEqual((await aiChat(t.db, { channel: 'whatsapp', externalId: null })).runs.map((r) => r.execution_id), [60]);
+    await assert.rejects(aiChat(t.db, { channel: 'whatsapp', externalId: 'nobody' }), /No AI replies/);
+    await assert.rejects(aiChat(t.db, { channel: 'fax', externalId: 'x' }), /channel/);
   });
 
   test('new prices are applied to stored runs; the exchange rate is saved', async () => {
@@ -259,6 +348,14 @@ describe('who can see it, over HTTP', () => {
     assert.equal(Number(rep.data.latest.execution_id), 500, 'the page shows when n8n last sent a run');
     assert.ok(rep.data.latest.received_at);
     assert.equal(rep.data.runs[0].execution_id, 500);
+    const chats = await call('GET', '/api/ai-costs?from=2026-10-11&view=chats', { token: abdel });
+    assert.equal(chats.data.chats[0].external_id, '201000000001@s.whatsapp.net');
+    const path = `/api/ai-costs/chat?channel=whatsapp&external_id=${encodeURIComponent('201000000001@s.whatsapp.net')}`;
+    assert.equal((await call('GET', path, { token: boss })).status, 403);
+    const chat = await call('GET', path, { token: abdel });
+    assert.equal(chat.status, 200);
+    assert.deepEqual(chat.data.runs.map((x) => Number(x.execution_id)), [500]);
+    assert.equal((await call('GET', '/api/ai-costs/chat?channel=whatsapp&external_id=nobody', { token: abdel })).status, 404);
     const saved = await call('PUT', '/api/ai-costs/pricing', { token: abdel, body: { usd_egp_rate: 49 } });
     assert.equal(saved.data.usd_egp_rate, 49);
   });

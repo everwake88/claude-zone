@@ -7,7 +7,7 @@ import { CONV_FIELDS, CONV_FROM, teamSnapshot, publicUser, dayWindow } from './v
 import { publicSettings } from './settings.js';
 import { dayReport, agentsCsv } from './reports.js';
 import { journey } from './journey.js';
-import { canSeeAiCosts, ingestRuns, aiCostReport, loadPricing, savePricing } from './aicosts.js';
+import { canSeeAiCosts, ingestRuns, aiCostReport, aiChat, loadPricing, savePricing } from './aicosts.js';
 
 const THREAD_NOTES = [
   'opened', 'assigned', 'returned', 'transfer_requested', 'transfer_accepted', 'transfer_declined',
@@ -330,7 +330,13 @@ export function createApi({ db, desk, settings, clock, config, hub = null, log =
       channel: query.get('channel') || null,
       q: query.get('q') || '',
       sort: query.get('sort') === 'cost' ? 'cost' : 'time',
+      view: query.get('view') === 'chats' ? 'chats' : 'replies',
     });
+  });
+  // one customer's whole chat with the AI: every reply and what it cost
+  router.add('GET', '/api/ai-costs/chat', async ({ auth, query }) => {
+    requireAiCosts(auth);
+    return aiChat(db, { channel: query.get('channel') || '', externalId: query.get('external_id') });
   });
   router.add('GET', '/api/ai-costs/pricing', async ({ auth }) => {
     requireAiCosts(auth);

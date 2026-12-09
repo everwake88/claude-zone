@@ -1,7 +1,7 @@
 // What the AI agents cost: one row per n8n execution that reached the AI. The V4
 // agents send it themselves as each turn ends, with the exact tokens OpenAI reported
 // for every call. Only the people listed in AI_COSTS_USERS can see it.
-import { badRequest } from './errors.js';
+import { badRequest, notFound } from './errors.js';
 import { dayWindow } from './views.js';
 
 // USD per 1M tokens. cache_write defaults to 1.25 x input (OpenAI's 30-minute cache).
@@ -189,6 +189,21 @@ function cleanCall(c) {
   return out;
 }
 
+// {tool, input, result, tag}: the input stays an object when it is small enough to show
+function cleanToolCall(t) {
+  if (!t || typeof t !== 'object') return null;
+  const tool = str(t.tool, 80);
+  if (!tool) return null;
+  let input = t.input ?? null;
+  if (input !== null && typeof input === 'object') {
+    const json = JSON.stringify(input);
+    if (json.length > 800) input = json.slice(0, 400) + '…';
+  } else if (input !== null) {
+    input = str(input, 400);
+  }
+  return { tool, input, result: str(t.result, 300), tag: t.tag === true };
+}
+
 export function cleanRun(r) {
   if (!r || typeof r !== 'object') throw badRequest('Each run must be an object.');
   const execution_id = Number(r.execution_id);
@@ -220,6 +235,7 @@ export function cleanRun(r) {
     incoming_text: str(r.incoming_text, 4000),
     reply_text: str(r.reply_text, 8000),
     tools: (Array.isArray(r.tools) ? r.tools : []).slice(0, 60).map((t) => String(t).slice(0, 80)),
+    tool_calls: (Array.isArray(r.tool_calls) ? r.tool_calls : []).slice(0, 60).map(cleanToolCall).filter(Boolean),
     calls,
     llm_calls: int(r.llm_calls) ?? llm.length,
     model: str(r.model, 80)?.toLowerCase() ?? calls.find((c) => c.model)?.model ?? null,
@@ -244,8 +260,8 @@ export async function ingestRuns(db, body) {
         `INSERT INTO desk.ai_runs (execution_id, workflow_id, agent, channel, external_id, customer_ref, customer_name,
            started_at, finished_at, duration_ms, outcome, fallback_sent, messages_in, incoming_text, reply_text,
            tools, calls, llm_calls, model, input_tokens, cached_tokens, output_tokens, reasoning_tokens,
-           cost_usd, saved_usd, unpriced, error)
-         VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20,$21,$22,$23,$24,$25,$26,$27)
+           cost_usd, saved_usd, unpriced, error, tool_calls)
+         VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20,$21,$22,$23,$24,$25,$26,$27,$28)
          ON CONFLICT (execution_id) DO UPDATE SET
            workflow_id = EXCLUDED.workflow_id, agent = EXCLUDED.agent, channel = EXCLUDED.channel,
            external_id = EXCLUDED.external_id, customer_ref = EXCLUDED.customer_ref, customer_name = EXCLUDED.customer_name,
@@ -256,12 +272,13 @@ export async function ingestRuns(db, body) {
            input_tokens = EXCLUDED.input_tokens, cached_tokens = EXCLUDED.cached_tokens,
            output_tokens = EXCLUDED.output_tokens, reasoning_tokens = EXCLUDED.reasoning_tokens,
            cost_usd = EXCLUDED.cost_usd, saved_usd = EXCLUDED.saved_usd, unpriced = EXCLUDED.unpriced,
-           error = EXCLUDED.error, received_at = now()`,
+           error = EXCLUDED.error, tool_calls = EXCLUDED.tool_calls, received_at = now()`,
         [
           r.execution_id, r.workflow_id, r.agent, r.channel, r.external_id, r.customer_ref, r.customer_name,
           r.started_at, r.finished_at, r.duration_ms, r.outcome, r.fallback_sent, r.messages_in, r.incoming_text,
           r.reply_text, JSON.stringify(r.tools), JSON.stringify(r.calls), r.llm_calls, r.model, r.input_tokens,
           r.cached_tokens, r.output_tokens, r.reasoning_tokens, k.usd, k.saved, k.unpriced, r.error,
+          JSON.stringify(r.tool_calls),
         ],
       );
     }
@@ -280,7 +297,105 @@ const PREV_ANSWER = (r) => `COALESCE((SELECT max(p.started_at) FROM desk.ai_runs
       WHERE p.channel = ${r}.channel AND p.external_id IS NOT DISTINCT FROM ${r}.external_id
         AND p.outcome <> 'dropped' AND p.started_at < ${r}.started_at), '-infinity'::timestamptz)`;
 
-export async function aiCostReport(db, { at, tz, from = null, to = null, page = 1, outcome = null, channel = null, q = '', sort = 'time' }) {
+const RUN_COLUMNS = `r.execution_id, r.workflow_id, r.agent, r.channel, r.external_id, r.customer_name,
+              r.started_at, r.finished_at, r.duration_ms, r.outcome, r.fallback_sent, r.messages_in,
+              r.incoming_text, r.reply_text, r.tools, r.tool_calls, r.calls, r.llm_calls, r.model,
+              r.input_tokens, r.cached_tokens, r.output_tokens, r.reasoning_tokens,
+              r.cost_usd::float8 AS cost_usd, r.saved_usd::float8 AS saved_usd, r.unpriced, r.error`;
+
+// Sums over a set of runs; used per chat and for a whole chat.
+const CHAT_SUMS = `count(*)::int AS runs,
+              count(*) FILTER (WHERE r.outcome = 'sent')::int AS sent,
+              count(*) FILTER (WHERE r.outcome = 'dropped')::int AS dropped,
+              count(*) FILTER (WHERE r.outcome = 'failed')::int AS failed,
+              COALESCE(sum(r.cost_usd), 0)::float8 AS cost_usd,
+              COALESCE(sum(r.saved_usd), 0)::float8 AS saved_usd,
+              COALESCE(sum(r.llm_calls), 0)::int AS llm_calls,
+              COALESCE(sum(r.input_tokens), 0)::float8 AS input_tokens,
+              COALESCE(sum(r.cached_tokens), 0)::float8 AS cached_tokens,
+              COALESCE(sum(r.input_tokens) FILTER (WHERE r.cached_tokens IS NOT NULL), 0)::float8 AS cache_known_input,
+              COALESCE(sum(r.output_tokens), 0)::float8 AS output_tokens,
+              COALESCE(sum(r.reasoning_tokens), 0)::float8 AS reasoning_tokens,
+              min(r.started_at) AS first_at, max(r.started_at) AS last_at,
+              (array_agg(r.customer_name ORDER BY r.started_at DESC) FILTER (WHERE r.customer_name IS NOT NULL))[1] AS customer_name`;
+
+const withRatios = (t) => ({
+  ...t,
+  per_reply_usd: t.sent ? t.cost_usd / t.sent : null,
+  cache_hit_share: t.cache_known_input ? t.cached_tokens / t.cache_known_input : null,
+});
+
+// One row per customer chat with AI replies in the period: what that chat cost then,
+// and what it has cost since its first AI reply.
+async function chatList(db, { start, end, channel, term, sort, pageNo }) {
+  const where = ['r.started_at >= $1', 'r.started_at < $2'];
+  const params = [start, end];
+  const p = (v) => {
+    params.push(v);
+    return `$${params.length}`;
+  };
+  if (channel) where.push(`r.channel = ${p(channel)}`);
+  let having = '';
+  if (/^#\d{1,15}$/.test(term)) {
+    having = `HAVING bool_or(r.execution_id = ${p(Number(term.slice(1)))})`;
+  } else if (term) {
+    const like = p(`%${term.replace(/[\\%_]/g, (m) => '\\' + m)}%`);
+    having = `HAVING bool_or(r.customer_name ILIKE ${like} OR r.external_id ILIKE ${like} OR r.incoming_text ILIKE ${like} OR r.reply_text ILIKE ${like})`;
+  }
+  const grouped = `SELECT r.channel, r.external_id, ${CHAT_SUMS},
+              (array_agg(r.incoming_text ORDER BY r.started_at DESC) FILTER (WHERE r.incoming_text IS NOT NULL))[1] AS last_text
+         FROM desk.ai_runs r WHERE ${where.join(' AND ')}
+        GROUP BY r.channel, r.external_id ${having}`;
+  const [rows, count] = await Promise.all([
+    db.q(
+      `WITH g AS (${grouped})
+       SELECT g.*, a.all_runs, a.all_sent, a.all_cost_usd, a.since
+         FROM g
+         LEFT JOIN LATERAL (
+           SELECT count(*)::int AS all_runs, count(*) FILTER (WHERE x.outcome = 'sent')::int AS all_sent,
+                  COALESCE(sum(x.cost_usd), 0)::float8 AS all_cost_usd, min(x.started_at) AS since
+             FROM desk.ai_runs x
+            WHERE x.channel = g.channel AND x.external_id IS NOT DISTINCT FROM g.external_id
+         ) a ON true
+        ORDER BY ${sort === 'cost' ? 'g.cost_usd DESC, g.last_at DESC' : 'g.last_at DESC'}
+        LIMIT ${PAGE} OFFSET ${(pageNo - 1) * PAGE}`,
+      params,
+    ),
+    db.one(`SELECT count(*)::int AS n FROM (${grouped}) g`, params),
+  ]);
+  return { chats: rows.map(withRatios), matching: count.n };
+}
+
+// Every AI reply in one customer's chat, oldest first, whatever the period.
+const CHAT_MAX = 300;
+export async function aiChat(db, { channel, externalId = null }) {
+  if (!CHANNELS.has(channel)) throw badRequest('Unknown channel.');
+  const ext = externalId == null || externalId === '' ? null : String(externalId).slice(0, 200);
+  const where = 'r.channel = $1 AND r.external_id IS NOT DISTINCT FROM $2';
+  const [pricing, totals, runs] = await Promise.all([
+    loadPricing(db),
+    db.one(`SELECT ${CHAT_SUMS} FROM desk.ai_runs r WHERE ${where}`, [channel, ext]),
+    db.q(
+      `SELECT * FROM (
+         SELECT ${RUN_COLUMNS} FROM desk.ai_runs r WHERE ${where}
+          ORDER BY r.started_at DESC, r.execution_id DESC LIMIT ${CHAT_MAX}
+       ) x ORDER BY x.started_at, x.execution_id`,
+      [channel, ext],
+    ),
+  ]);
+  if (!totals.runs) throw notFound('No AI replies for this customer.');
+  return {
+    channel,
+    external_id: ext,
+    customer_name: totals.customer_name,
+    usd_egp_rate: pricing.usd_egp_rate,
+    totals: withRatios(totals),
+    runs,
+    older: totals.runs - runs.length,
+  };
+}
+
+export async function aiCostReport(db, { at, tz, from = null, to = null, page = 1, outcome = null, channel = null, q = '', sort = 'time', view = 'replies' }) {
   if (from && !DATE.test(from)) throw badRequest('Dates must look like 2026-10-11.');
   if (to && !DATE.test(to)) throw badRequest('Dates must look like 2026-10-11.');
   const today = await dayWindow(db, at, tz);
@@ -316,7 +431,8 @@ export async function aiCostReport(db, { at, tz, from = null, to = null, page = 
   const filtered = where.join(' AND ');
   const pageNo = Math.max(1, Math.min(1000, Number(page) || 1));
 
-  const [totals, byChannel, byDay, byHour, models, runs, count, latest] = await Promise.all([
+  const chats = view === 'chats';
+  const [totals, byChannel, byDay, byHour, models, runs, count, chatPage, latest] = await Promise.all([
     db.one(
       `SELECT count(*)::int AS runs,
               count(*) FILTER (WHERE outcome = 'sent')::int AS sent,
@@ -370,12 +486,8 @@ export async function aiCostReport(db, { at, tz, from = null, to = null, page = 
         WHERE r.started_at >= $1 AND r.started_at < $2`,
       [start, end],
     ),
-    db.q(
-      `SELECT r.execution_id, r.workflow_id, r.agent, r.channel, r.external_id, r.customer_name,
-              r.started_at, r.finished_at, r.duration_ms, r.outcome, r.fallback_sent, r.messages_in,
-              r.incoming_text, r.reply_text, r.tools, r.calls, r.llm_calls, r.model,
-              r.input_tokens, r.cached_tokens, r.output_tokens, r.reasoning_tokens,
-              r.cost_usd::float8 AS cost_usd, r.saved_usd::float8 AS saved_usd, r.unpriced, r.error,
+    chats ? [] : db.q(
+      `SELECT ${RUN_COLUMNS},
               nx.execution_id AS replaced_by, nx.started_at AS replaced_at,
               CASE WHEN r.outcome = 'dropped' THEN NULL ELSE (
                 SELECT json_agg(json_build_object('execution_id', d.execution_id, 'cost_usd', d.cost_usd::float8) ORDER BY d.started_at)
@@ -396,7 +508,8 @@ export async function aiCostReport(db, { at, tz, from = null, to = null, page = 
         LIMIT ${PAGE} OFFSET ${(pageNo - 1) * PAGE}`,
       params,
     ),
-    db.one(`SELECT count(*)::int AS n FROM desk.ai_runs r WHERE ${filtered}`, params),
+    chats ? { n: 0 } : db.one(`SELECT count(*)::int AS n FROM desk.ai_runs r WHERE ${filtered}`, params),
+    chats ? chatList(db, { start, end, channel, term, sort, pageNo }) : null,
     // the newest run n8n sent, whatever the period shown
     db.one(`SELECT execution_id, received_at FROM desk.ai_runs ORDER BY received_at DESC LIMIT 1`),
   ]);
@@ -437,10 +550,12 @@ export async function aiCostReport(db, { at, tz, from = null, to = null, page = 
     by_day: days,
     by_hour: Array.from({ length: 24 }, (_, hour) => byHour.find((h) => h.hour === hour) || { hour, sent: 0, dropped: 0, cost_usd: 0 }),
     unpriced_models: models.map((m) => m.model),
+    view: chats ? 'chats' : 'replies',
     runs,
+    chats: chatPage ? chatPage.chats : null,
     page: pageNo,
-    pages: Math.max(1, Math.ceil(count.n / PAGE)),
-    matching: count.n,
+    pages: Math.max(1, Math.ceil((chatPage ? chatPage.matching : count.n) / PAGE)),
+    matching: chatPage ? chatPage.matching : count.n,
     latest: latest ? { execution_id: latest.execution_id, received_at: latest.received_at } : null,
   };
 }

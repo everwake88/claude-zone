@@ -407,7 +407,7 @@ button.cat:hover { filter: brightness(.97); }
 .modal { width: min(520px, 100%); max-height: calc(100vh - 32px); overflow: auto; background: var(--surface); border-radius: 18px; box-shadow: var(--shadow-lg); animation: modalIn .18s var(--ease); }
 .modal.wide { width: min(760px, 100%); }
 @keyframes modalIn { from { opacity: 0; transform: translateY(8px) scale(.98); } }
-.modal__head { display: flex; align-items: flex-start; gap: 12px; padding: 18px 20px 6px; }
+.modal__head { display: flex; align-items: flex-start; gap: 12px; padding: 18px 20px 6px; position: sticky; top: 0; z-index: 2; background: var(--surface); }
 .modal__head h2 { margin: 0; font-size: 18px; letter-spacing: -.01em; flex: 1; }
 .modal__head p { margin: 4px 0 0; color: var(--text-2); font-size: 13px; }
 .modal__body { padding: 12px 20px; display: grid; gap: 14px; }
@@ -571,6 +571,28 @@ table.ai-prices td:first-child .input { min-width: 132px; }
 table.ai-prices th { white-space: normal; line-height: 1.25; vertical-align: bottom; }
 table.ai-prices td, table.ai-prices th { padding-left: 5px; padding-right: 5px; }
 table.ai-prices .input.r { text-align: right; }
+.ai-head-row { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; justify-content: space-between; }
+.ai-head-row h2 { margin: 0; }
+.ai-tools { display: grid; gap: 6px; }
+.ai-tool { display: flex; gap: 10px; align-items: flex-start; font-size: 13px; padding: 7px 10px; background: var(--surface); border: 1px solid var(--line); border-radius: 10px; }
+.ai-tool .tag { flex: none; margin-top: 1px; }
+.ai-tool__body { display: grid; gap: 2px; min-width: 0; flex: 1; overflow-wrap: anywhere; unicode-bidi: plaintext; }
+.ai-tool__body small { color: var(--text-3); font-size: 12px; }
+.ai-tool__note { flex: none; font-size: 11.5px; white-space: nowrap; }
+.ai-chat-kpis { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; }
+.ai-chat-kpis > div { background: var(--surface-2); border: 1px solid var(--line); border-radius: 12px; padding: 10px 12px; display: grid; gap: 2px; min-width: 0; }
+.ai-chat-kpis span { font-size: 11px; color: var(--text-3); text-transform: uppercase; letter-spacing: .05em; font-weight: 700; }
+.ai-chat-kpis b { font-size: 17px; }
+.ai-chat-kpis small { color: var(--text-3); font-size: 12px; }
+.ai-thread { display: flex; flex-direction: column; gap: 4px; background: var(--surface-2); border-radius: 14px; padding: 6px 12px 14px; }
+.ai-thread .msg.ai { align-self: flex-end; align-items: flex-end; }
+.ai-thread .msg.ai .bubble { border-top-left-radius: 16px; border-top-right-radius: 6px; }
+.ai-thread .msg.ai.failed .bubble { border-color: color-mix(in srgb, var(--danger) 40%, transparent); }
+.ai-turn { display: flex; flex-wrap: wrap; gap: 3px 10px; align-items: center; justify-content: flex-end; font-size: 11.5px; color: var(--text-3); margin: 4px 6px 0; }
+.ai-turn b { color: var(--text); font-size: 12px; }
+.ai-turn .linkish, .ai-dropped .linkish { font-size: 11.5px; }
+.ai-turn-detail { background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: 12px; margin: 6px 0 8px; }
+.ai-dropped { flex-wrap: wrap; justify-content: center; }
 .ai-pager { display: flex; justify-content: flex-end; align-items: center; gap: 8px; padding-top: 12px; font-size: 13px; }
 .ai-pager .muted { margin-right: auto; }
 .linkish { border: 0; background: none; padding: 0; font: inherit; color: var(--brand-ink); text-decoration: underline; cursor: pointer; }
@@ -618,6 +640,13 @@ table.ai-prices .input.r { text-align: right; }
   .ai-range { width: 100%; }
   .ai-range .input { flex: 1; min-width: 0; }
   .ai-snip { max-width: 160px; }
+  .ai-chat-kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .ai-tool { flex-wrap: wrap; gap: 4px 10px; }
+  .ai-tool__body { flex-basis: 100%; }
+  .ai-tool__note { white-space: normal; }
+  .ai-thread { padding: 4px 6px 10px; }
+  .ai-turn-detail { padding: 8px; }
+  .ai-thread .msg { max-width: 92%; }
   .kpi b { font-size: 22px; }
 }
 @media (min-width: 861px) { .only-sm { display: none !important; } }

@@ -1,5 +1,5 @@
 // What every AI reply cost (only for the usernames in AI_COSTS_USERS).
-import { html, useEffect, useState, Fragment } from '../lib/h.js';
+import { html, useEffect, useRef, useState, Fragment } from '../lib/h.js';
 import { useStore } from '../lib/store.js';
 import { clock, clockSec, human, longDate, shiftDay, dateKey, now } from '../lib/time.js';
 import { api, get, toast, CHANNEL_NAMES } from '../state.js';
@@ -87,28 +87,145 @@ function Calls({ calls }) {
   </table></div>`;
 }
 
-function RunDetails({ r, rate, onJump }) {
+// {keywords: 'gaming laptop', budget_max: 45000} → "keywords: gaming laptop · budget max: 45,000"
+export function inputText(input) {
+  if (input == null || input === '') return '';
+  if (typeof input !== 'object') return String(input);
+  return Object.entries(input)
+    .filter(([k, v]) => k !== 'from' && v != null && v !== '' && !(Array.isArray(v) && !v.length))
+    .map(([k, v]) => {
+      const val = Array.isArray(v) ? v.join(', ')
+        : typeof v === 'object' ? JSON.stringify(v)
+          : typeof v === 'number' && Math.abs(v) >= 1000 ? v.toLocaleString('en-US')
+            : v === true ? 'yes' : String(v);
+      return `${k.replace(/_/g, ' ')}: ${val}`;
+    })
+    .join(' · ');
+}
+
+// What each tool was asked and what it answered. Older runs only have the names.
+function ToolList({ r }) {
+  const list = r.tool_calls || [];
+  if (!list.length) {
+    return html`<div class="ai-meta"><span>Tools: ${r.tools?.length ? r.tools.map((t, i) => html`<span class="tag" key=${i}>${t}</span>`) : html`<span class="muted">none</span>`}</span></div>`;
+  }
+  return html`<div class="ai-tools">
+    <h4>Tools — what each was asked</h4>
+    ${list.map((t, i) => {
+      const asked = inputText(t.input);
+      return html`<div class="ai-tool" key=${i}>
+        <span class=${`tag ${t.tag ? 'accent' : ''}`}
+          title=${t.tag ? 'Written as a hidden tag inside the reply: no extra model call' : 'A tool call: the model waits for the answer, then reads the whole prompt again'}>${t.tool}</span>
+        <div class="ai-tool__body">
+          ${asked ? html`<span dir="auto">${asked}</span>` : html`<span class="muted">no input</span>`}
+          ${t.result ? html`<small dir="auto">→ ${t.result}</small>` : null}
+        </div>
+        ${t.tag ? html`<small class="muted ai-tool__note">in the reply · no extra call</small>` : null}
+      </div>`;
+    })}
+  </div>`;
+}
+
+function RunDetails({ r, rate, onJump = null, onChat = null, texts = true }) {
   return html`<div class="ai-detail">
-    ${r.outcome === 'dropped' ? html`<div class="callout warn">
+    ${r.outcome === 'dropped' && onJump ? html`<div class="callout warn">
       <${Icon} name="info" cls="sm" />
       <div>This reply was written but not sent: the customer wrote again first.${r.replaced_by ? html` <button class="linkish" onClick=${() => onJump(r.replaced_by)}>Run #${r.replaced_by} at ${clockSec(r.replaced_at)}</button> answered all their messages together.` : ' The run that answers them has not been collected yet.'}</div>
     </div>` : null}
-    ${r.answers_dropped?.length ? html`<div class="callout">
+    ${r.answers_dropped?.length && onJump ? html`<div class="callout">
       <${Icon} name="layers" cls="sm" />
       <div>This reply replaced ${r.answers_dropped.length} dropped ${r.answers_dropped.length === 1 ? 'reply' : 'replies'} (${r.answers_dropped.map((d, i) => html`${i ? ', ' : ''}<button class="linkish" onClick=${() => onJump(d.execution_id)}>#${d.execution_id}</button>`)}), which cost ${egp(r.answers_dropped.reduce((a, d) => a + d.cost_usd, 0), rate)} more.</div>
     </div>` : null}
     ${r.error ? html`<div class="callout warn"><${Icon} name="alert" cls="sm" /><div>${r.error}</div></div>` : null}
-    <div class="grid-2">
+    ${texts ? html`<div class="grid-2">
       <div><h4>Customer wrote${r.messages_in > 1 ? ` (${r.messages_in} messages)` : ''}</h4><div class="ai-text" dir="auto">${r.incoming_text || '—'}</div></div>
       <div><h4>${r.outcome === 'sent' ? 'Reply sent' : 'Reply written'}${r.fallback_sent ? ' — a fallback line was sent instead' : ''}</h4><div class="ai-text" dir="auto">${r.reply_text || '—'}</div></div>
-    </div>
+    </div>` : null}
+    <${ToolList} r=${r} />
     <div class="ai-meta">
-      <span>Tools: ${r.tools?.length ? r.tools.map((t, i) => html`<span class="tag" key=${i}>${t}</span>`) : html`<span class="muted">none</span>`}</span>
       <span>n8n execution <b>#${r.execution_id}</b></span>
       ${r.saved_usd ? html`<span>Cache ${r.saved_usd > 0 ? 'saved' : 'cost an extra'} ${egp(Math.abs(r.saved_usd), rate)}</span>` : null}
+      ${onChat ? html`<button class="linkish" onClick=${() => onChat(r)}>Open the whole conversation</button>` : null}
     </div>
     <${Calls} calls=${r.calls} />
   </div>`;
+}
+
+// One customer's whole chat with the AI, oldest first, with what each reply cost.
+function ChatModal({ who, onClose }) {
+  const [data, setData] = useState(null);
+  const [error, setError] = useState(null);
+  const [open, setOpen] = useState(null);
+  const end = useRef(null);
+  useEffect(() => {
+    const qs = new URLSearchParams({ channel: who.channel });
+    if (who.external_id != null) qs.set('external_id', who.external_id);
+    get(`/api/ai-costs/chat?${qs}`).then(setData).catch((e) => setError(e.message));
+  }, []);
+  useEffect(() => {
+    if (data) end.current?.scrollIntoView({ block: 'end' });
+  }, [data]);
+
+  const rate = data?.usd_egp_rate ?? 0;
+  const t = data?.totals;
+  const toggle = (id) => setOpen(open === id ? null : id);
+  let lastDay = null;
+  const name = data?.customer_name || who.customer_name || 'Customer';
+  const sub = `${CHANNEL_NAMES[who.channel] || who.channel}${who.external_id ? ` · ${who.external_id.replace(/@.*$/, '')}` : ''}`;
+
+  return html`<${Modal} wide title=${name} subtitle=${`${sub} · every AI reply in this chat and what it cost`} onClose=${onClose}>
+    ${error ? html`<div class="callout warn">${error}</div>` : null}
+    ${!data && !error ? html`<div class="muted">Loading…</div>` : null}
+    ${data ? html`
+      <div class="ai-chat-kpis">
+        <div><span>AI replies</span><b>${t.sent}</b><small>${[t.dropped ? `${t.dropped} dropped` : '', t.failed ? `${t.failed} failed` : ''].filter(Boolean).join(' · ') || 'all sent'}</small></div>
+        <div><span>Whole chat</span><b>${egp(t.cost_usd, rate)}</b><small>${usdText(t.cost_usd)}</small></div>
+        <div><span>Per reply</span><b>${t.per_reply_usd != null ? egp(t.per_reply_usd, rate) : '—'}</b><small>dropped replies included</small></div>
+        <div><span>Prompt cache</span><b>${t.cache_hit_share != null ? pct(t.cache_hit_share) : 'n/a'}</b><small>${tokens(t.input_tokens)} in · ${tokens(t.output_tokens)} out</small></div>
+      </div>
+      ${data.older ? html`<div class="muted" style=${{ fontSize: '12.5px' }}>The latest ${data.runs.length} replies are shown; ${data.older} older ones are counted above but not listed.</div>` : null}
+      <div class="ai-thread">
+        ${data.runs.map((x) => {
+          const day = dateKey(new Date(x.started_at));
+          const sep = day !== lastDay;
+          lastDay = day;
+          const isOpen = open === x.execution_id;
+          const details = isOpen ? html`<div class="ai-turn-detail"><${RunDetails} r=${x} rate=${rate} texts=${x.outcome === 'dropped'} /></div>` : null;
+          if (x.outcome === 'dropped') {
+            // the next reply answers these messages again, together with the newer ones
+            return html`<${Fragment} key=${x.execution_id}>
+              ${sep ? html`<div class="day-sep">${longDate(day)}</div>` : null}
+              <div class="note ai-dropped">
+                <span class="tag warn">Dropped</span>
+                <span>${clock(x.started_at)} · a reply was written, then not sent: the customer wrote again · ${egp(x.cost_usd, rate)}</span>
+                <button class="linkish" onClick=${() => toggle(x.execution_id)}>${isOpen ? 'Hide' : 'Details'}</button>
+              </div>
+              ${details}
+            <//>`;
+          }
+          return html`<${Fragment} key=${x.execution_id}>
+            ${sep ? html`<div class="day-sep">${longDate(day)}</div>` : null}
+            ${x.incoming_text ? html`<div class="msg customer">
+              <div class="bubble" dir="auto">${x.incoming_text}</div>
+              <div class="msg__meta">${clock(x.started_at)}${x.messages_in > 1 ? ` · ${x.messages_in} messages` : ''}</div>
+            </div>` : null}
+            <div class=${`msg ai ${x.outcome}`}>
+              <div class="bubble" dir="auto">${x.reply_text || html`<span class="muted">No reply text was recorded.</span>`}</div>
+              <div class="ai-turn">
+                ${x.outcome === 'failed' ? html`<span class="tag danger">Failed</span>` : null}
+                <b>${egp(x.cost_usd, rate)}</b>
+                <span>${x.llm_calls} ${x.llm_calls === 1 ? 'call' : 'calls'}</span>
+                <span>${tokens(x.input_tokens)}${x.cached_tokens != null ? ` (${tokens(x.cached_tokens)} cached)` : ''} in · ${tokens(x.output_tokens)} out</span>
+                ${x.duration_ms != null ? html`<span>${human(x.duration_ms)}</span>` : null}
+                <button class="linkish" onClick=${() => toggle(x.execution_id)}>${isOpen ? 'Hide details' : 'Details'}</button>
+              </div>
+            </div>
+            ${details}
+          <//>`;
+        })}
+        <div ref=${end}></div>
+      </div>` : null}
+  <//>`;
 }
 
 function PricingModal({ onClose, onSaved }) {
@@ -169,6 +286,41 @@ function PricingModal({ onClose, onSaved }) {
   <//>`;
 }
 
+function Pager({ r, unit, onPage }) {
+  return html`<div class="ai-pager">
+    <span class="muted">${r.matching} ${r.matching === 1 ? unit[0] : unit[1]}</span>
+    <button class="btn ghost icon sm" disabled=${r.page <= 1} onClick=${() => onPage(r.page - 1)} aria-label="Previous page"><${Icon} name="chevronLeft" /></button>
+    <span class="num">${r.page} / ${r.pages}</span>
+    <button class="btn ghost icon sm" disabled=${r.page >= r.pages} onClick=${() => onPage(r.page + 1)} aria-label="Next page"><${Icon} name="chevronRight" /></button>
+  </div>`;
+}
+
+// One row per customer chat: what it cost in the period, and since it started.
+function ChatTable({ r, rate, oneDay, filtered, onOpen, onPage }) {
+  if (!r.chats?.length) {
+    return html`<${Empty} icon="sparkles" title="No AI replies here">${filtered ? 'Nothing matches these filters.' : 'Nothing was collected for this period.'}</${Empty}>`;
+  }
+  const when = (at) => (oneDay ? clock(at) : `${longDate(dateKey(new Date(at))).replace(/,? \d{4}$/, '')} ${clock(at)}`);
+  const open = (c) => onOpen({ channel: c.channel, external_id: c.external_id, customer_name: c.customer_name });
+  return html`<table class="t ai-runs ai-chats">
+    <thead><tr><th>Customer</th><th class="r">Replies</th><th class="r">Calls</th><th class="r">Tokens in (cached) / out</th><th class="r">Cost</th><th class="r">Per reply</th><th class="r">Whole chat</th><th class="r">Last reply</th></tr></thead>
+    <tbody>${r.chats.map((c) => html`<tr key=${`${c.channel}|${c.external_id}`} class="ai-run" onClick=${() => open(c)}
+        tabindex="0" onKeyDown=${(e) => (e.key === 'Enter' || e.key === ' ') && (e.preventDefault(), open(c))}>
+      <td><div class="who"><${Channel} channel=${c.channel} /><div style=${{ minWidth: 0 }}><b dir="auto">${c.customer_name || 'Customer'}</b><small class="ai-snip" dir="auto">${c.last_text || ''}</small></div></div></td>
+      <td class="r">${c.sent}${c.dropped ? html`<small class="muted"> +${c.dropped} dropped</small>` : null}${c.failed ? html`<small class="muted"> · ${c.failed} failed</small>` : null}</td>
+      <td class="r">${c.llm_calls}</td>
+      <td class="r num" style=${{ whiteSpace: 'nowrap' }}>${tokens(c.input_tokens)} ${c.cache_known_input ? html`<small class="muted">(${tokens(c.cached_tokens)})</small>` : null} / ${tokens(c.output_tokens)}</td>
+      <td class="r"><${Cost} usd=${c.cost_usd} rate=${rate} /></td>
+      <td class="r">${c.per_reply_usd != null ? egp(c.per_reply_usd, rate) : '—'}</td>
+      <td class="r">${c.all_runs > c.runs
+        ? html`<span class="cost">${egp(c.all_cost_usd, rate)}<small>${c.all_sent} replies since ${longDate(dateKey(new Date(c.since))).replace(/,? \d{4}$/, '')}</small></span>`
+        : html`<span class="muted">same</span>`}</td>
+      <td class="r num" style=${{ whiteSpace: 'nowrap' }}>${when(c.last_at)}</td>
+    </tr>`)}</tbody>
+  </table>
+  <${Pager} r=${r} unit=${['customer', 'customers']} onPage=${onPage} />`;
+}
+
 export function AiCosts() {
   const me = useStore((s) => s.me);
   const today = dateKey(now());
@@ -179,11 +331,30 @@ export function AiCosts() {
   const [error, setError] = useState(null);
   const [open, setOpen] = useState(null);
   const [pricing, setPricing] = useState(false);
+  const [chat, setChat] = useState(null);
+  // By customer (one row per chat) or every reply; remembered on this browser
+  const [view, setViewState] = useState(() => {
+    try {
+      return localStorage.getItem('desk.ai-costs-view') === 'replies' ? 'replies' : 'chats';
+    } catch {
+      return 'chats';
+    }
+  });
+  const setView = (v) => {
+    setViewState(v);
+    setOpen(null);
+    setFilter((f) => ({ ...f, page: 1, outcome: v === 'chats' ? '' : f.outcome }));
+    try {
+      localStorage.setItem('desk.ai-costs-view', v);
+    } catch {
+      /* private window: not remembered */
+    }
+  };
 
   async function load() {
     if (!me.can_see_ai_costs) return;
-    const qs = new URLSearchParams({ from: range.from, to: range.to, page: String(filter.page), sort: filter.sort });
-    if (filter.outcome) qs.set('outcome', filter.outcome);
+    const qs = new URLSearchParams({ from: range.from, to: range.to, page: String(filter.page), sort: filter.sort, view });
+    if (filter.outcome && view === 'replies') qs.set('outcome', filter.outcome);
     if (filter.channel) qs.set('channel', filter.channel);
     if (filter.q) qs.set('q', filter.q);
     try {
@@ -198,7 +369,7 @@ export function AiCosts() {
     if (range.to !== today) return undefined;
     const id = setInterval(load, 60_000);
     return () => clearInterval(id);
-  }, [range, filter]);
+  }, [range, filter, view]);
   useEffect(() => {
     const id = setTimeout(() => qDraft !== filter.q && setFilter((f) => ({ ...f, q: qDraft, page: 1 })), 400);
     return () => clearTimeout(id);
@@ -221,6 +392,7 @@ export function AiCosts() {
   const setF = (patch) => setFilter((f) => ({ ...f, ...patch, page: patch.page ?? 1 }));
   // Open a linked run; when it is not on this page, show just that run.
   function jump(id) {
+    if (view !== 'replies') setView('replies');
     setOpen(id);
     if (!report?.runs.some((x) => x.execution_id === id)) {
       setQDraft(`#${id}`);
@@ -288,12 +460,22 @@ export function AiCosts() {
       </div>
 
       <section class="panel">
-        <div class="panel__head"><h2>Every reply</h2>
-          <p>One row per time the AI answered. <b>Dropped</b> = written, then thrown away because the customer wrote again before it went out; the next run answered everything together. Click a row for the messages, the tools and each model call.</p></div>
-        <div class="panel__body ai-filters">
-          <div class="seg" role="group" aria-label="Outcome">
-            ${[['', 'All'], ['sent', 'Sent'], ['dropped', 'Dropped'], ['failed', 'Failed']].map(([k, l]) => html`<button key=${k} class=${filter.outcome === k ? 'on' : ''} onClick=${() => setF({ outcome: k })}>${l}</button>`)}
+        <div class="panel__head">
+          <div class="ai-head-row">
+            <h2>${view === 'chats' ? 'By customer' : 'Every reply'}</h2>
+            <div class="seg" role="group" aria-label="Show">
+              <button class=${view === 'chats' ? 'on' : ''} onClick=${() => setView('chats')}>By customer</button>
+              <button class=${view === 'replies' ? 'on' : ''} onClick=${() => setView('replies')}>Every reply</button>
+            </div>
           </div>
+          ${view === 'chats'
+            ? html`<p>One row per customer who got AI replies in this period, with what their chat cost. Click a customer to open the whole conversation: every message, the reply, and what each reply cost — earlier days included.</p>`
+            : html`<p>One row per time the AI answered. <b>Dropped</b> = written, then thrown away because the customer wrote again before it went out; the next run answered everything together. Click a row for the messages, the tools and each model call.</p>`}
+        </div>
+        <div class="panel__body ai-filters">
+          ${view === 'replies' ? html`<div class="seg" role="group" aria-label="Outcome">
+            ${[['', 'All'], ['sent', 'Sent'], ['dropped', 'Dropped'], ['failed', 'Failed']].map(([k, l]) => html`<button key=${k} class=${filter.outcome === k ? 'on' : ''} onClick=${() => setF({ outcome: k })}>${l}</button>`)}
+          </div>` : null}
           <select class="input" value=${filter.channel} onChange=${(e) => setF({ channel: e.target.value })} aria-label="Channel">
             <option value="">All channels</option>
             ${Object.entries(CHANNEL_NAMES).map(([k, l]) => html`<option key=${k} value=${k}>${l}</option>`)}
@@ -306,7 +488,8 @@ export function AiCosts() {
           </div>
         </div>
         <div class="panel__body table-wrap" style=${{ paddingTop: 0 }}>
-          ${r.runs.length ? html`<table class="t ai-runs">
+          ${r.view === 'chats' ? html`<${ChatTable} r=${r} rate=${rate} oneDay=${oneDay} filtered=${!!(filter.channel || filter.q)} onOpen=${setChat} onPage=${(page) => setF({ page })} />` : null}
+          ${r.view !== 'chats' ? (r.runs.length ? html`<table class="t ai-runs">
             <thead><tr><th>Time</th><th>Customer</th><th class="r">Msgs</th><th>Outcome</th><th class="r">Calls</th><th class="r">Tokens in (cached) / out</th><th class="r">Cost</th><th class="r">Took</th></tr></thead>
             <tbody>${r.runs.map((x) => html`<${Fragment} key=${x.execution_id}>
               <tr id=${`run-${x.execution_id}`} class=${`ai-run ${open === x.execution_id ? 'open' : ''}`} onClick=${() => setOpen(open === x.execution_id ? null : x.execution_id)}
@@ -322,7 +505,7 @@ export function AiCosts() {
                 <td class="r"><${Cost} usd=${x.cost_usd} rate=${rate} /></td>
                 <td class="r num">${x.duration_ms != null ? human(x.duration_ms) : '—'}</td>
               </tr>
-              ${open === x.execution_id ? html`<tr class="ai-run-detail"><td colspan="8"><${RunDetails} r=${x} rate=${rate} onJump=${jump} /></td></tr>` : null}
+              ${open === x.execution_id ? html`<tr class="ai-run-detail"><td colspan="8"><${RunDetails} r=${x} rate=${rate} onJump=${jump} onChat=${setChat} /></td></tr>` : null}
             <//>`)}</tbody>
           </table>
           <div class="ai-pager">
@@ -330,10 +513,11 @@ export function AiCosts() {
             <button class="btn ghost icon sm" disabled=${r.page <= 1} onClick=${() => setF({ page: r.page - 1 })} aria-label="Previous page"><${Icon} name="chevronLeft" /></button>
             <span class="num">${r.page} / ${r.pages}</span>
             <button class="btn ghost icon sm" disabled=${r.page >= r.pages} onClick=${() => setF({ page: r.page + 1 })} aria-label="Next page"><${Icon} name="chevronRight" /></button>
-          </div>` : html`<${Empty} icon="sparkles" title="No AI replies here">${filter.outcome || filter.channel || filter.q ? 'Nothing matches these filters.' : 'Nothing was collected for this period.'}</${Empty}>`}
+          </div>` : html`<${Empty} icon="sparkles" title="No AI replies here">${filter.outcome || filter.channel || filter.q ? 'Nothing matches these filters.' : 'Nothing was collected for this period.'}</${Empty}>`) : null}
         </div>
       </section>
     ` : null}
     ${pricing ? html`<${PricingModal} onClose=${() => setPricing(false)} onSaved=${load} />` : null}
+    ${chat ? html`<${ChatModal} who=${chat} onClose=${() => setChat(null)} />` : null}
   </div></div>`;
 }

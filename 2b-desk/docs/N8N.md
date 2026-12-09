@@ -306,6 +306,22 @@ you put it. What changes:
 2. n8n: open each agent → **⋯ → Import from File** → the V5 file → **Save**, keep it
    active.
 
+### The costs page: by customer, and why each tool ran
+
+**AI costs** opens on **By customer**: one row per customer who got AI replies in the
+period, with what their chat cost then and since it started. Clicking a customer opens
+the whole conversation (earlier days included): each message, the reply, and under
+every reply what it cost, its model calls, tokens and time. **Details** lists each tool
+with what it was asked (`find_products — category: gaming-laptops · budget max:
+45,000`) and what it answered (`→ 3 found: #61 ASUS TUF…`). Tags are marked *in the
+reply · no extra call*, and a photo tag says whether the photos really went or had
+already been sent. **Every reply** is the old list, one row per reply.
+
+The tool details come from *Code: AI Run Record*. If you imported V5 before this
+change, update that one node in each agent (open it, replace its code with the one
+from the rebuilt file, **Save**) or import the rebuilt V5 file again. Older replies
+keep showing tool names only.
+
 ## Known limits (next steps)
 
 - **Voice notes and images** from a customer who is with a colleague: the
