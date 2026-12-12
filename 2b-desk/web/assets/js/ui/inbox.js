@@ -7,7 +7,7 @@ import { notifyPermission, askNotify } from '../lib/alerts.js';
 import * as typing from '../lib/typing.js';
 import {
   isSup, go, customerName, CATEGORIES, CHANNEL_NAMES, respondTransfer, sendReply, retryMessage,
-  setCategory, resolve, cancelTransfer, setStatus, requeue, reassign,
+  setCategory, resolve, cancelTransfer, setStatus, requeue, reassign, openWhispers,
 } from '../state.js';
 import { Icon } from './icons.js';
 import { Avatar, Channel, Category, SlaPill, slaInfo, Meter, Empty, Popover } from './common.js';
@@ -360,6 +360,12 @@ function Header({ conv, me, onDetails }) {
         <${Icon} name="route" cls="sm" /><span class="hide-sm">Track</span></button>` : null}
       ${mineNow && conv.status === 'assigned' && !conv.transfer ? html`<button class="btn sm" onClick=${() => setState({ transferFor: conv.id })}>
         <${Icon} name="transfer" cls="sm" /><span class="hide-sm">Transfer</span></button>` : null}
+      <button class="btn sm" onClick=${() => openWhispers({
+          about: conv.id,
+          // a supervisor looking at someone's chat usually wants that person
+          withId: sup && conv.status === 'assigned' && conv.assigned_to && !mineNow ? conv.assigned_to : null,
+        })} title="Whisper to a teammate or supervisor about this chat. The customer does not see it.">
+        <${Icon} name="whisper" cls="sm" /><span class="hide-sm">Whisper</span></button>
       ${sup && conv.status !== 'closed' ? html`<${ReassignMenu} conv=${conv} />` : null}
       ${canAct ? html`<${ResolveButton} conv=${conv} />` : null}
       <button class="btn ghost icon sm" onClick=${onDetails} title="Customer details" aria-label="Customer details"><${Icon} name="panel" /></button>

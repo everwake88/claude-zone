@@ -13,6 +13,7 @@ import { AiCosts } from './ui/aicosts.js';
 import { Toasts } from './ui/toasts.js';
 import { TransferModal } from './ui/transfer.js';
 import { JourneyDrawer } from './ui/journey.js';
+import { WhisperPanel } from './ui/whispers.js';
 
 function Shell() {
   const { route, me, transferFor, journeyId } = useStore((s) => ({
@@ -36,6 +37,7 @@ function Shell() {
     <${Toasts} />
     ${transferFor ? html`<${TransferModal} convId=${transferFor} />` : null}
     ${journeyId && sup ? html`<${JourneyDrawer} id=${journeyId} />` : null}
+    <${WhisperPanel} />
   </div>`;
 }
 

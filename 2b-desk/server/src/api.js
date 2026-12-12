@@ -8,6 +8,7 @@ import { publicSettings } from './settings.js';
 import { dayReport, agentsCsv } from './reports.js';
 import { journey } from './journey.js';
 import { canSeeAiCosts, ingestRuns, aiCostReport, aiChat, loadPricing, savePricing } from './aicosts.js';
+import { createWhispers } from './whispers.js';
 
 const THREAD_NOTES = [
   'opened', 'assigned', 'returned', 'transfer_requested', 'transfer_accepted', 'transfer_declined',
@@ -125,6 +126,17 @@ export function createApi({ db, desk, settings, clock, config, hub = null, log =
     hub?.toAll({ t: 'settings', settings: next }); // every open dashboard redraws its countdowns
     return { settings: next };
   });
+
+  // ---- whispers (private staff messages) -------------------------------------
+
+  const whispers = createWhispers({ db, hub, settings, clock, canView });
+  router.add('GET', '/api/whispers', async ({ auth }) => whispers.list(auth));
+  router.add('PUT', '/api/whispers/agents', async ({ auth, body }) => whispers.setAgentWhispers(auth, body.on));
+  router.add('GET', '/api/whispers/:id', async ({ auth, params, query }) =>
+    whispers.thread(auth, id(params.id), query.get('before')),
+  );
+  router.add('POST', '/api/whispers', async ({ auth, body }) => whispers.send(auth, body));
+  router.add('POST', '/api/whispers/:id/read', async ({ auth, params }) => whispers.markRead(auth, id(params.id)));
 
   // ---- conversations -------------------------------------------------------
 

@@ -35,6 +35,7 @@ export function recordingHub() {
     me: rec('me'),
     toUser: (userId, payload) => sent.push({ kind: 'toUser', userId, payload }),
     toSupervisors: (payload) => sent.push({ kind: 'toSupervisors', payload }),
+    toAll: (payload) => sent.push({ kind: 'toAll', payload }),
     endSession: rec('endSession'),
     toasts(userId, kind) {
       return sent

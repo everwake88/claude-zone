@@ -124,7 +124,7 @@ export function Modal({ title, subtitle, onClose, children, footer, wide = false
   </div>`;
 }
 
-export function Drawer({ title, onClose, children, actions = null }) {
+export function Drawer({ title, onClose, children, actions = null, bodyClass = '' }) {
   useEffect(() => {
     const key = (e) => e.key === 'Escape' && onClose();
     document.addEventListener('keydown', key);
@@ -138,7 +138,7 @@ export function Drawer({ title, onClose, children, actions = null }) {
         ${actions}
         <button class="btn ghost icon sm" onClick=${onClose} aria-label="Close"><${Icon} name="x" /></button>
       </div>
-      <div class="drawer__body">${children}</div>
+      <div class=${`drawer__body ${bodyClass}`}>${children}</div>
     </aside>
   </div>`;
 }

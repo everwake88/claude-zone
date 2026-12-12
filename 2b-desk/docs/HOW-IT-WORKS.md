@@ -67,6 +67,30 @@ All of these numbers are in **Settings** (admins).
   back to the team and you sign in again next time.
 - Signing in on a second computer signs the first one out.
 
+## Whispers (private messages between staff)
+
+The **Whispers** button in the top bar opens a side panel for short private
+messages inside the team. Only the two people in a whisper see it; customers
+never do, and it never leaves the desk.
+
+- **Agent ↔ supervisor:** always on. An agent can always ask a supervisor for
+  help, and a supervisor can always reach an agent.
+- **Agent ↔ agent:** on unless a supervisor switches it off. The switch,
+  *Agents can whisper to each other*, is at the top of the Whispers panel and
+  only supervisors (and admins) see it. Everyone gets a notice when it changes.
+  While it is off, old agent-to-agent whispers stay readable but nobody can add
+  to them.
+- **About a chat:** the **Whisper** button in a chat's header attaches that
+  chat to the whisper, so the other person sees which customer it is about and
+  can open it with one click (if they are allowed to open it). When a
+  supervisor presses Whisper on someone else's chat, it goes straight to the
+  agent who holds it.
+- A new whisper rings a soft chime and shows a notice with **Reply**. The
+  button shows how many are unread, and the sender sees **Seen** with the time
+  once it is read.
+- You can also start one from the **Team** drop-down: the speech-bubble button
+  next to each person.
+
 ## For supervisors
 
 **Live** — the whole floor: who is Ready / Not ready / offline and for how

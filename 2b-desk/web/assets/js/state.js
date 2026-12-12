@@ -30,6 +30,9 @@ initState({
   journeyId: null,
   transferFor: null,
   detailsOpen: false,
+  whisper: null, // the open Whispers panel: { withId, about } (about = a chat id)
+  wThreads: [], // everyone I have whispered with
+  wMsgs: {}, // user id -> { whispers, older, can_send, blocked, with, loading, error }
 });
 
 let socket = null;
@@ -99,7 +102,10 @@ function endSession(note = null) {
   socket = null;
   setToken(null);
   setTitleCount(0);
-  setState({ phase: 'login', me: null, convs: {}, threads: {}, team: [], toasts: [], loginNote: note });
+  setState({
+    phase: 'login', me: null, convs: {}, threads: {}, team: [], toasts: [], loginNote: note,
+    whisper: null, wThreads: [], wMsgs: {},
+  });
 }
 
 export async function boot() {
@@ -159,6 +165,7 @@ async function reloadData() {
     get('/api/conversations?scope=incoming'),
     get('/api/team'),
     sup ? get('/api/board') : null,
+    loadWhispers(),
   ]);
   const convs = {};
   for (const c of [...(board?.conversations || []), ...mine.conversations, ...incoming.conversations]) {
@@ -169,6 +176,8 @@ async function reloadData() {
   updateTitle();
   const active = getState().route.id;
   if (active) loadThread(active, { quiet: true });
+  const w = getState().whisper;
+  if (w?.withId) loadWhisperThread(w.withId, { quiet: true });
 }
 
 export async function refreshMe() {
@@ -265,6 +274,13 @@ function handleEvent(m) {
     case 'settings':
       setTimeZone(m.settings.timezone);
       setState((s) => ({ me: { ...s.me, settings: m.settings } }));
+      if (m.changed?.key === 'agent_whispers') onWhisperSwitch(m.changed);
+      break;
+    case 'whisper':
+      onWhisper(m.whisper);
+      break;
+    case 'whisper_read':
+      onWhisperRead(m);
       break;
     case 'me':
       setState((s) => ({ me: { ...s.me, state: m.state } }));
@@ -537,6 +553,216 @@ export async function setStatus(status) {
     setState((s) => ({ me: { ...s.me, state: prev } }));
     fail(err);
   }
+}
+
+// ---------------------------------------------------------------- whispers
+// Private notes between staff. Supervisors are always reachable; agents reach
+// each other only while a supervisor allows it (me.settings.agent_whispers).
+
+const myId = () => getState().me?.user.id;
+const whisperOther = (w) => (w.from_user === myId() ? w.to_user : w.from_user);
+const viewingWhispers = (otherId) =>
+  getState().whisper?.withId === otherId && document.visibilityState === 'visible';
+
+export const whisperUnread = (s) => s.wThreads.reduce((n, t) => n + (t.unread || 0), 0);
+
+// Who I can start a whisper with, from the team list.
+export function canWhisperTo(me, person, settings = me.settings) {
+  if (!person || person.id === me.user.id || person.is_active === false) return false;
+  const lead = (r) => r === 'supervisor' || r === 'admin';
+  return lead(me.user.role) || lead(person.role) || settings.agent_whispers !== false;
+}
+
+export async function loadWhispers() {
+  try {
+    const res = await get('/api/whispers');
+    setState({ wThreads: res.threads });
+  } catch {
+    /* next reload */
+  }
+}
+
+export function openWhispers({ withId = null, about = null } = {}) {
+  unlockAudio();
+  setState({ whisper: { withId, about } });
+  if (withId) {
+    loadWhisperThread(withId);
+    dismissToastKey(`w${withId}`);
+  }
+}
+export const closeWhispers = () => setState({ whisper: null });
+export const backToWhisperList = () => setState((s) => ({ whisper: { withId: null, about: s.whisper?.about ?? null } }));
+export const dropWhisperAbout = () => setState((s) => ({ whisper: s.whisper && { ...s.whisper, about: null } }));
+
+export async function loadWhisperThread(otherId, { before = null, quiet = false } = {}) {
+  const cur = getState().wMsgs[otherId];
+  if (!quiet || !cur) {
+    setState((s) => ({ wMsgs: { ...s.wMsgs, [otherId]: { whispers: [], ...cur, loading: true, error: null } } }));
+  }
+  try {
+    const res = await get(`/api/whispers/${otherId}${before ? `?before=${before}` : ''}`);
+    setState((s) => {
+      const prev = s.wMsgs[otherId]?.whispers || [];
+      const merged = before ? [...res.whispers, ...prev] : mergeById(prev, res.whispers);
+      return {
+        wMsgs: {
+          ...s.wMsgs,
+          [otherId]: {
+            whispers: merged,
+            // a refresh brings the newest page; keep "earlier" if I had already paged back
+            older: before || !(prev.length && res.whispers.length && prev[0].id < res.whispers[0].id)
+              ? res.older
+              : s.wMsgs[otherId].older,
+            can_send: res.can_send, blocked: res.blocked, with: res.with, loading: false, error: null,
+          },
+        },
+      };
+    });
+    if (viewingWhispers(otherId)) markWhispersRead(otherId);
+  } catch (err) {
+    setState((s) => ({ wMsgs: { ...s.wMsgs, [otherId]: { whispers: [], ...s.wMsgs[otherId], loading: false, error: err.message } } }));
+  }
+}
+
+function mergeById(a, b) {
+  const map = new Map();
+  for (const x of a) map.set(x.id, x);
+  for (const x of b) map.set(x.id, { ...map.get(x.id), ...x });
+  return [...map.values()].sort((x, y) => x.id - y.id);
+}
+
+export async function sendWhisper(to, text, about = null) {
+  try {
+    const res = await post('/api/whispers', { to, text, conversation_id: about || undefined });
+    onWhisper(res.whisper);
+    return true;
+  } catch (err) {
+    fail(err);
+    if (err.status === 403) loadWhisperThread(to, { quiet: true });
+    return false;
+  }
+}
+
+const readTimersW = new Map();
+export function markWhispersRead(otherId) {
+  const s = getState();
+  const t = s.wThreads.find((x) => x.user_id === otherId);
+  // unread in the list, or arrived while I was looking at the thread
+  const pending = s.wMsgs[otherId]?.whispers.some((w) => w.from_user === otherId && !w.read_at);
+  if (!t?.unread && !pending) return;
+  const at = new Date(now()).toISOString();
+  setState((st) => {
+    const th = st.wMsgs[otherId];
+    return {
+      wThreads: st.wThreads.map((x) => (x.user_id === otherId ? { ...x, unread: 0 } : x)),
+      wMsgs: th
+        ? { ...st.wMsgs, [otherId]: { ...th, whispers: th.whispers.map((w) => (w.from_user === otherId && !w.read_at ? { ...w, read_at: at } : w)) } }
+        : st.wMsgs,
+    };
+  });
+  clearTimeout(readTimersW.get(otherId));
+  readTimersW.set(otherId, setTimeout(() => post(`/api/whispers/${otherId}/read`).catch(() => {}), 400));
+}
+
+export async function setAgentWhispers(on) {
+  try {
+    const res = await api('PUT', '/api/whispers/agents', { on });
+    setState((s) => ({ me: { ...s.me, settings: res.settings } }));
+    toast({
+      tone: 'ok', icon: 'whisper', key: 'whisper-switch',
+      title: on ? 'Agents can whisper to each other' : 'Whispers between agents are off',
+      text: on ? 'Everyone can whisper to a teammate again.' : 'Agents can still whisper to a supervisor.',
+    });
+    loadWhispers();
+  } catch (err) {
+    fail(err);
+  }
+}
+
+function onWhisper(w) {
+  const s = getState();
+  const me = myId();
+  const other = whisperOther(w);
+  const incoming = w.to_user === me;
+  const looking = viewingWhispers(other);
+
+  // the open thread
+  const th = s.wMsgs[other];
+  if (th) setState({ wMsgs: { ...s.wMsgs, [other]: { ...th, whispers: mergeById(th.whispers, [w]) } } });
+
+  // the list of threads
+  const known = s.wThreads.find((x) => x.user_id === other);
+  if (!known) {
+    loadWhispers();
+  } else {
+    const next = {
+      ...known, last_id: w.id, last_body: w.body, last_from: w.from_user, last_at: w.created_at, last_read_at: w.read_at,
+      unread: incoming && !looking ? (known.unread || 0) + 1 : known.unread,
+    };
+    setState({ wThreads: [next, ...s.wThreads.filter((x) => x.user_id !== other)] });
+  }
+
+  if (!incoming) return;
+  if (looking) {
+    markWhispersRead(other);
+    return;
+  }
+  const about = w.about;
+  const canOpen = about && (isSup(s.me) || s.convs[about.id]);
+  const body = w.body.length > 160 ? `${w.body.slice(0, 157)}…` : w.body;
+  toast({
+    key: `w${other}`,
+    tone: 'info',
+    icon: 'whisper',
+    title: `Whisper from ${w.from_name}`,
+    text: about ? `${body}  ·  about ${customerName(about)}` : body,
+    timeout: 15000,
+    actions: [
+      { label: 'Reply', primary: true, run: () => openWhispers({ withId: other }) },
+      ...(canOpen ? [{ label: 'Open chat', run: () => go(`inbox/${about.id}`) }] : []),
+    ],
+  });
+  chime('whisper');
+  desktop(`Whisper from ${w.from_name}`, body, () => openWhispers({ withId: other }));
+}
+
+function onWhisperRead(m) {
+  const me = myId();
+  if (m.reader === me) {
+    // read in another of my tabs
+    setState((s) => ({ wThreads: s.wThreads.map((x) => (x.user_id === m.writer ? { ...x, unread: 0 } : x)) }));
+    return;
+  }
+  if (m.writer !== me) return;
+  setState((s) => {
+    const th = s.wMsgs[m.reader];
+    const wThreads = s.wThreads.map((x) =>
+      x.user_id === m.reader && x.last_from === me && x.last_id <= m.upto ? { ...x, last_read_at: m.at } : x,
+    );
+    if (!th) return { wThreads };
+    const whispers = th.whispers.map((w) =>
+      w.from_user === me && w.id <= m.upto && !w.read_at ? { ...w, read_at: m.at } : w,
+    );
+    return { wThreads, wMsgs: { ...s.wMsgs, [m.reader]: { ...th, whispers } } };
+  });
+}
+
+function onWhisperSwitch(c) {
+  const s = getState();
+  loadWhispers();
+  const open = s.whisper?.withId;
+  if (open) loadWhisperThread(open, { quiet: true });
+  if (c.by_id === myId()) return; // I did it; my own toast already said so
+  toast({
+    key: 'whisper-switch',
+    tone: c.on ? 'info' : 'warn',
+    icon: 'whisper',
+    title: c.on ? 'Whispers between agents are on' : 'Whispers between agents are off',
+    text: c.on
+      ? `${c.by} allowed agents to whisper to each other.`
+      : `${c.by} switched them off. You can still whisper to a supervisor.`,
+    timeout: 10000,
+  });
 }
 
 export { api, get, post };

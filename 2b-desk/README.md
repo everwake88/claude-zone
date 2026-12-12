@@ -22,6 +22,8 @@ reply from there, chats are shared fairly, and no customer waits more than
 - **Team** drop-down: everyone's status and how full their queue is.
   **Transfer** asks a teammate to take a chat; they **Accept** or answer **No
   availability**.
+- **Whispers**: private messages to a supervisor (always) or a teammate (while
+  a supervisor allows it), optionally about a chat. Customers never see them.
 
 **The rules** (all adjustable in Settings)
 - Only signed-in, connected, Ready agents receive chats; least busy first;
@@ -40,6 +42,8 @@ reply from there, chats are shared fairly, and no customer waits more than
   taken away (busy vs idle) and typing activity. CSV export.
 - **Team**: create the 25 accounts (username, password, staff ID), reset
   passwords, switch people off, change one person's limit.
+- **Whispers**: reach any agent privately, and switch whispers between agents
+  on or off for the whole team.
 
 | | |
 |---|---|

@@ -2,7 +2,8 @@ import { html, useState } from '../lib/h.js';
 import { useStore } from '../lib/store.js';
 import { useNow, stopwatch, human, clock } from '../lib/time.js';
 import { isMuted, setMuted, unlockAudio } from '../lib/alerts.js';
-import { isSup, setStatus, logout, post, toast, refreshMe } from '../state.js';
+import { isSup, setStatus, logout, post, toast, refreshMe, openWhispers, canWhisperTo } from '../state.js';
+import { WhisperButton } from './whispers.js';
 import { Icon } from './icons.js';
 import { Avatar, Meter, Popover, Modal, STATUS_LABEL } from './common.js';
 
@@ -42,8 +43,8 @@ function TeamMenu() {
   return html`<${Popover}
     panelClass="team-pop"
     button=${({ toggle, open }) => html`<button class=${`btn ${open ? '' : 'ghost'}`} onClick=${toggle} aria-expanded=${open}>
-      <${Icon} name="users" /><span class="hide-sm">Team</span>
-      <span class="tag ok">${ready} ready</span>
+      <${Icon} name="users" /><span class="hide-sm tb-lbl">Team</span>
+      <span class="tag ok">${ready}<span class="hide-sm"> ready</span></span>
     </button>`}>
     <div class="team-pop__head">
       <h3>Your team right now</h3>
@@ -57,7 +58,7 @@ function TeamMenu() {
       </div>
     </div>
     <div class="team-list">
-      ${list.map((m) => html`<div class=${`member ${m.status === 'offline' ? 'off' : ''}`} key=${m.id}>
+      ${list.map((m) => html`<div class=${`member has-act ${m.status === 'offline' ? 'off' : ''}`} key=${m.id}>
         <${Avatar} name=${m.full_name} status=${m.status} />
         <div style=${{ minWidth: 0 }}>
           <div class="member__name">${m.full_name} <small>${m.employee_id}</small></div>
@@ -70,6 +71,10 @@ function TeamMenu() {
           <span class="num">${m.status === 'offline' ? '—' : `${m.load}/${m.cap}`}</span>
           ${m.status !== 'offline' ? html`<${Meter} value=${m.load} max=${m.cap} />` : null}
         </div>
+        ${canWhisperTo(me, m)
+          ? html`<button class="btn ghost icon sm" onClick=${() => openWhispers({ withId: m.id })}
+              title=${`Whisper to ${m.full_name}`} aria-label=${`Whisper to ${m.full_name}`}><${Icon} name="whisper" cls="sm" /></button>`
+          : html`<span class="member__noact" title="Whispers between agents are switched off"><${Icon} name="lock" cls="sm" /></span>`}
       </div>`)}
       ${!list.length ? html`<div class="empty" style=${{ padding: '20px' }}><p>No teammates match.</p></div>` : null}
     </div>
@@ -200,6 +205,7 @@ export function Topbar() {
       ? html`<span class="conn" title="Live updates paused; the page keeps refreshing every few seconds"><${Icon} name="wifiOff" cls="sm" />Reconnecting…</span>`
       : null}
     <${StatusSwitch} />
+    <${WhisperButton} />
     <${TeamMenu} />
     <${UserMenu} />
   </header>`;

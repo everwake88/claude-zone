@@ -54,6 +54,9 @@ export function chime(kind) {
       tone(523, t, 0.11);
       tone(659, t + 0.11, 0.11);
       tone(784, t + 0.22, 0.2);
+    } else if (kind === 'whisper') {
+      tone(587, t, 0.1, 'sine', 0.05);
+      tone(880, t + 0.1, 0.18, 'sine', 0.05);
     } else if (kind === 'late') {
       tone(392, t, 0.22, 'triangle', 0.09);
       tone(311, t + 0.26, 0.32, 'triangle', 0.09);

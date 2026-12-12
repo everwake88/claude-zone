@@ -16,6 +16,9 @@ export const DEFAULTS = {
   busy_replies_per_minute: 0.5,
   busy_typing_share: 0.25,
   idle_typing_share: 0.05,
+  // Agents may whisper to each other (a supervisor switches this off and on).
+  // Whispers to and from supervisors always work.
+  agent_whispers: true,
 };
 
 // What may be edited, and the allowed range for each value.
@@ -84,6 +87,9 @@ export function createSettings(db) {
           throw badRequest(`"${tz}" is not a time zone. Use a name like Africa/Cairo.`);
         }
         clean[key] = tz;
+      } else if (key === 'agent_whispers') {
+        if (typeof raw !== 'boolean') throw badRequest('agent whispers must be on (true) or off (false).');
+        clean[key] = raw;
       } else if (RULES[key]) {
         const n = Number(raw);
         const r = RULES[key];
@@ -126,5 +132,6 @@ export function publicSettings(s) {
     busy_replies_per_minute: s.busy_replies_per_minute,
     busy_typing_share: s.busy_typing_share,
     idle_typing_share: s.idle_typing_share,
+    agent_whispers: s.agent_whispers !== false,
   };
 }
