@@ -65,6 +65,8 @@ describe('prices', () => {
   test('a voice note is priced by its length when the agent reports it', () => {
     close(costOf([{ model: 'whisper-1', seconds: 45 }], DEFAULT_PRICES).usd, (45 / 60) * 0.006);
     close(costOf([{ model: 'whisper-1', seconds: 0 }], DEFAULT_PRICES).usd, 0);
+    // V6 voice notes: tokens, about half of whisper-1 for the same minute
+    close(costOf([{ model: 'gpt-4o-mini-transcribe', input: 600, output: 60 }], DEFAULT_PRICES).usd, (600 * 1.25 + 60 * 5) / 1e6);
     close(costOf([{ model: 'whisper-1' }], DEFAULT_PRICES).usd, 0.003, 1e-12);
   });
 });
@@ -271,6 +273,20 @@ describe('storing runs and the report', () => {
 
     await assert.rejects(savePricing(t.db, { prices: { 'bad model!': { input: 1 } } }), /model name/);
     await assert.rejects(savePricing(t.db, { usd_egp_rate: -1 }), /exchange rate/);
+  });
+
+  test('a model added later gets its default price, even when prices were saved before it', async () => {
+    await t.db.q('DELETE FROM desk.ai_runs');
+    // saved before V6: no price for the new voice model
+    await savePricing(t.db, { prices: { 'gpt-6-luna': { input: 0.2, cached_input: 0.02, output: 1 } } });
+    const voice = { node: 'Transcribe Voice Note (OpenAI)', model: 'gpt-4o-mini-transcribe', input: 140, output: 12 };
+    await ingestRuns(t.db, { runs: [run({ execution_id: 31, calls: [voice, { node: 'x', model: 'gpt-6-luna', input: 1000, output: 100 }] })] });
+    const rep = await aiCostReport(t.db, { at: t.clock.now(), tz: 'Africa/Cairo' });
+    assert.deepEqual(rep.unpriced_models, []);
+    close(rep.totals.cost_usd, (140 * 1.25 + 12 * 5) / 1e6 + (1000 * 0.2 + 100 * 1) / 1e6, 1e-9);
+    const { prices } = await savePricing(t.db, { usd_egp_rate: 50 });
+    assert.deepEqual(prices['gpt-6-luna'], { input: 0.2, cached_input: 0.02, output: 1 }, 'what was saved wins');
+    assert.deepEqual(prices['gpt-4o-mini-transcribe'], { input: 1.25, output: 5 });
   });
 });
 

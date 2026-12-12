@@ -1,4 +1,4 @@
-# Agents V4 / V5 — our own OpenAI loop
+# Agents V4 / V5 / V6 — our own OpenAI loop
 
 `build.mjs` turns your exported agent workflows into V4. It reads the AI Agent node's
 system message, its connected tools and its OpenAI credential, and replaces the AI
@@ -66,6 +66,30 @@ node build-v5.mjs whatsapp "2B — WhatsApp AI Sales Agent V4.json" "WhatsApp V5
 node build-v5.mjs meta     "2B — Meta Comments & DM Agent V4.json" "Meta V5.json"
 ```
 
+## V6
+
+`build-v6.mjs` turns your **V5** files into V6. No node is added, removed or moved;
+only these change:
+
+- *Code: Agent Request*: `effort: "low"`, `efforts: ["none", "low"]` and
+  `effort_map: {low: "none", medium: "low"}` (the prompt node still sorts each turn
+  into small talk or shopping; the map turns that into the effort used). With `none`
+  no thinking is asked back (`include` is left out).
+- *find_products*: `SELECT agent.fn_find_products($1::jsonb)` (`agent-v6.sql`), the
+  same arguments. Fewer than 3 matches for the words → close products without them
+  are added (then without the brand), each with `widened`; the tool description and
+  the "widen the search" sentence of the system message say so (`v6Instructions`).
+- *Code: Agent Tool Result* with `short_details: true`: the spec sheet as
+  `key: value` without empty or already-said values, long texts capped.
+- WhatsApp: *Transcribe Voice Note (OpenAI)* calls `gpt-4o-mini-transcribe`;
+  *Attachment interpretation* gets `voice_model` so the costs page names it;
+  *Prepare Media* asks for 3 short lines, `max_completion_tokens` 300.
+
+```sh
+node build-v6.mjs whatsapp "2B — WhatsApp AI Sales Agent V5.json" "WhatsApp V6.json"
+node build-v6.mjs meta     "2B — Meta Comments & DM Agent V5.json" "Meta V6.json"
+```
+
 ## Test
 
 ```sh
@@ -76,3 +100,4 @@ node --test --test-concurrency=1 test/*.test.mjs
 nodes in a tiny n8n with made-up OpenAI answers. `turns.test.mjs` runs
 `agent-v4.sql` against Postgres (`TEST_DATABASE_URL`, default the local `desk_test`).
 `v5.test.mjs` builds V5 from those V4 builds and runs its turns, and `agent-v5.sql`.
+`v6.test.mjs` does the same for V6 and `agent-v6.sql`.

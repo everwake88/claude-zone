@@ -7,10 +7,16 @@ import { dayWindow } from './views.js';
 // USD per 1M tokens. cache_write defaults to 1.25 x input (OpenAI's 30-minute cache).
 // per_minute is for audio billed by its length (whisper-1); per_call is a flat price
 // for a call that reports neither tokens nor a length (an estimate).
+// gpt-4o-mini-transcribe (the V6 voice notes) reports tokens: audio in, text out.
 export const DEFAULT_PRICES = {
   'gpt-6-luna': { input: 0.1, cached_input: 0.01, cache_write: 0.125, output: 0.5 },
   'whisper-1': { per_minute: 0.006, per_call: 0.003 },
+  'gpt-4o-mini-transcribe': { input: 1.25, output: 5 },
 };
+
+// Saved prices win; a model only the defaults know (one added in a later version) still
+// gets its default price instead of none.
+const withDefaults = (saved) => ({ ...DEFAULT_PRICES, ...saved });
 export const DEFAULT_RATE = 50; // EGP for 1 USD — set the real one on the page
 
 const OUTCOMES = new Set(['sent', 'dropped', 'failed']);
@@ -89,7 +95,7 @@ export async function loadPricing(db) {
   const rows = await db.q(`SELECT key, value FROM desk.settings WHERE key IN ('ai_prices', 'usd_egp_rate')`);
   const byKey = Object.fromEntries(rows.map((r) => [r.key, r.value]));
   return {
-    prices: byKey.ai_prices && typeof byKey.ai_prices === 'object' ? byKey.ai_prices : DEFAULT_PRICES,
+    prices: byKey.ai_prices && typeof byKey.ai_prices === 'object' ? withDefaults(byKey.ai_prices) : DEFAULT_PRICES,
     usd_egp_rate: Number(byKey.usd_egp_rate) > 0 ? Number(byKey.usd_egp_rate) : DEFAULT_RATE,
     rate_is_default: !(Number(byKey.usd_egp_rate) > 0),
   };
@@ -117,7 +123,7 @@ export async function savePricing(db, body) {
         [key, JSON.stringify(value)],
       );
     }
-    if (prices) await reprice(c, prices);
+    if (prices) await reprice(c, withDefaults(prices));
   });
   return loadPricing(db);
 }

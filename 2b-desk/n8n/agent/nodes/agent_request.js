@@ -7,16 +7,20 @@
 // within a turn, so OpenAI's prompt cache covers it on every round.
 // store: false — nothing is kept at OpenAI between calls.
 // The effort (how hard the model thinks) is chosen per turn by the prompt
-// node and stays the same for every round of the turn.
+// node and stays the same for every round of the turn. V6: effort_map turns
+// that choice into the effort used (small talk "low" → "none", the rest
+// "medium" → "low"); with "none" the model does not think, so no thinking is
+// asked back.
 // =====================================================================
-// CONFIG (filled in by the build): model, effort, efforts, max_output_tokens,
-// cache_key, input_node, instructions, tools
+// CONFIG (filled in by the build): model, effort, efforts, effort_map,
+// max_output_tokens, cache_key, input_node, instructions, tools
 const j = $input.first().json;
 const loop = j.agent_loop ? obj(j.agent_loop) : (() => {
   const b = firstOf(CONFIG.input_node);
   const blocks = arr(b.chat_blocks);
   const rest = blocks.length ? b.agent_rest : b.agent_prompt;
-  const effort = arr(CONFIG.efforts).includes(b.effort) ? b.effort : CONFIG.effort;
+  const chosen = obj(CONFIG.effort_map)[b.effort] || b.effort;
+  const effort = arr(CONFIG.efforts).includes(chosen) ? chosen : CONFIG.effort;
   return { round: 0, effort, calls: [], steps: [], pending: [], input: cachedInput(CONFIG.instructions, blocks, rest) };
 })();
 
@@ -31,7 +35,7 @@ return [{
       tool_choice: 'auto',
       parallel_tool_calls: true,
       reasoning: { effort: loop.effort || CONFIG.effort },
-      include: ['reasoning.encrypted_content'],
+      ...((loop.effort || CONFIG.effort) === 'none' ? {} : { include: ['reasoning.encrypted_content'] }),
       max_output_tokens: CONFIG.max_output_tokens,
       store: false,
       prompt_cache_options: CACHE_OPTIONS,

@@ -5,6 +5,9 @@
 // A tool that failed answers {"error": …}, so the model can correct itself.
 // A product search or a product's details come back as short lines instead
 // of JSON (the model reads the same facts in about half the tokens).
+// V6 (CONFIG.short_details): a product's details are shortened further: the
+// spec sheet as "key: value" without empty values or what the specs line
+// already says, and the description, marketing and options capped.
 // Then the next waiting tool call runs, or the model is asked again.
 // =====================================================================
 const st = firstOf('Turn State');
@@ -38,14 +41,61 @@ const productLine = (p) => join([
   p.in_stock === false ? 'OUT OF STOCK' : 'in stock',
   p.above_budget ? 'above budget by ' + money(p.overshoot_egp) + ' EGP' : '',
 ], ' | ');
+// V6: the search widens itself; what it added is listed apart, with what differs
 function searchText(r) {
-  if (Array.isArray(r)) return r.length ? 'Matches, best first:\n' + r.map((p) => productLine(obj(p))).join('\n') : 'No product matches this search.';
+  if (Array.isArray(r)) {
+    if (!r.length) return 'No product matches this search.';
+    const exact = r.filter((p) => !obj(p).widened);
+    const close = r.filter((p) => obj(p).widened);
+    const groups = {};
+    for (const p of close) (groups[str(obj(p).widened)] = groups[str(obj(p).widened)] || []).push(p);
+    return join([
+      exact.length ? 'Matches, best first:\n' + exact.map((p) => productLine(obj(p))).join('\n') : 'No exact match.',
+      ...Object.entries(groups).map(([why, ps]) => 'Close, but ' + why + ' (the search already widened itself):\n'
+        + ps.map((p) => productLine(obj(p))).join('\n')),
+    ], '\n');
+  }
   const o = obj(r);
   if (o.nothing_in_budget) {
     return join(['NOTHING_IN_BUDGET: ' + str(o.instruction), 'Cheapest available:',
       ...arr(o.cheapest_available).map((p) => productLine(obj(p)))], '\n');
   }
   return null;
+}
+// V6: shorter details
+const SHORT = typeof CONFIG !== 'undefined' && !!obj(CONFIG).short_details;
+const EMPTY = /^(n\/?a|na|null|undefined|-+|—|\.)$/i;
+const clip = (v, max) => {
+  const t = String(v == null ? '' : v).replace(/\s+/g, ' ').trim();
+  if (t.length <= max) return t;
+  const cut = t.slice(0, max);
+  const sp = cut.lastIndexOf(' ');
+  return (sp > max * 0.6 ? cut.slice(0, sp) : cut).replace(/[\s,;:.\-–]+$/, '') + '…';
+};
+// any value as plain "key: value; key: value" text, empty values left out, each value capped
+function plain(v, each) {
+  if (v == null) return '';
+  if (Array.isArray(v)) return v.map((x) => plain(x, each)).filter(Boolean).join('; ');
+  if (typeof v === 'object') {
+    return Object.entries(v).map(([k, x]) => { const s = plain(x, each); return s ? k + ': ' + s : ''; }).filter(Boolean).join('; ');
+  }
+  const s = String(v).replace(/\s+/g, ' ').trim();
+  return !s || EMPTY.test(s) ? '' : clip(s, each);
+}
+// the spec sheet without what was already said (known) and without a value said twice
+function specSheet(specs, known) {
+  if (!specs || typeof specs !== 'object' || Array.isArray(specs)) return clip(plain(specs, 100), 1200);
+  const said = String(known || '').toLowerCase();
+  const seen = new Set();
+  const parts = [];
+  for (const [k, v] of Object.entries(specs)) {
+    const s = plain(v, 100);
+    const low = s.toLowerCase();
+    if (!s || (low.length >= 4 && (said.includes(low) || seen.has(low)))) continue;
+    seen.add(low);
+    parts.push(k + ': ' + s);
+  }
+  return clip(parts.join('; '), 1200);
 }
 // product_details: the spec sheet as labelled lines
 function detailsText(d) {
@@ -57,18 +107,37 @@ function detailsText(d) {
     ? 'price: ALREADY_STATED. ' + str(o.price_instruction)
     : join(['price: ' + priceOf(o.price, o.price_before, o.discount_pct, o.currency),
       o.installment ? 'installments: ' + words(o.installment) : '', str(o.price_instruction)], ' | ');
+  const head = join(['#' + o.product_id + ' ' + str(o.name), o.brand, o.category,
+    o.in_stock === false ? 'OUT OF STOCK' : join(['in stock', o.stock_label], ' ')], ' | ');
+  const specs = 'specs: ' + join([parsed.cpu, parsed.ram_gb ? parsed.ram_gb + 'GB RAM' : '', parsed.storage, parsed.gpu, parsed.screen, parsed.os, parsed.color], ', ');
+  const sent_line = 'photos stored: ' + num(o.images_count) + ' | already sent to this customer: price ' + (sent.price ? 'yes' : 'no')
+    + ', link ' + (sent.link ? 'yes' : 'no') + ', photos ' + (sent.images ? 'yes' : 'no');
+  if (SHORT) {
+    const warranty = plain(o.warranty, 150);
+    const sheet = specSheet(o.specs, head + '\n' + specs + '\n' + warranty);
+    const options = clip(plain(o.options, 80), 300);
+    const description = clip(plain(o.description, 2000), 350);
+    const marketing = clip(plain(o.marketing, 150), 300);
+    return join([
+      head, specs,
+      sheet ? 'spec sheet: ' + sheet : '',
+      price,
+      warranty ? 'warranty: ' + warranty : '',
+      options ? 'options: ' + options : '',
+      description ? 'description: ' + description : '',
+      marketing ? 'marketing: ' + marketing : '',
+      sent_line,
+    ], '\n');
+  }
   return join([
-    join(['#' + o.product_id + ' ' + str(o.name), o.brand, o.category,
-      o.in_stock === false ? 'OUT OF STOCK' : join(['in stock', o.stock_label], ' ')], ' | '),
-    'specs: ' + join([parsed.cpu, parsed.ram_gb ? parsed.ram_gb + 'GB RAM' : '', parsed.storage, parsed.gpu, parsed.screen, parsed.os, parsed.color], ', '),
+    head, specs,
     o.specs ? 'spec sheet: ' + words(o.specs) : '',
     price,
     o.warranty ? 'warranty: ' + words(o.warranty) : '',
     o.options ? 'options: ' + words(o.options) : '',
     o.description ? 'description: ' + words(o.description) : '',
     o.marketing ? 'marketing: ' + words(o.marketing) : '',
-    'photos stored: ' + num(o.images_count) + ' | already sent to this customer: price ' + (sent.price ? 'yes' : 'no')
-      + ', link ' + (sent.link ? 'yes' : 'no') + ', photos ' + (sent.images ? 'yes' : 'no'),
+    sent_line,
   ], '\n');
 }
 const LINES = {

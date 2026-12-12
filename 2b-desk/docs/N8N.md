@@ -322,6 +322,48 @@ change, update that one node in each agent (open it, replace its code with the o
 from the rebuilt file, **Save**) or import the rebuilt V5 file again. Older replies
 keep showing tool names only.
 
+## AI agents V6 — the same agents, cheaper (10 min)
+
+V6 is built from your V5 files by `n8n/agent/build-v6.mjs`. No node is added, removed
+or moved; only these change:
+
+- **Thinking: low.** Every reply thinks at *low* (V5 thought at *medium* for anything
+  about shopping), and small talk ("مساء الخير", "تمام", "فين الفرع؟") doesn't think at
+  all (*none*). Most of what a reply writes is its thinking, so this is the biggest
+  saving. The costs page shows each call's effort.
+- **The product search widens itself** (`agent.fn_find_products`). When the customer's
+  words match fewer than 3 products, close ones without those words are added (then,
+  if still nothing, without the brand), marked with what differs: *Close, but does
+  not match "TUF"*. Before, the model searched a second time to widen, one more paid
+  round of the whole prompt. A real requirement (category, budget, RAM, graphics card)
+  is never dropped, and words alone never widen to the whole catalog.
+- **A product's details come back shorter**: the spec sheet as `key: value`, without
+  empty values (N/A, -) or what the specs line already says; the description capped
+  at about 350 characters, marketing and options at about 300.
+- **WhatsApp voice notes: gpt-4o-mini-transcribe** instead of whisper-1, about half the
+  price a minute. The costs page prices it ($1.25 / $5 per 1M tokens) even if you saved
+  your own prices before, once the desk is redeployed.
+- **WhatsApp photos: at most 3 short lines** (model numbers, prices and error text
+  still copied exactly), with a lower cap on what the photo call may write.
+
+1. Agent database: run `n8n/agent/agent-v6.sql` once (one function; safe to run again).
+2. Redeploy the desk (the voice model's price).
+3. n8n: open each agent → **⋯ → Import from File** → the V6 file → **Save**, keep it
+   active.
+
+The first replies after the import write the prompt to OpenAI's cache again (its tools
+changed), once. To compare, look at **AI costs** for a few days before and after.
+
+To turn a part back, open *Code: Agent Request* and edit its first line (`const CONFIG
+= {…}`):
+
+- small talk back to *low* thinking: `"efforts":["none","low"]` → `"efforts":["low"]`;
+- shopping back to *medium*: `"efforts":["low","medium"]` and `"effort_map":{}`.
+
+Voice notes back to whisper-1: in *Transcribe Voice Note (OpenAI)* set the body
+parameter `model` to `whisper-1`, and in *Attachment interpretation*'s first line
+`"voice_model":"whisper-1"`.
+
 ## Known limits (next steps)
 
 - **Voice notes and images** from a customer who is with a colleague: the
