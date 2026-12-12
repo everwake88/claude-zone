@@ -364,6 +364,44 @@ Voice notes back to whisper-1: in *Transcribe Voice Note (OpenAI)* set the body
 parameter `model` to `whisper-1`, and in *Attachment interpretation*'s first line
 `"voice_model":"whisper-1"`.
 
+## AI agents V7 — fewer paid rounds per reply (10 min)
+
+Every tool call sends the whole prompt to OpenAI again. V7 cuts the calls a reply needs.
+It is built from your V6 files by `n8n/agent/build-v7.mjs` together with a playbook (the
+system message) you review first. No node is added, removed or moved.
+
+- **Products are presented from the search.** Its lines already have the price, the
+  price before a discount, the main specs and stock, so the model no longer calls
+  *product_details* for each product it presents. That call is now only for what a
+  line doesn't show: warranty terms, ports, weight, battery, instalments, the
+  description.
+- **A new hidden tag, `[[shown:ID]]`.** It is written once for each product whose price
+  the reply gives. It records the price as told and puts the first one in focus, which
+  is what the *product_details* call used to do. On WhatsApp, a product whose photos go
+  out counts as shown too. The costs page lists it as *shown_product*.
+- **The chat comes with up to 3 product cards** (`agent.fn_focus_cards`): the product
+  in focus, then the ones shown last. Each card has its price, the price before a
+  discount, and whether the price was told. Questions like "قبل الخصم كام" or
+  "أنهي أحسن؟" then need no tool call.
+- **FB/IG: the first reply after a comment** writes from the post product's card,
+  instead of calling *product_details* before the first word.
+- **A shorter playbook and shorter tool descriptions**, with the same rules. A greeting,
+  a question back or small talk calls no tool.
+
+1. Agent database: run `n8n/agent/agent-v7.sql` once. It adds two read-only functions
+   and gives `fn_reply_actions` the `[[shown]]` part. It is safe to run again, and V5/V6
+   replies work with it as before.
+2. n8n: open each agent → **⋯ → Import from File** → the V7 file → **Save**, and keep it
+   active.
+
+The first replies after the import write the prompt to OpenAI's cache again (the
+playbook changed), once. To compare, run the same test chat as before and open it on
+**AI costs**: fewer calls per reply, and a lower cost for the whole chat.
+
+To go back, import the V6 file. `agent-v7.sql` can stay. To change the playbook later,
+edit `instructions` in the first line of *Code: Agent Request*, or rebuild from your V6
+file with the edited playbook.
+
 ## Known limits (next steps)
 
 - **Voice notes and images** from a customer who is with a colleague: the

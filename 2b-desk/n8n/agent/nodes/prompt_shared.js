@@ -88,12 +88,15 @@ function turnEffort(text, opts) {
 }
 
 // The product in focus with its main specs from the catalog (fn_product_card), so a
-// follow-up question about it needs no product_details call.
+// follow-up question about it needs no product_details call. V7 (fn_focus_cards): one
+// line per product, the one in focus first, then the ones shown most recently.
 function focusBlock(card) {
   const c = String(card || '').trim();
   if (!c) return [];
   return [
-    '<PRODUCT_IN_FOCUS note="the product you are talking about: its main specs and what was already shared">',
+    c.includes('\n') || / \| price: /.test(c)
+      ?'<PRODUCT_IN_FOCUS note="the products you talked about last, the one in focus first: main specs, stock, warranty, price and whether it was told">'
+      : '<PRODUCT_IN_FOCUS note="the product you are talking about: its main specs and what was already shared">',
     c,
     '</PRODUCT_IN_FOCUS>',
     '',

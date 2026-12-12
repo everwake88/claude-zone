@@ -26,7 +26,7 @@ const { effort, why: effort_reason } = turnEffort(B.incoming_text,
   { stage: B.stage, force: B.kind === 'comment' ? 'first private reply after a comment' : null });
 
 const agent_rest = ['</CONVERSATION_HISTORY>', '',
-  ...(B.kind === 'comment' ? [] : focusBlock(L.focus_card)),
+  ...(B.kind === 'comment' && !(typeof CONFIG !== 'undefined' && CONFIG && CONFIG.focus_on_comment) ? [] : focusBlock(L.focus_card)),
   AGENT_TEMPLATE].join('\n');
 
 return [{

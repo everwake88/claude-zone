@@ -39,7 +39,13 @@ function resultOf(observation) {
   }
   const lines = s.split('\n').map((l) => l.trim()).filter(Boolean);
   const head = lines[0] || '';
-  if (/^Matches, best first:/.test(head)) return short(`${lines.length - 1} found: ${namesOf(lines.slice(1))}`, 220);
+  if (/^(Matches, best first:|No exact match\.)/.test(head)) {
+    // V6: a search that widened itself lists the close ones under "Close, but …"
+    const found = lines.filter((l) => l.startsWith('#'));
+    const at = lines.findIndex((l) => /^Close, but /.test(l));
+    const close = at < 0 ? 0 : lines.slice(at).filter((l) => l.startsWith('#')).length;
+    return short(`${found.length} found${close ? ` (${close} close, not exact)` : ''}: ${namesOf(found)}`, 220);
+  }
   if (/^No product matches/.test(head)) return 'no matches';
   if (/^NOTHING_IN_BUDGET/.test(head)) return short('nothing in budget; cheapest: ' + namesOf(lines.filter((l) => l.startsWith('#'))), 220);
   return short(head, 160);
@@ -67,6 +73,11 @@ if (ran('Code: Reply Tags')) {
     const r = obj(obj(d.links)[String(id)]);
     const said = r.url ? 'link added to the reply' : ok ? short([r.status || 'no link', r.reason].filter(Boolean).join(' '), 120) : null;
     toolCalls.push({ tool: 'get_product_link', input: { product_id: id }, result: said, tag: true });
+  }
+  const shownOk = new Set(arr(d.shown).map(Number));
+  for (const id of arr(acts.shown)) {
+    const said = !ok ? null : shownOk.has(Number(id)) ? 'price counted as told, product in focus' : 'not found';
+    toolCalls.push({ tool: 'shown_product', input: { product_id: id }, result: said, tag: true });
   }
   for (const s of arr(acts.saves)) {
     toolCalls.push({ tool: 'update_customer_profile', input: s, result: ok ? (arr(d.errors).some((e) => obj(e).save) ? 'saved (one part failed)' : 'saved') : null, tag: true });

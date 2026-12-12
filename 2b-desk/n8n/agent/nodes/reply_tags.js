@@ -5,16 +5,19 @@
 //   [[photos:ID]] / [[photos:ID:again]]  send that product's photos (WhatsApp)
 //   [[link:ID]]                          the product's link goes here
 //   [[save:key=value|key=value]]         remember what was learned
+//   [[shown:ID]]                         (V7) the reply gave this product's price:
+//                                        it counts as told, the first is in focus
 // They are read out here, before anything is sent; Postgres: Reply Actions
 // does them all in one call, and the Format node puts each link in its
 // place. The customer never sees a tag.
 // =====================================================================
-// CONFIG (filled in by the build): photos (true on WhatsApp), input_node
+// CONFIG (filled in by the build): photos (true on WhatsApp), input_node, shown (V7)
 const fin = firstOf('Code: Agent Finish');
 const src = firstOf(CONFIG.input_node);
 const photos = [];
 const links = [];
 const saves = [];
+const shown = [];
 const tools = [];
 
 const idOf = (v) => { const m = String(v == null ? '' : v).match(/\d+/); return m ? Number(m[0]) : null; };
@@ -73,6 +76,11 @@ text = text.replace(/\[\[\s*([A-Za-z_]+)\s*[:：]([^\]]*)\]\]/g, (all, kind, bod
     if (!links.includes(pid)) { links.push(pid); tools.push('get_product_link'); }
     return '[[link:' + pid + ']]';
   }
+  if (k === 'shown' || k === 'show' || k === 'presented') {
+    const pid = idOf(body);
+    if (CONFIG.shown && pid != null && !shown.includes(pid)) shown.push(pid);
+    return '';
+  }
   if (k === 'save') {
     const before = saves.length;
     readSave(body);
@@ -81,6 +89,8 @@ text = text.replace(/\[\[\s*([A-Za-z_]+)\s*[:：]([^\]]*)\]\]/g, (all, kind, bod
   }
   return '';
 });
+// photos go out the turn a product is presented, so it was shown even without the tag
+if (CONFIG.shown) for (const p of photos) if (!shown.includes(p.product_id)) shown.push(p.product_id);
 text = text.replace(/\[\[(?!link:\d+\]\])[^\]]*\]\]/g, '')
   .replace(/[ \t]+\n/g, '\n').replace(/\n{3,}/g, '\n\n').trim();
 
@@ -94,6 +104,7 @@ return [{
       photos,
       links,
       saves,
+      ...(shown.length ? { shown } : {}),
     },
   },
 }];

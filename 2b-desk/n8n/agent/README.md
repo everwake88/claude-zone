@@ -1,4 +1,4 @@
-# Agents V4 / V5 / V6 — our own OpenAI loop
+# Agents V4 / V5 / V6 / V7 — our own OpenAI loop
 
 `build.mjs` turns your exported agent workflows into V4. It reads the AI Agent node's
 system message, its connected tools and its OpenAI credential, and replaces the AI
@@ -90,6 +90,36 @@ node build-v6.mjs whatsapp "2B — WhatsApp AI Sales Agent V5.json" "WhatsApp V6
 node build-v6.mjs meta     "2B — Meta Comments & DM Agent V5.json" "Meta V6.json"
 ```
 
+## V7
+
+`build-v7.mjs` turns your **V6** files into V7 with a playbook (the system message) you
+pass in. No node is added, removed or moved; only these change:
+
+- *Code: Agent Request*: `instructions` is the playbook file (it must explain
+  `[[shown:ID]]`, `[[link:ID]]`, `[[save:` and `PRODUCT_IN_FOCUS`). The tool
+  descriptions are shorter (`V7_TOOLS`), with the same names, types and required
+  arguments. Model, thinking and cache key stay the same.
+- *Code: Reply Tags* with `shown: true`: `[[shown:ID]]` (and every product whose photos
+  go out) goes to `fn_reply_actions` as `shown`. That records a `price` row in
+  `sent_artifacts` and makes the first one the customer's `current_product_id`.
+- *Postgres: Load Context*: `fn_focus_cards` instead of `fn_product_card`, up to 3
+  `fn_price_card` lines. On FB/IG a comment puts the post's product first (the event's
+  `product_id`, else `fn_social_last_post`), and a DM puts the one in focus first.
+- Meta *Code: Agent Prompt*: `focus_on_comment`, so the cards are read on the first
+  reply after a comment too. Meta *Code: Build Agent Input*: the post context says to
+  write from the card, not to call *product_details* first. The build warns if your
+  text differs.
+- *Code: AI Run Record*: the `shown_product` tag, and a widened search counted right
+  ("3 found (2 close, not exact)").
+
+```sh
+node build-v7.mjs whatsapp "2B — WhatsApp AI Sales Agent V6.json" "WhatsApp V7.json" "WhatsApp playbook V7.md"
+node build-v7.mjs meta     "2B — Meta Comments & DM Agent V6.json" "Meta V7.json"     "Meta playbook V7.md"
+```
+
+The playbooks are the client's business text and stay out of git, like the workflow
+files.
+
 ## Test
 
 ```sh
@@ -100,4 +130,5 @@ node --test --test-concurrency=1 test/*.test.mjs
 nodes in a tiny n8n with made-up OpenAI answers. `turns.test.mjs` runs
 `agent-v4.sql` against Postgres (`TEST_DATABASE_URL`, default the local `desk_test`).
 `v5.test.mjs` builds V5 from those V4 builds and runs its turns, and `agent-v5.sql`.
-`v6.test.mjs` does the same for V6 and `agent-v6.sql`.
+`v6.test.mjs` does the same for V6 and `agent-v6.sql`, and `v7.test.mjs` for V7 and
+`agent-v7.sql`.
