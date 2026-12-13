@@ -19,7 +19,7 @@ let tail = 0;
 while (tail < hist.length && hist[hist.length - 1 - tail].role === 'customer') tail++;
 const earlier = hist.slice(0, hist.length - Math.min(tail, claimed));
 const lineOf = (h) => '[' + h.at + '] ' + (h.role === 'customer' ? 'العميل' : 'زياد') + ': ' + String(h.text || '').trim();
-const { chat_blocks, history_text } = chatBlocks(earlier, lineOf, '<CONVERSATION_HISTORY>');
+const { chat_blocks, history_text } = chatBlocks(earlier, lineOf, '<CONVERSATION_HISTORY>', hist.length < 40);
 
 // The first private reply after a comment is the lead: it always gets full effort.
 const { effort, why: effort_reason } = turnEffort(B.incoming_text,

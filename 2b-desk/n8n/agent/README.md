@@ -1,4 +1,4 @@
-# Agents V4 / V5 / V6 / V7 — our own OpenAI loop
+# Agents V4 / V5 / V6 / V7 / V8 — our own OpenAI loop
 
 `build.mjs` turns your exported agent workflows into V4. It reads the AI Agent node's
 system message, its connected tools and its OpenAI credential, and replaces the AI
@@ -120,6 +120,35 @@ node build-v7.mjs meta     "2B — Meta Comments & DM Agent V6.json" "Meta V7.js
 The playbooks are the client's business text and stay out of git, like the workflow
 files.
 
+## V8
+
+`build-v8.mjs` turns your **V7** files into V8. No node is added, removed or moved and
+there is no SQL to run; only *Code: Agent Request*, *Code: Reply Tags* and the prompt
+node (WhatsApp *Code: Build Agent Input*, Meta *Code: Agent Prompt*) change:
+
+- One thinking effort on every turn: `low` (default) or `none`. V6/V7 switched between
+  `none` (small talk) and `low`; OpenAI's caching guide says changing `reasoning.effort`
+  between requests can rewrite the hidden system instructions, so the cached start
+  stopped matching whenever the kind of turn changed.
+- While the whole chat fits the 40 messages *Load Context* reads, it starts at its first
+  message every turn (`chatBlocks(…, whole)` in `nodes/prompt_shared.js`); V7 moved the
+  start every few turns once the chat passed 20 messages.
+- *Reply Tags* (`auto_shown`): a product whose price the reply gives counts as shown
+  even without `[[shown:ID]]`. Its price is matched against this turn's search lines and
+  details and the cards in `PRODUCT_IN_FOCUS`, so the next turn's cards hold what was
+  just talked about.
+- *Reply Tags* (`tidy`): no `* ` / `- ` / `• ` bullets and no lone `*` on a line
+  (`* Acer Nitro V15* …` becomes `*Acer Nitro V15* …`).
+- The playbook and the tool descriptions: a product with a card is already looked up;
+  at most one *product_details* call per product; no list bullets. A sentence that is
+  not found in your playbook is added under `# ALSO` at the end, and the build says so.
+
+```sh
+node build-v8.mjs whatsapp "2B — WhatsApp AI Sales Agent V7.json" "WhatsApp V8.json"        # low
+node build-v8.mjs whatsapp "2B — WhatsApp AI Sales Agent V7.json" "WhatsApp V8 none.json" none
+node build-v8.mjs meta     "2B — Meta Comments & DM Agent V7.json" "Meta V8.json"
+```
+
 ## Test
 
 ```sh
@@ -130,5 +159,5 @@ node --test --test-concurrency=1 test/*.test.mjs
 nodes in a tiny n8n with made-up OpenAI answers. `turns.test.mjs` runs
 `agent-v4.sql` against Postgres (`TEST_DATABASE_URL`, default the local `desk_test`).
 `v5.test.mjs` builds V5 from those V4 builds and runs its turns, and `agent-v5.sql`.
-`v6.test.mjs` does the same for V6 and `agent-v6.sql`, and `v7.test.mjs` for V7 and
-`agent-v7.sql`.
+`v6.test.mjs` does the same for V6 and `agent-v6.sql`, `v7.test.mjs` for V7 and
+`agent-v7.sql`, and `v8.test.mjs` for V8.

@@ -57,7 +57,8 @@ const budget = (ctx.budget_min || ctx.budget_max) ? (ctx.budget_min || '?') + ' 
 
 // THE CHAT in blocks that read the same next turn (see chatBlocks).
 const lineOf = (h) => '[' + h.at + '] ' + (h.role === 'customer' ? 'العميل' : 'زياد') + ': ' + clean(h.text);
-const { chat_blocks, history_text } = chatBlocks(earlier, lineOf, '<CONVERSATION_HISTORY>');
+// (fewer than 40 messages loaded: the whole chat is here, so its start never moves)
+const { chat_blocks, history_text } = chatBlocks(earlier, lineOf, '<CONVERSATION_HISTORY>', hist.length < 40);
 
 // How hard the model thinks this turn.
 const { effort, why: effort_reason } = turnEffort(incoming, { stage: ctx.stage });

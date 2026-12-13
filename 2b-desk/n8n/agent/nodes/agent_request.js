@@ -10,7 +10,9 @@
 // node and stays the same for every round of the turn. V6: effort_map turns
 // that choice into the effort used (small talk "low" → "none", the rest
 // "medium" → "low"); with "none" the model does not think, so no thinking is
-// asked back.
+// asked back. V8: the map sends every turn to the same effort, because changing
+// reasoning.effort between requests rewrites OpenAI's hidden instructions and
+// the cached start stops matching.
 // =====================================================================
 // CONFIG (filled in by the build): model, effort, efforts, effort_map,
 // max_output_tokens, cache_key, input_node, instructions, tools

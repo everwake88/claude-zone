@@ -10,8 +10,15 @@
 // They are read out here, before anything is sent; Postgres: Reply Actions
 // does them all in one call, and the Format node puts each link in its
 // place. The customer never sees a tag.
+// V8 (CONFIG.auto_shown): a product whose price the reply gives counts as
+// shown even when the model left out [[shown:ID]]: its price is matched
+// against this turn's search lines and details and the product cards it
+// read (prompt_node), so the next turn's cards hold what was talked about.
+// V8 (CONFIG.tidy): no list bullets ("* ", "- ", "• ") and no lone "*"
+// left on a line, so WhatsApp never shows a stray asterisk.
 // =====================================================================
-// CONFIG (filled in by the build): photos (true on WhatsApp), input_node, shown (V7)
+// CONFIG (filled in by the build): photos (true on WhatsApp), input_node, shown (V7),
+// auto_shown and prompt_node (V8), tidy (V8)
 const fin = firstOf('Code: Agent Finish');
 const src = firstOf(CONFIG.input_node);
 const photos = [];
@@ -93,6 +100,74 @@ text = text.replace(/\[\[\s*([A-Za-z_]+)\s*[:：]([^\]]*)\]\]/g, (all, kind, bod
 if (CONFIG.shown) for (const p of photos) if (!shown.includes(p.product_id)) shown.push(p.product_id);
 text = text.replace(/\[\[(?!link:\d+\]\])[^\]]*\]\]/g, '')
   .replace(/[ \t]+\n/g, '\n').replace(/\n{3,}/g, '\n\n').trim();
+
+// V8: products whose price this reply gives, from what the model read this turn
+if (CONFIG.shown && CONFIG.auto_shown) {
+  for (const id of pricesGiven(text, readSources())) if (!shown.includes(id)) shown.push(id);
+}
+if (CONFIG.tidy) text = tidy(text);
+
+function readSources() {
+  const parts = [];
+  for (const s of (Array.isArray(fin.intermediateSteps) ? fin.intermediateSteps : [])) {
+    const o = s && s.observation;
+    if (typeof o === 'string') parts.push(o);
+  }
+  try {
+    const p = firstOf(CONFIG.prompt_node || CONFIG.input_node);
+    const all = String(p.agent_rest || '') + '\n' + String(p.agent_prompt || '');
+    const m = all.match(/<PRODUCT_IN_FOCUS[^>]*>([\s\S]*?)<\/PRODUCT_IN_FOCUS>/);
+    if (m) parts.push(m[1]);
+  } catch (e) { /* no cards this turn */ }
+  return parts;
+}
+
+// "#123 name | … | 23,199 EGP …" (search) / "price: 23,199 EGP" (details, cards):
+// each product id with its price now (the first amount followed by EGP after its line starts)
+function pricedProducts(parts) {
+  const out = [];
+  for (const part of parts) {
+    let cur = null;
+    for (const line of String(part).split('\n')) {
+      const m = line.match(/^\s*#(\d+)\s/);
+      if (m) { cur = { id: Number(m[1]), price: null }; out.push(cur); }
+      if (!cur || cur.price != null) continue;
+      const p = line.slice(m ? m[0].length : 0).match(/(?:^|[^\d,])(\d{1,3}(?:,\d{3})+|\d{3,})(?:\.\d+)?\s*(?:EGP|جنيه)/);
+      if (p) cur.price = p[1].replace(/,/g, '');
+    }
+  }
+  return out.filter((x) => x.price && Number(x.price) >= 100);
+}
+
+// The ids whose price appears in the reply, in the order the reply gives them.
+function pricesGiven(reply, parts) {
+  const flat = String(reply)
+    .replace(/[٠-٩]/g, (d) => String('٠١٢٣٤٥٦٧٨٩'.indexOf(d)))
+    .replace(/(\d)[,٬'\u00a0 ](?=\d{3}(?!\d))/g, '$1');
+  const found = [];
+  for (const p of pricedProducts(parts)) {
+    if (found.some((f) => f.id === p.id)) continue;
+    const at = flat.search(new RegExp('(?:^|\\D)' + p.price + '(?!\\d)'));
+    if (at >= 0) found.push({ id: p.id, at });
+  }
+  return found.sort((a, b) => a.at - b.at).map((f) => f.id);
+}
+
+// WhatsApp: a line never starts with a list bullet, and never keeps a lone "*".
+function tidy(t) {
+  return String(t).split('\n').map((line) => {
+    let l = line;
+    const star = /^\s*\*\s+/.test(l);
+    l = l.replace(/^\s*(?:\*|-|•|–)\s+/, '');
+    const count = (l.match(/\*/g) || []).length;
+    if (count % 2 === 1) {
+      // "* Acer Nitro V15* بمعالج …": the bullet was meant to open the bold
+      if (star && /^[^*\s][^*]*\*/.test(l)) l = '*' + l;
+      else { const i = l.lastIndexOf('*'); l = l.slice(0, i) + l.slice(i + 1); }
+    }
+    return l.replace(/[ \t]+$/, '');
+  }).join('\n');
+}
 
 return [{
   json: {

@@ -33,18 +33,21 @@ function splitHistory(hist, claimed) {
 // THE CHAT in blocks that read exactly the same next turn, so OpenAI's cache finds them:
 // - a block ends just before a "checkpoint" message (about one in four, chosen by the
 //   message itself, so it is the same on every turn);
-// - while the chat is short it starts at its first message; once it is longer, it starts
-//   at a "milestone" (about one message in sixteen) and keeps that start until the
-//   milestone leaves the last 40 messages: the start moves only now and then (in tests,
-//   about 4 turns in 5 read the earlier part of the chat from the cache);
+// - while the whole chat fits the 40 messages Load Context reads (`whole`, V8), it always
+//   starts at its first message, so the start never moves: up to 40 messages read from
+//   the cache cost less than writing the chat to the cache again once;
+// - once older messages drop out of those 40, it starts at a "milestone" (about one
+//   message in sixteen) and keeps that start until the milestone leaves the last 40
+//   messages: the start moves only now and then (in tests, about 4 turns in 5 read the
+//   earlier part of the chat from the cache);
 // - the newest part (after the last checkpoint) is its own block and grows turn by turn.
-function chatBlocks(earlier, lineOf, head) {
+function chatBlocks(earlier, lineOf, head, whole) {
   const hash = (s) => { let x = 2166136261; for (let i = 0; i < s.length; i++) { x ^= s.charCodeAt(i); x = Math.imul(x, 16777619); } return x >>> 0; };
   const markOf = (h) => hash(String(h.at) + '|' + h.role + '|' + String(h.text));
   const isCheckpoint = (h) => markOf(h) % 4 === 0;
   const isMilestone = (h) => markOf(h) % 16 === 0;
   let shown = earlier;
-  if (earlier.length >= 20) {
+  if (earlier.length >= 20 && !whole) {
     const milestone = earlier.findIndex((h, i) => i > 0 && isMilestone(h));
     const checkpoint = earlier.findIndex((h, i) => i >= earlier.length - 22 && isCheckpoint(h));
     shown = milestone > 0 && earlier.length - milestone >= 14 ? earlier.slice(milestone)
