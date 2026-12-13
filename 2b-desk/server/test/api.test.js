@@ -121,8 +121,20 @@ test('the whole loop: login, Ready, hand-off, live push, reply to n8n, resolve',
 
   const login = await call('POST', '/api/auth/login', { body: { username: 'NOUR', password: created.data.password } });
   assert.equal(login.status, 200, 'usernames are not case sensitive');
+  assert.equal(login.data.must_change_password, true, 'a one-time password asks for a new one');
   const token = login.data.token;
+  const locked = await call('GET', '/api/conversations?scope=mine', { token });
+  assert.equal(locked.status, 403, 'nothing else works until they choose their own password');
+  assert.equal(locked.data.must_change_password, true);
+  const twice = await call('POST', '/api/auth/login', { body: { username: 'nour', password: created.data.password } });
+  assert.equal(twice.status, 401, 'a one-time password works once');
+  assert.match(twice.data.error, /already used/);
+  const same = await call('POST', '/api/me/first-password', { token, body: { next: created.data.password } });
+  assert.equal(same.status, 400, 'the new password cannot be the one-time password');
+  const chosen = await call('POST', '/api/me/first-password', { token, body: { next: 'nour-own-pass-1' } });
+  assert.equal(chosen.status, 200);
   const me = await call('GET', '/api/me', { token });
+  assert.equal(me.data.must_change_password, false);
   assert.equal(me.data.user.employee_id, '2B-014');
   assert.equal(me.data.state.status, 'not_ready', 'starts Not ready');
   assert.ok(me.data.session.checked_in_at, 'check-in recorded');
@@ -187,10 +199,14 @@ test('the whole loop: login, Ready, hand-off, live push, reply to n8n, resolve',
   // Another agent cannot open this chat; an agent cannot read reports.
   const other = await call('POST', '/api/users', {
     token: boss.data.token,
-    body: { full_name: 'Other Agent', username: 'other', employee_id: '2B-015', password: 'other-pass-1' },
+    body: { full_name: 'Other Agent', username: 'other', employee_id: '2B-015', password: 'chosen-by-boss' },
   });
   assert.equal(other.status, 200);
+  assert.notEqual(other.data.password, 'chosen-by-boss', 'a supervisor cannot pick the password');
+  const otherFirst = await call('POST', '/api/auth/login', { body: { username: 'other', password: other.data.password } });
+  await call('POST', '/api/me/first-password', { token: otherFirst.data.token, body: { next: 'other-pass-1' } });
   const otherLogin = await call('POST', '/api/auth/login', { body: { username: 'other', password: 'other-pass-1' } });
+  assert.equal(otherLogin.data.must_change_password, false);
   const peek = await call('GET', `/api/conversations/${id}`, { token: otherLogin.data.token });
   assert.equal(peek.status, 403);
   assert.equal((await call('GET', '/api/reports/day', { token })).status, 403);

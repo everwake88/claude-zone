@@ -37,7 +37,7 @@ export function Settings() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState(null);
   const [advanced, setAdvanced] = useState(false);
-  if (me.user.role !== 'admin') return html`<div class="page"><div class="page__inner"><div class="callout warn">Only admins can change settings.</div></div></div>`;
+  if (me.user.role !== 'admin' && me.user.role !== 'developer') return html`<div class="page"><div class="page__inner"><div class="callout warn">Only admins can change settings.</div></div></div>`;
 
   const set = (k) => (e) => setV({ ...v, [k]: e.target.value });
   async function save() {

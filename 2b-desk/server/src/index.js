@@ -55,6 +55,9 @@ export async function createServer(opts = {}) {
   server.headersTimeout = 20_000;
   hub.attach(server, { desk, canView: api.canView, allowedOrigins: config.corsOrigins, clock });
   await bootstrapAdmin(db, config.bootstrapAdmin, log);
+  const devs = await desk.setDevelopers(config.developerUsernames || []);
+  if (devs.promoted.length) log.info?.(`[setup] Developer account: ${devs.promoted.join(', ')}.`);
+  if (devs.demoted.length) log.info?.(`[setup] No longer developer (now admin): ${devs.demoted.join(', ')}.`);
 
   return {
     server, db, desk, hub, settings, clock, config,

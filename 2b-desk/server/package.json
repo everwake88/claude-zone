@@ -14,6 +14,7 @@
     "test": "node --test --test-concurrency=1 test/*.test.js",
     "users:create": "node scripts/create-user.js",
     "users:import": "node scripts/import-users.js",
+    "users:reset": "node scripts/reset-password.js",
     "demo:seed": "node scripts/demo-seed.js",
     "demo:live": "node scripts/demo-live.js"
   },

@@ -25,6 +25,7 @@ const PRICE_FIELDS = ['input', 'cached_input', 'cache_write', 'output', 'per_min
 
 export function canSeeAiCosts(user, config) {
   const allowed = (config.aiCostsUsers || []).map((u) => u.toLowerCase());
+  if (user?.role === 'developer') return true; // the developer sees everything
   return !!user && allowed.includes(String(user.username || '').toLowerCase());
 }
 

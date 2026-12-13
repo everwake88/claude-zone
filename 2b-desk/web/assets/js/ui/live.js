@@ -2,7 +2,7 @@
 import { html, useEffect, useState } from '../lib/h.js';
 import { useStore, setState } from '../lib/store.js';
 import { useNow, human, stopwatch } from '../lib/time.js';
-import { go, customerName, refreshBoard, forceNotReady } from '../state.js';
+import { go, customerName, refreshBoard, forceNotReady, isDev } from '../state.js';
 import { Icon } from './icons.js';
 import { Avatar, Channel, Category, SlaPill, slaInfo, Meter, Empty, STATUS_LABEL, pct } from './common.js';
 
@@ -13,6 +13,7 @@ function Kpi({ label, value, hint, tone = '', accent }) {
 }
 
 function AgentCard({ m, t, selected, onSelect }) {
+  const dev = useStore((s) => isDev(s.me)); // the developer only watches
   const since = m.status_since ? human(t - new Date(m.status_since).getTime()) : '';
   return html`<div role="button" tabindex="0" class=${`agent-card ${selected ? 'on' : ''} ${m.status === 'offline' ? 'offline' : ''}`}
     title=${selected ? 'Show everyone’s chats' : `Show ${m.full_name}’s chats below`}
@@ -31,7 +32,7 @@ function AgentCard({ m, t, selected, onSelect }) {
     <div class="agent-card__nums">
       ${m.awaiting ? html`<span class="tag warn">${m.awaiting} waiting</span>` : html`<span class="tag">none waiting</span>`}
       ${m.late ? html`<span class="tag danger">${m.late} late</span>` : null}
-      ${m.status === 'ready' ? html`<button class="btn ghost icon sm" title="Pause: set to Not ready (keeps their chats)"
+      ${m.status === 'ready' && !dev ? html`<button class="btn ghost icon sm" title="Pause: set to Not ready (keeps their chats)"
         onClick=${(e) => { e.stopPropagation(); forceNotReady(m.id); }}><${Icon} name="coffee" cls="sm" /></button>` : null}
     </div>
   </div>`;

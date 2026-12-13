@@ -34,6 +34,8 @@ function clean(v) {
 export function whisperBlock(me, other, s) {
   if (!other || other.is_active === false) return 'That person is no longer on the team.';
   if (Number(other.id) === Number(me.id)) return 'You cannot whisper to yourself.';
+  if (me.role === 'developer') return 'The developer account only watches.';
+  if (other.role === 'developer') return 'That person is no longer on the team.';
   if (isSupervisor(me) || isSupervisor(other)) return null;
   return s.agent_whispers === false ? AGENT_WHISPERS_OFF : null;
 }
@@ -151,7 +153,9 @@ export function createWhispers({ db, hub = null, settings, clock, canView }) {
 
   // A supervisor lets agents whisper to each other, or stops it.
   async function setAgentWhispers(auth, on) {
-    if (!isSupervisor(auth.user)) throw forbidden('Only a supervisor can switch whispers between agents.');
+    if (!isSupervisor(auth.user) || auth.user.role === 'developer') {
+      throw forbidden('Only a supervisor can switch whispers between agents.');
+    }
     if (typeof on !== 'boolean') throw badRequest('Say on (true) or off (false).');
     const before = await settings.get(db, { fresh: true });
     const next = publicSettings(await settings.update({ agent_whispers: on }));

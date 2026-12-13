@@ -5,7 +5,10 @@ import { syncServerTime, setTimeZone, human, stopwatch, now } from './lib/time.j
 import { connect } from './lib/socket.js';
 import { chime, desktop, setTitleCount, unlockAudio } from './lib/alerts.js';
 
-export const isSup = (me) => !!me && (me.user.role === 'supervisor' || me.user.role === 'admin');
+// The developer account sees what supervisors see, but only watches.
+export const isDev = (me) => !!me && me.user.role === 'developer';
+export const isSup = (me) => !!me && ['supervisor', 'admin', 'developer'].includes(me.user.role);
+export const isAdmin = (me) => !!me && (me.user.role === 'admin' || me.user.role === 'developer');
 export const CHANNELS = { whatsapp: 'WA', messenger: 'FB', instagram: 'IG' };
 export const CHANNEL_NAMES = { whatsapp: 'WhatsApp', messenger: 'Messenger', instagram: 'Instagram' };
 export const CATEGORIES = {
@@ -33,6 +36,7 @@ initState({
   whisper: null, // the open Whispers panel: { withId, about } (about = a chat id)
   wThreads: [], // everyone I have whispered with
   wMsgs: {}, // user id -> { whispers, older, can_send, blocked, with, loading, error }
+  pwRequestSeq: 0, // bumps when someone asks for a new password (the Team page reloads)
 });
 
 let socket = null;
@@ -49,7 +53,7 @@ export function customerName(c) {
 
 function parseRoute() {
   const parts = location.hash.replace(/^#\/?/, '').split('/').filter(Boolean);
-  const page = ['inbox', 'live', 'reports', 'team', 'settings', 'ai-costs'].includes(parts[0]) ? parts[0] : 'inbox';
+  const page = ['inbox', 'live', 'reports', 'team', 'settings', 'ai-costs', 'developer'].includes(parts[0]) ? parts[0] : 'inbox';
   return {
     page,
     id: page === 'inbox' && parts[1] ? Number(parts[1]) : null,
@@ -93,7 +97,7 @@ function fail(err) {
 // ---------------------------------------------------------------- boot & session
 
 onSignedOut((message) => {
-  if (getState().phase !== 'app') return;
+  if (getState().phase !== 'app' && getState().phase !== 'choose') return;
   endSession(message || 'Your session ended. Please sign in again.');
 });
 
@@ -133,6 +137,27 @@ export async function login(username, password) {
   }
 }
 
+// After signing in with a one-time password: choose your own. Only you know it.
+export async function chooseFirstPassword(next) {
+  await post('/api/me/first-password', { next });
+  await startApp();
+}
+
+// "I forgot my password" from the sign-in page: a request to the supervisors.
+export async function forgotPassword(username) {
+  const res = await post('/api/auth/forgot', { username });
+  return res.message;
+}
+
+export async function cancelFirstSignIn() {
+  try {
+    await post('/api/auth/logout');
+  } catch {
+    /* signing out locally anyway */
+  }
+  endSession(null);
+}
+
 export async function logout() {
   try {
     await socket?.flushActivity();
@@ -148,6 +173,13 @@ async function startApp() {
   const me = await get('/api/me');
   syncServerTime(me.server_time, t0);
   setTimeZone(me.settings.timezone);
+  if (me.must_change_password) {
+    // Nothing else opens until they choose their own password.
+    setState({ me: { ...me, fetched_at: now() }, phase: 'choose', loginError: null });
+    return;
+  }
+  const r0 = getState().route;
+  if (isDev(me) && r0.page === 'inbox' && !r0.id) go('live'); // the developer has no chats of its own
   setState({ me: { ...me, fetched_at: now() }, phase: 'app', loginError: null });
   socket = connect({ onEvent: handleEvent, onStatus: (conn) => setState({ conn }) });
   await reloadData();
@@ -319,6 +351,15 @@ function onServerToast(t) {
   const teamName = (id) => s.team.find((x) => x.id === id)?.full_name || 'a teammate';
 
   switch (t.kind) {
+    case 'password_request':
+      setState((st) => ({ pwRequestSeq: st.pwRequestSeq + 1 }));
+      toast({
+        tone: 'warn', icon: 'key', key: `pw-${t.user_id}`, timeout: 0,
+        title: `${t.full_name} forgot their password`,
+        text: 'Give them a new one-time password from the Team page.',
+        actions: [{ label: 'Open Team', primary: true, run: () => go('team') }],
+      });
+      break;
     case 'assigned': {
       const urgent = t.urgent || (t.ms_left != null && t.ms_left < 5 * 60_000);
       const how = t.how === 'sla' ? 'Rescue: nobody answered it yet' : t.how === 'transfer' ? 'Transferred to you' : 'New chat';
@@ -569,6 +610,7 @@ export const whisperUnread = (s) => s.wThreads.reduce((n, t) => n + (t.unread ||
 // Who I can start a whisper with, from the team list.
 export function canWhisperTo(me, person, settings = me.settings) {
   if (!person || person.id === me.user.id || person.is_active === false) return false;
+  if (isDev(me) || person.role === 'developer') return false;
   const lead = (r) => r === 'supervisor' || r === 'admin';
   return lead(me.user.role) || lead(person.role) || settings.agent_whispers !== false;
 }

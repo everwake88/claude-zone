@@ -2,13 +2,16 @@
 import { Router, readJson, sendJson, securityHeaders, applyCors, clientIp, createLimiter, createStatic } from './http.js';
 import { HttpError, badRequest, forbidden, notFound } from './errors.js';
 import { safeEqual } from './auth.js';
-import { isSupervisor } from './desk.js';
+import { isSupervisor, isDeveloper } from './desk.js';
 import { CONV_FIELDS, CONV_FROM, teamSnapshot, publicUser, dayWindow } from './views.js';
 import { publicSettings } from './settings.js';
 import { dayReport, agentsCsv } from './reports.js';
 import { journey } from './journey.js';
 import { canSeeAiCosts, ingestRuns, aiCostReport, aiChat, loadPricing, savePricing } from './aicosts.js';
 import { createWhispers } from './whispers.js';
+import {
+  logAuth, KEY_FORMAT, cleanKey, newDeveloperKey, relockDeveloperKey, checkDeveloperKey, unseal,
+} from './accounts.js';
 
 const THREAD_NOTES = [
   'opened', 'assigned', 'returned', 'transfer_requested', 'transfer_accepted', 'transfer_declined',
@@ -19,9 +22,13 @@ export function createApi({ db, desk, settings, clock, config, hub = null, log =
   const router = new Router();
   const loginLimiter = createLimiter({ windowMs: 15 * 60_000, max: 10 });
   const ipLimiter = createLimiter({ windowMs: 15 * 60_000, max: 60 });
+  const forgotLimiter = createLimiter({ windowMs: 60 * 60_000, max: 5 });
+  const keyLimiter = createLimiter({ windowMs: 15 * 60_000, max: 5 }); // developer key tries
   setInterval(() => {
     loginLimiter.sweep();
     ipLimiter.sweep();
+    forgotLimiter.sweep();
+    keyLimiter.sweep();
   }, 60_000).unref();
 
   // ---- who may see what ----------------------------------------------------
@@ -49,7 +56,10 @@ export function createApi({ db, desk, settings, clock, config, hub = null, log =
     if (!isSupervisor(auth.user)) throw forbidden('Supervisors only.');
   };
   const requireAdmin = (auth) => {
-    if (auth.user.role !== 'admin') throw forbidden('Admins only.');
+    if (auth.user.role !== 'admin' && !isDeveloper(auth.user)) throw forbidden('Admins only.');
+  };
+  const requireDeveloper = (auth) => {
+    if (!isDeveloper(auth.user)) throw notFound('No such endpoint.');
   };
   const requireAiCosts = (auth) => {
     if (!canSeeAiCosts(auth.user, config)) throw forbidden('This page is not available for your account.');
@@ -82,6 +92,21 @@ export function createApi({ db, desk, settings, clock, config, hub = null, log =
     { public: true },
   );
 
+  // "I forgot my password": goes to the supervisors as a request. Same answer
+  // whether or not the username exists.
+  router.add(
+    'POST',
+    '/api/auth/forgot',
+    async ({ req, body }) => {
+      const ip = clientIp(req, config.trustProxy);
+      if (!ipLimiter.hit(ip) || !forgotLimiter.hit(ip)) {
+        throw new HttpError(429, 'Too many requests. Wait a while, or ask your supervisor in person.');
+      }
+      return desk.forgotPassword({ username: body.username, ip, userAgent: req.headers['user-agent'] });
+    },
+    { public: true },
+  );
+
   // ---- from n8n --------------------------------------------------------------
 
   router.add('GET', '/api/ingest/ping', async () => ({ ok: true, desk: '2B Desk' }), { ingest: true });
@@ -96,19 +121,24 @@ export function createApi({ db, desk, settings, clock, config, hub = null, log =
 
   // ---- me --------------------------------------------------------------------
 
+  // `firstSignIn` routes are all a one-time-password session may use until
+  // the person has chosen their own password.
   router.add('POST', '/api/auth/logout', async ({ auth }) => {
     await desk.logout(auth);
     return { ok: true };
-  });
+  }, { firstSignIn: true });
   router.add('GET', '/api/me', async ({ auth }) => ({
     ...(await desk.me(auth)),
     can_see_ai_costs: canSeeAiCosts(auth.user, config),
-  }));
+  }), { firstSignIn: true });
+  router.add('POST', '/api/me/first-password', async ({ auth, body }) => desk.setFirstPassword(auth, body.next), {
+    firstSignIn: true,
+  });
   router.add('POST', '/api/me/status', async ({ auth, body }) => ({ state: await desk.setStatus(auth, body.status) }));
   router.add('POST', '/api/me/heartbeat', async ({ auth }) => {
     await desk.touch(auth);
     return { ok: true, server_time: clock.now() };
-  });
+  }, { firstSignIn: true });
   router.add('POST', '/api/me/activity', async ({ auth, body }) => {
     await desk.recordActivity(auth, body.k, body.ms);
     return { ok: true };
@@ -361,11 +391,24 @@ export function createApi({ db, desk, settings, clock, config, hub = null, log =
 
   router.add('GET', '/api/users', async ({ auth }) => {
     requireSupervisor(auth);
+    const dev = isDeveloper(auth.user);
     const rows = await db.q(
       `SELECT u.*, (SELECT max(checked_in_at) FROM desk.sessions s WHERE s.user_id = u.id) AS last_login
-         FROM desk.users u ORDER BY u.is_active DESC, u.full_name`,
+         FROM desk.users u WHERE $1 OR u.role <> 'developer'
+        ORDER BY u.is_active DESC, u.full_name`,
+      [dev],
     );
-    return { users: rows.map((u) => ({ ...publicUser(u), last_login: u.last_login, created_at: u.created_at })) };
+    return {
+      users: rows.map((u) => ({
+        ...publicUser(u),
+        last_login: u.last_login,
+        created_at: u.created_at,
+        temp_issued_at: u.temp_issued_at,
+        temp_expires_at: u.temp_expires_at,
+        temp_used_at: u.temp_used_at,
+        password_set_at: u.password_set_at,
+      })),
+    };
   });
   router.add('POST', '/api/users', async ({ auth, body }) => {
     requireSupervisor(auth);
@@ -374,6 +417,159 @@ export function createApi({ db, desk, settings, clock, config, hub = null, log =
   router.add('PATCH', '/api/users/:id', async ({ auth, params, body }) => {
     requireSupervisor(auth);
     return desk.updateUser(auth, id(params.id), body);
+  });
+
+  // ---- forgotten passwords (supervisors answer them) ---------------------------
+
+  router.add('GET', '/api/password-requests', async ({ auth }) => {
+    requireSupervisor(auth);
+    return desk.passwordRequests(auth);
+  });
+  router.add('POST', '/api/password-requests/:id/resolve', async ({ auth, params, body }) => {
+    requireSupervisor(auth);
+    return desk.resolvePasswordRequest(auth, id(params.id), body.action);
+  });
+
+  // ---- developer ---------------------------------------------------------------
+  // Everyone's account history, sign-ins and working hours. To anyone else
+  // these endpoints do not exist.
+
+  const EVENT_TYPES = new Set([
+    'account_created', 'password_reset', 'temp_password_used', 'password_set', 'password_changed', 'login',
+    'login_failed', 'forgot_requested', 'forgot_dismissed', 'account_suspended', 'account_restored',
+    'role_changed', 'account_edited', 'shift_set', 'dashboard_open', 'secret_revealed', 'key_set', 'key_failed',
+  ]);
+
+  router.add('GET', '/api/dev/accounts', async ({ auth }) => {
+    requireDeveloper(auth);
+    const rows = await db.q(
+      `SELECT u.id, u.employee_id, u.username, u.full_name, u.role, u.max_chats, u.is_active, u.created_at,
+              u.must_change_password, u.temp_issued_at, u.temp_expires_at, u.temp_used_at, u.password_set_at,
+              u.shift, ib.full_name AS temp_issued_by_name,
+              (SELECT max(checked_in_at) FROM desk.sessions s WHERE s.user_id = u.id) AS last_login,
+              (SELECT max(s.checked_in_at) FROM desk.sessions s
+                WHERE s.user_id = u.id AND s.checked_out_at IS NULL) AS online_since,
+              (SELECT json_build_object('id', a.id, 'full_name', a.full_name, 'role', a.role, 'at', e.created_at)
+                 FROM desk.auth_events e LEFT JOIN desk.users a ON a.id = e.actor_id
+                WHERE e.user_id = u.id AND e.type = 'account_created' ORDER BY e.id LIMIT 1) AS created_by,
+              (SELECT e.id FROM desk.auth_events e
+                WHERE e.user_id = u.id AND e.secret_enc IS NOT NULL ORDER BY e.id DESC LIMIT 1) AS temp_event_id
+         FROM desk.users u LEFT JOIN desk.users ib ON ib.id = u.temp_issued_by
+        ORDER BY u.is_active DESC, u.full_name`,
+    );
+    return { accounts: rows, timezone: (await settings.get()).timezone };
+  });
+
+  router.add('GET', '/api/dev/events', async ({ auth, query }) => {
+    requireDeveloper(auth);
+    const types = (query.get('type') || '').split(',').map((t) => t.trim()).filter((t) => EVENT_TYPES.has(t));
+    const user = query.get('user') ? id(query.get('user')) : null;
+    const before = query.get('before') ? id(query.get('before')) : null;
+    const rows = await db.q(
+      `SELECT e.id, e.type, e.user_id, u.full_name AS user_name, u.username AS user_username, u.role AS user_role,
+              e.actor_id, a.full_name AS actor_name, a.role AS actor_role, e.username, e.created_at,
+              e.ip, e.user_agent, e.off_hours, e.data, (e.secret_enc IS NOT NULL) AS has_secret
+         FROM desk.auth_events e
+         LEFT JOIN desk.users u ON u.id = e.user_id
+         LEFT JOIN desk.users a ON a.id = e.actor_id
+        WHERE ($1::text[] IS NULL OR e.type = ANY($1))
+          AND ($2::int IS NULL OR e.user_id = $2 OR e.actor_id = $2)
+          AND (NOT $3 OR e.off_hours IS TRUE)
+          AND ($4::bigint IS NULL OR e.id < $4)
+        ORDER BY e.id DESC LIMIT 201`,
+      [types.length ? types : null, user, query.get('off_hours') === '1', before],
+    );
+    return { events: rows.slice(0, 200), older: rows.length > 200 };
+  });
+
+  router.add('GET', '/api/dev/sessions', async ({ auth, query }) => {
+    requireDeveloper(auth);
+    const s = await settings.get();
+    const at = clock.now();
+    const day = (v) => (/^\d{4}-\d{2}-\d{2}$/.test(v || '') ? v : null);
+    const to = await dayWindow(db, at, s.timezone, day(query.get('to')));
+    const from = day(query.get('from'))
+      ? await dayWindow(db, at, s.timezone, day(query.get('from')))
+      : { start: new Date(new Date(to.end).getTime() - 7 * 86400_000) };
+    const user = query.get('user') ? id(query.get('user')) : null;
+    const rows = await db.q(
+      `SELECT s.id, s.user_id, u.full_name, u.username, u.employee_id, u.role,
+              s.checked_in_at, s.checked_out_at, s.checkout_reason, s.last_seen_at, s.ip, s.user_agent, s.off_hours,
+              (SELECT count(*) FROM desk.auth_events e
+                WHERE e.type = 'dashboard_open' AND e.data->>'session' = s.id::text)::int AS off_hours_opens
+         FROM desk.sessions s JOIN desk.users u ON u.id = s.user_id
+        WHERE s.checked_in_at >= $1 AND s.checked_in_at < $2
+          AND ($3::int IS NULL OR s.user_id = $3)
+          AND (NOT $4 OR s.off_hours IS TRUE OR EXISTS (
+                SELECT 1 FROM desk.auth_events e WHERE e.type = 'dashboard_open' AND e.data->>'session' = s.id::text))
+        ORDER BY s.checked_in_at DESC LIMIT 1000`,
+      [from.start, to.end, user, query.get('off_hours') === '1'],
+    );
+    return { sessions: rows, from: from.start, to: to.end, server_time: at };
+  });
+
+  router.add('PUT', '/api/dev/shifts/:id', async ({ auth, params, body }) => {
+    requireDeveloper(auth);
+    return desk.setShift(auth, id(params.id), body.shift);
+  });
+
+  const devKey = () => db.one('SELECT * FROM desk.developer_key WHERE id = 1');
+
+  router.add('GET', '/api/dev/key', async ({ auth }) => {
+    requireDeveloper(auth);
+    const row = await devKey();
+    return { set: !!row, set_at: row?.set_at ?? null };
+  });
+
+  // Set the 16-digit key the first time, or change it (the current one is needed).
+  router.add('PUT', '/api/dev/key', async ({ auth, req, body }) => {
+    requireDeveloper(auth);
+    const next = cleanKey(body.next);
+    if (!KEY_FORMAT.test(next)) throw badRequest('The developer key is exactly 16 digits.');
+    const row = await devKey();
+    const at = clock.now();
+    if (row) {
+      if (!keyLimiter.hit(`key|${auth.user.id}`)) throw new HttpError(429, 'Too many tries. Wait 15 minutes.');
+      const current = cleanKey(body.current);
+      if (!(await checkDeveloperKey(row, current))) {
+        await logAuth(db, { type: 'key_failed', user: auth.user.id, at, ip: clientIp(req, config.trustProxy), data: { for: 'change' } });
+        throw forbidden('The current developer key is not right.');
+      }
+      const k = await relockDeveloperKey(row, current, next);
+      await db.q(
+        `UPDATE desk.developer_key SET key_hash = $1, kdf_salt = $2, private_key_enc = $3, set_at = $4, set_by = $5 WHERE id = 1`,
+        [k.key_hash, k.kdf_salt, k.private_key_enc, at, auth.user.id],
+      );
+    } else {
+      const k = await newDeveloperKey(next);
+      await db.q(
+        `INSERT INTO desk.developer_key (id, key_hash, kdf_salt, public_key, private_key_enc, set_at, set_by)
+         VALUES (1, $1, $2, $3, $4, $5, $6)`,
+        [k.key_hash, k.kdf_salt, k.public_key, k.private_key_enc, at, auth.user.id],
+      );
+    }
+    await logAuth(db, { type: 'key_set', user: auth.user.id, at, data: { changed: !!row } });
+    return { set: true, set_at: at };
+  });
+
+  // Shows a one-time password from the history. Needs the developer key, every time.
+  router.add('POST', '/api/dev/reveal', async ({ auth, req, body }) => {
+    requireDeveloper(auth);
+    const row = await devKey();
+    if (!row) throw badRequest('Set your developer key first.');
+    if (!keyLimiter.hit(`key|${auth.user.id}`)) throw new HttpError(429, 'Too many tries. Wait 15 minutes.');
+    const ev = await db.one('SELECT id, user_id, secret_enc FROM desk.auth_events WHERE id = $1', [id(body.event_id)]);
+    if (!ev?.secret_enc) throw notFound('There is no one-time password on this line.');
+    const at = clock.now();
+    const key = cleanKey(body.key);
+    if (!KEY_FORMAT.test(key) || !(await checkDeveloperKey(row, key))) {
+      await logAuth(db, { type: 'key_failed', user: auth.user.id, at, ip: clientIp(req, config.trustProxy), data: { for: 'reveal', event: ev.id } });
+      throw forbidden('That is not your developer key.');
+    }
+    const password = await unseal(row, key, ev.secret_enc);
+    keyLimiter.clear(`key|${auth.user.id}`);
+    await logAuth(db, { type: 'secret_revealed', user: ev.user_id, actor: auth.user.id, at, data: { event: ev.id } });
+    return { password };
   });
 
   // ---- request handling --------------------------------------------------------
@@ -432,6 +628,9 @@ export function createApi({ db, desk, settings, clock, config, hub = null, log =
           const token = header.startsWith('Bearer ') ? header.slice(7).trim() : '';
           auth = await desk.authenticate(token);
           if (!auth) throw new HttpError(401, 'Your session ended. Please sign in again.', { signed_out: true });
+          if (auth.user.must_change_password && !route.opts.firstSignIn) {
+            throw new HttpError(403, 'Choose your own password first.', { must_change_password: true });
+          }
         }
         const body =
           req.method === 'GET' || req.method === 'HEAD' ? {} : await readJson(req, route.opts.limit || 64 * 1024);

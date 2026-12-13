@@ -2,7 +2,7 @@ import { html, useState } from '../lib/h.js';
 import { useStore } from '../lib/store.js';
 import { useNow, stopwatch, human, clock } from '../lib/time.js';
 import { isMuted, setMuted, unlockAudio } from '../lib/alerts.js';
-import { isSup, setStatus, logout, post, toast, refreshMe, openWhispers, canWhisperTo } from '../state.js';
+import { isSup, isDev, isAdmin, setStatus, logout, post, toast, refreshMe, openWhispers, canWhisperTo } from '../state.js';
 import { WhisperButton } from './whispers.js';
 import { Icon } from './icons.js';
 import { Avatar, Meter, Popover, Modal, STATUS_LABEL } from './common.js';
@@ -71,7 +71,7 @@ function TeamMenu() {
           <span class="num">${m.status === 'offline' ? '—' : `${m.load}/${m.cap}`}</span>
           ${m.status !== 'offline' ? html`<${Meter} value=${m.load} max=${m.cap} />` : null}
         </div>
-        ${canWhisperTo(me, m)
+        ${isDev(me) ? null : canWhisperTo(me, m)
           ? html`<button class="btn ghost icon sm" onClick=${() => openWhispers({ withId: m.id })}
               title=${`Whisper to ${m.full_name}`} aria-label=${`Whisper to ${m.full_name}`}><${Icon} name="whisper" cls="sm" /></button>`
           : html`<span class="member__noact" title="Whispers between agents are switched off"><${Icon} name="lock" cls="sm" /></span>`}
@@ -120,8 +120,9 @@ function UserMenu() {
   const today = me.today || {};
   const fetched = me.fetched_at || t;
   const live = Math.max(0, t - fetched);
-  const readyMs = (today.ready_ms || 0) + (me.state.status === 'ready' ? live : 0);
-  const notReadyMs = (today.not_ready_ms || 0) + (me.state.status === 'not_ready' ? live : 0);
+  const dev = isDev(me);
+  const readyMs = (today.ready_ms || 0) + (me.state?.status === 'ready' ? live : 0);
+  const notReadyMs = (today.not_ready_ms || 0) + (me.state?.status === 'not_ready' ? live : 0);
 
   function toggleTheme() {
     const next = dark ? 'light' : 'dark';
@@ -145,7 +146,7 @@ function UserMenu() {
 
   return html`<${Popover}
     button=${({ toggle }) => html`<button class="btn ghost" style=${{ padding: '0 6px', height: '40px' }} onClick=${() => { toggle(); refreshMe(); }} aria-label="Your account">
-      <${Avatar} name=${me.user.full_name} status=${me.state.status} />
+      <${Avatar} name=${me.user.full_name} status=${dev ? null : me.state?.status} />
     </button>`}>
     ${({ close }) => html`<div style=${{ width: '300px' }}>
       <div class="me-card">
@@ -156,19 +157,22 @@ function UserMenu() {
             <span class="muted">${me.user.employee_id} · ${me.user.role}</span>
           </div>
         </div>
-        <div class="me-card__stats">
+        ${dev ? html`<div class="me-card__stats">
+          <div><b>${clock(me.session.checked_in_at)}</b><span>Signed in · ${human(t - new Date(me.session.checked_in_at).getTime())}</span></div>
+          <div><b>Hidden</b><span>Nobody on the team sees this account</span></div>
+        </div>` : html`<div class="me-card__stats">
           <div><b>${clock(me.session.checked_in_at)}</b><span>Checked in · ${human(t - new Date(me.session.checked_in_at).getTime())}</span></div>
           <div><b>${today.handled ?? 0}</b><span>Handled today</span></div>
           <div><b>${human(readyMs)}</b><span>Ready today</span></div>
           <div><b>${human(notReadyMs)}</b><span>Not ready today</span></div>
-        </div>
+        </div>`}
       </div>
       <div class="menu">
         <button onClick=${toggleSound}><${Icon} name=${muted ? 'volumeOff' : 'volume'} />${muted ? 'Sounds off' : 'Sounds on'}</button>
         <button onClick=${toggleTheme}><${Icon} name=${dark ? 'sun' : 'moon'} />${dark ? 'Light mode' : 'Dark mode'}</button>
         <button onClick=${() => { close(); setPw(true); }}><${Icon} name="key" />Change password</button>
         <hr />
-        <button onClick=${confirmLogout} style=${{ color: 'var(--danger)' }}><${Icon} name="logout" />Check out & sign out</button>
+        <button onClick=${confirmLogout} style=${{ color: 'var(--danger)' }}><${Icon} name="logout" />${dev ? 'Sign out' : 'Check out & sign out'}</button>
       </div>
     </div>`}
   <//>
@@ -180,8 +184,8 @@ function Nav() {
   const late = useStore((s) => Object.values(s.convs).filter((c) => c.breached_at && c.status !== 'closed').length);
   const queued = useStore((s) => Object.values(s.convs).filter((c) => c.status === 'queued').length);
   if (!isSup(me)) return null;
-  const item = (page, icon, label, badge = null) => html`<a href=${`#/${page}`} class=${route.page === page ? 'on' : ''}>
-    <${Icon} name=${icon} /><span class="lbl">${label}</span>${badge}
+  const item = (page, icon, label, badge = null, short = null) => html`<a href=${`#/${page}`} class=${route.page === page ? 'on' : ''}>
+    <${Icon} name=${icon} /><span class="lbl">${short ? html`<span class="hide-sm">${label}</span><span class="only-sm">${short}</span>` : label}</span>${badge}
   </a>`;
   return html`<nav class="nav">
     ${item('inbox', 'inbox', 'My chats')}
@@ -189,12 +193,14 @@ function Nav() {
     ${item('reports', 'chart', 'Reports')}
     ${item('team', 'users', 'Team')}
     ${me.can_see_ai_costs ? item('ai-costs', 'coins', 'AI costs') : null}
-    ${me.user.role === 'admin' ? item('settings', 'sliders', 'Settings') : null}
+    ${isAdmin(me) ? item('settings', 'sliders', 'Settings') : null}
+    ${isDev(me) ? item('developer', 'lock', 'Developer', null, 'Dev') : null}
   </nav>`;
 }
 
 export function Topbar() {
   const conn = useStore((s) => s.conn);
+  const dev = useStore((s) => isDev(s.me));
   return html`<header class="topbar">
     <a class="brand" href="#/inbox" style=${{ textDecoration: 'none', color: 'inherit' }}>
       <span class="brand__mark">2B</span><span class="word">${(CFG.brandName || '2B Desk').replace(/^2B\s*/, '') || 'Desk'}</span>
@@ -204,8 +210,8 @@ export function Topbar() {
     ${conn === 'offline' || conn === 'reconnecting'
       ? html`<span class="conn" title="Live updates paused; the page keeps refreshing every few seconds"><${Icon} name="wifiOff" cls="sm" />Reconnecting…</span>`
       : null}
-    <${StatusSwitch} />
-    <${WhisperButton} />
+    ${dev ? null : html`<${StatusSwitch} />`}
+    ${dev ? null : html`<${WhisperButton} />`}
     <${TeamMenu} />
     <${UserMenu} />
   </header>`;

@@ -53,7 +53,7 @@ export async function agentDayStats(db, { userIds = null, at, s, date = null, wi
   const [users, sessions, statuses, replies, waits, segs, resolved, typing, timeouts] = await Promise.all([
     db.q(
       `SELECT id, employee_id, full_name, role, is_active FROM desk.users
-        WHERE ($1::int[] IS NULL OR id = ANY($1)) ORDER BY full_name`,
+        WHERE ($1::int[] IS NULL AND role <> 'developer') OR id = ANY($1) ORDER BY full_name`,
       [ids],
     ),
     db.q(

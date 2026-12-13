@@ -686,8 +686,8 @@ button.wh-chip__open:hover { color: var(--whisper); }
 }
 @media (max-width: 860px) {
   .nav { position: fixed; left: 0; right: 0; bottom: 0; z-index: 30; justify-content: space-around; background: var(--surface); border-top: 1px solid var(--line); padding: 6px 4px calc(6px + env(safe-area-inset-bottom)); }
-  .nav a { flex-direction: column; gap: 2px; height: auto; padding: 6px 10px; font-size: 11px; position: relative; }
-  .nav a span.lbl { display: inline !important; }
+  .nav a { flex-direction: column; gap: 2px; height: auto; padding: 6px 2px; font-size: 11px; position: relative; flex: 1 1 0; min-width: 0; max-width: 96px; }
+  .nav a span.lbl { display: block !important; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .nav .badge { position: absolute; top: 0; right: 6px; }
   .shell.has-nav { padding-bottom: 64px; }
   .login { grid-template-columns: 1fr; }

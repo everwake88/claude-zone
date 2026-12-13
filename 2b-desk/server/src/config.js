@@ -34,6 +34,10 @@ export const config = {
   // Usernames that see the "AI costs" page (comma separated). Nobody else does, admins included.
   aiCostsUsers: list(env.AI_COSTS_USERS),
 
+  // The developer account(s) (comma separated usernames): they see everything,
+  // nobody on the team sees them, and they hold no status or chats.
+  developerUsernames: list(env.DEVELOPER_USERNAMES),
+
   // Only needed when the dashboard is hosted somewhere else (Vercel, Cloudflare).
   corsOrigins: list(env.CORS_ORIGINS),
 

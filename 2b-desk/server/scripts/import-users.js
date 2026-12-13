@@ -5,9 +5,10 @@
 //   2B-S01,Heba Farouk,heba.farouk,supervisor,
 //
 // role and max_chats are optional (agent, team default). Existing usernames
-// are skipped. Each new person gets a generated first password; the list is
-// written to credentials-<date>.csv next to the input file. Hand the
-// passwords out, then delete that file.
+// are skipped. Each new person gets a one-time password: it works for one
+// sign-in, then they choose their own. The list is written to
+// credentials-<date>.csv next to the input file. Hand the passwords out,
+// then delete that file.
 //
 //   npm run users:import -- path/to/agents.csv
 import fs from 'node:fs';
@@ -15,7 +16,7 @@ import path from 'node:path';
 import { config } from '../src/config.js';
 import { createDb } from '../src/db.js';
 import { migrate } from '../src/migrate.js';
-import { hashPassword, generatePassword } from '../src/auth.js';
+import { issueOneTimePassword, logAuth } from '../src/accounts.js';
 
 const file = process.argv[2];
 if (!file || !fs.existsSync(file)) {
@@ -65,7 +66,7 @@ for (const need of ['employee_id', 'full_name', 'username']) {
 }
 
 const db = createDb(config.databaseUrl, { ssl: config.databaseSsl });
-const out = [['employee_id', 'full_name', 'username', 'password']];
+const out = [['employee_id', 'full_name', 'username', 'one_time_password']];
 let created = 0;
 let skipped = 0;
 try {
@@ -86,11 +87,20 @@ try {
       skipped++;
       continue;
     }
-    const password = generatePassword();
-    await db.q(
-      `INSERT INTO desk.users (employee_id, username, full_name, role, password_hash, max_chats) VALUES ($1, $2, $3, $4, $5, $6)`,
-      [get('employee_id'), username, get('full_name'), role, await hashPassword(password), maxChats],
-    );
+    const at = new Date();
+    const password = await db.tx(async (c) => {
+      const { id } = await c.one(
+        `INSERT INTO desk.users (employee_id, username, full_name, role, password_hash, max_chats)
+         VALUES ($1, $2, $3, $4, 'unset', $5) RETURNING id`,
+        [get('employee_id'), username, get('full_name'), role, maxChats],
+      );
+      const temp = await issueOneTimePassword(c, id, { at });
+      await logAuth(c, {
+        type: 'account_created', user: id, at, secret: temp.password,
+        data: { username, full_name: get('full_name'), employee_id: get('employee_id'), role, by: 'import script' },
+      });
+      return temp.password;
+    });
     out.push([get('employee_id'), get('full_name'), username, password]);
     created++;
   }
@@ -100,7 +110,8 @@ try {
 if (created) {
   const target = path.join(path.dirname(path.resolve(file)), `credentials-${new Date().toISOString().slice(0, 10)}.csv`);
   fs.writeFileSync(target, out.map((r) => r.map((c) => (/[",]/.test(c) ? `"${c.replace(/"/g, '""')}"` : c)).join(',')).join('\n') + '\n', { mode: 0o600 });
-  console.log(`\nCreated ${created} account(s), skipped ${skipped}. First passwords: ${target}`);
+  console.log(`\nCreated ${created} account(s), skipped ${skipped}. One-time passwords: ${target}`);
+  console.log('Each works for one sign-in within 7 days; then the person chooses their own.');
   console.log('Give each person their password, then delete that file.');
 } else {
   console.log(`Nothing created (${skipped} skipped).`);

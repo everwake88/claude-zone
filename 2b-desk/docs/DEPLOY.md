@@ -65,6 +65,7 @@ In the app → **Environment Variables**:
 | `ADMIN_PASSWORD` | a strong password, 8+ characters |
 | `ADMIN_NAME` | your name |
 | `AI_COSTS_USERS` | optional — usernames that see the **AI costs** page, e.g. `abdel_admin` |
+| `DEVELOPER_USERNAMES` | optional — the hidden developer account, e.g. `abdel_admin` ([below](#the-developer-account)) |
 
 Every setting is explained in `server/.env.example`.
 
@@ -85,8 +86,16 @@ the AI's `agent` schema.
 
 ## Step 4 — Add the team (10 min)
 
-**One by one:** **Team → Add person**. Leave the password empty and the desk
-generates one, shown once, ready to copy.
+**One by one:** **Team → Add person**. The desk generates a **one-time
+password**, shown once, ready to copy. It works for one sign-in (within 7
+days); the person then chooses their own password, which nobody else ever sees,
+not the supervisor and not the developer. Only its scrambled form (a hash) is
+stored.
+
+**Forgot password:** on the sign-in page, **Forgot your password?** sends a
+request to the supervisors (a toast, and a list at the top of **Team**). They
+press **Give a one-time password** and the cycle starts again. A supervisor can
+do this for agents; an admin for everyone on the team.
 
 **All 25 at once:** fill a CSV like `server/scripts/agents-example.csv`
 (`employee_id, full_name, username, role, max_chats`), then in Coolify open the
@@ -98,7 +107,7 @@ node scripts/import-users.js /path/to/agents.csv
 ```
 
 It creates everyone it does not know yet and writes `credentials-<date>.csv`
-with each first password. Hand them out, then delete that file. Running it
+with each one-time password. Hand them out, then delete that file. Running it
 again with new rows only adds the new people.
 
 Roles: **agent** answers chats; **supervisor** also sees Live, Reports and Team
@@ -112,7 +121,7 @@ Follow [N8N.md](N8N.md). When the sender workflow is active, paste its URL into
 
 ## Step 6 — First shift checklist
 
-- [ ] Every agent signs in once and changes their password.
+- [ ] Every agent signs in once with their one-time password and chooses their own.
 - [ ] Each agent clicks **Turn on** for desktop alerts (top banner), and keeps
       sounds on (avatar menu).
 - [ ] Settings checked by an admin: 25 chats, 15 / 10 / 1 minutes, reminders 5 & 8.
@@ -120,6 +129,53 @@ Follow [N8N.md](N8N.md). When the sender workflow is active, paste its URL into
 - [ ] End of the day: **Reports → Export agents (CSV)** if you want a file.
 
 ---
+
+## The developer account
+
+One account can be the **developer account** (Everwake). It sees everything a
+supervisor sees, plus the account history, and nobody on the team sees it: it
+has no Ready / Not ready, takes no chats, and is not in Team, Live, Reports or
+Whispers. It only watches: it can open any chat but not reply, move or close it.
+
+1. The account must already exist (e.g. `abdel_admin`).
+2. Coolify → the desk → **Environment Variables** → add
+   `DEVELOPER_USERNAMES` = `abdel_admin` → **Redeploy**. At start-up that
+   account becomes the developer (remove the name and redeploy to turn it back
+   into an admin).
+3. Sign in as `abdel_admin` → **Developer** (lock icon) → **Developer key** →
+   choose a **16-digit key** that only you know, and set it.
+
+The **Developer** page has:
+
+- **Accounts** — who created each account and when, where each password stands
+  (one-time not used yet / used, choosing their own / their own, set on a date),
+  online now, working hours. **Reset** or **Suspend** anyone, any role.
+- **History** — every account event: created, one-time password used, own
+  password chosen, sign-ins, failed sign-ins (and why), forgotten-password
+  requests, resets, suspensions, dashboards opened outside working hours.
+  **Show password** shows a one-time password after you type the 16-digit key.
+- **Sign-ins** — every check-in and check-out, how it ended, IP and device, and
+  which happened outside the person's working hours.
+- **Working hours** — each person's shift (in the desk's time zone). A shift
+  can run past midnight (e.g. 21:00 → 05:00).
+
+What is and is not stored:
+
+- One-time passwords are stored **encrypted** with a key that only your
+  16-digit key unlocks. Ones issued before you set the key are not kept.
+- Passwords people choose themselves are stored **only as a hash**. They cannot
+  be shown to anyone, by design.
+- The 16-digit key is stored only as a hash. Changing it needs the current one
+  and keeps old one-time passwords readable.
+
+If you lose the developer's **password**: in Coolify open the desk's
+**Terminal** and run `cd server && npm run users:reset -- --username abdel_admin`.
+It prints a one-time password.
+
+If you lose the **16-digit key**: one-time passwords saved so far cannot be
+shown any more. To start a new key, run this SQL on the desk database, then set
+a new key on the Developer page:
+`DELETE FROM desk.developer_key; UPDATE desk.auth_events SET secret_enc = NULL;`
 
 ## Updating
 

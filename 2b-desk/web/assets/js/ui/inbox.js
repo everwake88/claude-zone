@@ -6,7 +6,7 @@ import { useNow, human, clock, stopwatch, dayLabel, dateKey } from '../lib/time.
 import { notifyPermission, askNotify } from '../lib/alerts.js';
 import * as typing from '../lib/typing.js';
 import {
-  isSup, go, customerName, CATEGORIES, CHANNEL_NAMES, respondTransfer, sendReply, retryMessage,
+  isSup, isDev, go, customerName, CATEGORIES, CHANNEL_NAMES, respondTransfer, sendReply, retryMessage,
   setCategory, resolve, cancelTransfer, setStatus, requeue, reassign, openWhispers,
 } from '../state.js';
 import { Icon } from './icons.js';
@@ -76,7 +76,7 @@ function Queue({ activeId }) {
   const late = mine.filter((c) => slaInfo(c, t, settings).kind === 'late');
   const shown = filter === 'waiting' ? waiting : filter === 'late' ? late : mine;
   const today = me.today || {};
-  const ready = me.state.status === 'ready';
+  const ready = me.state?.status === 'ready';
 
   return html`<section class="queue" aria-label="My chats">
     <div class="queue__head">
@@ -243,6 +243,7 @@ function Composer({ conv, me }) {
   }, [text]);
 
   const supView = isSup(me) && conv.assigned_to !== me.user.id;
+  if (isDev(me)) return html`<div class="composer locked">Developer view: you can read this chat, but not reply.</div>`;
   if (conv.status === 'closed') return html`<div class="composer locked">This chat is resolved. If the customer writes again, the AI picks it up.</div>`;
   if (conv.status === 'queued' && !isSup(me)) return html`<div class="composer locked">Waiting in the team queue for a free agent.</div>`;
 
@@ -341,7 +342,8 @@ function Header({ conv, me, onDetails }) {
   const t = useNow(1000);
   const mineNow = conv.assigned_to === me.user.id;
   const sup = isSup(me);
-  const canAct = conv.status !== 'closed' && (mineNow || sup);
+  const dev = isDev(me);
+  const canAct = !dev && conv.status !== 'closed' && (mineNow || sup);
   const contact = phoneLabel(conv) || (conv.external_id.endsWith('@lid') ? 'WhatsApp (number hidden)' : conv.external_id.replace(/@.*/, ''));
   return html`<header class="convo__head">
     <button class="btn ghost icon only-sm" onClick=${() => go('inbox')} aria-label="Back"><${Icon} name="chevronLeft" /></button>
@@ -360,13 +362,13 @@ function Header({ conv, me, onDetails }) {
         <${Icon} name="route" cls="sm" /><span class="hide-sm">Track</span></button>` : null}
       ${mineNow && conv.status === 'assigned' && !conv.transfer ? html`<button class="btn sm" onClick=${() => setState({ transferFor: conv.id })}>
         <${Icon} name="transfer" cls="sm" /><span class="hide-sm">Transfer</span></button>` : null}
-      <button class="btn sm" onClick=${() => openWhispers({
+      ${dev ? null : html`<button class="btn sm" onClick=${() => openWhispers({
           about: conv.id,
           // a supervisor looking at someone's chat usually wants that person
           withId: sup && conv.status === 'assigned' && conv.assigned_to && !mineNow ? conv.assigned_to : null,
         })} title="Whisper to a teammate or supervisor about this chat. The customer does not see it.">
-        <${Icon} name="whisper" cls="sm" /><span class="hide-sm">Whisper</span></button>
-      ${sup && conv.status !== 'closed' ? html`<${ReassignMenu} conv=${conv} />` : null}
+        <${Icon} name="whisper" cls="sm" /><span class="hide-sm">Whisper</span></button>`}
+      ${sup && !dev && conv.status !== 'closed' ? html`<${ReassignMenu} conv=${conv} />` : null}
       ${canAct ? html`<${ResolveButton} conv=${conv} />` : null}
       <button class="btn ghost icon sm" onClick=${onDetails} title="Customer details" aria-label="Customer details"><${Icon} name="panel" /></button>
     </div>
@@ -392,7 +394,9 @@ function Banners({ conv, me }) {
   } else if (mineNow && s.moveIn != null && s.moveIn > 0 && s.moveIn <= 3 * 60_000) {
     out.push(html`<div class="banner warn" key="mv"><${Icon} name="clock" cls="sm" />Reply within ${stopwatch(s.moveIn)} or this chat moves to a teammate.</div>`);
   }
-  if (isSup(me) && conv.status === 'assigned' && !mineNow) {
+  if (isDev(me)) {
+    out.push(html`<div class="banner info" key="dv"><${Icon} name="eye" cls="sm" />Developer view: read only. Nobody sees that you opened this chat.</div>`);
+  } else if (isSup(me) && conv.status === 'assigned' && !mineNow) {
     out.push(html`<div class="banner info" key="sv"><${Icon} name="eye" cls="sm" />You are viewing ${conv.assigned_name}’s chat. A reply from you stops the SLA clock.</div>`);
   }
   return out;
@@ -485,13 +489,15 @@ function AlertsBanner() {
 export function Inbox() {
   const { route, me, hasActive } = useStore((s) => ({ route: s.route, me: s.me, hasActive: !!s.route.id }));
   const id = route.id;
-  const ready = me.state.status === 'ready';
+  const ready = me.state?.status === 'ready';
   return html`<div class="workspace">
     <${AlertsBanner} />
     <div class=${`inbox ${hasActive ? 'has-active' : 'no-details'}`}>
       <${Queue} activeId=${id} />
       ${id ? html`<${Conversation} id=${id} key=${id} />` : html`<section class="convo"><div></div><div></div>
-        ${ready
+        ${isDev(me)
+          ? html`<${Empty} icon="live" title="Open a chat from Live">The developer account has no chats of its own; it can open anyone's.</${Empty}>`
+          : ready
           ? html`<${Empty} icon="message" title="Pick a chat">The most urgent chats are at the top of your queue.</${Empty}>`
           : html`<div class="empty">
               <div class="empty__art"><${Icon} name="coffee" /></div>

@@ -50,7 +50,7 @@ export async function teamSnapshot(runner, s) {
           WHERE status = 'assigned'
           GROUP BY assigned_to
        ) l ON l.assigned_to = u.id
-      WHERE u.is_active
+      WHERE u.is_active AND u.role <> 'developer'
       ORDER BY CASE COALESCE(st.status, 'offline') WHEN 'ready' THEN 0 WHEN 'not_ready' THEN 1 ELSE 2 END,
                u.full_name`,
     [s.max_chats],
@@ -67,6 +67,7 @@ export function publicUser(u) {
     role: u.role,
     max_chats: u.max_chats,
     is_active: u.is_active,
+    must_change_password: !!u.must_change_password,
   };
 }
 

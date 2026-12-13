@@ -1,8 +1,8 @@
 // 2B Desk — the dashboard.
 import { html, render, useEffect } from './lib/h.js';
 import { useStore } from './lib/store.js';
-import { boot, isSup, refreshMe } from './state.js';
-import { Login } from './ui/login.js';
+import { boot, isSup, isDev, refreshMe } from './state.js';
+import { Login, ChoosePassword } from './ui/login.js';
 import { Topbar } from './ui/topbar.js';
 import { Inbox } from './ui/inbox.js';
 import { Live } from './ui/live.js';
@@ -10,6 +10,7 @@ import { Reports } from './ui/reports.js';
 import { Team } from './ui/team.js';
 import { Settings } from './ui/settings.js';
 import { AiCosts } from './ui/aicosts.js';
+import { Developer } from './ui/developer.js';
 import { Toasts } from './ui/toasts.js';
 import { TransferModal } from './ui/transfer.js';
 import { JourneyDrawer } from './ui/journey.js';
@@ -33,6 +34,7 @@ function Shell() {
       : page === 'team' ? html`<${Team} />`
       : page === 'settings' ? html`<${Settings} />`
       : page === 'ai-costs' ? html`<${AiCosts} />`
+      : page === 'developer' && isDev(me) ? html`<${Developer} />`
       : html`<${Inbox} />`}
     <${Toasts} />
     ${transferFor ? html`<${TransferModal} convId=${transferFor} />` : null}
@@ -45,6 +47,7 @@ function App() {
   const phase = useStore((s) => s.phase);
   if (phase === 'boot') return html`<div class="boot"><div class="boot__logo">2B</div></div>`;
   if (phase === 'login') return html`<${Login} />`;
+  if (phase === 'choose') return html`<${ChoosePassword} />`;
   return html`<${Shell} />`;
 }
 

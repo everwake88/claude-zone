@@ -26,6 +26,7 @@ import { hashPassword, verifyPassword, newToken, hashToken, generatePassword } f
 import { convSummaries, convSummary, teamSnapshot, publicUser, agentState } from './views.js';
 import { publicSettings } from './settings.js';
 import { agentDayStats } from './reports.js';
+import { logAuth, isOffHours, normalizeShift, issueOneTimePassword } from './accounts.js';
 
 const ROUTING_LOCK = 727275;
 // What each channel accepts in one message.
@@ -33,6 +34,7 @@ export const MESSAGE_LIMITS = { whatsapp: 4000, messenger: 2000, instagram: 1000
 const CHANNEL_LABEL = { whatsapp: 'WhatsApp', messenger: 'Messenger', instagram: 'Instagram' };
 const SESSION_MAX_MS = 16 * 3600_000; // a shift, with room to spare
 const REPLY_GUARD_MS = 30_000; // a reply on its way protects the chat from moving
+const OFF_HOURS_EVERY_MS = 30 * 60_000; // one "opened outside working hours" line per session per half hour
 
 const CHANNEL_ALIASES = {
   whatsapp: 'whatsapp', wa: 'whatsapp',
@@ -47,7 +49,14 @@ const CATEGORY_ALIASES = {
   order_followup: 'followup', order_status: 'followup',
 };
 
-export const isSupervisor = (u) => !!u && (u.role === 'supervisor' || u.role === 'admin');
+// The developer account sees everything a supervisor sees, but only watches:
+// it takes no chats, has no status and nobody on the team can see it.
+export const isDeveloper = (u) => !!u && u.role === 'developer';
+export const isSupervisor = (u) => !!u && (u.role === 'supervisor' || u.role === 'admin' || u.role === 'developer');
+export const WATCH_ONLY = 'The developer account only watches. It cannot act on chats.';
+const watchOnly = (auth) => {
+  if (isDeveloper(auth.user)) throw forbidden(WATCH_ONLY);
+};
 
 function cleanText(v, max) {
   return String(v ?? '').replace(/\u0000/g, '').trim().slice(0, max);
@@ -229,7 +238,7 @@ export function createDesk({ db, clock, hub = null, outbound, settings, log = co
                 WHERE x.status = 'assigned' AND x.assigned_to = u.id)::int AS load
          FROM desk.users u
          JOIN desk.agent_state st ON st.user_id = u.id
-        WHERE u.is_active AND st.status = 'ready' AND st.last_seen_at >= $2`,
+        WHERE u.is_active AND u.role <> 'developer' AND st.status = 'ready' AND st.last_seen_at >= $2`,
       [s.max_chats, new Date(at.getTime() - s.offlineAfterMs)],
     );
   }
@@ -521,13 +530,35 @@ export function createDesk({ db, clock, hub = null, outbound, settings, log = co
     if (!uname || !password) throw badRequest('Enter your username and password.');
     const user = await db.one('SELECT * FROM desk.users WHERE lower(username) = lower($1)', [uname]);
     const ok = await verifyPassword(String(password), user?.password_hash);
-    if (!user || !ok) throw new HttpError(401, 'Wrong username or password.');
-    if (!user.is_active) throw forbidden('This account is switched off. Ask your supervisor.');
-    const token = newToken();
     const at = now();
+    const s = await settings.get();
+    const seen = { ip: cleanText(ip, 64) || null, userAgent: cleanText(userAgent, 300) || null };
+    const refuse = async (reason, err) => {
+      await logAuth(db, { type: 'login_failed', user: user?.id, username: uname, at, ...seen, data: { reason } });
+      throw err;
+    };
+    if (!user || !ok) await refuse(user ? 'wrong_password' : 'unknown_user', new HttpError(401, 'Wrong username or password.'));
+    if (!user.is_active) await refuse('switched_off', forbidden('This account is switched off. Ask your supervisor.'));
+    // A one-time password works for exactly one sign-in, and not after a week.
+    const firstSignIn = user.must_change_password;
+    if (firstSignIn && user.temp_used_at) {
+      await refuse('one_time_used', new HttpError(401, 'This one-time password was already used. Ask your supervisor for a new one.'));
+    }
+    if (firstSignIn && user.temp_expires_at && at >= new Date(user.temp_expires_at)) {
+      await refuse('one_time_expired', new HttpError(401, 'This one-time password has expired. Ask your supervisor for a new one.'));
+    }
+    const offHours = isOffHours(user.shift, at, s.timezone);
+    const token = newToken();
     const fx = new Effects();
     const session = await db.tx(async (c) => {
       await lock(c);
+      if (firstSignIn) {
+        const used = await c.one(
+          `UPDATE desk.users SET temp_used_at = $2 WHERE id = $1 AND temp_used_at IS NULL RETURNING id`,
+          [user.id, at],
+        );
+        if (!used) throw new HttpError(401, 'This one-time password was already used. Ask your supervisor for a new one.');
+      }
       const old = await c.q(
         `UPDATE desk.sessions SET checked_out_at = $2, checkout_reason = 'replaced'
           WHERE user_id = $1 AND checked_out_at IS NULL RETURNING id`,
@@ -535,19 +566,26 @@ export function createDesk({ db, clock, hub = null, outbound, settings, log = co
       );
       for (const o of old) fx.endSession(o.id, 'replaced');
       const sess = await c.one(
-        `INSERT INTO desk.sessions (id, user_id, token_hash, checked_in_at, last_seen_at, ip, user_agent)
-         VALUES ($1, $2, $3, $4, $4, $5, $6) RETURNING id, checked_in_at`,
-        [randomUUID(), user.id, hashToken(token), at, cleanText(ip, 64) || null, cleanText(userAgent, 300) || null],
+        `INSERT INTO desk.sessions (id, user_id, token_hash, checked_in_at, last_seen_at, ip, user_agent, off_hours)
+         VALUES ($1, $2, $3, $4, $4, $5, $6, $7) RETURNING id, checked_in_at`,
+        [randomUUID(), user.id, hashToken(token), at, seen.ip, seen.userAgent, offHours],
       );
-      await ensureState(c, user.id, at);
-      await c.q('UPDATE desk.agent_state SET last_seen_at = $2 WHERE user_id = $1', [user.id, at]);
-      // Everyone starts Not ready: chats only arrive after pressing Ready.
-      const st = await agentState(c, user.id);
-      if (st.status === 'offline') await setStatusTx(c, fx, user.id, 'not_ready', 'checked_in', at);
+      await logAuth(c, {
+        type: firstSignIn ? 'temp_password_used' : 'login', user: user.id, at, ...seen, offHours,
+        data: { session: sess.id },
+      });
+      // The developer has no status; someone still choosing their password is not working yet.
+      if (!isDeveloper(user) && !firstSignIn) {
+        await ensureState(c, user.id, at);
+        await c.q('UPDATE desk.agent_state SET last_seen_at = $2 WHERE user_id = $1', [user.id, at]);
+        // Everyone starts Not ready: chats only arrive after pressing Ready.
+        const st = await agentState(c, user.id);
+        if (st.status === 'offline') await setStatusTx(c, fx, user.id, 'not_ready', 'checked_in', at);
+      }
       return sess;
     });
     await dispatch(fx);
-    return { token, user: publicUser(user), session };
+    return { token, user: publicUser(user), session, must_change_password: firstSignIn };
   }
 
   async function authenticate(token) {
@@ -572,8 +610,15 @@ export function createDesk({ db, clock, hub = null, outbound, settings, log = co
 
   // A dashboard (re)connected. Someone dropped by the network comes back as
   // Not ready, so chats never land on a person who has not noticed yet.
+  const offHoursSeen = new Map(); // session id -> when we last wrote it down
+
   async function connected(auth) {
     const at = now();
+    await noteOffHours(auth, at);
+    if (isDeveloper(auth.user)) {
+      await db.q('UPDATE desk.sessions SET last_seen_at = $2 WHERE id = $1', [auth.session.id, at]);
+      return;
+    }
     const fx = new Effects();
     await db.tx(async (c) => {
       await lock(c);
@@ -584,6 +629,19 @@ export function createDesk({ db, clock, hub = null, outbound, settings, log = co
       if (st.status === 'offline') await setStatusTx(c, fx, auth.user.id, 'not_ready', 'reconnected', at);
     });
     await dispatch(fx);
+  }
+
+  // A dashboard opened outside this person's working hours goes in the history.
+  async function noteOffHours(auth, at) {
+    const s = await settings.get();
+    if (isOffHours(auth.user.shift, at, s.timezone) !== true) return;
+    const last = offHoursSeen.get(auth.session.id);
+    if (last && at - last < OFF_HOURS_EVERY_MS) return;
+    offHoursSeen.set(auth.session.id, at);
+    if (offHoursSeen.size > 5000) offHoursSeen.delete(offHoursSeen.keys().next().value);
+    await logAuth(db, {
+      type: 'dashboard_open', user: auth.user.id, at, offHours: true, data: { session: auth.session.id },
+    });
   }
 
   async function logout(auth) {
@@ -597,6 +655,7 @@ export function createDesk({ db, clock, hub = null, outbound, settings, log = co
           WHERE id = $1 AND checked_out_at IS NULL`,
         [auth.session.id, at],
       );
+      if (isDeveloper(auth.user)) return;
       await setStatusTx(c, fx, auth.user.id, 'offline', 'checked_out', at);
       await returnChatsOf(c, fx, auth.user.id, 'logout', at);
       await cancelRequestsTo(c, fx, auth.user.id, at);
@@ -607,6 +666,7 @@ export function createDesk({ db, clock, hub = null, outbound, settings, log = co
   }
 
   async function setStatus(auth, status) {
+    if (isDeveloper(auth.user)) throw forbidden('The developer account has no status.');
     if (!['ready', 'not_ready'].includes(status)) throw badRequest('Status must be ready or not_ready.');
     const at = now();
     const s = await settings.get();
@@ -633,10 +693,11 @@ export function createDesk({ db, clock, hub = null, outbound, settings, log = co
     return {
       user: publicUser(auth.user),
       session: auth.session,
-      state,
+      state: state ?? { status: 'offline', status_since: null, status_reason: null, last_seen_at: null },
       today: today[0] ?? null,
       settings: publicSettings(s),
       server_time: at,
+      must_change_password: !!auth.user.must_change_password,
     };
   }
 
@@ -819,6 +880,7 @@ export function createDesk({ db, clock, hub = null, outbound, settings, log = co
   }
 
   async function sendReply(auth, convId, rawText) {
+    watchOnly(auth);
     const text = cleanText(rawText, 4000);
     if (!text) throw badRequest('Type a message first.');
     const at = now();
@@ -854,6 +916,7 @@ export function createDesk({ db, clock, hub = null, outbound, settings, log = co
   }
 
   async function retryMessage(auth, msgId) {
+    watchOnly(auth);
     const at = now();
     const fx = new Effects();
     const { msg, conv } = await db.tx(async (c) => {
@@ -997,6 +1060,7 @@ export function createDesk({ db, clock, hub = null, outbound, settings, log = co
   }
 
   async function markRead(auth, convId) {
+    if (isDeveloper(auth.user)) return; // watching a chat never clears the agent's unread count
     const row = await db.one(
       `UPDATE desk.conversations SET unread = 0
         WHERE id = $1 AND assigned_to = $2 AND unread > 0 RETURNING id`,
@@ -1010,6 +1074,7 @@ export function createDesk({ db, clock, hub = null, outbound, settings, log = co
   }
 
   async function setCategory(auth, convId, category) {
+    watchOnly(auth);
     const cat = normalizeCategory(category);
     if (!cat) throw badRequest('Category must be inquiry, sales, complaint or followup.');
     const at = now();
@@ -1028,6 +1093,7 @@ export function createDesk({ db, clock, hub = null, outbound, settings, log = co
   }
 
   async function close(auth, convId, note) {
+    watchOnly(auth);
     const at = now();
     const s = await settings.get();
     const fx = new Effects();
@@ -1060,6 +1126,7 @@ export function createDesk({ db, clock, hub = null, outbound, settings, log = co
   // ---------------------------------------------------------------------------
 
   async function requestTransfer(auth, convId, toUserId, note) {
+    watchOnly(auth);
     const at = now();
     const s = await settings.get();
     const fx = new Effects();
@@ -1077,7 +1144,7 @@ export function createDesk({ db, clock, hub = null, outbound, settings, log = co
                 (SELECT count(*) FROM desk.conversations x
                   WHERE x.status = 'assigned' AND x.assigned_to = u.id)::int AS load
            FROM desk.users u LEFT JOIN desk.agent_state st ON st.user_id = u.id
-          WHERE u.id = $1`,
+          WHERE u.id = $1 AND u.role <> 'developer'`,
         [target, s.max_chats],
       );
       if (!t || !t.is_active) throw notFound('That teammate was not found.');
@@ -1111,6 +1178,7 @@ export function createDesk({ db, clock, hub = null, outbound, settings, log = co
   }
 
   async function respondTransfer(auth, reqId, accept) {
+    watchOnly(auth);
     const at = now();
     const s = await settings.get();
     const fx = new Effects();
@@ -1178,6 +1246,7 @@ export function createDesk({ db, clock, hub = null, outbound, settings, log = co
   }
 
   async function cancelTransfer(auth, reqId) {
+    watchOnly(auth);
     const at = now();
     const fx = new Effects();
     await db.tx(async (c) => {
@@ -1201,6 +1270,7 @@ export function createDesk({ db, clock, hub = null, outbound, settings, log = co
   // ---------------------------------------------------------------------------
 
   async function supervisorAssign(auth, convId, toUserId) {
+    watchOnly(auth);
     if (!isSupervisor(auth.user)) throw forbidden();
     const at = now();
     const s = await settings.get();
@@ -1213,7 +1283,8 @@ export function createDesk({ db, clock, hub = null, outbound, settings, log = co
         `SELECT u.id, u.full_name, u.is_active, COALESCE(u.max_chats, $2)::int AS cap, st.status,
                 (SELECT count(*) FROM desk.conversations x
                   WHERE x.status = 'assigned' AND x.assigned_to = u.id)::int AS load
-           FROM desk.users u LEFT JOIN desk.agent_state st ON st.user_id = u.id WHERE u.id = $1`,
+           FROM desk.users u LEFT JOIN desk.agent_state st ON st.user_id = u.id
+          WHERE u.id = $1 AND u.role <> 'developer'`,
         [Number(toUserId), s.max_chats],
       );
       if (!t || !t.is_active) throw notFound('That agent was not found.');
@@ -1226,6 +1297,7 @@ export function createDesk({ db, clock, hub = null, outbound, settings, log = co
   }
 
   async function supervisorRequeue(auth, convId) {
+    watchOnly(auth);
     if (!isSupervisor(auth.user)) throw forbidden();
     const at = now();
     const s = await settings.get();
@@ -1241,6 +1313,7 @@ export function createDesk({ db, clock, hub = null, outbound, settings, log = co
   }
 
   async function supervisorSetStatus(auth, userId, status) {
+    watchOnly(auth);
     if (!isSupervisor(auth.user)) throw forbidden();
     if (status !== 'not_ready') throw badRequest('A supervisor can only set someone to Not ready.');
     const at = now();
@@ -1259,6 +1332,7 @@ export function createDesk({ db, clock, hub = null, outbound, settings, log = co
   // ---------------------------------------------------------------------------
 
   async function recordActivity(auth, keystrokes, typingMs) {
+    if (isDeveloper(auth.user)) return;
     const k = Math.max(0, Math.min(3000, Math.round(Number(keystrokes) || 0)));
     const ms = Math.max(0, Math.min(60000, Math.round(Number(typingMs) || 0)));
     if (!k && !ms) return;
@@ -1277,9 +1351,15 @@ export function createDesk({ db, clock, hub = null, outbound, settings, log = co
   // People
   // ---------------------------------------------------------------------------
 
+  // Roles anyone can be given here. 'developer' only comes from the server's
+  // DEVELOPER_USERNAMES setting, never from the dashboard.
   const ROLES = ['agent', 'supervisor', 'admin'];
 
+  // A supervisor manages agents, an admin manages everyone on the team, and the
+  // developer manages every account. Nobody else can touch the developer's.
   function canManage(actor, role) {
+    if (isDeveloper(actor)) return true;
+    if (role === 'developer') return false;
     if (actor.role === 'admin') return true;
     return actor.role === 'supervisor' && role === 'agent';
   }
@@ -1322,28 +1402,35 @@ export function createDesk({ db, clock, hub = null, outbound, settings, log = co
     return conflict('That username is already taken.');
   }
 
+  const issueTempPassword = (c, userId, actorId, at) => issueOneTimePassword(c, userId, { actor: actorId, at });
+
   async function createUser(auth, data) {
     const u = validateUser(data || {});
     if (!canManage(auth.user, u.role)) throw forbidden('Only an admin can create supervisors and admins.');
-    let password = data.password ? String(data.password) : '';
-    const generated = !password;
-    if (generated) password = generatePassword();
-    if (password.length < 8) throw badRequest('Passwords need at least 8 characters.');
+    const at = now();
     try {
-      const row = await db.one(
-        `INSERT INTO desk.users (employee_id, username, full_name, role, password_hash, max_chats)
-         VALUES ($1, $2, $3, $4, $5, $6) RETURNING *`,
-        [u.employee_id, u.username, u.full_name, u.role, await hashPassword(password), u.max_chats ?? null],
-      );
-      await db.q(
-        `INSERT INTO desk.agent_state (user_id, status, status_since) VALUES ($1, 'offline', $2)
-         ON CONFLICT DO NOTHING`,
-        [row.id, now()],
-      );
+      const { row, temp } = await db.tx(async (c) => {
+        const row = await c.one(
+          `INSERT INTO desk.users (employee_id, username, full_name, role, password_hash, max_chats)
+           VALUES ($1, $2, $3, $4, 'unset', $5) RETURNING *`,
+          [u.employee_id, u.username, u.full_name, u.role, u.max_chats ?? null],
+        );
+        const temp = await issueTempPassword(c, row.id, auth.user.id, at);
+        await c.q(
+          `INSERT INTO desk.agent_state (user_id, status, status_since) VALUES ($1, 'offline', $2)
+           ON CONFLICT DO NOTHING`,
+          [row.id, at],
+        );
+        await logAuth(c, {
+          type: 'account_created', user: row.id, actor: auth.user.id, at, secret: temp.password,
+          data: { username: row.username, full_name: row.full_name, employee_id: row.employee_id, role: row.role },
+        });
+        return { row: await c.one('SELECT * FROM desk.users WHERE id = $1', [row.id]), temp };
+      });
       const fx = new Effects();
       fx.teamChanged();
       await dispatch(fx);
-      return { user: publicUser(row), password: generated ? password : undefined };
+      return { user: publicUser(row), password: temp.password, expires_at: temp.expires_at };
     } catch (err) {
       throw uniqueViolation(err);
     }
@@ -1351,63 +1438,89 @@ export function createDesk({ db, clock, hub = null, outbound, settings, log = co
 
   async function updateUser(auth, userId, data) {
     const target = await db.one('SELECT * FROM desk.users WHERE id = $1', [userId]);
-    if (!target) throw notFound('User not found.');
+    // The developer's account does not exist for anyone else.
+    if (!target || (isDeveloper(target) && !isDeveloper(auth.user))) throw notFound('User not found.');
     const patch = validateUser(data || {}, { partial: true });
+    if (isDeveloper(target) && patch.role) {
+      throw badRequest('The developer role is set on the server (DEVELOPER_USERNAMES), not here.');
+    }
     if (!canManage(auth.user, target.role) || (patch.role && !canManage(auth.user, patch.role))) {
       throw forbidden('Only an admin can change supervisors and admins.');
     }
     if (target.id === auth.user.id && (patch.is_active === false || (patch.role && patch.role !== target.role))) {
       throw badRequest('You cannot switch off or demote your own account.');
     }
-    let password;
-    if (data.reset_password) password = data.password ? String(data.password) : generatePassword();
-    if (password !== undefined && password.length < 8) throw badRequest('Passwords need at least 8 characters.');
+    if (target.id === auth.user.id && data.reset_password) {
+      throw badRequest('Change your own password from your account menu.');
+    }
+    const at = now();
     const sets = [];
     const vals = [target.id];
     for (const [k, v] of Object.entries(patch)) {
+      if (target[k] === v) continue;
       vals.push(v);
       sets.push(`${k} = $${vals.length}`);
     }
-    if (password !== undefined) {
-      vals.push(await hashPassword(password));
-      sets.push(`password_hash = $${vals.length}`);
-    }
-    if (!sets.length) return { user: publicUser(target) };
-    sets.push('updated_at = now()');
+    const reset = !!data.reset_password;
+    if (!sets.length && !reset) return { user: publicUser(target) };
+    let temp;
     let row;
     try {
-      row = await db.one(`UPDATE desk.users SET ${sets.join(', ')} WHERE id = $1 RETURNING *`, vals);
+      row = await db.tx(async (c) => {
+        if (sets.length) {
+          sets.push('updated_at = now()');
+          await c.q(`UPDATE desk.users SET ${sets.join(', ')} WHERE id = $1`, vals);
+        }
+        const actor = auth.user.id;
+        if (patch.is_active === false && target.is_active) await logAuth(c, { type: 'account_suspended', user: target.id, actor, at });
+        if (patch.is_active === true && !target.is_active) await logAuth(c, { type: 'account_restored', user: target.id, actor, at });
+        if (patch.role && patch.role !== target.role) {
+          await logAuth(c, { type: 'role_changed', user: target.id, actor, at, data: { from: target.role, to: patch.role } });
+        }
+        const edited = ['full_name', 'username', 'employee_id', 'max_chats'].filter(
+          (k) => patch[k] !== undefined && patch[k] !== target[k],
+        );
+        if (edited.length) {
+          const changes = Object.fromEntries(edited.map((k) => [k, { from: target[k], to: patch[k] }]));
+          await logAuth(c, { type: 'account_edited', user: target.id, actor, at, data: { changes } });
+        }
+        if (reset) {
+          temp = await issueTempPassword(c, target.id, actor, at);
+          await logAuth(c, { type: 'password_reset', user: target.id, actor, at, secret: temp.password });
+        }
+        return c.one('SELECT * FROM desk.users WHERE id = $1', [target.id]);
+      });
     } catch (err) {
       throw uniqueViolation(err);
     }
     // Switched off or password reset: end their session; their chats go back.
-    if (patch.is_active === false || password !== undefined) {
-      const at = now();
-      const s = await settings.get();
-      const fx = new Effects();
-      await db.tx(async (c) => {
-        await lock(c);
-        const open = await c.q(
-          `UPDATE desk.sessions SET checked_out_at = $2, checkout_reason = 'disabled'
-            WHERE user_id = $1 AND checked_out_at IS NULL RETURNING id`,
-          [target.id, at],
-        );
-        for (const o of open) fx.endSession(o.id, patch.is_active === false ? 'disabled' : 'password_reset');
-        if (open.length || patch.is_active === false) {
-          await setStatusTx(c, fx, target.id, 'offline', 'checked_out', at);
-          await returnChatsOf(c, fx, target.id, 'logout', at);
-          await cancelRequestsTo(c, fx, target.id, at);
-          await route(c, fx, at, s);
-        }
-      });
-      fx.teamChanged();
-      await dispatch(fx);
-    } else {
+    if (patch.is_active === false || reset) await endSessionsOf(target.id, patch.is_active === false ? 'disabled' : 'password_reset', at);
+    else {
       const fx = new Effects();
       fx.teamChanged();
       await dispatch(fx);
     }
-    return { user: publicUser(row), password: data.reset_password ? password : undefined };
+    return { user: publicUser(row), password: temp?.password, expires_at: temp?.expires_at };
+  }
+
+  async function endSessionsOf(userId, reason, at) {
+    const s = await settings.get();
+    const fx = new Effects();
+    await db.tx(async (c) => {
+      await lock(c);
+      const open = await c.q(
+        `UPDATE desk.sessions SET checked_out_at = $2, checkout_reason = 'disabled'
+          WHERE user_id = $1 AND checked_out_at IS NULL RETURNING id`,
+        [userId, at],
+      );
+      for (const o of open) fx.endSession(o.id, reason);
+      await setStatusTx(c, fx, userId, 'offline', 'checked_out', at);
+      await returnChatsOf(c, fx, userId, 'logout', at);
+      await cancelRequestsTo(c, fx, userId, at);
+      await route(c, fx, at, s);
+    });
+    fx.teamChanged();
+    await dispatch(fx);
   }
 
   async function changeOwnPassword(auth, current, next) {
@@ -1415,10 +1528,175 @@ export function createDesk({ db, clock, hub = null, outbound, settings, log = co
     if (!(await verifyPassword(String(current || ''), row.password_hash))) {
       throw badRequest('Your current password is not right.');
     }
-    if (String(next || '').length < 8) throw badRequest('Passwords need at least 8 characters.');
-    await db.q('UPDATE desk.users SET password_hash = $2, updated_at = now() WHERE id = $1', [
-      auth.user.id, await hashPassword(String(next)),
+    const pw = String(next || '');
+    if (pw.length < 8) throw badRequest('Passwords need at least 8 characters.');
+    if (pw.length > 200) throw badRequest('That password is too long.');
+    const at = now();
+    await db.q('UPDATE desk.users SET password_hash = $2, password_set_at = $3, updated_at = now() WHERE id = $1', [
+      auth.user.id, await hashPassword(pw), at,
     ]);
+    await logAuth(db, { type: 'password_changed', user: auth.user.id, at }); // when, never what
+  }
+
+  // After signing in with a one-time password: the person chooses their own.
+  // Only its hash is stored; nobody, the developer included, can read it.
+  async function setFirstPassword(auth, next) {
+    if (!auth.user.must_change_password) throw badRequest('Your password is already set.');
+    const pw = String(next || '');
+    if (pw.length < 8) throw badRequest('Passwords need at least 8 characters.');
+    if (pw.length > 200) throw badRequest('That password is too long.');
+    if (await verifyPassword(pw, auth.user.password_hash)) {
+      throw badRequest('Choose a new password, not the one-time password.');
+    }
+    const at = now();
+    const hash = await hashPassword(pw);
+    const fx = new Effects();
+    await db.tx(async (c) => {
+      await lock(c);
+      await c.q(
+        `UPDATE desk.users SET password_hash = $2, must_change_password = false, password_set_at = $3, updated_at = now()
+          WHERE id = $1`,
+        [auth.user.id, hash, at],
+      );
+      await logAuth(c, { type: 'password_set', user: auth.user.id, at, data: { session: auth.session.id } });
+      // Now they are checked in like any sign-in: Not ready until they press Ready.
+      if (!isDeveloper(auth.user)) {
+        await ensureState(c, auth.user.id, at);
+        await c.q('UPDATE desk.agent_state SET last_seen_at = $2 WHERE user_id = $1', [auth.user.id, at]);
+        const st = await agentState(c, auth.user.id);
+        if (st.status === 'offline') await setStatusTx(c, fx, auth.user.id, 'not_ready', 'checked_in', at);
+      }
+    });
+    await dispatch(fx);
+    return { ok: true };
+  }
+
+  // ---------------------------------------------------------------------------
+  // "I forgot my password": a request to a supervisor, who issues a new one-time password.
+  // ---------------------------------------------------------------------------
+
+  async function forgotPassword({ username, ip = null, userAgent = null }) {
+    const uname = cleanText(username, 40).toLowerCase();
+    if (!uname) throw badRequest('Enter your username.');
+    const at = now();
+    const user = await db.one(
+      'SELECT id, username, full_name, role, is_active FROM desk.users WHERE lower(username) = $1', [uname],
+    );
+    const seen = { ip: cleanText(ip, 64) || null, userAgent: cleanText(userAgent, 300) || null };
+    let fresh = false;
+    if (user?.is_active) {
+      const open = await db.one(
+        `SELECT id FROM desk.password_requests WHERE user_id = $1 AND status = 'pending'`, [user.id],
+      );
+      if (!open) {
+        await db.q(
+          `INSERT INTO desk.password_requests (user_id, username, ip, created_at) VALUES ($1, $2, $3, $4)`,
+          [user.id, user.username, seen.ip, at],
+        );
+        fresh = true;
+      }
+    }
+    await logAuth(db, {
+      type: 'forgot_requested', user: user?.id, username: uname, at, ...seen,
+      data: { known: !!user, active: !!user?.is_active, repeated: !!user?.is_active && !fresh },
+    });
+    if (fresh && hub) {
+      const toast = { t: 'toast', toast: { kind: 'password_request', user_id: user.id, full_name: user.full_name, username: user.username } };
+      if (isDeveloper(user)) for (const d of await developerIds()) hub.toUser(d, toast);
+      else hub.toSupervisors(toast);
+    }
+    // The same answer whether or not the username exists.
+    return { ok: true, message: 'Your request was sent. Your supervisor will give you a new one-time password.' };
+  }
+
+  const developerIds = async () => (await db.q(`SELECT id FROM desk.users WHERE role = 'developer'`)).map((r) => r.id);
+
+  async function passwordRequests(auth) {
+    const rows = await db.q(
+      `SELECT r.id, r.user_id, r.username, r.created_at, u.full_name, u.employee_id, u.role
+         FROM desk.password_requests r JOIN desk.users u ON u.id = r.user_id
+        WHERE r.status = 'pending' AND u.is_active AND ($1 OR u.role <> 'developer')
+        ORDER BY r.created_at`,
+      [isDeveloper(auth.user)],
+    );
+    return { requests: rows.map((r) => ({ ...r, can_issue: canManage(auth.user, r.role) })) };
+  }
+
+  async function resolvePasswordRequest(auth, reqId, action) {
+    if (!['issue', 'dismiss'].includes(action)) throw badRequest('Choose issue or dismiss.');
+    const r = await db.one(
+      `SELECT r.*, u.role FROM desk.password_requests r JOIN desk.users u ON u.id = r.user_id WHERE r.id = $1`,
+      [reqId],
+    );
+    if (!r || (r.role === 'developer' && !isDeveloper(auth.user))) throw notFound('Request not found.');
+    if (r.status !== 'pending') throw conflict('This request was already answered.');
+    if (!canManage(auth.user, r.role)) throw forbidden('Only an admin can reset supervisors and admins.');
+    if (action === 'issue') return updateUser(auth, r.user_id, { reset_password: true });
+    const at = now();
+    await db.q(
+      `UPDATE desk.password_requests SET status = 'dismissed', resolved_at = $2, resolved_by = $3 WHERE id = $1`,
+      [r.id, at, auth.user.id],
+    );
+    await logAuth(db, { type: 'forgot_dismissed', user: r.user_id, actor: auth.user.id, at, data: { request: r.id } });
+    return { ok: true };
+  }
+
+  // ---------------------------------------------------------------------------
+  // Developer
+  // ---------------------------------------------------------------------------
+
+  // On start-up: the usernames in DEVELOPER_USERNAMES become the developer
+  // account; a developer no longer listed (or an empty list) goes back to
+  // admin. A new developer leaves the team: no status, no chats.
+  async function setDevelopers(usernames = []) {
+    const names = usernames.map((u) => String(u).toLowerCase().trim()).filter(Boolean);
+    if (!names.length) {
+      const any = await db.one(`SELECT 1 AS x FROM desk.users WHERE role = 'developer' LIMIT 1`);
+      if (!any) return { promoted: [], demoted: [] };
+    }
+    const at = now();
+    const fx = new Effects();
+    const s = await settings.get();
+    const out = await db.tx(async (c) => {
+      await lock(c);
+      const promoted = await c.q(
+        `UPDATE desk.users SET role = 'developer', updated_at = now()
+          WHERE lower(username) = ANY($1) AND role <> 'developer' RETURNING id, username, role`,
+        [names],
+      );
+      const demoted = await c.q(
+        `UPDATE desk.users SET role = 'admin', updated_at = now()
+          WHERE role = 'developer' AND NOT (lower(username) = ANY($1)) RETURNING id, username`,
+        [names],
+      );
+      for (const u of promoted) {
+        await setStatusTx(c, fx, u.id, 'offline', 'developer', at);
+        await returnChatsOf(c, fx, u.id, 'logout', at);
+        await cancelRequestsTo(c, fx, u.id, at);
+        await logAuth(c, { type: 'role_changed', user: u.id, at, data: { to: 'developer', by: 'server' } });
+      }
+      for (const u of demoted) {
+        await logAuth(c, { type: 'role_changed', user: u.id, at, data: { from: 'developer', to: 'admin', by: 'server' } });
+      }
+      if (promoted.length) await route(c, fx, at, s);
+      return { promoted: promoted.map((u) => u.username), demoted: demoted.map((u) => u.username) };
+    });
+    if (out.promoted.length || out.demoted.length) fx.teamChanged();
+    await dispatch(fx);
+    return out;
+  }
+
+  async function setShift(auth, userId, input) {
+    if (!isDeveloper(auth.user)) throw forbidden('Only the developer sets working hours.');
+    const shift = normalizeShift(input);
+    const at = now();
+    const row = await db.one(
+      `UPDATE desk.users SET shift = $2, updated_at = now() WHERE id = $1 RETURNING id, shift`,
+      [userId, shift],
+    );
+    if (!row) throw notFound('User not found.');
+    await logAuth(db, { type: 'shift_set', user: row.id, actor: auth.user.id, at, data: { shift } });
+    return { shift: row.shift };
   }
 
   // ---------------------------------------------------------------------------
@@ -1458,7 +1736,9 @@ export function createDesk({ db, clock, hub = null, outbound, settings, log = co
     supervisorAssign, supervisorRequeue, supervisorSetStatus,
     recordActivity,
     // people
-    createUser, updateUser, changeOwnPassword,
+    createUser, updateUser, changeOwnPassword, setFirstPassword,
+    forgotPassword, passwordRequests, resolvePasswordRequest,
+    setDevelopers, setShift,
     convSummary: (id) => convSummary(db, id),
   };
 }

@@ -7,7 +7,7 @@
 // team's load. Supervisors additionally receive every chat update.
 import { WebSocketServer } from 'ws';
 
-const isSupervisorRole = (role) => role === 'supervisor' || role === 'admin';
+const isSupervisorRole = (role) => role === 'supervisor' || role === 'admin' || role === 'developer';
 
 export function createHub({ log = console } = {}) {
   const sockets = new Map(); // ws -> { auth, watching:Set<number>, alive }
@@ -143,6 +143,12 @@ export function createHub({ log = console } = {}) {
               if (!auth) {
                 send(ws, { t: 'bye', reason: 'unauthorized' });
                 ws.close(4001, 'unauthorized');
+                return;
+              }
+              // Signed in with a one-time password: nothing live until they choose their own.
+              if (auth.user.must_change_password) {
+                send(ws, { t: 'bye', reason: 'must_change_password' });
+                ws.close(4003, 'must_change_password');
                 return;
               }
               st.auth = auth;
