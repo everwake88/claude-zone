@@ -81,11 +81,34 @@ function aiCall(node, model, answer, startedAt, extra) {
 }
 
 // The words of a Responses API answer (its message items' output_text parts).
+// The reply's text. The answer can hold more than one message: newer models mark a
+// preamble "commentary" and the reply "final_answer", and without thinking GPT-6 Luna was
+// seen sending its reply twice. So: only the final answer when one is marked, the same
+// text once, and a reply written twice in a row kept once.
 function outputText(body) {
-  if (typeof obj(body).output_text === 'string') return body.output_text;
-  return arr(obj(body).output).filter((o) => obj(o).type === 'message')
-    .flatMap((o) => arr(obj(o).content)).filter((c) => obj(c).type === 'output_text')
-    .map((c) => String(c.text == null ? '' : c.text)).join('');
+  const b = obj(body);
+  const msgs = arr(b.output).filter((o) => obj(o).type === 'message');
+  if (!msgs.length) return typeof b.output_text === 'string' ? undoubled(b.output_text) : '';
+  const finals = msgs.filter((o) => obj(o).phase === 'final_answer');
+  const texts = [];
+  for (const m of finals.length ? finals : msgs) {
+    const t = arr(obj(m).content).filter((c) => obj(c).type === 'output_text')
+      .map((c) => String(c.text == null ? '' : c.text)).join('');
+    if (t.trim() && !texts.some((x) => x.trim() === t.trim())) texts.push(t);
+  }
+  return undoubled(texts.join('\n\n'));
+}
+// "A A" (the same reply twice, with only spaces or new lines between) → "A"
+function undoubled(text) {
+  const t = String(text == null ? '' : text);
+  const s = t.trim();
+  for (let gap = 0; gap <= 4; gap++) {
+    if ((s.length - gap) % 2) continue;
+    const half = (s.length - gap) / 2;
+    if (half < 20) break;
+    if (/^\s*$/.test(s.slice(half, half + gap)) && s.slice(0, half) === s.slice(half + gap)) return s.slice(0, half);
+  }
+  return t;
 }
 
 // ---- the request laid out for OpenAI's prompt cache ------------------------------

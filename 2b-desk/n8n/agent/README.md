@@ -123,7 +123,7 @@ files.
 ## V8
 
 `build-v8.mjs` turns your **V7** files into V8. No node is added, removed or moved and
-there is no SQL to run; only *Code: Agent Request*, *Code: Reply Tags* and the prompt
+there is no SQL to run; only *Code: Agent Request*, *Code: Agent Step*, *Code: Reply Tags* and the prompt
 node (WhatsApp *Code: Build Agent Input*, Meta *Code: Agent Prompt*) change:
 
 - One thinking effort on every turn: `low` (default) or `none`. V6/V7 switched between
@@ -139,6 +139,9 @@ node (WhatsApp *Code: Build Agent Input*, Meta *Code: Agent Prompt*) change:
   just talked about.
 - *Reply Tags* (`tidy`): no `* ` / `- ` / `• ` bullets and no lone `*` on a line
   (`* Acer Nitro V15* …` becomes `*Acer Nitro V15* …`).
+- *Code: Agent Step* (`outputText` in `nodes/shared.js`): when the answer holds several
+  messages only the one marked `final_answer` is sent, the same text only once, and a
+  reply written twice in a row is kept once (seen with `none`).
 - The playbook and the tool descriptions: a product with a card is already looked up;
   at most one *product_details* call per product; no list bullets. A sentence that is
   not found in your playbook is added under `# ALSO` at the end, and the build says so.

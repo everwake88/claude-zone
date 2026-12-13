@@ -47,7 +47,7 @@ test('WhatsApp V8: one effort, the playbook and tool notes, the tags; nothing el
   const v7 = v7WhatsApp();
   const { wf, added } = buildWhatsAppV8(clone(v7));
   sameShape(v7, wf);
-  for (const n of changed(v7, wf)) assert.ok(['Code: Agent Request', 'Code: Reply Tags', 'Code: Build Agent Input'].includes(n), n + ' changed');
+  for (const n of changed(v7, wf)) assert.ok(['Code: Agent Request', 'Code: Agent Step', 'Code: Reply Tags', 'Code: Build Agent Input'].includes(n), n + ' changed');
   assert.ok(changed(v7, wf).includes('Code: Agent Request') && changed(v7, wf).includes('Code: Reply Tags'));
   assert.equal(byName(wf, 'Code: Build Agent Input').parameters.jsCode, waInputCode());
   assert.match(wf.name, / V8$/);
@@ -93,7 +93,7 @@ test('Meta V8: the same; your template is kept and the cards are read from Agent
   const v7 = v7Meta();
   const { wf, added } = buildMetaV8(clone(v7));
   sameShape(v7, wf);
-  for (const n of changed(v7, wf)) assert.ok(['Code: Agent Request', 'Code: Reply Tags', 'Code: Agent Prompt'].includes(n), n + ' changed');
+  for (const n of changed(v7, wf)) assert.ok(['Code: Agent Request', 'Code: Agent Step', 'Code: Reply Tags', 'Code: Agent Prompt'].includes(n), n + ' changed');
   assert.match(wf.name, / V8$/);
   assert.deepEqual(added, []);
   const req = configOf(wf, 'Code: Agent Request');
@@ -154,6 +154,30 @@ test('while the chat fits the 40 messages read, every turn keeps its start, word
     assert.ok(a[0].startsWith('<CONVERSATION_HISTORY>\n[2026-12-12 08:00] العميل: رسالة 0'), `${n} messages: from the first one`);
     assert.deepEqual(b.slice(0, a.length - 1), a.slice(0, -1), `${n} → ${n + 2} messages: every complete block is kept`);
   }
+});
+
+test('the reply is sent once: the final answer only, the same text once, a doubled reply kept once', () => {
+  const REPLY = 'مساء النور، معاك زياد من 2B. حضرتك حاطط ميزانية تقريبية كام؟ [[save:category=laptops]]';
+  const textOf = (output) => {
+    const { wf, ex } = v8Turn({ merged: 'مساء الخير', effort: 'none' });
+    const res = answer({ text: 'x', usage: { reasoning: 0 } });
+    res.body.output = output;
+    const r = runLoop(ex, wf, { answers: [res] });
+    return { text: r.fin.output, tags: ex.code(wf, 'Code: Reply Tags', [{}])[0].json };
+  };
+  const msg = (text, phase) => ({ type: 'message', role: 'assistant', ...(phase ? { phase } : {}), content: [{ type: 'output_text', text }] });
+  // what happened in the test: the same reply twice, back to back
+  const twice = textOf([msg(REPLY), msg(REPLY)]);
+  assert.equal(twice.text, REPLY);
+  assert.deepEqual(twice.tags.actions.saves, [{ category: 'laptops' }], 'one save, not two');
+  assert.equal(textOf([msg(REPLY + ' ' + REPLY)]).text, REPLY, 'written twice in one message');
+  assert.equal(textOf([msg(REPLY + '\n\n' + REPLY)]).text, REPLY);
+  // a preamble and the final answer: only the final answer goes out
+  assert.equal(textOf([msg('ثانية أشوفلك', 'commentary'), msg(REPLY, 'final_answer')]).text, REPLY);
+  // two different parts are both kept
+  assert.equal(textOf([msg('أهلاً بحضرتك.'), msg('تحب أساعدك في إيه؟')]).text, 'أهلاً بحضرتك.\n\nتحب أساعدك في إيه؟');
+  // a short reply that only looks doubled is left alone
+  assert.equal(textOf([msg('تمام تمام')]).text, 'تمام تمام');
 });
 
 // a search, the model's reply, and what Reply Tags makes of it

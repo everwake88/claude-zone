@@ -15,7 +15,9 @@
 //     just talked about, and "compare them" is answered from them with no search;
 //   - the playbook and the tool descriptions say so: a product with a card is already
 //     looked up; at most one product_details call per product; no list bullets;
-//   - WhatsApp formatting: no "* " / "- " / "• " bullets and no lone "*" left on a line.
+//   - WhatsApp formatting: no "* " / "- " / "• " bullets and no lone "*" left on a line;
+//   - the reply's text (Code: Agent Step): only the message marked final_answer when the
+//     answer has several, and never the same reply twice (seen without thinking).
 //
 //   node build-v8.mjs whatsapp "<WhatsApp agent V7>.json" "<out>.json" [low|none]
 //   node build-v8.mjs meta     "<Meta Comments & DM agent V7>.json" "<out>.json" [low|none]
@@ -102,7 +104,7 @@ const configOf = (f, name) => {
 };
 
 function checkV7(f) {
-  for (const n of ['Code: Agent Request', 'Code: Reply Tags', 'Postgres: Load Context']) {
+  for (const n of ['Code: Agent Request', 'Code: Agent Step', 'Code: Reply Tags', 'Postgres: Load Context']) {
     if (!f.has(n)) throw new Error(`The workflow has no node called "${n}": build from your V7 file.`);
   }
   const tags = configOf(f, 'Code: Reply Tags');
@@ -118,6 +120,8 @@ function loopToV8(f, kind, promptNode, effort) {
   f.node('Code: Agent Request').parameters.jsCode = codeOf('agent_request.js', {
     ...req, ...effortConfig(effort), instructions: playbook.text, tools: v8Tools(req.tools),
   });
+  // the reply's text: the final answer only, never the same reply twice (nodes/shared.js)
+  f.node('Code: Agent Step').parameters.jsCode = codeOf('agent_step.js', configOf(f, 'Code: Agent Step'));
   f.node('Code: Reply Tags').parameters.jsCode = codeOf('reply_tags.js', {
     ...configOf(f, 'Code: Reply Tags'), auto_shown: true, prompt_node: promptNode, tidy: true,
   });
