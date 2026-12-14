@@ -185,6 +185,23 @@ database first (it needs V4 to V7's SQL; V8 keeps working after it).
   mention `[[shown:ID]]`, `[[save:`, *find_products* and *handoff_to_human*.
   Internal procedures do not go in it.
 
+V9.1 (WhatsApp; the Meta agent gets the same once an effort is chosen):
+
+- A message the customer swiped to reply to is kept with their text (*Code: Normalize
+  Inbound*, `nodes/wa_normalize_inbound.js`) and read as `[replying to your photo «…» — it
+  is about #ID name]`. `fn_quoted_products` finds the product of a quoted photo we sent (by
+  the WhatsApp id *Postgres: Mark Media Sent* now keeps), of a quoted message of ours that
+  names a product or gives its price, or of a photo's caption; *Postgres: Load Context*
+  puts its card first. The desk shows `↩ «…»` above their text.
+- Photos go again whenever the customer asks for them (*Code: Reply Tags*,
+  `photos_on_ask`), and a product with no stored photos says "no photos" on its search
+  line and card.
+- The handover cases of Kaza's escalation table, in the tool description and the playbook:
+  a complaint once its reason is known (at once when angry, a manager, the same thing
+  more than twice, consumer protection, social media); late shipment, cancelling after
+  shipping, invoice, instalment and balance problems; paying now (payment is not taken in
+  the chat); a question nothing can answer.
+
 ```sh
 psql "$AGENT_DB" -f agent-v9.sql
 node build-v9.mjs whatsapp "WhatsApp V8.json" "WhatsApp V9 low.json"    playbook-wa.md   low

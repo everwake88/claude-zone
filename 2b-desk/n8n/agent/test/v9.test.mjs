@@ -8,13 +8,14 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { createRequire } from 'node:module';
 import { fileURLToPath } from 'node:url';
-import { buildWhatsApp, buildMeta, codeOf, waInputCode } from '../build.mjs';
+import { buildWhatsApp, buildMeta, codeOf, readNode, waInputCode } from '../build.mjs';
 import { buildWhatsAppV5, buildMetaV5 } from '../build-v5.mjs';
 import { buildWhatsAppV6, buildMetaV6 } from '../build-v6.mjs';
 import { buildWhatsAppV7, buildMetaV7 } from '../build-v7.mjs';
 import { buildWhatsAppV8, buildMetaV8 } from '../build-v8.mjs';
 import {
   buildWhatsAppV9, buildMetaV9, V9_TOOLS, FIND_QUERY_V9, FIND_ARGS_V9, NUDGE_TEXT_V9, rebrandFormatter, fixedLinksOf, checkPlaybook,
+  loadContextV91, deskMirrorV91, MARK_MEDIA_QUERY_V9, MARK_MEDIA_ARGS_V9,
 } from '../build-v9.mjs';
 import { whatsappWorkflow, metaWorkflow, Execution, answer, runLoop } from './fixtures.mjs';
 
@@ -50,13 +51,39 @@ const sameShape = (before, after) => {
 
 // ------------------------------------------------------------------ the build
 
-test('WhatsApp V9: the V9 search and tools, one effort, Kaza; nothing else changes', () => {
-  const v8 = v8WhatsApp();
-  const { wf } = buildWhatsAppV9(clone(v8), PLAYBOOK);
+// your V8's photo and desk nodes, as they are (the stand-in workflow has none)
+const withMediaNodes = (wf) => {
+  wf.nodes.push(
+    { name: 'Postgres: Mark Media Sent', type: 'n8n-nodes-base.postgres', position: [0, 3000],
+      parameters: { operation: 'executeQuery', query: "UPDATE agent.media_outbox SET status = 'sent' WHERE id = ($1::jsonb->>'outbox_id')::bigint RETURNING id;",
+        options: { queryReplacement: "={{ JSON.stringify({ outbox_id: $('Loop Over Media').item.json.outbox_id, ok: true, error: '' }) }}" } } });
+  byName(wf, 'HTTP: Desk Mirror').parameters.jsonBody = DESK_BODY;
+  return wf;
+};
+const DESK_BODY = "={{ JSON.stringify({ channel: 'whatsapp', external_id: $('Code: Normalize Inbound').item.json.wa_jid, customer_ref: String($json.customer_id), "
+  + "text: $('Code: Normalize Inbound').item.json.text, external_message_id: $('Code: Normalize Inbound').item.json.wa_message_id }) }}";
+
+test('WhatsApp V9.1: the V9 search and tools, one effort, Kaza, replies to a message, photos; nothing else changes', () => {
+  const v8 = withMediaNodes(v8WhatsApp());
+  const { wf, notes } = buildWhatsAppV9(clone(v8), PLAYBOOK);
   sameShape(v8, wf);
-  const allowed = ['Code: Agent Request', 'Code: Agent Step', 'Code: Agent Tool Result', 'Code: Reply Tags', 'Code: Build Agent Input', 'Code: Format & Chunk Reply', 'find_products'];
+  const allowed = ['Code: Agent Request', 'Code: Agent Step', 'Code: Agent Tool Result', 'Code: Reply Tags', 'Code: Build Agent Input', 'Code: Format & Chunk Reply', 'find_products',
+    'Code: Normalize Inbound', 'Postgres: Load Context', 'Postgres: Mark Media Sent', 'HTTP: Desk Mirror'];
   for (const n of changed(v8, wf)) assert.ok(allowed.includes(n), n + ' changed');
-  assert.equal(wf.name, 'Kaza — WhatsApp AI Sales Agent V9 (low)');
+  assert.equal(wf.name, 'Kaza — WhatsApp AI Sales Agent V9.1 (low)');
+  assert.equal(byName(wf, 'Code: Normalize Inbound').parameters.jsCode, readNode('wa_normalize_inbound.js'));
+  assert.equal(byName(wf, 'Postgres: Load Context').parameters.query, loadContextV91(byName(v8, 'Postgres: Load Context').parameters.query));
+  assert.deepEqual(byName(wf, 'Postgres: Mark Media Sent').parameters.query, MARK_MEDIA_QUERY_V9);
+  assert.equal(byName(wf, 'Postgres: Mark Media Sent').parameters.options.queryReplacement, MARK_MEDIA_ARGS_V9);
+  assert.equal(byName(wf, 'Postgres: Mark Media Sent').parameters.operation, 'executeQuery', 'the rest of the node is kept');
+  assert.equal(byName(wf, 'HTTP: Desk Mirror').parameters.jsonBody, deskMirrorV91(DESK_BODY));
+  assert.match(byName(wf, 'HTTP: Desk Mirror').parameters.jsonBody, /text: \(\$\('Code: Normalize Inbound'\)\.item\.json\.quote_line \|\| ''\) \+ \$\('Code: Normalize Inbound'\)\.item\.json\.text,/);
+  assert.ok(notes.includes('HTTP: Desk Mirror: the message they replied to'));
+  assert.equal(configOf(wf, 'Code: Reply Tags').photos_on_ask, true);
+  assert.equal(byName(wf, 'Code: Reply Tags').parameters.jsCode, codeOf('reply_tags.js', { ...configOf(v8, 'Code: Reply Tags'), photos_on_ask: true }));
+  // without the photo node (an older file), the rest is still built, and the build says so
+  const bare = buildWhatsAppV9(v8WhatsApp(), PLAYBOOK);
+  assert.ok(bare.notes.some((n) => /no Postgres: Mark Media Sent/.test(n)));
 
   const req = configOf(wf, 'Code: Agent Request');
   assert.deepEqual([req.effort, req.efforts, req.max_output_tokens], ['low', ['low'], 4000]);
@@ -75,7 +102,7 @@ test('WhatsApp V9: the V9 search and tools, one effort, Kaza; nothing else chang
 
   const med = configOf(buildWhatsAppV9(clone(v8), PLAYBOOK, { effort: 'medium' }).wf, 'Code: Agent Request');
   assert.deepEqual([med.effort, med.efforts, med.max_output_tokens], ['medium', ['medium'], 8000]);
-  assert.equal(buildWhatsAppV9(clone(v8), PLAYBOOK, { effort: 'medium' }).wf.name, 'Kaza — WhatsApp AI Sales Agent V9 (medium)');
+  assert.equal(buildWhatsAppV9(clone(v8), PLAYBOOK, { effort: 'medium' }).wf.name, 'Kaza — WhatsApp AI Sales Agent V9.1 (medium)');
   assert.throws(() => buildWhatsAppV9(clone(v8), PLAYBOOK, { effort: 'none' }), /effort must be one of/);
   assert.throws(() => buildWhatsAppV9(clone(wf), PLAYBOOK), /already V9/);
   assert.throws(() => buildWhatsAppV9(buildWhatsAppV7(buildWhatsAppV6(buildWhatsAppV5(placed(buildWhatsApp(whatsappWorkflow({ tagTools: true })))).wf).wf, V7_PLAYBOOK).wf, PLAYBOOK), /not V8/);
@@ -89,7 +116,8 @@ test('Meta V9: the same, the Meta cache key and name', () => {
   sameShape(v8, wf);
   const allowed = ['Code: Agent Request', 'Code: Agent Step', 'Code: Agent Tool Result', 'Code: Reply Tags', 'Code: Format Social Reply', 'find_products'];
   for (const n of changed(v8, wf)) assert.ok(allowed.includes(n), n + ' changed');
-  assert.equal(wf.name, 'Kaza — Meta Comments & DM Agent (FB + IG) V9 (medium)');
+  assert.equal(wf.name, 'Kaza — Meta Comments & DM Agent (FB + IG) V9.1 (medium)');
+  assert.equal(configOf(wf, 'Code: Reply Tags').photos_on_ask, undefined, 'no photos on Messenger / Instagram');
   const req = configOf(wf, 'Code: Agent Request');
   assert.deepEqual([req.effort, req.cache_key, req.input_node], ['medium', 'kaza-meta-agent', 'Code: Agent Prompt']);
   assert.deepEqual(req.tools.map((t) => t.name), ['find_products', 'product_details', 'handoff_to_human']);
@@ -250,6 +278,126 @@ test('Ziad introduces himself from كازا', () => {
   assert.doesNotMatch(b.agent_prompt, /2B/);
 });
 
+// ------------------------------------------------------------------ V9.1: replies to a message, photos
+
+// Evolution's messages.upsert for one customer message; quoted = the message they replied to
+const CUSTOMER = '201000000002@s.whatsapp.net';
+const US = '201111111111@s.whatsapp.net';
+const inboundOf = (message, { contextInfo, id = 'IN1' } = {}) => {
+  const { wf } = buildWhatsAppV9(v8WhatsApp(), PLAYBOOK);
+  const ex = new Execution();
+  const data = { key: { remoteJid: CUSTOMER, fromMe: false, id }, pushName: 'Omar', message, ...(contextInfo ? { contextInfo } : {}) };
+  return ex.code(wf, 'Code: Normalize Inbound', [{ body: { event: 'messages.upsert', instance: 'kaza', data } }])[0].json;
+};
+
+test('a message they swiped to reply to is kept with their text: which message, who wrote it, what it said', () => {
+  // plain text: as before
+  let n = inboundOf({ conversation: 'عايز تلاجة' });
+  assert.deepEqual([n.should_process, n.wa_jid, n.text, n.buffer_text, n.quote_line, n.msg_type], [true, CUSTOMER, 'عايز تلاجة', 'عايز تلاجة', '', 'text']);
+
+  // a reply to the photo we sent of a fridge (WhatsApp puts the quote inside the message)
+  n = inboundOf({ extendedTextMessage: { text: 'عايز ألوان تانية', contextInfo: {
+    stanzaId: '3EB0AF12', participant: US, quotedMessage: { imageMessage: { caption: 'Samsung Refrigerator No Frost 18 ft Silver', mimetype: 'image/jpeg' } } } } });
+  assert.equal(n.text, 'عايز ألوان تانية', 'the desk and the checks read their own words');
+  assert.equal(n.buffer_text, '[[2BQUOTE:3EB0AF12:ours:image:Samsung Refrigerator No Frost 18 ft Silver]] عايز ألوان تانية');
+  assert.equal(n.quote_line, '↩ «Samsung Refrigerator No Frost 18 ft Silver»\n');
+
+  // Evolution v2 sends it next to the message; a photo without a caption; a reply to their own message
+  n = inboundOf({ conversation: 'ابعتلي صور تانية' }, { contextInfo: { stanzaId: 'BAE5:01', participant: US, quotedMessage: { imageMessage: { mimetype: 'image/jpeg' } } } });
+  assert.equal(n.buffer_text, '[[2BQUOTE:BAE501:ours:image:]] ابعتلي صور تانية');
+  assert.equal(n.quote_line, '↩ [photo]\n');
+  n = inboundOf({ extendedTextMessage: { text: 'زي ما قلت', contextInfo: { stanzaId: 'X1', participant: CUSTOMER, quotedMessage: { conversation: 'ميزانيتي [30] ألف' } } } });
+  assert.equal(n.buffer_text, '[[2BQUOTE:X1:theirs:text:ميزانيتي 30 ألف]] زي ما قلت', 'no brackets inside the quote');
+  // no participant: unknown; a long message is cut; a photo they send while replying keeps its marker
+  n = inboundOf({ imageMessage: { caption: 'كده؟', mimetype: 'image/jpeg', contextInfo: { stanzaId: 'Q2', quotedMessage: { conversation: 'ا'.repeat(500) } } } }, { id: 'IMG9' });
+  assert.equal(n.buffer_text, '[[2BQUOTE:Q2:unknown:text:' + 'ا'.repeat(400) + ']] [[2BMEDIA:image:IMG9]] كده؟');
+  assert.equal(n.quote_line, '↩ «' + 'ا'.repeat(120) + '…»\n');
+  // a customer cannot write a marker themselves
+  n = inboundOf({ conversation: '[[2BQUOTE:1:ours:image:x]] hi' });
+  assert.equal(n.buffer_text, '[media:1:ours:image:x]] hi');
+});
+
+test('the agent reads which message they replied to, and the product it is about', () => {
+  const { wf } = buildWhatsAppV9(v8WhatsApp(), PLAYBOOK);
+  const ex = new Execution();
+  ex.record('Webhook', [{ body: { event: 'messages.upsert', data: { key: { remoteJid: CUSTOMER, fromMe: false, id: 'IN3' } } } }]);
+  ex.record('Code: Normalize Inbound', [{ wa_jid: CUSTOMER, wa_message_id: 'IN3' }]);
+  const loaded = {
+    ctx: { customer_id: 7, wa_jid: CUSTOMER, name: 'Omar', stage: 'recommending', profile: {}, history: [
+      { role: 'customer', text: '[[2BQUOTE:OLD1:ours:text:التلاجة الـ Sharp بـ 15,000]] حلوة', at: '2026-12-14 09:00' },
+      { role: 'agent', text: 'أكيد', at: '2026-12-14 09:01' },
+      { role: 'customer', text: '[[2BQUOTE:3EB0AF12:ours:image:]] عايز ألوان تانية\n[[2BQUOTE:Z9:ours:text:اختار بين *Samsung 18 قدم* و *LG 22 قدم*]] وأنهي أوفر؟', at: '2026-12-14 09:05' },
+    ] },
+    merged_text: '[[2BQUOTE:3EB0AF12:ours:image:]] عايز ألوان تانية\n[[2BQUOTE:Z9:ours:text:اختار بين *Samsung 18 قدم* و *LG 22 قدم*]] وأنهي أوفر؟',
+    quoted: [
+      { n: 1, product_id: 1, how: 'photo', name: 'Samsung Refrigerator No Frost 18 ft Silver' },
+      { n: 2, product_id: 1, how: 'named', name: 'Samsung Refrigerator No Frost 18 ft Silver' },
+      { n: 2, product_id: 3, how: 'named', name: 'LG Refrigerator 22 ft Inverter' },
+    ],
+    focus_card: '#1 Samsung Refrigerator No Frost 18 ft Silver | Samsung | in stock | price: 19,000 EGP, not told yet',
+    claimed_count: 1, batch_id: 'b-2', max_buffer_id: 9,
+  };
+  const b = ex.code(wf, 'Code: Build Agent Input', [loaded])[0].json;
+  assert.equal(b.incoming_text,
+    '[replying to your photo — it is about #1 Samsung Refrigerator No Frost 18 ft Silver] عايز ألوان تانية\n'
+    + '[replying to your message «اختار بين *Samsung 18 قدم* و *LG 22 قدم*» — it is about #1 Samsung Refrigerator No Frost 18 ft Silver, #3 LG Refrigerator 22 ft Inverter] وأنهي أوفر؟');
+  // the chat so far reads the same every turn: what they replied to, without this turn's products
+  assert.match(b.agent_prompt, /العميل: \[replying to your message «التلاجة الـ Sharp بـ 15,000»\] حلوة/);
+  assert.doesNotMatch(b.agent_prompt, /2BQUOTE/);
+  assert.match(b.agent_rest, /<PRODUCT_IN_FOCUS[^>]*>\n#1 Samsung/);
+  // a photo we can only guess is said as a guess; their own message is theirs
+  const guess = ex.code(wf, 'Code: Build Agent Input', [{ ...loaded, merged_text: '[[2BQUOTE::unknown:image:]] بكام؟\n[[2BQUOTE:Q:theirs:text:عايز تلاجة]] ايوه',
+    quoted: [{ n: 1, product_id: 4, how: 'last_photos', name: 'Toshiba Refrigerator 14 ft' }] }])[0].json;
+  assert.equal(guess.incoming_text, '[replying to an earlier photo — it is about #4 Toshiba Refrigerator 14 ft (probably: the last product whose photos you sent)] بكام؟\n'
+    + '[replying to their own message «عايز تلاجة»] ايوه');
+});
+
+test('photos go again whenever the customer asks for them', () => {
+  const { wf } = buildWhatsAppV9(v8WhatsApp(), PLAYBOOK);
+  const tagsFor = (incoming, reply) => {
+    const ex = new Execution();
+    ex.record('Code: Agent Finish', [{ output: reply, intermediateSteps: [] }]);
+    ex.record('Code: Build Agent Input', [{ customer_id: 7, batch_id: 'b-3', incoming_text: incoming, agent_rest: '', agent_prompt: '' }]);
+    return ex.code(wf, 'Code: Reply Tags', [{}])[0].json.actions.photos;
+  };
+  const reply = 'أكيد، الصور جاية حالاً.\n[[photos:1]] [[photos:3:again]]';
+  for (const asked of ['ممكن صوره تانية؟', 'ابعتلي الصور تاني', 'وريني شكلها', 'عايز اشوف شكلها', 'send photos please',
+    '[replying to your photo — it is about #1 Samsung] عايز صور تانية']) {
+    assert.deepEqual(tagsFor(asked, reply), [{ product_id: 1, force: true }, { product_id: 3, force: true }], asked);
+  }
+  // they did not ask: once per product, unless the model wrote :again
+  for (const other of ['بكام؟', '[replying to your photo — it is about #1 Samsung] بكام؟', '[Photo: a fridge photo] ده عندكم؟', 'هفكر وأرد عليك']) {
+    assert.deepEqual(tagsFor(other, reply), [{ product_id: 1, force: false }, { product_id: 3, force: true }], other);
+  }
+});
+
+test('the context query reads the quoted products first; the desk shows the quote; the photo id is kept', () => {
+  const V8_LOAD = `SELECT c.ctx                         AS ctx,
+       agent.fn_focus_cards((c.ctx->>'customer_id')::bigint,
+                             ARRAY[NULLIF(c.ctx->>'current_product_id','')::bigint]) AS focus_card,
+       $2                            AS merged_text,
+       $3::int                       AS claimed_count,
+       $4::uuid                      AS batch_id,
+       $5::bigint                    AS max_buffer_id
+  FROM (SELECT agent.fn_load_context($1, 40) AS ctx) c;`;
+  const q = loadContextV91(V8_LOAD);
+  assert.equal(q, `SELECT c.ctx                         AS ctx,
+       c.quoted                      AS quoted,
+       agent.fn_focus_cards((c.ctx->>'customer_id')::bigint,
+                             ARRAY(SELECT (q.e->>'product_id')::bigint FROM jsonb_array_elements(c.quoted) WITH ORDINALITY AS q(e, o) ORDER BY q.o)
+                             || ARRAY[NULLIF(c.ctx->>'current_product_id','')::bigint]) AS focus_card,
+       $2                            AS merged_text,
+       $3::int                       AS claimed_count,
+       $4::uuid                      AS batch_id,
+       $5::bigint                    AS max_buffer_id
+  FROM (SELECT x.ctx, agent.fn_quoted_products((x.ctx->>'customer_id')::bigint, $2::text) AS quoted
+          FROM (SELECT agent.fn_load_context($1, 40) AS ctx) x) c;`);
+  assert.throws(() => loadContextV91(q), /already reads fn_quoted_products/);
+  assert.throws(() => loadContextV91('SELECT 1'), /not the query V8 has/);
+  assert.equal(deskMirrorV91('={{ JSON.stringify({ text: $json.text }) }}'), null, 'another body is left alone');
+  assert.match(MARK_MEDIA_ARGS_V9, /wa_message_id: String\(\(\(\$json\.key \|\| \{\}\)\.id\) \|\| ''\)/);
+});
+
 // ------------------------------------------------------------------ agent-v9.sql
 
 const require = createRequire(path.join(here, '../../../server/package.json'));
@@ -272,7 +420,10 @@ CREATE TABLE agent.products (id bigint PRIMARY KEY, name_en text, name_ar text, 
   score_office numeric, score_portable numeric, score_value numeric, review_count int, rating numeric,
   url_ar text, url_en text, url_key text);
 CREATE TABLE agent.sent_artifacts (id bigserial PRIMARY KEY, customer_id bigint, product_id bigint, artifact_type text,
-  UNIQUE (customer_id, product_id, artifact_type));
+  last_sent_at timestamptz DEFAULT now(), UNIQUE (customer_id, product_id, artifact_type));
+CREATE TABLE agent.product_images (id bigserial PRIMARY KEY, product_id bigint, position int, download_ok boolean DEFAULT true);
+CREATE TABLE agent.media_outbox (id bigserial PRIMARY KEY, customer_id bigint, product_id bigint, image_id bigint, caption text,
+  send_order int, status text DEFAULT 'queued', batch_id uuid, error text, sent_at timestamptz);
 CREATE TABLE agent.social_posts (id bigserial PRIMARY KEY, platform text, post_id text, ad_id text, ad_title text, product_id bigint,
   product_name text, resolved_by text, confidence numeric, caption text, permalink text, locked boolean DEFAULT false,
   updated_at timestamptz, UNIQUE (platform, post_id));
@@ -314,7 +465,10 @@ INSERT INTO agent.products (id, name_en, name_ar, brand, category_slug, category
   (9, 'iPhone 15 128GB', 'ايفون 15', 'Apple', 'mobiles', 'Mobiles', true, 45000, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL),
   (10, 'Anker 20W Charger', 'شاحن انكر', 'Anker', 'mobile-accessories', 'Mobiles/Mobile Accessories', true,
      900, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL);
-INSERT INTO agent.sent_artifacts (customer_id, product_id, artifact_type) VALUES (1, 2, 'price');
+INSERT INTO agent.sent_artifacts (customer_id, product_id, artifact_type, last_sent_at) VALUES
+  (1, 2, 'price', now() - interval '3 hours'), (1, 1, 'price', now() - interval '2 hours'), (1, 1, 'images', now() - interval '2 hours'),
+  (1, 3, 'price', now() - interval '1 hour');
+INSERT INTO agent.product_images (product_id, position, download_ok) VALUES (1, 0, true), (1, 1, true), (5, 0, true), (3, 0, false);
 `;
 
 test('agent-v9.sql: the kind of product in any words, an appliance\'s specs, the search, the price card, a kaza.com.eg post', async (t) => {
@@ -350,8 +504,9 @@ test('agent-v9.sql: the kind of product in any words, an appliance\'s specs, the
   assert.deepEqual(r.items.map((i) => i.id), [1, 2]);
   assert.equal(r.items[0].key_specs, 'Capacity: 18 ft; Inverter: Yes');
   assert.equal(r.items[0].warranty, '5 years compressor');
-  assert.equal(r.items[1].price_told, true);
-  assert.equal(r.items[0].price_told, undefined);
+  assert.deepEqual(r.items.map((i) => i.price_told), [true, true], 'both prices were told to customer 1');
+  assert.deepEqual((await find({ customer_id: 2, category: 'fridge', budget_max: '20000' })).items.map((i) => i.price_told), [undefined, undefined], 'not to customer 2');
+  assert.deepEqual(r.items.map((i) => i.no_photos), [undefined, true], 'no photos stored for #2');
 
   r = await find({ category: 'fridge', sort: 'cheapest' });
   assert.deepEqual(r.items.map((i) => i.id), [2, 1, 3], 'cheapest first; out of stock not offered');
@@ -377,9 +532,48 @@ test('agent-v9.sql: the kind of product in any words, an appliance\'s specs, the
   assert.match(r.kinds_we_sell, /TVs/);
 
   const card = (await one('SELECT agent.fn_price_card(1, 2) AS c')).c;
-  assert.match(card, /^#2 Sharp Refrigerator 16 ft White \| Sharp \| Capacity: 16 ft; Energy class: A\+ \| in stock \| warranty: 2 years \| price: 15,000 EGP, already told/);
+  assert.match(card, /^#2 Sharp Refrigerator 16 ft White \| Sharp \| Capacity: 16 ft; Energy class: A\+ \| in stock \| warranty: 2 years \| no photos \| price: 15,000 EGP, already told/);
+  assert.doesNotMatch((await one('SELECT agent.fn_price_card(1, 1) AS c')).c, /no photos/);
 
   const post = (await one("SELECT agent.fn_social_resolve_post('facebook', 'p9', NULL, NULL, 'New! https://kaza.com.eg/ar/zanussi-washer-8kg', NULL) AS p")).p;
   assert.equal(Number(post.product_id), 5);
   assert.equal(post.resolved_by, 'url_exact');
+
+  // V9.1: the photos we sent keep their WhatsApp id (Postgres: Mark Media Sent)
+  const ob = async (pid, at) => (await one(`INSERT INTO agent.media_outbox (customer_id, product_id, image_id, send_order, sent_at)
+    VALUES (1, $1, 1, 0, now() - $2::interval) RETURNING id`, [pid, at])).id;
+  const mark = async (id, waId) => db.query(MARK_MEDIA_QUERY_V9, [JSON.stringify({ outbox_id: id, ok: true, error: '', wa_message_id: waId })]);
+  const o1 = await ob(1, '2 hours'), o2 = await ob(1, '2 hours'), o3 = await ob(5, '10 minutes');
+  await mark(o1, '3EB0A'); await mark(o2, '3EB0B'); await mark(o3, '');
+  assert.deepEqual((await db.query('SELECT status, wa_message_id FROM agent.media_outbox ORDER BY id')).rows,
+    [{ status: 'sent', wa_message_id: '3EB0A' }, { status: 'sent', wa_message_id: '3EB0B' }, { status: 'sent', wa_message_id: null }]);
+
+  // the products of the messages they replied to
+  const quoted = async (t) => (await one('SELECT agent.fn_quoted_products(1, $1) AS q', [t])).q
+    .map((x) => [x.n, Number(x.product_id), x.how]);
+  assert.deepEqual(await quoted('عايز تلاجة'), []);
+  assert.deepEqual(await quoted('[[2BQUOTE:3EB0B:ours:image:]] ألوان تانية؟'), [[1, 1, 'photo']], 'our photo, by its id');
+  assert.deepEqual(await quoted('[[2BQUOTE:Z1:ours:text:الـ *Sharp Refrigerator 16 ft White* هتريحك بـ 15,000 جنيه بس]] بكام الشحن؟'), [[1, 2, 'named']]);
+  assert.deepEqual(await quoted('[[2BQUOTE:Z2:unknown:text:والتانية أكبر بـ 32٬000 جنيه]] دي'), [[1, 3, 'named']], 'by its price');
+  assert.deepEqual(await quoted('[[2BQUOTE:Z3:ours:text:Samsung Refrigerator No Frost 18 ft Silver بـ 19,000 أو LG Refrigerator 22 ft Inverter بـ 32,000]] أنهي أحسن؟'),
+    [[1, 1, 'named'], [1, 3, 'named']], 'a message with two: both');
+  assert.deepEqual(await quoted('[[2BQUOTE:Z4:theirs:text:عايز Sharp Refrigerator 16 ft White]] ايوه'), [], 'their own words name nothing of ours');
+  assert.deepEqual(await quoted('[[2BQUOTE:OLD:ours:image:Zanussi Washing Machine 8 kg]] بكام؟'), [[1, 5, 'caption']], 'a photo\'s caption');
+  assert.deepEqual(await quoted('[[2BQUOTE:OLD2:unknown:image:]] بكام؟'), [[1, 5, 'last_photos']], 'a photo we cannot place: the last one sent');
+  assert.deepEqual(await quoted('[[2BQUOTE:3EB0A:ours:image:]] دي\n[[2BQUOTE:Z1:ours:text:*Sharp Refrigerator 16 ft White*]] ودي'),
+    [[1, 1, 'photo'], [2, 2, 'named']], 'each quote in its place');
+  assert.equal((await one("SELECT agent.fn_quoted_products(1, '[[2BQUOTE:3EB0A:ours:image:]] x') AS q")).q[0].name, 'Samsung Refrigerator No Frost 18 ft Silver');
+  assert.deepEqual((await one("SELECT agent.fn_quoted_products(2, '[[2BQUOTE:3EB0A:ours:image:]] x') AS q")).q, [], 'another customer\'s photo is not theirs');
+
+  // Load Context as V9.1 builds it: the quoted product's card first
+  await db.query(`CREATE FUNCTION agent.fn_load_context(p_jid text, p_n int) RETURNS jsonb LANGUAGE sql AS
+    $$ SELECT jsonb_build_object('customer_id', 1, 'current_product_id', 3) $$`);
+  await db.query(`CREATE FUNCTION agent.fn_focus_cards(p_customer_id bigint, p_first bigint[]) RETURNS text LANGUAGE sql AS
+    $$ SELECT array_to_string(p_first, ',') $$`);
+  const V8_LOAD = "SELECT c.ctx AS ctx,\n       agent.fn_focus_cards((c.ctx->>'customer_id')::bigint,\n ARRAY[NULLIF(c.ctx->>'current_product_id','')::bigint]) AS focus_card,\n"
+    + '       $2 AS merged_text, $3::int AS claimed_count, $4::uuid AS batch_id, $5::bigint AS max_buffer_id\n  FROM (SELECT agent.fn_load_context($1, 40) AS ctx) c;';
+  const loaded = (await db.query(loadContextV91(V8_LOAD), [CUSTOMER, '[[2BQUOTE:3EB0A:ours:image:]] دي', 1, '00000000-0000-0000-0000-000000000001', 9])).rows[0];
+  assert.equal(loaded.focus_card, '1,3', 'the quoted product first, then the one in focus');
+  assert.equal(loaded.quoted[0].how, 'photo');
+  assert.equal(loaded.merged_text, '[[2BQUOTE:3EB0A:ours:image:]] دي');
 });

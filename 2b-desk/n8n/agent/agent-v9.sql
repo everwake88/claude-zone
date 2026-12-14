@@ -37,6 +37,16 @@
 --                       by the link itself; before, only by the link's words.
 --   products.search_norm, products.name_norm: the searched text normalised once
 --                       when a product is saved, with trigram indexes.
+--
+-- V9.1 (WhatsApp: a reply to a message, photos):
+--   media_outbox.wa_message_id  the WhatsApp id of each photo we send, so a
+--                       customer who swipes a photo to reply to it is known
+--                       to mean that photo's product.
+--   fn_quoted_products  the products of the messages the customer replied to
+--                       (a photo we sent, or a message of ours that names a
+--                       product or gives its price); their cards are read first.
+--   fn_find_products_v9, fn_price_card: "no photos" when none are stored, so
+--                       the agent never promises photos it cannot send.
 -- =====================================================================
 
 CREATE OR REPLACE FUNCTION agent.fn_norm_text(p text)
@@ -361,6 +371,8 @@ BEGIN
            'os_name', t.os_name, 'color', t.color,
            'key_specs', CASE WHEN NULLIF(t.cpu_model, '') IS NULL THEN agent.fn_key_specs(t.specs, 6) END,
            'warranty', NULLIF(left(btrim(COALESCE(t.warranty, '')), 60), ''),
+           'no_photos', CASE WHEN NOT EXISTS (SELECT 1 FROM product_images pi
+                                               WHERE pi.product_id = t.id AND pi.download_ok) THEN TRUE END,
            'above_budget', CASE WHEN v_max IS NOT NULL AND t.price_effective > v_max THEN TRUE END,
            'overshoot_egp', CASE WHEN v_max IS NOT NULL AND t.price_effective > v_max THEN round(t.price_effective - v_max) END,
            'price_told', CASE WHEN v_cid IS NOT NULL AND EXISTS (
@@ -438,7 +450,7 @@ BEGIN
 END $function$;
 
 -- ---------------------------------------------------------------------
--- fn_price_card (V7) + an appliance's main specs
+-- fn_price_card (V7) + an appliance's main specs, and "no photos" (V9.1)
 -- ---------------------------------------------------------------------
 CREATE OR REPLACE FUNCTION agent.fn_price_card(p_customer_id bigint, p_product_id bigint)
  RETURNS text
@@ -465,6 +477,8 @@ AS $function$
     CASE WHEN NULLIF(p.cpu_model, '') IS NULL THEN agent.fn_key_specs(p.specs, 6) END,
     CASE WHEN p.in_stock THEN concat_ws(' ', 'in stock', NULLIF(p.stock_label, '')) ELSE 'OUT OF STOCK' END,
     'warranty: ' || NULLIF(left(btrim(p.warranty), 80), ''),
+    CASE WHEN NOT EXISTS (SELECT 1 FROM product_images pi WHERE pi.product_id = p.id AND pi.download_ok)
+         THEN 'no photos' END,
     CASE WHEN p.price_effective IS NOT NULL THEN
       'price: ' || to_char(round(p.price_effective), 'FM999,999,990') || ' ' || COALESCE(NULLIF(p.currency, ''), 'EGP')
       || CASE WHEN p.price_regular > p.price_effective
@@ -617,4 +631,115 @@ BEGIN
   END IF;
 
   RETURN to_jsonb(v_existing);
+END $function$;
+
+-- ---------------------------------------------------------------------
+-- V9.1: a reply to a message (WhatsApp)
+-- ---------------------------------------------------------------------
+-- The WhatsApp id of each photo we send (Postgres: Mark Media Sent keeps it).
+ALTER TABLE agent.media_outbox ADD COLUMN IF NOT EXISTS wa_message_id text;
+CREATE INDEX IF NOT EXISTS idx_outbox_waid ON agent.media_outbox (customer_id, wa_message_id)
+  WHERE wa_message_id IS NOT NULL;
+
+-- The products of the messages the customer swiped to reply to, from this turn's
+-- text: each [[2BQUOTE:<id>:<ours|theirs|unknown>:<kind>:<its text>]] (Code: Normalize
+-- Inbound). n is the quote's place in the text (1 = first). how:
+--   photo        a photo we sent, found by its WhatsApp id;
+--   named        a message of ours (or a caption) that names it or gives its price,
+--                among the products talked about with this customer;
+--   caption      a photo's caption that is a product's name;
+--   last_photos  a photo we can't place otherwise: the last product whose photos
+--                we sent them (a guess, said as one).
+-- Their own messages name no product of ours and are skipped.
+CREATE OR REPLACE FUNCTION agent.fn_quoted_products(p_customer_id bigint, p_text text)
+ RETURNS jsonb
+ LANGUAGE plpgsql
+ STABLE
+ SET search_path TO 'agent', 'public'
+AS $function$
+DECLARE
+  v_out   jsonb := '[]'::jsonb;
+  v_n     int := 0;
+  v_pid   bigint;
+  v_how   text;
+  v_snip  text;
+  v_dig   text;
+  v_found boolean;
+  m       text[];
+  r       record;
+BEGIN
+  IF p_customer_id IS NULL OR p_text IS NULL OR strpos(p_text, '[[2BQUOTE:') = 0 THEN
+    RETURN v_out;
+  END IF;
+  FOR m IN SELECT regexp_matches(p_text, '\[\[2BQUOTE:([A-Za-z0-9_-]*):(ours|theirs|unknown):([a-z]+):([^\]]*)\]\]', 'g') LOOP
+    v_n := v_n + 1;
+    v_pid := NULL;
+    v_how := NULL;
+    v_found := FALSE;
+
+    -- 1. a photo we sent, by its WhatsApp id
+    IF m[1] <> '' THEN
+      SELECT mo.product_id INTO v_pid FROM media_outbox mo
+       WHERE mo.customer_id = p_customer_id AND mo.wa_message_id = m[1]
+       ORDER BY mo.id DESC LIMIT 1;
+      IF v_pid IS NOT NULL THEN v_how := 'photo'; END IF;
+    END IF;
+    CONTINUE WHEN v_pid IS NULL AND m[2] = 'theirs';
+
+    -- 2. the products its text names or gives the price of, among those talked about
+    IF v_pid IS NULL THEN
+      v_snip := fn_norm_text(m[4]);
+      -- "19,000" / "19٬000" / "19 000" → "19000"
+      v_dig := regexp_replace(v_snip, '(\d)[,٬'' ](?=\d{3}(\D|$))', '\1', 'g');
+      IF length(v_snip) >= 3 THEN
+        FOR r IN
+          WITH talked AS (
+            SELECT s.product_id, max(s.last_sent_at) AS last_at
+              FROM sent_artifacts s
+             WHERE s.customer_id = p_customer_id
+             GROUP BY s.product_id
+          ),
+          scored AS (
+            SELECT p.id, t.last_at, NULLIF(strpos(v_snip, p.name_norm), 0) AS pos,
+                   CASE WHEN length(p.name_norm) >= 4 AND strpos(v_snip, p.name_norm) > 0 THEN 1.0
+                        ELSE word_similarity(p.name_norm, v_snip) END
+                   + CASE WHEN p.price_effective >= 100
+                           AND v_dig ~ ('(^|[^0-9])' || round(p.price_effective)::text || '([^0-9]|$)') THEN 0.5 ELSE 0 END AS sc
+              FROM talked t JOIN products p ON p.id = t.product_id
+          )
+          SELECT s.id FROM scored s
+           WHERE s.sc >= 0.5 AND s.sc >= (SELECT max(x.sc) FROM scored x) - 0.15
+           ORDER BY s.sc DESC, s.pos NULLS LAST, s.last_at DESC
+           LIMIT 3
+        LOOP
+          v_out := v_out || jsonb_build_array(jsonb_build_object('n', v_n, 'product_id', r.id, 'how', 'named'));
+          v_found := TRUE;
+        END LOOP;
+        CONTINUE WHEN v_found;
+        -- 3. a photo whose caption is a product's name (the first photo of each product)
+        IF m[3] = 'image' THEN
+          SELECT p.id INTO v_pid FROM products p WHERE p.name_norm = v_snip ORDER BY p.in_stock DESC, p.id LIMIT 1;
+          IF v_pid IS NOT NULL THEN v_how := 'caption'; END IF;
+        END IF;
+      END IF;
+    END IF;
+
+    -- 4. a photo of ours with nothing else to go on: the last product whose photos they got
+    IF v_pid IS NULL AND m[3] = 'image' THEN
+      SELECT mo.product_id INTO v_pid FROM media_outbox mo
+       WHERE mo.customer_id = p_customer_id AND mo.status = 'sent'
+       ORDER BY mo.sent_at DESC NULLS LAST, mo.id DESC LIMIT 1;
+      IF v_pid IS NOT NULL THEN v_how := 'last_photos'; END IF;
+    END IF;
+
+    IF v_pid IS NOT NULL THEN
+      v_out := v_out || jsonb_build_array(jsonb_build_object('n', v_n, 'product_id', v_pid, 'how', v_how));
+    END IF;
+  END LOOP;
+
+  -- with each product's name, for the line the agent reads
+  RETURN COALESCE((
+    SELECT jsonb_agg(e || jsonb_build_object('name', p.name_en) ORDER BY o)
+      FROM jsonb_array_elements(v_out) WITH ORDINALITY AS q(e, o)
+      JOIN products p ON p.id = (e->>'product_id')::bigint), '[]'::jsonb);
 END $function$;

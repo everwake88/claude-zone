@@ -9,7 +9,7 @@
 // spec sheet as "key: value" without empty values or what the specs line
 // already says, and the description, marketing and options capped.
 // V9: the search answers {total, kind, items} for a catalog of every kind of
-// product: how many match, an appliance's main specs (key_specs), the warranty,
+// product: how many match, an appliance's main specs (key_specs), the warranty, "no photos" (V9.1),
 // whether its price was already told; or {nothing_found, kinds_we_sell}.
 // Then the next waiting tool call runs, or the model is asked again.
 // =====================================================================
@@ -44,6 +44,7 @@ const productLine = (p) => join([
   str(p.key_specs),
   p.in_stock === false ? 'OUT OF STOCK' : 'in stock',
   p.warranty ? 'warranty ' + str(p.warranty) : '',
+  p.no_photos ? 'no photos' : '',
   p.above_budget ? 'above budget by ' + money(p.overshoot_egp) + ' EGP' : '',
   p.price_told ? 'price already told: do not repeat it unless they ask' : '',
 ], ' | ');

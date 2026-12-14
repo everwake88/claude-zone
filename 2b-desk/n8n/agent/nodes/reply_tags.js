@@ -16,11 +16,21 @@
 // read (prompt_node), so the next turn's cards hold what was talked about.
 // V8 (CONFIG.tidy): no list bullets ("* ", "- ", "• ") and no lone "*"
 // left on a line, so WhatsApp never shows a stray asterisk.
+// V9.1 (CONFIG.photos_on_ask): when the customer's new messages ask for photos,
+// every [[photos:ID]] in the reply sends them, even if they were sent before
+// (the model no longer has to remember ":again").
 // =====================================================================
 // CONFIG (filled in by the build): photos (true on WhatsApp), input_node, shown (V7),
-// auto_shown and prompt_node (V8), tidy (V8)
+// auto_shown and prompt_node (V8), tidy (V8), photos_on_ask (V9.1)
 const fin = firstOf('Code: Agent Finish');
 const src = firstOf(CONFIG.input_node);
+// "ابعتلي صوره", "عايز أشوف شكلها", "photos?": what they wrote, without the bracketed
+// notes around it ([replying to your photo …], [Photo: …])
+const askedPhotos = !!CONFIG.photos_on_ask && (() => {
+  const t = String(src.incoming_text || '').replace(/\[[^\]]*\]/g, ' ');
+  return /صور|\b(photos?|pics?|pictures?|images?|imgs?)\b/i.test(t)
+    || /(ابعت|وري|عايز|عاوز|عايزه|عاوزه|ممكن|نفسي)\S*\s+(\S+\s+)?(اشوف|أشوف|شكل)/.test(t);
+})();
 const photos = [];
 const links = [];
 const saves = [];
@@ -72,7 +82,7 @@ text = text.replace(/\[\[\s*([A-Za-z_]+)\s*[:：]([^\]]*)\]\]/g, (all, kind, bod
     const [id, again] = String(body).split(/[:：]/).map((s) => s.trim());
     const pid = idOf(id);
     if (CONFIG.photos && pid != null && !photos.some((p) => p.product_id === pid)) {
-      photos.push({ product_id: pid, force: /^(again|force|true|yes)$/i.test(again || '') });
+      photos.push({ product_id: pid, force: askedPhotos || /^(again|force|true|yes)$/i.test(again || '') });
       tools.push('send_product_photos');
     }
     return '';

@@ -9,14 +9,36 @@
 // again before it went out) or failed, from the last 30 minutes.
 // Also decided here: how hard the model thinks this turn (effort), and
 // whether a ❤️ on their message answers it (react: no AI call at all).
+// V9.1: a message they swiped to reply to reads "[replying to your photo «…» — it is
+// about #ID name]" before their words; the product comes from
+// agent.fn_quoted_products (Postgres: Load Context), for this turn's messages.
 // =====================================================================
 const ctx = $json.ctx || {};
-const burst = String($json.merged_text || '').trim();
+const QUOTE = /\[\[2BQUOTE:([A-Za-z0-9_-]*):(ours|theirs|unknown):([a-z]+):([^\]]*)\]\]\s*/g;
+const QUOTED_KIND = { image: 'photo', video: 'video', audio: 'voice note', document: 'file', sticker: 'sticker', text: 'message' };
+const quotedProducts = Array.isArray($json.quoted) ? $json.quoted : [];
+const quotes = (t, resolve) => {
+  let n = 0;
+  return String(t || '').replace(QUOTE, (all, id, from, kind, said) => {
+    n += 1;
+    const prods = resolve ? quotedProducts.filter((q) => q && Number(q.n) === n && q.product_id != null) : [];
+    const ours = from === 'ours' || prods.some((q) => q.how === 'photo');
+    const whose = ours ? 'your ' : from === 'theirs' ? 'their own ' : 'an earlier ';
+    const s = String(said || '').trim();
+    const text = s ? ' «' + (s.length > 140 ? s.slice(0, 140) + '…' : s) + '»' : '';
+    const about = prods.length
+      ? ' — it is about ' + prods.map((q) => '#' + q.product_id + ' ' + String(q.name || '').trim()).join(', ')
+        + (prods.some((q) => q.how === 'last_photos') ? ' (probably: the last product whose photos you sent)' : '')
+      : '';
+    return '[replying to ' + whose + (QUOTED_KIND[kind] || 'message') + text + about + '] ';
+  });
+};
+const burst = quotes(String($json.merged_text || '').trim(), true).trim();
 const claimed = Math.max(1, Number($json.claimed_count) || 1);
 const hist = Array.isArray(ctx.history) ? ctx.history.filter((h) => h && h.role) : [];
 
 // A photo or voice note is stored as a marker; the model reads what it was.
-const clean = (t) => String(t || '')
+const clean = (t) => quotes(t, false)
   .replace(/\[\[2BMEDIA:image:[^\]]*\]\]/g, '[Photo]')
   .replace(/\[\[2BMEDIA:audio:[^\]]*\]\]/g, '[Voice note]')
   .replace(/\[\[2BREACT:([^\]]*)\]\]/g, '[reacted $1 to the message]')
