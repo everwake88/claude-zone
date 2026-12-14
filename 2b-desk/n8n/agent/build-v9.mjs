@@ -29,7 +29,7 @@
 //   - photos go again whenever the customer asks for them (Code: Reply Tags), and a
 //     product with no stored photos says so on its line and card;
 //   - the handover cases of Kaza's escalation table (handoff_to_human's description and the
-//     playbook).
+//     playbook), and a way to pay the store information does not list.
 //
 //   node build-v9.mjs whatsapp "<WhatsApp agent V8>.json" "<out>.json" "<WhatsApp playbook V9>.md" [low|medium]
 //   node build-v9.mjs meta     "<Meta Comments & DM agent V8>.json" "<out>.json" "<Meta playbook V9>.md" [low|medium]
@@ -133,7 +133,8 @@ export const V9_TOOLS = [
     + 'at once if they are angry, ask for a manager, repeat the same thing more than twice, or mention consumer protection or posting about us), '
     + 'followup (an existing order: where it is, a late shipment, cancelling, also after shipping, an invoice or payment dispute, an instalment problem, '
     + 'a remaining balance, a return, an exchange, a warranty claim, an AC installation), '
-    + 'sales (a clear commitment to buy or to pay now: payment is not taken in this chat; or a wholesale, bulk or special price; put [[link:ID]] in your reply), '
+    + 'sales (a clear commitment to buy; a way to pay that the store information does not list, such as a wallet, InstaPay, Fawry or an unlisted bank or instalment company: never say yes or no to it; '
+    + 'or a wholesale, bulk or special price; put [[link:ID]] in your reply), '
     + 'inquiry (they ask for a person, a website and branch price differ, or a question the store information, the product data and the tools cannot answer). '
     + 'Never for browsing, price or store questions you can answer. '
     + 'Answers: assigned (a colleague has it now), agents_ready (0 = nobody on shift), queue_position.',

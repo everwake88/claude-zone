@@ -199,8 +199,8 @@ V9.1 (WhatsApp; the Meta agent gets the same once an effort is chosen):
 - The handover cases of Kaza's escalation table, in the tool description and the playbook:
   a complaint once its reason is known (at once when angry, a manager, the same thing
   more than twice, consumer protection, social media); late shipment, cancelling after
-  shipping, invoice, instalment and balance problems; paying now (payment is not taken in
-  the chat); a question nothing can answer.
+  shipping, invoice, instalment and balance problems; a way to pay the store information
+  does not list (sales); a question nothing can answer.
 
 ```sh
 psql "$AGENT_DB" -f agent-v9.sql
