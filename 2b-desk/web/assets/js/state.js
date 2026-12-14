@@ -374,7 +374,7 @@ function onServerToast(t) {
           actions: n > 1 ? [] : [{ label: 'Open', primary: true, run: open }],
         });
         chime('new');
-        desktop(n > 1 ? `${n} new chats` : `New chat: ${name}`, 'Open 2B Desk to reply.', open);
+        desktop(n > 1 ? `${n} new chats` : `New chat: ${name}`, `Open ${(window.DESK_CONFIG || {}).brandName || 'the desk'} to reply.`, open);
         break;
       }
       toast({
@@ -390,7 +390,7 @@ function onServerToast(t) {
         actions: [{ label: 'Open', primary: true, run: open }],
       });
       chime(urgent ? 'reminder' : 'new');
-      desktop(`${how}: ${name}`, 'Open 2B Desk to reply.', open);
+      desktop(`${how}: ${name}`, `Open ${(window.DESK_CONFIG || {}).brandName || 'the desk'} to reply.`, open);
       break;
     }
     case 'reminder':
@@ -492,13 +492,35 @@ export async function loadThread(id, { quiet = false } = {}) {
       convs,
       threads: {
         ...getState().threads,
-        [id]: { messages: d.messages, notes: d.notes, previous: d.previous, conv: d.conversation, loading: false, error: null },
+        [id]: { messages: d.messages, notes: d.notes, previous: d.previous, conv: d.conversation, qa: d.qa || null, loading: false, error: null },
       },
     });
   } catch (err) {
     setState({
       threads: { ...getState().threads, [id]: { messages: [], notes: [], previous: [], loading: false, error: err.message } },
     });
+  }
+}
+
+// QA: a supervisor asks for a chat to be scored, or corrects a point.
+function setQa(id, qa) {
+  const th = getState().threads[id];
+  if (th) setState({ threads: { ...getState().threads, [id]: { ...th, qa } } });
+}
+export async function askQa(id) {
+  try {
+    const res = await post(`/api/qa/${id}/score`);
+    setQa(id, res.qa);
+  } catch (err) {
+    fail(err);
+  }
+}
+export async function adjustQa(id, key, pass) {
+  try {
+    const res = await api('PUT', `/api/qa/${id}`, { items: [{ key, pass }] });
+    setQa(id, res.qa);
+  } catch (err) {
+    fail(err);
   }
 }
 

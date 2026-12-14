@@ -68,15 +68,20 @@ const COLUMNS = [
   ['late_replies', 'Late'],
   ['timeouts', 'Moved away'],
   ['typing_ms', 'Typing'],
+  ['qa_day', 'QA'],
 ];
+
+const qaTone = (v) => (v == null ? '' : v >= 85 ? 'ok' : v >= 70 ? 'warn' : 'hot');
+const QA_HOW = { sample: 'Random', top_up: 'Random (filled up)', asked: 'Asked' };
 
 function AgentsTable({ report }) {
   const [sort, setSort] = useState({ key: 'handled', dir: -1 });
   const rows = useMemo(() => {
     const val = (a) => (sort.key === 'timeouts' ? a.timeouts.total : a[sort.key] ?? -1);
+    const qa = report.qa?.agents || {};
     return report.agents
-      .filter((a) => a.is_active || a.logged_ms || a.replies)
-      .slice()
+      .filter((a) => a.is_active || a.logged_ms || a.replies || qa[a.user_id])
+      .map((a) => ({ ...a, qa_day: qa[a.user_id]?.day_avg ?? null, qa: qa[a.user_id] || null }))
       .sort((a, b) => {
         const va = val(a);
         const vb = val(b);
@@ -121,9 +126,38 @@ function AgentsTable({ report }) {
             ${a.timeouts.busy ? html` <span class="tag warn">${a.timeouts.busy} busy</span>` : null}` : html`<span class="muted">0</span>`}
         </td>
         <td class="r num" title=${`${a.keystrokes} keystrokes`}>${a.typing_ms ? html`${human(a.typing_ms)} <small class="muted">${pct(a.typing_share)}</small>` : '—'}</td>
+        <td class="r num" title=${a.qa ? `${a.qa.day_count} scored chat(s) this day · last 30 days: ${a.qa.month_avg != null ? Math.round(a.qa.month_avg) + '%' : '—'} over ${a.qa.month_count}` : 'No scored chats in the last 30 days'}>
+          ${a.qa?.day_count ? html`<span class=${`qa-pill ${qaTone(a.qa.day_avg)}`}>${Math.round(a.qa.day_avg)}%</span> <small class="muted">${a.qa.day_count}</small>`
+            : a.qa?.month_count ? html`<small class="muted">30d ${Math.round(a.qa.month_avg)}%</small>` : '—'}
+        </td>
       </tr>`)}
     </tbody>
   </table></div>`;
+}
+
+// The chats scored this day against the QA card. Open one to see every point.
+function QaPanel({ chats }) {
+  const scored = chats.filter((c) => c.status === 'scored' && c.score != null);
+  const avg = scored.length ? scored.reduce((a, c) => a + c.score, 0) / scored.length : null;
+  return html`<section class="panel">
+    <div class="panel__head"><h2>Quality (QA)</h2>
+      <p>${chats.length ? `${scored.length} chat${scored.length === 1 ? '' : 's'} scored${avg != null ? `, ${Math.round(avg)}% on average` : ''}. ` : ''}Resolved chats picked at random for each agent and scored by the AI against the QA card. Open a chat to see each point; supervisors can correct any of them.</p></div>
+    <div class="panel__body table-wrap" style=${{ paddingTop: '6px' }}>
+      ${chats.length ? html`<table class="t">
+        <thead><tr><th>Agent</th><th>Customer</th><th>Category</th><th class="r">Score</th><th>Summary</th><th>How</th><th></th></tr></thead>
+        <tbody>${chats.map((c) => html`<tr key=${c.id}>
+          <td><b>${c.agent_name}</b></td>
+          <td><div class="who"><${Channel} channel=${c.channel} /><span dir="auto">${c.customer_name || 'Customer'}</span></div></td>
+          <td><${Category} category=${c.category} /></td>
+          <td class="r num">${c.status === 'scored' ? html`<span class=${`qa-pill ${qaTone(c.score)}`}>${c.score == null ? '—' : `${Math.round(c.score)}%`}</span>${c.edited_by_name ? html` <span class="tag" title=${`Corrected by ${c.edited_by_name}`}>edited</span>` : null}`
+            : c.status === 'pending' ? html`<span class="muted">scoring…</span>` : html`<span class="tag danger" title=${c.error || ''}>failed</span>`}</td>
+          <td style=${{ maxWidth: '420px' }}><small>${c.summary || ''}</small></td>
+          <td><small class="muted">${QA_HOW[c.how] || c.how}</small></td>
+          <td class="r"><a class="btn sm" href=${`#/inbox/${c.conversation_id}`}><${Icon} name="eye" cls="sm" />Open</a></td>
+        </tr>`)}</tbody>
+      </table>` : html`<${Empty} icon="sparkles" title="No scored chats this day">Scores appear here a few minutes after chats are resolved, once QA is switched on (Developer → AI & QA).</${Empty}>`}
+    </div>
+  </section>`;
 }
 
 export function Reports() {
@@ -151,7 +185,7 @@ export function Reports() {
 
   const r = report;
   const exportCsv = () =>
-    download(`/api/reports/day.csv?date=${date}`, `2b-desk-agents-${date}.csv`).catch((e) => toast({ tone: 'hot', title: 'Export failed', text: e.message }));
+    download(`/api/reports/day.csv?date=${date}`, `desk-agents-${date}.csv`).catch((e) => toast({ tone: 'hot', title: 'Export failed', text: e.message }));
 
   return html`<div class="page"><div class="page__inner">
     <div class="page__head">
@@ -199,6 +233,8 @@ export function Reports() {
           <p>Ready / Not ready time, chats handled, replies, and typing activity. “Moved away” counts chats taken from an agent for not replying in time — with whether they were busy or idle then.</p></div>
         <div class="panel__body" style=${{ paddingTop: '6px' }}><${AgentsTable} report=${r} /></div>
       </section>
+
+      ${r.qa ? html`<${QaPanel} chats=${r.qa.chats} />` : null}
 
       <section class="panel">
         <div class="panel__head"><h2>Late chats</h2><p>Waits longer than ${r.sla_minutes} minutes. Track shows who had each one and what they were doing.</p></div>

@@ -9,6 +9,7 @@ import { createHub } from './hub.js';
 import { createOutbound } from './outbound.js';
 import { createApi } from './api.js';
 import { hashPassword } from './auth.js';
+import { createQa } from './qa.js';
 
 async function bootstrapAdmin(db, admin, log) {
   const { n } = await db.one('SELECT count(*)::int AS n FROM desk.users');
@@ -43,7 +44,8 @@ export async function createServer(opts = {}) {
   const outbound =
     opts.outbound ?? createOutbound({ url: config.n8nSendUrl, secret: config.n8nSendSecret, log });
   const desk = createDesk({ db, clock, hub, outbound, settings, log });
-  const api = createApi({ db, desk, settings, clock, config, hub, log });
+  const qa = opts.qa ?? createQa({ db, settings, clock, config, log, fetchImpl: opts.fetch ?? globalThis.fetch });
+  const api = createApi({ db, desk, settings, clock, config, hub, qa, log });
   const server = http.createServer((req, res) => {
     api.handle(req, res).catch((err) => {
       log.error?.('[http]', err);
@@ -60,12 +62,13 @@ export async function createServer(opts = {}) {
   if (devs.demoted.length) log.info?.(`[setup] No longer developer (now admin): ${devs.demoted.join(', ')}.`);
 
   return {
-    server, db, desk, hub, settings, clock, config,
+    server, db, desk, hub, settings, clock, config, qa,
     listen(port = config.port) {
       return new Promise((resolve) => server.listen(port, () => resolve(server.address().port)));
     },
     async close() {
       desk.stop();
+      qa.stop();
       hub.close();
       await new Promise((resolve) => server.close(() => resolve()));
       if (!opts.db) await db.end();
@@ -77,11 +80,12 @@ if (import.meta.url === `file://${process.argv[1]}`) {
   const app = await createServer();
   const port = await app.listen();
   app.desk.start(app.config.tickMs);
+  app.qa.start();
   if (process.env.DEMO_MODE === 'true') {
     const { startDemo } = await import('./demo.js');
     await startDemo({ desk: app.desk, db: app.db, clock: app.clock });
   }
-  console.log(`2B Desk listening on http://localhost:${port}`);
+  console.log(`Desk listening on http://localhost:${port}`);
   if (!app.config.ingestSecret) console.warn('[setup] DESK_INGEST_SECRET is empty: n8n cannot send chats yet.');
   if (!app.config.n8nSendUrl) console.warn('[setup] N8N_SEND_URL is empty: replies are NOT sent to customers (demo mode).');
   let stopping = false;

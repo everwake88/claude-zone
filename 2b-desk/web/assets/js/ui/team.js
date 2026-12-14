@@ -73,7 +73,7 @@ function UserForm({ user, me, onClose, onSaved }) {
     ${error ? html`<div class="login__error">${error}</div>` : null}
     <div class="form-grid">
       <label class="field"><span>Full name</span><input class="input" value=${f.full_name} onInput=${set('full_name')} dir="auto" /></label>
-      <label class="field"><span>Employee ID</span><input class="input" placeholder="2B-014" value=${f.employee_id} onInput=${set('employee_id')} /></label>
+      <label class="field"><span>Employee ID</span><input class="input" placeholder="KZ-014" value=${f.employee_id} onInput=${set('employee_id')} /></label>
       <label class="field"><span>Username</span><input class="input" autocapitalize="none" spellcheck="false" placeholder="nour.ali" value=${f.username} onInput=${set('username')} /></label>
       ${devRow ? html`<label class="field"><span>Role</span><input class="input" value="developer" disabled />
           <small>Set on the server (DEVELOPER_USERNAMES).</small></label>`

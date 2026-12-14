@@ -411,6 +411,9 @@ const CSV_COLUMNS = [
   ['timeouts_idle', '...of which idle'],
   ['typing_ms', 'Typing (min)'],
   ['keystrokes', 'Keystrokes'],
+  ['qa_day', 'QA score (day, %)'],
+  ['qa_day_count', 'QA chats (day)'],
+  ['qa_month', 'QA score (30 days, %)'],
 ];
 
 function csvCell(v) {
@@ -439,6 +442,11 @@ export function agentsCsv(report, tz) {
       timeouts: a.timeouts.total,
       timeouts_idle: a.timeouts.idle,
     };
+    const q = report.qa?.agents?.[a.user_id];
+    const pct1 = (v) => (v == null ? '' : Math.round(v * 10) / 10);
+    row.qa_day = pct1(q?.day_avg);
+    row.qa_day_count = q ? q.day_count : '';
+    row.qa_month = pct1(q?.month_avg);
     lines.push(CSV_COLUMNS.map(([k]) => csvCell(row[k])).join(','));
   }
   return '﻿' + lines.join('\r\n') + '\r\n';

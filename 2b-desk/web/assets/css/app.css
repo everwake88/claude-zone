@@ -1,4 +1,4 @@
-/* 2B Desk — one stylesheet, no framework.
+/* The desk — one stylesheet, no framework.
    Colours are tokens; change --brand in config.js (brandColor) to re-skin. */
 
 :root {
@@ -115,7 +115,7 @@ svg.i.lg { width: 22px; height: 22px; }
 
 /* ---------- boot ---------- */
 .boot { height: 100%; display: grid; place-items: center; }
-.boot__logo { width: 52px; height: 52px; border-radius: 14px; background: var(--brand); color: #fff; display: grid; place-items: center; font-weight: 800; letter-spacing: -.02em; font-size: 20px; animation: pulse 1.2s var(--ease) infinite alternate; }
+.boot__logo { min-width: 52px; height: 52px; padding: 0 14px; border-radius: 14px; background: var(--brand); color: #fff; display: grid; place-items: center; font-weight: 800; letter-spacing: -.02em; font-size: 20px; animation: pulse 1.2s var(--ease) infinite alternate; }
 @keyframes pulse { from { transform: scale(.94); opacity: .7; } to { transform: scale(1); opacity: 1; } }
 
 /* ---------- buttons & inputs ---------- */
@@ -227,7 +227,7 @@ button.cat:hover { filter: brightness(.97); }
 .pw .btn { position: absolute; right: 4px; top: 4px; height: 32px; width: 32px; }
 
 .brand { display: flex; align-items: center; gap: 10px; font-weight: 800; letter-spacing: -.02em; font-size: 17px; }
-.brand__mark { width: 32px; height: 32px; border-radius: 9px; background: var(--brand); color: #fff; display: grid; place-items: center; font-size: 13px; font-weight: 900; }
+.brand__mark { min-width: 32px; height: 32px; padding: 0 8px; border-radius: 9px; background: var(--brand); color: #fff; display: grid; place-items: center; font-size: 13px; font-weight: 900; letter-spacing: .04em; white-space: nowrap; }
 .login__art .brand__mark { background: #fff; color: var(--brand); }
 
 /* ---------- shell ---------- */
@@ -379,6 +379,34 @@ button.cat:hover { filter: brightness(.97); }
 .details { border-left: 1px solid var(--line); background: var(--surface); overflow: auto; padding: 18px; display: grid; align-content: start; gap: 18px; min-height: 0; }
 .details h3 { margin: 0 0 8px; font-size: 11.5px; text-transform: uppercase; letter-spacing: .07em; color: var(--text-3); }
 .kv { display: grid; gap: 8px; }
+/* QA card */
+.qa .small, .small { font-size: 12.5px; }
+.qa p { margin: 0 0 8px; }
+.qa__head { display: flex; align-items: center; gap: 12px; margin-bottom: 8px; }
+.qa__score { font-size: 26px; font-weight: 800; font-variant-numeric: tabular-nums; letter-spacing: -.02em; min-width: 64px; }
+.qa__score.ok { color: var(--ok); } .qa__score.warn { color: #d97706; } .qa__score.hot { color: var(--danger); }
+.qa__summary { background: var(--surface-2); border: 1px solid var(--line); border-radius: 10px; padding: 8px 10px; }
+.qa__group { margin-top: 10px; display: grid; gap: 6px; }
+.qa__section { font-size: 11px; font-weight: 700; color: var(--text-3); text-transform: uppercase; letter-spacing: .05em; }
+.qa__item { display: grid; grid-template-columns: 24px 1fr; gap: 8px; align-items: start; font-size: 12.5px; }
+.qa__mark { width: 22px; height: 22px; border-radius: 6px; display: grid; place-items: center; font-weight: 800; font-size: 12px; border: 1px solid var(--line); background: var(--surface-2); color: var(--text-3); padding: 0; cursor: default; }
+button.qa__mark { cursor: pointer; }
+.qa__mark.pass { background: color-mix(in srgb, var(--ok) 14%, transparent); color: var(--ok); border-color: transparent; }
+.qa__mark.fail { background: color-mix(in srgb, var(--danger) 14%, transparent); color: var(--danger); border-color: transparent; }
+.qa__label { font-weight: 600; }
+.qa__reason { font-size: 12px; margin-top: 1px; }
+.choices { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 10px; }
+.choice { display: flex; gap: 10px; align-items: flex-start; padding: 12px 14px; border: 1px solid var(--line); border-radius: 12px; background: var(--surface-2); cursor: pointer; }
+.choice.on { border-color: var(--brand); box-shadow: var(--ring); }
+.choice input { margin-top: 3px; accent-color: var(--brand); }
+.choice strong { font-size: 13.5px; }
+.choice p { margin: 2px 0 0; font-size: 12.5px; color: var(--text-3); }
+.qa-edit td { vertical-align: top; }
+.qa-edit .input { min-width: 0; }
+.qa-edit td:first-child .input { min-width: 180px; }
+.qa-edit td:nth-child(4) .textarea { min-width: 260px; min-height: 52px; }
+.qa-pill { font-variant-numeric: tabular-nums; font-weight: 700; }
+.qa-pill.ok { color: var(--ok); } .qa-pill.warn { color: #d97706; } .qa-pill.hot { color: var(--danger); }
 .kv div { display: flex; justify-content: space-between; gap: 10px; font-size: 13px; }
 .kv dt, .kv span:first-child { color: var(--text-3); }
 .kv b { font-weight: 600; text-align: right; overflow-wrap: anywhere; }

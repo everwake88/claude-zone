@@ -7,7 +7,7 @@ const CFG = window.DESK_CONFIG || {};
 
 function Art() {
   return html`<section class="login__art">
-    <div class="brand"><span class="brand__mark">2B</span><span>${CFG.brandName || '2B Desk'}</span></div>
+    <div class="brand"><span class="brand__mark">${CFG.brandMark || 'KAZA'}</span><span>${CFG.brandName || 'Kaza Desk'}</span></div>
     <div style=${{ position: 'relative', zIndex: 1 }}>
       <h1>Every customer answered within 15 minutes.</h1>
       <p>WhatsApp, Messenger and Instagram in one calm inbox. The AI handles the questions; you handle the people.</p>
@@ -22,7 +22,7 @@ function Art() {
 }
 
 const SmallBrand = () =>
-  html`<div class="brand only-sm"><span class="brand__mark">2B</span><span>${CFG.brandName || '2B Desk'}</span></div>`;
+  html`<div class="brand only-sm"><span class="brand__mark">${CFG.brandMark || 'KAZA'}</span><span>${CFG.brandName || 'Kaza Desk'}</span></div>`;
 
 function PasswordInput({ value, onInput, autocomplete, autofocus = false }) {
   const [show, setShow] = useState(false);

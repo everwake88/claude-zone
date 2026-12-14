@@ -4,7 +4,7 @@ import { HttpError, badRequest, forbidden, notFound } from './errors.js';
 import { safeEqual } from './auth.js';
 import { isSupervisor, isDeveloper } from './desk.js';
 import { CONV_FIELDS, CONV_FROM, teamSnapshot, publicUser, dayWindow } from './views.js';
-import { publicSettings } from './settings.js';
+import { publicSettings, HANDOVER_DEFAULTS, QA_DEFAULTS } from './settings.js';
 import { dayReport, agentsCsv } from './reports.js';
 import { journey } from './journey.js';
 import { canSeeAiCosts, ingestRuns, aiCostReport, aiChat, loadPricing, savePricing } from './aicosts.js';
@@ -18,7 +18,7 @@ const THREAD_NOTES = [
   'transfer_expired', 'transfer_cancelled', 'late', 'category', 'closed', 'no_target', 'send_failed',
 ];
 
-export function createApi({ db, desk, settings, clock, config, hub = null, log = console }) {
+export function createApi({ db, desk, settings, clock, config, hub = null, qa = null, log = console }) {
   const router = new Router();
   const loginLimiter = createLimiter({ windowMs: 15 * 60_000, max: 10 });
   const ipLimiter = createLimiter({ windowMs: 15 * 60_000, max: 60 });
@@ -109,7 +109,7 @@ export function createApi({ db, desk, settings, clock, config, hub = null, log =
 
   // ---- from n8n --------------------------------------------------------------
 
-  router.add('GET', '/api/ingest/ping', async () => ({ ok: true, desk: '2B Desk' }), { ingest: true });
+  router.add('GET', '/api/ingest/ping', async () => ({ ok: true, desk: 'Desk' }), { ingest: true });
   router.add('POST', '/api/ingest/handoff', async ({ body }) => desk.ingestHandoff(body), {
     ingest: true, limit: 512 * 1024,
   });
@@ -127,10 +127,15 @@ export function createApi({ db, desk, settings, clock, config, hub = null, log =
     await desk.logout(auth);
     return { ok: true };
   }, { firstSignIn: true });
-  router.add('GET', '/api/me', async ({ auth }) => ({
-    ...(await desk.me(auth)),
-    can_see_ai_costs: canSeeAiCosts(auth.user, config),
-  }), { firstSignIn: true });
+  router.add('GET', '/api/me', async ({ auth }) => {
+    const me = await desk.me(auth);
+    return {
+      ...me,
+      can_see_ai_costs: canSeeAiCosts(auth.user, config),
+      // The agent's own QA scores (today and the last 30 days).
+      qa: qa ? await qa.mine(auth.user.id, clock.now(), me.settings.timezone) : null,
+    };
+  }, { firstSignIn: true });
   router.add('POST', '/api/me/first-password', async ({ auth, body }) => desk.setFirstPassword(auth, body.next), {
     firstSignIn: true,
   });
@@ -243,8 +248,18 @@ export function createApi({ db, desk, settings, clock, config, hub = null, log =
         ORDER BY c.opened_at DESC LIMIT 10`,
       [conversation.channel, conversation.external_id, convId, conversation.opened_at],
     );
-    return { conversation, messages, notes, previous, server_time: clock.now() };
+    const review = qa ? await qa.forChat(auth, convId) : null;
+    return { conversation, messages, notes, previous, qa: review, server_time: clock.now() };
   });
+
+  // ---- QA (quality scores of resolved chats) ---------------------------------
+
+  const needQa = () => {
+    if (!qa) throw notFound('QA is not available.');
+    return qa;
+  };
+  router.add('POST', '/api/qa/:id/score', async ({ auth, params }) => ({ qa: await needQa().ask(auth, id(params.id)) }));
+  router.add('PUT', '/api/qa/:id', async ({ auth, params, body }) => ({ qa: await needQa().adjust(auth, id(params.id), body) }));
 
   router.add('GET', '/api/conversations/:id/journey', async ({ auth, params }) => {
     requireSupervisor(auth);
@@ -335,7 +350,9 @@ export function createApi({ db, desk, settings, clock, config, hub = null, log =
     requireSupervisor(auth);
     const date = query.get('date');
     if (date && !/^\d{4}-\d{2}-\d{2}$/.test(date)) throw badRequest('Date must look like 2026-10-11.');
-    return dayReport(db, { at: clock.now(), s: await settings.get(), date });
+    const report = await dayReport(db, { at: clock.now(), s: await settings.get(), date });
+    if (qa) report.qa = { agents: await qa.agentScores(report.date), chats: await qa.dayList(report.date) };
+    return report;
   });
 
   router.add(
@@ -347,9 +364,10 @@ export function createApi({ db, desk, settings, clock, config, hub = null, log =
       if (date && !/^\d{4}-\d{2}-\d{2}$/.test(date)) throw badRequest('Date must look like 2026-10-11.');
       const s = await settings.get();
       const report = await dayReport(db, { at: clock.now(), s, date });
+      if (qa) report.qa = { agents: await qa.agentScores(report.date) };
       res.writeHead(200, {
         'content-type': 'text/csv; charset=utf-8',
-        'content-disposition': `attachment; filename="2b-desk-agents-${report.date}.csv"`,
+        'content-disposition': `attachment; filename="desk-agents-${report.date}.csv"`,
         'cache-control': 'no-store',
       });
       res.end(agentsCsv(report, s.timezone));
@@ -511,6 +529,35 @@ export function createApi({ db, desk, settings, clock, config, hub = null, log =
   router.add('PUT', '/api/dev/shifts/:id', async ({ auth, params, body }) => {
     requireDeveloper(auth);
     return desk.setShift(auth, id(params.id), body.shift);
+  });
+
+  // AI hand-over and QA (Developer → AI & QA).
+  async function aiSettings() {
+    const s = await settings.get(undefined, { fresh: true });
+    const { start } = await dayWindow(db, clock.now(), s.timezone);
+    const handed = await db.one(
+      `SELECT count(*) FILTER (WHERE created_at >= $1)::int AS today,
+              count(*)::int AS last_30_days
+         FROM desk.events WHERE type = 'opened' AND data->>'by' = 'ai_limit' AND created_at >= $2`,
+      [start, new Date(clock.now().getTime() - 30 * 86400_000)],
+    );
+    return {
+      ai_handover: s.ai_handover,
+      handover_defaults: HANDOVER_DEFAULTS,
+      handed_over: handed,
+      qa: s.qa,
+      qa_defaults: QA_DEFAULTS,
+      qa_status: qa ? await qa.status() : null,
+    };
+  }
+  router.add('GET', '/api/dev/ai-settings', async ({ auth }) => {
+    requireDeveloper(auth);
+    return aiSettings();
+  });
+  router.add('PUT', '/api/dev/ai-settings', async ({ auth, body }) => {
+    requireDeveloper(auth);
+    await settings.updateDev({ ai_handover: body.ai_handover, qa: body.qa });
+    return aiSettings();
   });
 
   const devKey = () => db.one('SELECT * FROM desk.developer_key WHERE id = 1');

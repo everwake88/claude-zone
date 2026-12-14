@@ -8,9 +8,9 @@ export const DEMO_PASSWORD = 'demo1234';
 
 // People you can sign in as yourself while the simulation runs.
 export const HUMANS = {
-  agent: { username: 'nour.ali', full_name: 'Nour Ali', employee_id: '2B-006', role: 'agent' },
-  supervisor: { username: 'heba.farouk', full_name: 'Heba Farouk', employee_id: '2B-S01', role: 'supervisor' },
-  admin: { username: 'admin', full_name: 'Desk Admin', employee_id: '2B-A01', role: 'admin' },
+  agent: { username: 'nour.ali', full_name: 'Nour Ali', employee_id: 'KZ-006', role: 'agent' },
+  supervisor: { username: 'heba.farouk', full_name: 'Heba Farouk', employee_id: 'KZ-S01', role: 'supervisor' },
+  admin: { username: 'admin', full_name: 'Desk Admin', employee_id: 'KZ-A01', role: 'admin' },
 };
 
 const AGENT_NAMES = [
@@ -24,10 +24,10 @@ export function demoPeople() {
   const people = AGENT_NAMES.map((full_name, i) => ({
     full_name,
     username: full_name.toLowerCase().replace(/\s+/g, '.'),
-    employee_id: `2B-${String(i + 1).padStart(3, '0')}`,
+    employee_id: `KZ-${String(i + 1).padStart(3, '0')}`,
     role: 'agent',
   }));
-  people.push(HUMANS.supervisor, { username: 'waleed.kamal', full_name: 'Waleed Kamal', employee_id: '2B-S02', role: 'supervisor' }, HUMANS.admin);
+  people.push(HUMANS.supervisor, { username: 'waleed.kamal', full_name: 'Waleed Kamal', employee_id: 'KZ-S02', role: 'supervisor' }, HUMANS.admin);
   return people;
 }
 
@@ -85,7 +85,7 @@ const SUMMARIES = {
 };
 
 const AGENT_REPLIES = [
-  'أهلا بحضرتك 👋 معاك {agent} من 2B، ثواني أراجع الطلب.',
+  'أهلا بحضرتك 👋 معاك {agent} من كازا، ثواني أراجع الطلب.',
   'تمام يا فندم، ممكن رقم الأوردر لو سمحت؟',
   'الطلب في الشحن وهيوصل خلال 48 ساعة إن شاء الله.',
   'متاح بالتقسيط على 12 شهر بدون فوايد 🙌 أبعتلك اللينك؟',
@@ -206,7 +206,7 @@ export function createSimulation({
     const external_id = channel === 'whatsapp' ? `${phone}@s.whatsapp.net` : `${channel === 'instagram' ? 'IG' : 'PS'}${customerSeq}${Math.floor(rnd() * 1e6)}`;
     const opener = pick(OPENERS[category]);
     const history = [{ role: 'customer', text: opener }];
-    if (rnd() < 0.5) history.unshift({ role: 'customer', text: 'السلام عليكم' }, { role: 'assistant', text: 'وعليكم السلام 👋 أنا مساعد 2B الذكي، أقدر أساعدك إزاي؟' });
+    if (rnd() < 0.5) history.unshift({ role: 'customer', text: 'السلام عليكم' }, { role: 'assistant', text: 'وعليكم السلام 👋 أنا مساعد كازا الذكي، أقدر أساعدك إزاي؟' });
     history.push({ role: 'assistant', text: AI_BRIDGE[category] });
     await desk.ingestMessage({ channel, external_id, text: opener });
     await desk.ingestHandoff({

@@ -1,4 +1,4 @@
-// 2B Desk — the dashboard.
+// The desk — the dashboard.
 import { html, render, useEffect } from './lib/h.js';
 import { useStore } from './lib/store.js';
 import { boot, isSup, isDev, refreshMe } from './state.js';
@@ -45,7 +45,7 @@ function Shell() {
 
 function App() {
   const phase = useStore((s) => s.phase);
-  if (phase === 'boot') return html`<div class="boot"><div class="boot__logo">2B</div></div>`;
+  if (phase === 'boot') return html`<div class="boot"><div class="boot__logo">${(window.DESK_CONFIG || {}).brandMark || 'KAZA'}</div></div>`;
   if (phase === 'login') return html`<${Login} />`;
   if (phase === 'choose') return html`<${ChoosePassword} />`;
   return html`<${Shell} />`;

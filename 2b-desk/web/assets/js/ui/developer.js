@@ -6,6 +6,8 @@
 //   Sign-ins       every check-in and check-out, and which were outside working hours
 //   Working hours  each person's shift, so outside-hours opens can be flagged
 //   Developer key  the 16-digit key that unlocks one-time passwords
+//   AI & QA        after how many AI replies a customer goes to the team; the QA
+//                  card the AI scores the team's resolved chats against
 //
 // A one-time password is shown only after typing the developer key. The
 // passwords people choose for themselves are never stored readably, so they
@@ -19,7 +21,7 @@ import { Avatar, Modal, Empty } from './common.js';
 import { Secret } from './team.js';
 
 const when = (d) => (d ? `${dayLabel(d)} ${clock(d)}` : '—');
-const DAYS = ['sat', 'sun', 'mon', 'tue', 'wed', 'thu', 'fri']; // the 2B week starts on Saturday
+const DAYS = ['sat', 'sun', 'mon', 'tue', 'wed', 'thu', 'fri']; // the week in Egypt starts on Saturday
 const DAY_NAME = { sat: 'Sat', sun: 'Sun', mon: 'Mon', tue: 'Tue', wed: 'Wed', thu: 'Thu', fri: 'Fri' };
 const cleanKey = (v) => String(v || '').replace(/[\s-]/g, '');
 const KEY_OK = (v) => /^\d{16}$/.test(cleanKey(v));
@@ -431,6 +433,148 @@ function KeyPanel({ info, onChanged }) {
   </section>`;
 }
 
+// ------------------------------------------------------------------ AI & QA
+
+const egp = (usd, rate) => `${(Number(usd || 0) * rate).toFixed(2)} EGP`;
+
+function Handover({ data, onSaved }) {
+  const [v, setV] = useState({ ...data.ai_handover });
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState(null);
+  const set = (k, num = false) => (e) => setV({ ...v, [k]: num ? e.target.value : e.target.value });
+  async function save() {
+    setBusy(true);
+    setError(null);
+    try {
+      const res = await api('PUT', '/api/dev/ai-settings', {
+        ai_handover: { ...v, reply_limit: Number(v.reply_limit), window_hours: Number(v.window_hours) },
+      });
+      onSaved(res);
+      setV({ ...res.ai_handover });
+      toast({ tone: 'ok', icon: 'check', title: 'AI reply limit saved', text: 'It applies to the next customer message.' });
+    } catch (err) {
+      setError(err.message);
+    }
+    setBusy(false);
+  }
+  const mode = (value, title, text) => html`<label class=${`choice ${v.when_nobody_ready === value ? 'on' : ''}`}>
+    <input type="radio" name="nobody" checked=${v.when_nobody_ready === value} onChange=${() => setV({ ...v, when_nobody_ready: value })} />
+    <div><strong>${title}</strong><p>${text}</p></div></label>`;
+  return html`<section class="panel">
+    <div class="panel__head"><h2>AI reply limit</h2>
+      <p>After this many AI replies the desk hands the customer to the team by itself, so one long conversation cannot keep the AI (and its cost) going.
+        Replies are counted since the last chat a person resolved with that customer.
+        Handed over this way: <b>${data.handed_over.today}</b> today, <b>${data.handed_over.last_30_days}</b> in the last 30 days.</p></div>
+    <div class="panel__body" style=${{ display: 'grid', gap: '14px' }}>
+      ${error ? html`<div class="login__error">${error}</div>` : null}
+      <div class="form-grid">
+        <label class="field"><span>Hand over after (AI replies)</span>
+          <input class="input" type="number" min="0" max="200" step="1" value=${v.reply_limit} onInput=${set('reply_limit')} />
+          <small>10 = the customer’s 11th message goes to the team. 0 = no limit.</small></label>
+        <label class="field"><span>Count replies over (hours)</span>
+          <input class="input" type="number" min="1" max="720" step="1" value=${v.window_hours} onInput=${set('window_hours')} />
+          <small>Older AI replies are forgotten: a customer who comes back days later starts again from 0.</small></label>
+      </div>
+      <div class="field"><span>When the limit is reached and nobody is Ready</span>
+        <div class="choices">
+          ${mode('handover', '1 · Hand over anyway', 'The chat waits in the team queue, and the customer is told a colleague will reply in working hours.')}
+          ${mode('keep_ai', '2 · Keep the AI answering', 'The AI goes on until somebody is Ready, then the next message hands the customer over.')}
+        </div></div>
+      <div class="form-grid">
+        <label class="field"><span>Message to the customer · somebody is Ready</span>
+          <textarea class="textarea" dir="auto" rows="3" maxlength="1000" value=${v.note_ready} onInput=${set('note_ready')}></textarea></label>
+        <label class="field"><span>Message to the customer · nobody is Ready</span>
+          <textarea class="textarea" dir="auto" rows="3" maxlength="1000" value=${v.note_waiting} onInput=${set('note_waiting')}></textarea>
+          <small>Used with option 1 only.</small></label>
+      </div>
+      <div><button class="btn primary" disabled=${busy} onClick=${save}><${Icon} name="check" cls="sm" />Save</button></div>
+    </div>
+  </section>`;
+}
+
+function Qa({ data, onSaved }) {
+  const [v, setV] = useState({ ...data.qa, criteria: data.qa.criteria.map((c) => ({ ...c })) });
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState(null);
+  const st = data.qa_status || {};
+  const rate = st.usd_egp_rate || 50;
+  const total = v.criteria.reduce((a, c) => a + (Number(c.weight) || 0), 0);
+  const setC = (i, k) => (e) => setV({ ...v, criteria: v.criteria.map((c, j) => (j === i ? { ...c, [k]: e.target.value } : c)) });
+  const remove = (i) => setV({ ...v, criteria: v.criteria.filter((_, j) => j !== i) });
+  const add = () => setV({ ...v, criteria: [...v.criteria, { key: '', section: 'Other', label: '', weight: 5, guide: '' }] });
+  async function save() {
+    setBusy(true);
+    setError(null);
+    try {
+      const res = await api('PUT', '/api/dev/ai-settings', {
+        qa: { ...v, per_agent_per_day: Number(v.per_agent_per_day), criteria: v.criteria.map((c) => ({ ...c, weight: Number(c.weight) })) },
+      });
+      onSaved(res);
+      setV({ ...res.qa, criteria: res.qa.criteria.map((c) => ({ ...c })) });
+      toast({ tone: 'ok', icon: 'check', title: 'QA settings saved' });
+    } catch (err) {
+      setError(err.message);
+    }
+    setBusy(false);
+  }
+  return html`<section class="panel">
+    <div class="panel__head"><h2>Quality scoring (QA)</h2>
+      <p>Each day, up to the number below of each agent’s resolved chats are picked at random and scored by the AI against this card.
+        Supervisors see every score in Reports and on the chat, and can correct any point; agents see their own.</p></div>
+    <div class="panel__body" style=${{ display: 'grid', gap: '14px' }}>
+      ${!st.key_set ? html`<div class="callout warn"><${Icon} name="key" cls="sm" /><span>Set <b>OPENAI_API_KEY</b> on the desk server (Coolify → Environment Variables) and redeploy. Until then nothing is scored.</span></div>`
+        : html`<div class="callout"><${Icon} name="sparkles" cls="sm" /><span>Today: <b>${st.scored_today}</b> scored${st.pending ? `, ${st.pending} waiting` : ''} · ${egp(st.cost_today_usd, rate)}.
+          Last 30 days: <b>${st.scored_30d}</b> chats · ${egp(st.cost_30d_usd, rate)}${st.scored_30d ? ` (${egp(st.cost_30d_usd / st.scored_30d, rate)} a chat)` : ''}.
+          ${st.failed_week ? html` <span style=${{ color: 'var(--danger)' }}>${st.failed_week} failed this week${st.last_error ? `: ${st.last_error}` : ''}</span>` : null}</span></div>`}
+      ${error ? html`<div class="login__error">${error}</div>` : null}
+      <div class="wh-switch"><div><strong>Score chats</strong><p>${v.enabled ? 'On' : 'Off'}. Switching off stops picking new chats; scores already given stay.</p></div>
+        <button role="switch" aria-checked=${v.enabled} class=${`switch ${v.enabled ? 'on' : ''}`} onClick=${() => setV({ ...v, enabled: !v.enabled })}><i></i></button></div>
+      <div class="form-grid">
+        <label class="field"><span>Chats per agent per day</span>
+          <input class="input" type="number" min="0" max="200" step="1" value=${v.per_agent_per_day} onInput=${(e) => setV({ ...v, per_agent_per_day: e.target.value })} />
+          <small>Spread over the whole shift; a day that ends short is filled up after midnight.</small></label>
+        <label class="field"><span>Thinking</span>
+          <select class="select" value=${v.effort} onChange=${(e) => setV({ ...v, effort: e.target.value })}>
+            <option value="none">None (cheapest)</option><option value="low">Low (recommended)</option><option value="medium">Medium</option>
+          </select><small>More thinking judges harder cases better and costs more.</small></label>
+        <label class="field"><span>Model</span>
+          <input class="input" value=${v.model} onInput=${(e) => setV({ ...v, model: e.target.value })} /><small>Its price comes from the AI costs page.</small></label>
+      </div>
+      <div class="table-wrap"><table class="t qa-edit">
+        <thead><tr><th>Point</th><th>Section</th><th class="r">Weight</th><th>What earns it (for the AI)</th><th></th></tr></thead>
+        <tbody>${v.criteria.map((c, i) => html`<tr key=${i}>
+          <td><input class="input" value=${c.label} onInput=${setC(i, 'label')} /></td>
+          <td><input class="input" value=${c.section} onInput=${setC(i, 'section')} /></td>
+          <td class="r"><input class="input" type="number" min="0" max="100" style=${{ width: '72px' }} value=${c.weight} onInput=${setC(i, 'weight')} /></td>
+          <td><textarea class="textarea" rows="2" value=${c.guide} onInput=${setC(i, 'guide')}></textarea></td>
+          <td class="r"><button class="btn ghost icon sm" title="Remove" onClick=${() => remove(i)}><${Icon} name="x" cls="sm" /></button></td>
+        </tr>`)}</tbody>
+      </table></div>
+      <div style=${{ display: 'flex', gap: '10px', alignItems: 'center', flexWrap: 'wrap' }}>
+        <button class="btn sm" onClick=${add}><${Icon} name="plus" cls="sm" />Add a point</button>
+        <button class="btn ghost sm" onClick=${() => setV({ ...v, criteria: data.qa_defaults.criteria.map((c) => ({ ...c })) })}><${Icon} name="undo" cls="sm" />Back to the QA sheet</button>
+        <span class=${total === 100 ? 'muted' : ''} style=${total === 100 ? {} : { color: '#d97706' }}>Weights add up to <b>${total}</b>${total === 100 ? '' : ' (the sheet uses 100; scores are still out of 100%)'}.</span>
+      </div>
+      <label class="field"><span>Company reference for the scorer</span>
+        <textarea class="textarea" rows="10" dir="auto" maxlength="40000" value=${v.reference} onInput=${(e) => setV({ ...v, reference: e.target.value })}
+          placeholder="Paste the internal procedures here: payment, shipping, returns, warranty, order follow-up, cancellation, escalation…"></textarea>
+        <small>Read by the QA scorer only. Never sent to customers or to the AI sales agent. Points the AI marks “not applicable” do not count for or against.</small></label>
+      <div><button class="btn primary" disabled=${busy} onClick=${save}><${Icon} name="check" cls="sm" />Save</button></div>
+    </div>
+  </section>`;
+}
+
+function AiQa() {
+  const [data, setData] = useState(null);
+  const [error, setError] = useState(null);
+  useEffect(() => {
+    get('/api/dev/ai-settings').then(setData, (e) => setError(e.message));
+  }, []);
+  if (error) return html`<div class="callout warn">${error}</div>`;
+  if (!data) return html`<div class="muted">Loading…</div>`;
+  return html`<${Handover} data=${data} onSaved=${setData} /><${Qa} data=${data} onSaved=${setData} />`;
+}
+
 // ------------------------------------------------------------------ page
 
 const TABS = [
@@ -439,6 +583,7 @@ const TABS = [
   ['signins', 'Sign-ins', 'logout'],
   ['hours', 'Working hours', 'coffee'],
   ['key', 'Developer key', 'lock'],
+  ['ai', 'AI & QA', 'sparkles'],
 ];
 
 export function Developer() {
@@ -484,6 +629,7 @@ export function Developer() {
       : tab === 'history' ? html`<${History} accounts=${accounts} onReveal=${openReveal} />`
       : tab === 'signins' ? html`<${SignIns} accounts=${accounts} />`
       : tab === 'hours' ? html`<${Hours} accounts=${accounts} timezone=${timezone} onShift=${setShiftFor} />`
+      : tab === 'ai' ? html`<${AiQa} />`
       : keyInfo ? html`<${KeyPanel} info=${keyInfo} onChanged=${setKeyInfo} />` : null}
     ${reveal ? html`<${RevealModal} ...${reveal} onClose=${() => setReveal(null)} />` : null}
     ${shiftFor ? html`<${ShiftModal} account=${shiftFor} timezone=${timezone} onClose=${() => setShiftFor(null)}

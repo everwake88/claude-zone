@@ -66,6 +66,8 @@ In the app → **Environment Variables**:
 | `ADMIN_NAME` | your name |
 | `AI_COSTS_USERS` | optional — usernames that see the **AI costs** page, e.g. `abdel_admin` |
 | `DEVELOPER_USERNAMES` | optional — the hidden developer account, e.g. `abdel_admin` ([below](#the-developer-account)) |
+| `OPENAI_API_KEY` | optional — turns on QA scoring of the team's chats (Developer → AI & QA). A key from platform.openai.com; keep it secret |
+| `BRAND_NAME` | optional — the store's name for the QA scorer, `Kaza` by default |
 
 Every setting is explained in `server/.env.example`.
 
@@ -158,6 +160,17 @@ The **Developer** page has:
   which happened outside the person's working hours.
 - **Working hours** — each person's shift (in the desk's time zone). A shift
   can run past midnight (e.g. 21:00 → 05:00).
+- **AI & QA** — the **AI reply limit** (after how many AI replies a customer is
+  handed to the team; 10 to start, 0 = no limit), what happens when nobody is
+  Ready (hand over anyway, or keep the AI answering until somebody is), and the
+  two messages the customer gets. Below it, **Quality scoring**: on/off, chats
+  per agent per day (10), how much the scorer thinks, the QA card (points,
+  sections, weights, what earns each point) and the **company reference**: paste
+  the internal procedures here (payment, shipping, returns, warranty, order
+  follow-up, cancellation, escalation). The scorer reads it; customers and the
+  AI sales agent never see it. Scoring needs `OPENAI_API_KEY` in the desk's
+  environment variables; the panel shows what scoring cost today and in the
+  last 30 days.
 
 What is and is not stored:
 

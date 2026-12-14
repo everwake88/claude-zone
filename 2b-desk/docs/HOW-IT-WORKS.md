@@ -124,7 +124,7 @@ team table as a spreadsheet.
 | Number | Definition |
 |---|---|
 | **Chats handled** | Chats where somebody from the team sent at least one reply that day. |
-| **New chats from the AI** | Chats the AI handed to the team that day; next to it, how many customers wrote to 2B in total that day. |
+| **New chats from the AI** | Chats the AI handed to the team that day; next to it, how many customers wrote to the store in total that day. |
 | **Resolved** | Chats closed with **Resolve** that day. |
 | **First reply** | From the hand-off to the team's first reply. Average and median. |
 | **Replies within 15 min** | Of all the times a customer waited for the team, how many got a reply in time. |
@@ -145,8 +145,47 @@ The **team table**, per person:
 | Late | Their replies that came after 15 minutes. |
 | Moved away | Chats taken from them for not replying in time — and how many of those times they were idle or busy. |
 | Typing | Time spent typing in the reply box, and its share of their Ready time. |
+| QA | Their average quality score for the chats scored that day, and how many (hover: the last 30 days). |
 
 **Late chats** lists every late wait of the day with **Track** next to it.
+
+## Quality scores (QA)
+
+The QA card is the quality team's sheet: 13 yes/no points in four sections
+(Chat handling, Process adherence, Sales performance, Customer experience),
+weights adding up to 100.
+
+- **Which chats.** Every day, up to 10 resolved chats per agent (the developer
+  can change the number) are picked at random. The chance is set from how many
+  chats the agent usually has a day, so the picks spread over the whole shift;
+  a day that ends short is filled up after midnight from that day's chats.
+  Chats with no reply from the team are skipped.
+- **Whose score.** The agent who wrote most of the replies in the chat.
+- **How.** A few minutes after the chat is resolved, the AI (gpt-6-luna) reads
+  the whole chat, the QA card and the company's procedures, and marks each point
+  passed, failed or *not applicable* with a one-line reason. The score is the
+  weight passed out of the weight that applied: a complaint has no upsell to
+  judge, so that point counts neither way. One scoring costs about 0.04 EGP.
+- **Who sees it.** Supervisors and admins see every score in **Reports**
+  (the team table's QA column and the *Quality (QA)* list) and on the chat itself
+  (the side panel of a resolved chat). Agents see only their own, in their
+  profile menu and on their own chats.
+- **Corrections.** On a resolved chat, a supervisor clicks a point's mark to
+  change it (passed → failed → not applicable); the score is recalculated and
+  the chat shows who corrected it. **Score this chat** asks for a chat that was
+  not picked.
+
+## The AI reply limit
+
+After a set number of AI replies (10 to start with) the desk hands the customer
+to the team by itself, so one long conversation does not keep the AI going: the
+chat opens with everything the AI and the customer said, the customer is told a
+colleague is taking over, and the AI stays quiet. Replies are counted since the
+last chat a person resolved with that customer, within the last 24 hours.
+When nobody is Ready, the developer chooses: hand over anyway (the chat waits in
+the queue and the customer is told a colleague will reply in working hours), or
+keep the AI answering until somebody is Ready. Comments on posts never trigger
+it. These chats show *Handed over automatically* at the top.
 
 ## What typing activity is — and isn't
 

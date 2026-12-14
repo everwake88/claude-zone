@@ -38,6 +38,12 @@ export const config = {
   // nobody on the team sees them, and they hold no status or chats.
   developerUsernames: list(env.DEVELOPER_USERNAMES),
 
+  // QA scoring of the team's chats (Developer → AI & QA). Without a key nothing is scored.
+  openaiApiKey: env.OPENAI_API_KEY || '',
+  openaiBaseUrl: env.OPENAI_BASE_URL || 'https://api.openai.com/v1',
+  // The store's name, used in the QA scorer's instructions.
+  brandName: env.BRAND_NAME || 'Kaza',
+
   // Only needed when the dashboard is hosted somewhere else (Vercel, Cloudflare).
   corsOrigins: list(env.CORS_ORIGINS),
 

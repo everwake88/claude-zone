@@ -727,6 +727,39 @@ export function createDesk({ db, clock, hub = null, outbound, settings, log = co
     );
   }
 
+  // Opens a chat for the team with what the AI and the customer said so far.
+  async function openFromAi(c, fx, { p, category, summary, history, at, s, by = 'ai', data = {} }) {
+    const conv = await c.one(
+      `INSERT INTO desk.conversations
+         (channel, external_id, customer_ref, customer_name, customer_phone, category, ai_category,
+          summary, status, opened_at, waiting_since, last_message_at, last_customer_at, last_preview, unread)
+       VALUES ($1, $2, $3, $4, $5, $6, $6, $7, 'queued', $8, $8, $8, $8, $9, 1)
+       RETURNING *`,
+      [p.channel, p.external_id, p.customer_ref, p.name, p.phone, category, summary, at,
+        previewOf(history.at(-1)?.body ?? summary ?? '')],
+    );
+    for (const h of history) {
+      await c.q(
+        'INSERT INTO desk.messages (conversation_id, sender, body, external_id, created_at) VALUES ($1, $2, $3, $4, $5)',
+        [conv.id, h.sender, h.body, h.external_id ?? null, h.at],
+      );
+    }
+    let trailing = 0;
+    for (let i = history.length - 1; i >= 0 && history[i].sender === 'customer'; i--) trailing++;
+    if (trailing > 1) await c.q('UPDATE desk.conversations SET unread = $2 WHERE id = $1', [conv.id, trailing]);
+    await addEvent(c, fx, { conv: conv.id, type: 'opened', at, data: { category, summary, by, ...data } });
+    fx.conv(conv.id);
+    await route(c, fx, at, s);
+    return conv;
+  }
+
+  const readyAgents = async (c, at, s) =>
+    (await c.one(
+      `SELECT count(*)::int AS n FROM desk.agent_state st JOIN desk.users u ON u.id = st.user_id
+        WHERE u.is_active AND u.role <> 'developer' AND st.status = 'ready' AND st.last_seen_at >= $1`,
+      [new Date(at.getTime() - s.offlineAfterMs)],
+    )).n;
+
   // The AI decided a human should take over (sales, complaint, follow-up...).
   async function ingestHandoff(body) {
     const p = parseCustomer(body || {});
@@ -756,27 +789,7 @@ export function createDesk({ db, clock, hub = null, outbound, settings, log = co
         fx.conv(existing.id);
         return { conversation_id: existing.id, created: false };
       }
-      const conv = await c.one(
-        `INSERT INTO desk.conversations
-           (channel, external_id, customer_ref, customer_name, customer_phone, category, ai_category,
-            summary, status, opened_at, waiting_since, last_message_at, last_customer_at, last_preview, unread)
-         VALUES ($1, $2, $3, $4, $5, $6, $6, $7, 'queued', $8, $8, $8, $8, $9, 1)
-         RETURNING *`,
-        [p.channel, p.external_id, p.customer_ref, p.name, p.phone, category, summary, at,
-          previewOf(history.at(-1)?.body ?? summary ?? '')],
-      );
-      for (const h of history) {
-        await c.q(
-          'INSERT INTO desk.messages (conversation_id, sender, body, created_at) VALUES ($1, $2, $3, $4)',
-          [conv.id, h.sender, h.body, h.at],
-        );
-      }
-      let trailing = 0;
-      for (let i = history.length - 1; i >= 0 && history[i].sender === 'customer'; i--) trailing++;
-      if (trailing > 1) await c.q('UPDATE desk.conversations SET unread = $2 WHERE id = $1', [conv.id, trailing]);
-      await addEvent(c, fx, { conv: conv.id, type: 'opened', at, data: { category, summary, by: 'ai' } });
-      fx.conv(conv.id);
-      await route(c, fx, at, s);
+      const conv = await openFromAi(c, fx, { p, category, summary, history, at, s });
       return { conversation_id: conv.id, created: true };
     });
     await dispatch(fx);
@@ -816,7 +829,12 @@ export function createDesk({ db, clock, hub = null, outbound, settings, log = co
     const result = await db.tx(async (c) => {
       await lock(c);
       const conv = await findOpen(c, p);
-      if (!conv) return { human_active: false };
+      if (!conv) {
+        const handed = sender === 'customer' && text && !isComment
+          ? await replyLimitTx(c, fx, p, { text, externalMsgId, at, s })
+          : null;
+        return handed ?? { human_active: false };
+      }
       if (!text) return { human_active: true, conversation_id: conv.id };
       const shown = isComment ? `💬 Comment on a post: ${text}` : text;
       const msg = await c.one(
@@ -852,7 +870,96 @@ export function createDesk({ db, clock, hub = null, outbound, settings, log = co
       return { human_active: true, conversation_id: conv.id };
     });
     await dispatch(fx);
+    if (result.note) {
+      const { note, conv } = result;
+      delete result.note;
+      delete result.conv;
+      serial(conv.id, () => deliverNote(note, conv)).catch((err) => log.error?.('[deliver note]', err));
+    }
     return { ok: true, ...result };
+  }
+
+  // The AI reply limit (Developer → AI & QA). The customer has had this many AI
+  // replies since the last chat a human resolved (and within the window): the
+  // desk opens the chat for the team, tells the customer, and the AI goes quiet.
+  async function replyLimitTx(c, fx, p, { text, externalMsgId, at, s }) {
+    const h = s.ai_handover;
+    if (!h.reply_limit) return null;
+    const same = `channel = $1 AND (external_id = $2 OR ($3::text IS NOT NULL AND customer_ref = $3))`;
+    const last = await c.one(`SELECT max(closed_at) AS at FROM desk.conversations WHERE ${same}`, [
+      p.channel, p.external_id, p.customer_ref,
+    ]);
+    let since = new Date(at.getTime() - h.window_hours * 3600_000);
+    if (last?.at && new Date(last.at) > since) since = new Date(last.at);
+    const runs = await c.q(
+      `SELECT incoming_text, reply_text, started_at, finished_at FROM desk.ai_runs
+        WHERE ${same} AND outcome = 'sent' AND started_at > $4 AND started_at <= $5
+        ORDER BY started_at, execution_id`,
+      [p.channel, p.external_id, p.customer_ref, since, at],
+    );
+    if (runs.length < h.reply_limit) return null;
+    const ready = await readyAgents(c, at, s);
+    if (!ready && h.when_nobody_ready === 'keep_ai') return null;
+
+    const history = [];
+    for (const r of runs.slice(-30)) {
+      const asked = cleanText(r.incoming_text, 4000);
+      const said = cleanText(r.reply_text, 4000);
+      if (asked) history.push({ sender: 'customer', body: asked, at: new Date(r.started_at) });
+      if (said) history.push({ sender: 'ai', body: said, at: new Date(r.finished_at || r.started_at) });
+    }
+    history.push({ sender: 'customer', body: text, external_id: externalMsgId, at });
+    const summary = `The AI answered ${runs.length} times, the reply limit, so the chat was handed to the team automatically.`;
+    const conv = await openFromAi(c, fx, {
+      p, category: 'inquiry', summary, history, at, s, by: 'ai_limit', data: { ai_replies: runs.length },
+    });
+    const note = await c.one(
+      `INSERT INTO desk.messages (conversation_id, sender, body, delivery, created_at)
+       VALUES ($1, 'ai', $2, 'pending', $3) RETURNING *`,
+      [conv.id, ready ? h.note_ready : h.note_waiting, at],
+    );
+    fx.message(note);
+    return {
+      human_active: true, conversation_id: conv.id, handed_over: 'reply_limit', ai_replies: runs.length,
+      note, conv,
+    };
+  }
+
+  // The AI's "a colleague will take over" line, sent like a reply but not
+  // counted as one: the customer is still waiting for a person.
+  async function deliverNote(msg, conv) {
+    let res;
+    try {
+      res = await outbound.send({
+        message_id: msg.id,
+        conversation_id: conv.id,
+        channel: conv.channel,
+        external_id: conv.external_id,
+        phone: conv.customer_phone,
+        customer_ref: conv.customer_ref,
+        customer_name: conv.customer_name,
+        text: msg.body,
+        agent: null,
+      });
+    } catch (err) {
+      res = { ok: false, error: err.message };
+    }
+    const fx = new Effects();
+    await db.tx(async (c) => {
+      const m = await c.one(
+        `UPDATE desk.messages SET delivery = $2, external_id = COALESCE($3, external_id), error = $4
+          WHERE id = $1 AND delivery = 'pending' RETURNING *`,
+        [
+          msg.id,
+          res.ok ? 'sent' : 'failed',
+          res.ok ? cleanText(res.external_id, 200) || null : null,
+          res.ok ? null : cleanText(res.error, 300) || 'Not delivered',
+        ],
+      );
+      if (m) fx.message(m);
+    });
+    await dispatch(fx);
+    return res;
   }
 
   // ---------------------------------------------------------------------------

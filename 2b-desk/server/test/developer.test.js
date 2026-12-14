@@ -154,6 +154,33 @@ describe('over HTTP', () => {
     assert.equal((await call('GET', '/api/reports/day', { token: tokens.abdel })).status, 200);
   });
 
+  test('only the developer sees and changes the AI reply limit and the QA card', async () => {
+    const boss = await call('GET', '/api/dev/ai-settings', { token: tokens.boss });
+    assert.equal(boss.status, 404);
+    const put = await call('PUT', '/api/dev/ai-settings', { token: tokens.boss, body: { ai_handover: { reply_limit: 3 } } });
+    assert.equal(put.status, 404);
+    const got = await call('GET', '/api/dev/ai-settings', { token: tokens.abdel });
+    assert.equal(got.status, 200);
+    assert.equal(got.data.ai_handover.reply_limit, 10);
+    assert.equal(got.data.ai_handover.when_nobody_ready, 'handover');
+    assert.equal(got.data.qa.per_agent_per_day, 10);
+    assert.equal(got.data.qa.criteria.length, 13);
+    assert.equal(got.data.qa_status.key_set, false);
+    assert.deepEqual(got.data.handed_over, { today: 0, last_30_days: 0 });
+    const saved = await call('PUT', '/api/dev/ai-settings', {
+      token: tokens.abdel, body: { ai_handover: { reply_limit: 12, when_nobody_ready: 'keep_ai' }, qa: { per_agent_per_day: 5 } },
+    });
+    assert.equal(saved.status, 200);
+    assert.equal(saved.data.ai_handover.reply_limit, 12);
+    assert.equal(saved.data.ai_handover.when_nobody_ready, 'keep_ai');
+    assert.equal(saved.data.qa.per_agent_per_day, 5);
+    const bad = await call('PUT', '/api/dev/ai-settings', { token: tokens.abdel, body: { ai_handover: { reply_limit: 'ten' } } });
+    assert.equal(bad.status, 400);
+    const me = await call('GET', '/api/settings', { token: tokens.ali });
+    assert.ok(!('ai_handover' in me.data.settings) && !('qa' in me.data.settings), 'the team never receives them');
+    await call('PUT', '/api/dev/ai-settings', { token: tokens.abdel, body: { ai_handover: { reply_limit: 10, when_nobody_ready: 'handover' }, qa: { per_agent_per_day: 10 } } });
+  });
+
   test('the developer only watches: no status, no replies, and reading leaves the unread count', async () => {
     const status = await call('POST', '/api/me/status', { token: tokens.abdel, body: { status: 'ready' } });
     assert.equal(status.status, 403);

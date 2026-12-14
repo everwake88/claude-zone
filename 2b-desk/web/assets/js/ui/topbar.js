@@ -8,6 +8,13 @@ import { Icon } from './icons.js';
 import { Avatar, Meter, Popover, Modal, STATUS_LABEL } from './common.js';
 
 const CFG = window.DESK_CONFIG || {};
+// "Kaza Desk" next to the "KAZA" box shows just "Desk".
+function brandWord() {
+  const name = CFG.brandName || 'Kaza Desk';
+  const mark = String(CFG.brandMark || 'KAZA').toLowerCase();
+  const rest = name.toLowerCase().startsWith(mark) ? name.slice(mark.length).trim() : name;
+  return rest || 'Desk';
+}
 
 function StatusSwitch() {
   const state = useStore((s) => s.me.state);
@@ -165,6 +172,9 @@ function UserMenu() {
           <div><b>${today.handled ?? 0}</b><span>Handled today</span></div>
           <div><b>${human(readyMs)}</b><span>Ready today</span></div>
           <div><b>${human(notReadyMs)}</b><span>Not ready today</span></div>
+          ${me.qa?.month_count ? html`
+            <div><b>${me.qa.day_count ? `${Math.round(me.qa.day_avg)}%` : '—'}</b><span>QA score today${me.qa.day_count ? ` (${me.qa.day_count})` : ''}</span></div>
+            <div><b>${Math.round(me.qa.month_avg)}%</b><span>QA · last 30 days (${me.qa.month_count})</span></div>` : null}
         </div>`}
       </div>
       <div class="menu">
@@ -203,7 +213,7 @@ export function Topbar() {
   const dev = useStore((s) => isDev(s.me));
   return html`<header class="topbar">
     <a class="brand" href="#/inbox" style=${{ textDecoration: 'none', color: 'inherit' }}>
-      <span class="brand__mark">2B</span><span class="word">${(CFG.brandName || '2B Desk').replace(/^2B\s*/, '') || 'Desk'}</span>
+      <span class="brand__mark">${CFG.brandMark || 'KAZA'}</span><span class="word">${brandWord()}</span>
     </a>
     <${Nav} />
     <div class="topbar__spacer"></div>

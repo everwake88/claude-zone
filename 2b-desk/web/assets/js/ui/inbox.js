@@ -8,6 +8,7 @@ import * as typing from '../lib/typing.js';
 import {
   isSup, isDev, go, customerName, CATEGORIES, CHANNEL_NAMES, respondTransfer, sendReply, retryMessage,
   setCategory, resolve, cancelTransfer, setStatus, requeue, reassign, openWhispers,
+  askQa, adjustQa, loadThread,
 } from '../state.js';
 import { Icon } from './icons.js';
 import { Avatar, Channel, Category, SlaPill, slaInfo, Meter, Empty, Popover } from './common.js';
@@ -127,6 +128,7 @@ function noteText(n, nameOf, settings) {
   const d = n.data || {};
   switch (n.type) {
     case 'opened':
+      if (d.by === 'ai_limit') return { text: `Handed over automatically: the AI reached its limit of ${d.ai_replies} replies`, icon: 'sparkles' };
       return { text: `Handed over by the AI agent · ${CATEGORIES[d.category] || d.category}`, icon: 'sparkles' };
     case 'assigned':
       if (d.how === 'sla') return { text: `Moved to ${who} — no reply in time`, icon: 'transfer', tone: 'hot' };
@@ -156,7 +158,8 @@ function noteText(n, nameOf, settings) {
 
 function MessageMeta({ m, nameOf }) {
   if (m.sender === 'customer') return html`<div class="msg__meta">${clock(m.created_at)}</div>`;
-  if (m.sender === 'ai') return html`<div class="msg__meta"><span class="ai-tag"><${Icon} name="sparkles" cls="sm" />AI agent</span>${clock(m.created_at)}</div>`;
+  if (m.sender === 'ai') return html`<div class="msg__meta"><span class="ai-tag"><${Icon} name="sparkles" cls="sm" />AI agent</span>${clock(m.created_at)}
+    ${m.delivery === 'failed' ? html`<span class="fail" title=${m.error || ''}>Not delivered</span>` : null}</div>`;
   return html`<div class="msg__meta">
     <span>${m.author_name || nameOf(m.user_id)}</span><span>·</span><span>${clock(m.created_at)}</span>
     ${m.delivery === 'pending' ? html`<span title="Sending"><${Icon} name="clock" cls="sm" /></span>` : null}
@@ -402,9 +405,72 @@ function Banners({ conv, me }) {
   return out;
 }
 
+// ------------------------------------------------------------------ QA
+
+const NEXT_PASS = new Map([[true, false], [false, null], [null, true]]);
+const HOW_PICKED = { sample: 'picked at random', top_up: 'picked at random (day filled up)', asked: 'asked by a supervisor' };
+
+// The chat's quality score against the QA card. Agents see their own; supervisors
+// see every one, can correct a point (click its mark) or ask for a score.
+export function QaCard({ conv, qa, me }) {
+  const sup = isSup(me);
+  const pending = qa?.status === 'pending';
+  useEffect(() => {
+    if (!pending) return undefined;
+    const t = setInterval(() => loadThread(conv.id, { quiet: true }), 6000);
+    return () => clearInterval(t);
+  }, [pending, conv.id]);
+  if (conv.status !== 'closed' || (!qa && !sup)) return null;
+  if (!qa) {
+    return html`<section class="qa">
+      <h3>Quality (QA)</h3>
+      <p class="muted small">Not scored. Each day some chats per agent are picked at random and scored by the AI against the QA card.</p>
+      ${conv.first_reply_at ? html`<button class="btn sm" onClick=${() => askQa(conv.id)}><${Icon} name="sparkles" cls="sm" />Score this chat</button>` : null}
+    </section>`;
+  }
+  if (qa.status !== 'scored') {
+    return html`<section class="qa">
+      <h3>Quality (QA)</h3>
+      ${pending ? html`<p class="muted small"><${Icon} name="clock" cls="sm" /> Being scored… usually within a minute.</p>`
+        : html`<p class="small" style=${{ color: 'var(--danger)' }}>Could not be scored: ${qa.error || 'unknown error'}</p>
+          ${sup ? html`<button class="btn sm" onClick=${() => askQa(conv.id)}><${Icon} name="refresh" cls="sm" />Try again</button>` : null}`}
+    </section>`;
+  }
+  const sections = [];
+  for (const it of qa.items) {
+    let g = sections.find((x) => x.name === it.section);
+    if (!g) sections.push((g = { name: it.section, items: [] }));
+    g.items.push(it);
+  }
+  const tone = qa.score == null ? '' : qa.score >= 85 ? 'ok' : qa.score >= 70 ? 'warn' : 'hot';
+  return html`<section class="qa">
+    <h3>Quality (QA)</h3>
+    <div class="qa__head">
+      <div class=${`qa__score ${tone}`}>${qa.score == null ? '—' : `${Math.round(qa.score)}%`}</div>
+      <div class="small"><b>${qa.agent_name}</b><div class="muted">${HOW_PICKED[qa.how] || ''}${qa.edited_by_name ? ` · corrected by ${qa.edited_by_name}` : ''}</div></div>
+    </div>
+    ${qa.summary ? html`<p class="qa__summary small" dir="auto">${qa.summary}</p>` : null}
+    ${sections.map((g) => html`<div class="qa__group" key=${g.name}>
+      <div class="qa__section">${g.name}</div>
+      ${g.items.map((it) => {
+        const mark = it.pass === true ? '✓' : it.pass === false ? '✗' : '–';
+        const cls = it.pass === true ? 'pass' : it.pass === false ? 'fail' : 'na';
+        const title = sup ? 'Click to change: passed → failed → not applicable' : it.pass === null ? 'Not applicable' : it.pass ? 'Passed' : 'Failed';
+        return html`<div class="qa__item" key=${it.key}>
+          ${sup ? html`<button class=${`qa__mark ${cls}`} title=${title} onClick=${() => adjustQa(conv.id, it.key, NEXT_PASS.get(it.pass))}>${mark}</button>`
+            : html`<span class=${`qa__mark ${cls}`} title=${title}>${mark}</span>`}
+          <div><div class="qa__label">${it.label} <span class="muted">${it.weight}%</span>${it.by === 'human' ? html` <span class="tag">corrected</span>` : null}</div>
+            ${it.reason ? html`<div class="muted qa__reason" dir="auto">${it.reason}</div>` : null}</div>
+        </div>`;
+      })}
+    </div>`)}
+  </section>`;
+}
+
 // ------------------------------------------------------------------ details
 
 function Details({ conv, thread, onClose, asDrawer }) {
+  const me = useStore((s) => s.me);
   const t = useNow(10_000);
   return html`<aside class=${`details ${asDrawer ? 'as-drawer' : ''}`} aria-label="Customer details">
     ${asDrawer ? html`<div style=${{ display: 'flex', justifyContent: 'flex-end' }}><button class="btn ghost icon sm" onClick=${onClose} aria-label="Close"><${Icon} name="x" /></button></div>` : null}
@@ -437,6 +503,7 @@ function Details({ conv, thread, onClose, asDrawer }) {
         </a>`)}
       </div>
     </section>` : null}
+    <${QaCard} conv=${conv} qa=${thread?.qa} me=${me} />
   </aside>`;
 }
 
