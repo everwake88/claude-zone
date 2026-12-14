@@ -114,7 +114,8 @@ const agent_rest = [
   '</NEW_MESSAGES>',
   '',
   introduce
-    ? 'Reply to the new messages as زياد. This message opens the conversation: greet them back and introduce yourself as زياد from 2B in this reply.'
+    ? 'Reply to the new messages as زياد. This message opens the conversation: greet them back and introduce yourself as زياد from '
+      + ((typeof CONFIG !== 'undefined' && CONFIG && CONFIG.brand) || '2B') + ' in this reply.'
     : 'Reply to the new messages as زياد.',
 ].join('\n');
 const agent_prompt = chat_blocks.join('\n') + '\n' + agent_rest;

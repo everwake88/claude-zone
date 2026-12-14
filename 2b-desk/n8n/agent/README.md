@@ -1,4 +1,4 @@
-# Agents V4 / V5 / V6 / V7 / V8 — our own OpenAI loop
+# Agents V4 / V5 / V6 / V7 / V8 / V9 — our own OpenAI loop
 
 `build.mjs` turns your exported agent workflows into V4. It reads the AI Agent node's
 system message, its connected tools and its OpenAI credential, and replaces the AI
@@ -152,6 +152,46 @@ node build-v8.mjs whatsapp "2B — WhatsApp AI Sales Agent V7.json" "WhatsApp V8
 node build-v8.mjs meta     "2B — Meta Comments & DM Agent V7.json" "Meta V8.json"
 ```
 
+## V9 (Kaza)
+
+`build-v9.mjs` turns your **V8** files into V9, for Kaza's catalog of thousands of
+products of every kind (laptops, TVs, fridges, washing machines, air conditioners,
+phones...). No node is added, removed or moved. Run **`agent-v9.sql`** once on the agent
+database first (it needs V4 to V7's SQL; V8 keeps working after it).
+
+- *find_products* is one call for any kind of product (`fn_find_products_v9`):
+  - the category in free text, English or Arabic ("fridge", "تلاجة", "شاشة"), so the
+    model no longer calls *list_categories* first; that tool is no longer offered;
+  - the words are matched one by one, with Arabic letters and digits normalised;
+  - each line has an appliance's main specs, the warranty, and whether its price was
+    already told;
+  - `sort` (cheapest / priciest), `exclude_ids` for "other options", and how many match
+    in all;
+  - when nothing matches, the kinds of product the store sells.
+  The searched text is normalised once when a product is saved (`search_norm`,
+  `name_norm`, with trigram indexes): about 10–100 ms on 15,000 products.
+- From the third round of a turn, a note at the end of the request asks for the reply
+  now. It is not kept in the chat, so the next round's cached start does not change.
+- The cache key is split into 16 groups by customer (`kaza-wa-agent-0` to `-15`, and
+  `kaza-meta-agent-…`): OpenAI's caching guide advises keeping each key under about 15
+  requests a minute.
+- One thinking effort per build, `low` or `medium` (one file each, to compare on the AI
+  costs page). Changing the effort between requests breaks the cache.
+- Kaza: Ziad introduces himself from كازا, kaza.com.eg links are allowed (and 2b.com.eg),
+  the store's fixed links in the playbook (branches, for example) are allowed, and a
+  Facebook/Instagram post linking a Kaza product page is matched to it by the link.
+- The playbook is given whole: Kaza's playbook with the customer-facing store
+  information (branches, payment, delivery, returns, warranty) at its end. It must
+  mention `[[shown:ID]]`, `[[save:`, *find_products* and *handoff_to_human*.
+  Internal procedures do not go in it.
+
+```sh
+psql "$AGENT_DB" -f agent-v9.sql
+node build-v9.mjs whatsapp "WhatsApp V8.json" "WhatsApp V9 low.json"    playbook-wa.md   low
+node build-v9.mjs whatsapp "WhatsApp V8.json" "WhatsApp V9 medium.json" playbook-wa.md   medium
+node build-v9.mjs meta     "Meta V8.json"     "Meta V9 low.json"        playbook-meta.md low
+```
+
 ## Test
 
 ```sh
@@ -163,4 +203,5 @@ nodes in a tiny n8n with made-up OpenAI answers. `turns.test.mjs` runs
 `agent-v4.sql` against Postgres (`TEST_DATABASE_URL`, default the local `desk_test`).
 `v5.test.mjs` builds V5 from those V4 builds and runs its turns, and `agent-v5.sql`.
 `v6.test.mjs` does the same for V6 and `agent-v6.sql`, `v7.test.mjs` for V7 and
-`agent-v7.sql`, and `v8.test.mjs` for V8.
+`agent-v7.sql`, `v8.test.mjs` for V8, and `v9.test.mjs` for V9 and `agent-v9.sql` (on
+made-up products of every kind).

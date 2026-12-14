@@ -26,7 +26,9 @@ export const MAX_OUTPUT_TOKENS = 4000;
 export const MAX_ROUNDS = 10;
 
 // WhatsApp's Build Agent Input: the prompt helpers, then the node.
-export const waInputCode = () => readNode('prompt_shared.js') + '\n' + readNode('wa_build_agent_input.js');
+// V9: a config ({ brand }) names the store Ziad introduces himself from (2B without one).
+export const waInputCode = (config) => (config ? `const CONFIG = ${JSON.stringify(config)};\n` : '')
+  + readNode('prompt_shared.js') + '\n' + readNode('wa_build_agent_input.js');
 
 // A Code node's source: its CONFIG, the shared helpers, then the node itself.
 export function codeOf(file, config) {

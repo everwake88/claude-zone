@@ -8,6 +8,9 @@
 // V6 (CONFIG.short_details): a product's details are shortened further: the
 // spec sheet as "key: value" without empty values or what the specs line
 // already says, and the description, marketing and options capped.
+// V9: the search answers {total, kind, items} for a catalog of every kind of
+// product: how many match, an appliance's main specs (key_specs), the warranty,
+// whether its price was already told; or {nothing_found, kinds_we_sell}.
 // Then the next waiting tool call runs, or the model is asked again.
 // =====================================================================
 const st = firstOf('Turn State');
@@ -38,24 +41,42 @@ const productLine = (p) => join([
   p.category,
   priceOf(p.price, p.price_before, p.discount_pct),
   specsOf(p),
+  str(p.key_specs),
   p.in_stock === false ? 'OUT OF STOCK' : 'in stock',
+  p.warranty ? 'warranty ' + str(p.warranty) : '',
   p.above_budget ? 'above budget by ' + money(p.overshoot_egp) + ' EGP' : '',
+  p.price_told ? 'price already told: do not repeat it unless they ask' : '',
 ], ' | ');
 // V6: the search widens itself; what it added is listed apart, with what differs
-function searchText(r) {
-  if (Array.isArray(r)) {
-    if (!r.length) return 'No product matches this search.';
-    const exact = r.filter((p) => !obj(p).widened);
-    const close = r.filter((p) => obj(p).widened);
-    const groups = {};
-    for (const p of close) (groups[str(obj(p).widened)] = groups[str(obj(p).widened)] || []).push(p);
-    return join([
-      exact.length ? 'Matches, best first:\n' + exact.map((p) => productLine(obj(p))).join('\n') : 'No exact match.',
-      ...Object.entries(groups).map(([why, ps]) => 'Close, but ' + why + ' (the search already widened itself):\n'
-        + ps.map((p) => productLine(obj(p))).join('\n')),
-    ], '\n');
-  }
+function listText(r, head) {
+  if (!r.length) return 'No product matches this search.';
+  const exact = r.filter((p) => !obj(p).widened);
+  const close = r.filter((p) => obj(p).widened);
+  const groups = {};
+  for (const p of close) (groups[str(obj(p).widened)] = groups[str(obj(p).widened)] || []).push(p);
+  return join([
+    exact.length ? (head || 'Matches, best first:') + '\n' + exact.map((p) => productLine(obj(p))).join('\n') : 'No exact match.',
+    ...Object.entries(groups).map(([why, ps]) => 'Close, but ' + why + ' (the search already widened itself):\n'
+      + ps.map((p) => productLine(obj(p))).join('\n')),
+  ], '\n');
+}
+function searchText(r, args) {
+  if (Array.isArray(r)) return listText(r);
   const o = obj(r);
+  // V9
+  if (Array.isArray(o.items)) {
+    const shown = o.items.filter((p) => !obj(p).widened).length;
+    const total = num(o.total);
+    const sort = str(obj(args).sort).toLowerCase();
+    const order = sort === 'cheapest' ? 'cheapest first' : ['priciest', 'dearest', 'highest'].includes(sort) ? 'dearest first' : 'best first';
+    const head = (total > shown ? total + ' in stock match' + (o.kind ? ' (' + str(o.kind) + ')' : '') + '; the top ones here, ' + order + ':'
+      : 'Matches' + (o.kind ? ' (' + str(o.kind) + ')' : '') + ', ' + order + ':');
+    return listText(o.items, head);
+  }
+  if (o.nothing_found) {
+    return 'NOTHING_FOUND: no product of this kind or with these words. Say so plainly in one line; never offer something we do not sell.'
+      + (o.kinds_we_sell ? '\nWhat we sell: ' + str(o.kinds_we_sell) : '');
+  }
   if (o.nothing_in_budget) {
     return join(['NOTHING_IN_BUDGET: ' + str(o.instruction), 'Cheapest available:',
       ...arr(o.cheapest_available).map((p) => productLine(obj(p)))], '\n');
@@ -141,7 +162,7 @@ function detailsText(d) {
   ], '\n');
 }
 const LINES = {
-  find_products: (x) => (x.results !== undefined ? searchText(parseJson(x.results, x.results)) : null),
+  find_products: (x) => (x.results !== undefined ? searchText(parseJson(x.results, x.results), st.tool_args) : null),
   product_details: (x) => (x.details !== undefined ? detailsText(parseJson(x.details, x.details)) : null),
 };
 
