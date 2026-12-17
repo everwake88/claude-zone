@@ -5,6 +5,7 @@ import { clock, clockSec, human, longDate, shiftDay, dateKey, now } from '../lib
 import { api, get, toast, CHANNEL_NAMES } from '../state.js';
 import { Icon } from './icons.js';
 import { Channel, Empty, Modal, pct } from './common.js';
+import { Line, Para } from './bidi.js';
 
 const CH_COLORS = { whatsapp: '#22c55e', messenger: '#3b82f6', instagram: '#ec4899' };
 const OUTCOME = {
@@ -117,8 +118,8 @@ function ToolList({ r }) {
         <span class=${`tag ${t.tag ? 'accent' : ''}`}
           title=${t.tag ? 'Written as a hidden tag inside the reply: no extra model call' : 'A tool call: the model waits for the answer, then reads the whole prompt again'}>${t.tool}</span>
         <div class="ai-tool__body">
-          ${asked ? html`<span dir="auto">${asked}</span>` : html`<span class="muted">no input</span>`}
-          ${t.result ? html`<small dir="auto">→ ${t.result}</small>` : null}
+          ${asked ? html`<${Line} text=${asked} />` : html`<span class="muted">no input</span>`}
+          ${t.result ? html`<${Line} tag="small" text=${`→ ${t.result}`} />` : null}
         </div>
         ${t.tag ? html`<small class="muted ai-tool__note">in the reply · no extra call</small>` : null}
       </div>`;
@@ -138,8 +139,8 @@ function RunDetails({ r, rate, onJump = null, onChat = null, texts = true }) {
     </div>` : null}
     ${r.error ? html`<div class="callout warn"><${Icon} name="alert" cls="sm" /><div>${r.error}</div></div>` : null}
     ${texts ? html`<div class="grid-2">
-      <div><h4>Customer wrote${r.messages_in > 1 ? ` (${r.messages_in} messages)` : ''}</h4><div class="ai-text" dir="auto">${r.incoming_text || '—'}</div></div>
-      <div><h4>${r.outcome === 'sent' ? 'Reply sent' : 'Reply written'}${r.fallback_sent ? ' — a fallback line was sent instead' : ''}</h4><div class="ai-text" dir="auto">${r.reply_text || '—'}</div></div>
+      <div><h4>Customer wrote${r.messages_in > 1 ? ` (${r.messages_in} messages)` : ''}</h4><${Para} cls="ai-text" text=${r.incoming_text || '—'} /></div>
+      <div><h4>${r.outcome === 'sent' ? 'Reply sent' : 'Reply written'}${r.fallback_sent ? ' — a fallback line was sent instead' : ''}</h4><${Para} cls="ai-text" text=${r.reply_text || '—'} /></div>
     </div>` : null}
     <${ToolList} r=${r} />
     <div class="ai-meta">
@@ -206,11 +207,11 @@ function ChatModal({ who, onClose }) {
           return html`<${Fragment} key=${x.execution_id}>
             ${sep ? html`<div class="day-sep">${longDate(day)}</div>` : null}
             ${x.incoming_text ? html`<div class="msg customer">
-              <div class="bubble" dir="auto">${x.incoming_text}</div>
+              <${Para} cls="bubble" text=${x.incoming_text} />
               <div class="msg__meta">${clock(x.started_at)}${x.messages_in > 1 ? ` · ${x.messages_in} messages` : ''}</div>
             </div>` : null}
             <div class=${`msg ai ${x.outcome}`}>
-              <div class="bubble" dir="auto">${x.reply_text || html`<span class="muted">No reply text was recorded.</span>`}</div>
+              ${x.reply_text ? html`<${Para} cls="bubble" text=${x.reply_text} />` : html`<div class="bubble"><span class="muted">No reply text was recorded.</span></div>`}
               <div class="ai-turn">
                 ${x.outcome === 'failed' ? html`<span class="tag danger">Failed</span>` : null}
                 <b>${egp(x.cost_usd, rate)}</b>
@@ -306,7 +307,7 @@ function ChatTable({ r, rate, oneDay, filtered, onOpen, onPage }) {
     <thead><tr><th>Customer</th><th class="r">Replies</th><th class="r">Calls</th><th class="r">Tokens in (cached) / out</th><th class="r">Cost</th><th class="r">Per reply</th><th class="r">Whole chat</th><th class="r">Last reply</th></tr></thead>
     <tbody>${r.chats.map((c) => html`<tr key=${`${c.channel}|${c.external_id}`} class="ai-run" onClick=${() => open(c)}
         tabindex="0" onKeyDown=${(e) => (e.key === 'Enter' || e.key === ' ') && (e.preventDefault(), open(c))}>
-      <td><div class="who"><${Channel} channel=${c.channel} /><div style=${{ minWidth: 0 }}><b dir="auto">${c.customer_name || 'Customer'}</b><small class="ai-snip" dir="auto">${c.last_text || ''}</small></div></div></td>
+      <td><div class="who"><${Channel} channel=${c.channel} /><div style=${{ minWidth: 0 }}><b dir="auto">${c.customer_name || 'Customer'}</b><${Line} tag="small" cls="ai-snip" text=${c.last_text || ''} /></div></div></td>
       <td class="r">${c.sent}${c.dropped ? html`<small class="muted"> +${c.dropped} dropped</small>` : null}${c.failed ? html`<small class="muted"> · ${c.failed} failed</small>` : null}</td>
       <td class="r">${c.llm_calls}</td>
       <td class="r num" style=${{ whiteSpace: 'nowrap' }}>${tokens(c.input_tokens)} ${c.cache_known_input ? html`<small class="muted">(${tokens(c.cached_tokens)})</small>` : null} / ${tokens(c.output_tokens)}</td>
@@ -495,7 +496,7 @@ export function AiCosts() {
               <tr id=${`run-${x.execution_id}`} class=${`ai-run ${open === x.execution_id ? 'open' : ''}`} onClick=${() => setOpen(open === x.execution_id ? null : x.execution_id)}
                 tabindex="0" onKeyDown=${(e) => (e.key === 'Enter' || e.key === ' ') && (e.preventDefault(), setOpen(open === x.execution_id ? null : x.execution_id))}>
                 <td class="num" style=${{ whiteSpace: 'nowrap' }}>${oneDay ? clockSec(x.started_at) : `${longDate(dateKey(new Date(x.started_at))).replace(/,? \d{4}$/, '')} ${clock(x.started_at)}`}</td>
-                <td><div class="who"><${Channel} channel=${x.channel} /><div style=${{ minWidth: 0 }}><b dir="auto">${x.customer_name || 'Customer'}</b><small class="ai-snip" dir="auto">${x.incoming_text || ''}</small></div></div></td>
+                <td><div class="who"><${Channel} channel=${x.channel} /><div style=${{ minWidth: 0 }}><b dir="auto">${x.customer_name || 'Customer'}</b><${Line} tag="small" cls="ai-snip" text=${x.incoming_text || ''} /></div></div></td>
                 <td class="r">${x.messages_in ?? '—'}</td>
                 <td><span class=${`tag ${OUTCOME[x.outcome][0]}`}>${OUTCOME[x.outcome][1]}</span>
                   ${x.outcome === 'dropped' && x.replaced_by ? html` <small class="muted">→ #${x.replaced_by}</small>` : null}

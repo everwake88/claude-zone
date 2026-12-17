@@ -6,6 +6,7 @@ import { download } from '../lib/api.js';
 import { get, go, toast, CHANNEL_NAMES } from '../state.js';
 import { Icon } from './icons.js';
 import { Avatar, Channel, Category, Empty, pct } from './common.js';
+import { Para } from './bidi.js';
 
 const CAT_COLORS = { inquiry: 'var(--cat-inquiry)', sales: 'var(--cat-sales)', complaint: 'var(--cat-complaint)', followup: 'var(--cat-followup)' };
 const CH_COLORS = { whatsapp: '#22c55e', messenger: '#3b82f6', instagram: '#ec4899' };
@@ -151,7 +152,7 @@ function QaPanel({ chats }) {
           <td><${Category} category=${c.category} /></td>
           <td class="r num">${c.status === 'scored' ? html`<span class=${`qa-pill ${qaTone(c.score)}`}>${c.score == null ? '—' : `${Math.round(c.score)}%`}</span>${c.edited_by_name ? html` <span class="tag" title=${`Corrected by ${c.edited_by_name}`}>edited</span>` : null}`
             : c.status === 'pending' ? html`<span class="muted">scoring…</span>` : html`<span class="tag danger" title=${c.error || ''}>failed</span>`}</td>
-          <td style=${{ maxWidth: '420px' }}><small>${c.summary || ''}</small></td>
+          <td style=${{ maxWidth: '420px' }}><${Para} cls="small" text=${c.summary || ''} /></td>
           <td><small class="muted">${QA_HOW[c.how] || c.how}</small></td>
           <td class="r"><a class="btn sm" href=${`#/inbox/${c.conversation_id}`}><${Icon} name="eye" cls="sm" />Open</a></td>
         </tr>`)}</tbody>

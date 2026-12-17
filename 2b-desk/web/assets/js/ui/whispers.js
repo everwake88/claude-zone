@@ -10,6 +10,7 @@ import {
 } from '../state.js';
 import { Icon } from './icons.js';
 import { Avatar, Channel, Drawer, STATUS_LABEL } from './common.js';
+import { Para, dirOf } from './bidi.js';
 
 const MAX = 1000;
 const isLead = (role) => role === 'supervisor' || role === 'admin';
@@ -136,7 +137,7 @@ function Bubble({ w, me, convs, seen }) {
   return html`<div class=${`wh-msg ${mine ? 'mine' : 'theirs'}`}>
     <div class="wh-bubble">
       ${w.about ? html`<div class="wh-bubble__about"><${AboutChip} conv=${w.about} me=${me} convs=${convs} /></div>` : null}
-      <div dir="auto">${w.body}</div>
+      <${Para} text=${w.body} />
     </div>
     <div class="wh-meta">
       ${clock(w.created_at)}
@@ -180,7 +181,7 @@ function Composer({ otherId, can, blocked, aboutConv, about }) {
     ${aboutConv ? html`<div class="wh-compose__about"><span>About</span>
       <${AboutChip} conv=${aboutConv} me=${me} convs=${convs} onRemove=${dropWhisperAbout} /></div>` : null}
     <div class="composer__box">
-      <textarea ref=${box} rows="1" dir="auto" maxlength=${MAX} value=${text} placeholder="Whisper…"
+      <textarea ref=${box} rows="1" dir=${dirOf(text)} maxlength=${MAX} value=${text} placeholder="Whisper…"
         aria-label="Write a whisper"
         onInput=${(e) => setText(e.target.value)}
         onKeyDown=${(e) => {

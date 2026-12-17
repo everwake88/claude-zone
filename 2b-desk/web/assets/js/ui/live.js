@@ -5,6 +5,7 @@ import { useNow, human, stopwatch } from '../lib/time.js';
 import { go, customerName, refreshBoard, forceNotReady, isDev } from '../state.js';
 import { Icon } from './icons.js';
 import { Avatar, Channel, Category, SlaPill, slaInfo, Meter, Empty, STATUS_LABEL, pct } from './common.js';
+import { Line } from './bidi.js';
 
 function Kpi({ label, value, hint, tone = '', accent }) {
   return html`<div class=${`kpi ${tone}`} style=${accent ? { '--accent': accent } : null}>
@@ -117,7 +118,7 @@ export function Live() {
           <thead><tr><th>Customer</th><th>Category</th><th>With</th><th>Reply</th><th class="r">In queue</th><th class="r">Moved</th><th></th></tr></thead>
           <tbody>
             ${rows.slice(0, 300).map((c) => html`<tr key=${c.id}>
-              <td><div class="who"><${Channel} channel=${c.channel} /><div style=${{ minWidth: 0 }}><b dir="auto">${customerName(c)}</b><small dir="auto" style=${{ display: 'block', maxWidth: '320px', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>${c.last_preview || ''}</small></div></div></td>
+              <td><div class="who"><${Channel} channel=${c.channel} /><div style=${{ minWidth: 0 }}><b dir="auto">${customerName(c)}</b><${Line} tag="small" style=${{ display: 'block', maxWidth: '320px', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }} text=${c.last_preview || ''} /></div></div></td>
               <td><${Category} category=${c.category} /></td>
               <td>${c.status === 'queued' ? html`<span class="tag danger">Team queue</span>` : html`<div class="who"><${Avatar} name=${c.assigned_name} size="sm" /><span>${c.assigned_name}</span></div>`}</td>
               <td><${SlaPill} conv=${c} t=${t} settings=${settings} doneLabel="Answered" /></td>

@@ -12,6 +12,7 @@ import {
 } from '../state.js';
 import { Icon } from './icons.js';
 import { Avatar, Channel, Category, SlaPill, slaInfo, Meter, Empty, Popover } from './common.js';
+import { Line, Para, mixed, dirOf } from './bidi.js';
 
 // ------------------------------------------------------------------ queue
 
@@ -34,7 +35,7 @@ function QueueCard({ c, active, t, settings }) {
       <span class="card__name" dir="auto">${customerName(c)}</span>
       <${SlaPill} conv=${c} t=${t} settings=${settings} doneLabel=${c.last_agent_at ? 'Replied' : null} />
     </div>
-    <div class="card__preview" dir="auto">${c.last_preview || c.summary || 'No messages yet'}</div>
+    <${Line} tag="div" cls="card__preview" text=${c.last_preview || c.summary || 'No messages yet'} />
     <div class="card__meta">
       <${Category} category=${c.category} />
       <span title="How long this chat has been in your queue">with you ${human(withMe)}</span>
@@ -55,8 +56,8 @@ function IncomingCard({ c, t, settings }) {
         <span class="card__name" dir="auto">${customerName(c)}</span>
         <${SlaPill} conv=${c} t=${t} settings=${settings} />
       </div>
-      <div class="card__meta"><${Category} category=${c.category} /><span dir="auto">${c.last_preview || ''}</span></div>
-      ${tr.note ? html`<div class="incoming-box__note" dir="auto">“${tr.note}”</div>` : null}
+      <div class="card__meta"><${Category} category=${c.category} /><${Line} text=${c.last_preview || ''} /></div>
+      ${tr.note ? html`<${Line} tag="div" cls="incoming-box__note" text=${`“${tr.note}”`} />` : null}
       <div class="incoming-box__actions">
         <button class="btn primary sm" onClick=${() => respondTransfer(tr.id, true)}><${Icon} name="check" cls="sm" />Accept</button>
         <button class="btn sm" onClick=${() => respondTransfer(tr.id, false)}>No availability</button>
@@ -121,12 +122,11 @@ function Queue({ activeId }) {
 }
 
 // The hand-off note: one line each, "الطلب: …" with its label in bold.
-function noteLines(text) {
-  return String(text || '').split('\n').filter((l) => l.trim()).map((l) => {
-    const m = l.match(/^\s*([^:\n]{1,24}):\s*(.*)$/);
-    return html`<p dir="auto">${m ? html`<b>${m[1]}:</b> ${m[2]}` : l}</p>`;
-  });
-}
+const noteLine = (l, rtl) => {
+  const m = l.match(/^\s*([^:\n]{1,24}):\s*(.*)$/);
+  return m ? [html`<b>${m[1]}:</b>`, ' ', mixed(m[2], rtl)] : mixed(l, rtl);
+};
+const noteLines = (text) => html`<${Para} text=${String(text || '').split('\n').filter((l) => l.trim()).join('\n')} cls="summary__body" render=${noteLine} />`;
 
 // ------------------------------------------------------------------ thread
 
@@ -215,7 +215,7 @@ function Thread({ conv, thread, settings, nameOf }) {
     const prev = items[i - 1];
     const sameAs = (o) => o && o.kind === 'msg' && o.m.sender === m.sender && (m.sender !== 'agent' || o.m.user_id === m.user_id) && Math.abs(o.at - it.at) < 5 * 60_000;
     out.push(html`<div key=${it.id} class=${`msg ${m.sender} ${m.delivery === 'failed' ? 'failed' : ''} ${sameAs(prev) ? 'same' : ''}`}>
-      <div class="bubble" dir="auto">${m.body}</div>
+      <${Para} text=${m.body} cls="bubble" />
       ${!sameAs(next) || m.delivery === 'failed' ? html`<${MessageMeta} m=${m} nameOf=${nameOf} />` : null}
     </div>`);
   });
@@ -226,7 +226,7 @@ function Thread({ conv, thread, settings, nameOf }) {
   }}>
     ${conv.summary ? html`<div class="summary">
       <div class="summary__head"><${Icon} name="sparkles" cls="sm" />AI hand-off note</div>
-      <div class="summary__body">${noteLines(conv.summary)}</div>
+      ${noteLines(conv.summary)}
     </div>` : null}
     ${thread.loading && !thread.messages.length ? html`<div class="note">Loading the conversation…</div>` : null}
     ${out}
@@ -277,7 +277,7 @@ function Composer({ conv, me }) {
 
   return html`<div class="composer">
     <div class="composer__box">
-      <textarea ref=${ref} rows="1" dir="auto" value=${text}
+      <textarea ref=${ref} rows="1" dir=${dirOf(text)} value=${text}
         placeholder=${supView ? 'Reply as supervisor…' : 'Write a reply…'}
         onInput=${(e) => { setText(e.target.value); drafts.set(conv.id, e.target.value); }}
         onKeyDown=${(e) => {
@@ -457,7 +457,7 @@ export function QaCard({ conv, qa, me }) {
       <div class=${`qa__score ${tone}`}>${qa.score == null ? '—' : `${Math.round(qa.score)}%`}</div>
       <div class="small"><b>${qa.agent_name}</b><div class="muted">${HOW_PICKED[qa.how] || ''}${qa.edited_by_name ? ` · corrected by ${qa.edited_by_name}` : ''}</div></div>
     </div>
-    ${qa.summary ? html`<p class="qa__summary small" dir="auto">${qa.summary}</p>` : null}
+    ${qa.summary ? html`<${Para} text=${qa.summary} cls="qa__summary small" />` : null}
     ${sections.map((g) => html`<div class="qa__group" key=${g.name}>
       <div class="qa__section">${g.name}</div>
       ${g.items.map((it) => {
@@ -468,7 +468,7 @@ export function QaCard({ conv, qa, me }) {
           ${sup ? html`<button class=${`qa__mark ${cls}`} title=${title} onClick=${() => adjustQa(conv.id, it.key, NEXT_PASS.get(it.pass))}>${mark}</button>`
             : html`<span class=${`qa__mark ${cls}`} title=${title}>${mark}</span>`}
           <div><div class="qa__label">${it.label} <span class="muted">${it.weight}%</span>${it.by === 'human' ? html` <span class="tag">corrected</span>` : null}</div>
-            ${it.reason ? html`<div class="muted qa__reason" dir="auto">${it.reason}</div>` : null}</div>
+            ${it.reason ? html`<${Line} tag="div" cls="muted qa__reason" text=${it.reason} />` : null}</div>
         </div>`;
       })}
     </div>`)}
@@ -507,7 +507,7 @@ function Details({ conv, thread, onClose, asDrawer }) {
       <div class="prev">
         ${thread.previous.map((p) => html`<a href=${`#/inbox/${p.id}`} key=${p.id}>
           <span style=${{ display: 'flex', gap: '6px', alignItems: 'center' }}><${Category} category=${p.category} /><small>${dayLabel(p.opened_at)}</small></span>
-          <small dir="auto">${p.closed_by_name ? `Resolved by ${p.closed_by_name}` : p.last_preview || ''}</small>
+          <${Line} tag="small" text=${p.closed_by_name ? `Resolved by ${p.closed_by_name}` : p.last_preview || ''} />
         </a>`)}
       </div>
     </section>` : null}
