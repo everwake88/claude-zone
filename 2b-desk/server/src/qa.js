@@ -97,7 +97,7 @@ function minutes(ms) {
 export function chatText({ conv, messages, events, scored, names, tz }) {
   const first = (id) => String(names.get(id) || 'Agent').split(' ')[0];
   const opened = events.find((e) => e.type === 'opened');
-  const by = opened?.data?.by === 'ai_limit' ? 'the AI, automatically after its reply limit' : opened ? 'the AI assistant' : 'the team';
+  const by = opened ? 'the AI assistant' : 'the team';
   const scoredFirst = messages.find((m) => m.sender === 'agent' && m.user_id === scored);
   const firstWait = scoredFirst
     ? (() => {
@@ -109,7 +109,7 @@ export function chatText({ conv, messages, events, scored, names, tz }) {
   const others = [...new Set(messages.filter((m) => m.sender === 'agent' && m.user_id !== scored).map((m) => names.get(m.user_id)))].filter(Boolean);
   const facts = [
     `Channel: ${CHANNEL_NAME[conv.channel] || conv.channel}. Category: ${conv.category}.`,
-    `Handed to the team by ${by}${conv.summary && opened?.data?.by !== 'ai_limit' ? `; the AI's note: "${String(conv.summary).slice(0, 400)}"` : ''}.`,
+    `Handed to the team by ${by}${conv.summary ? `; the AI's note: "${String(conv.summary).slice(0, 400)}"` : ''}.`,
     `Scored agent: ${names.get(scored) || 'Agent'} (their messages are marked ★). Their first reply came ${minutes(firstWait)} after the customer wrote.`,
     others.length ? `Other team members in this chat: ${others.join(', ')}.` : null,
     conv.transfers ? `The chat changed hands ${conv.transfers} time(s).` : null,

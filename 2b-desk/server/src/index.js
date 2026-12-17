@@ -10,6 +10,7 @@ import { createOutbound } from './outbound.js';
 import { createApi } from './api.js';
 import { hashPassword } from './auth.js';
 import { createQa } from './qa.js';
+import { createHandoverNotes } from './handover.js';
 
 async function bootstrapAdmin(db, admin, log) {
   const { n } = await db.one('SELECT count(*)::int AS n FROM desk.users');
@@ -43,7 +44,8 @@ export async function createServer(opts = {}) {
   const hub = createHub({ log });
   const outbound =
     opts.outbound ?? createOutbound({ url: config.n8nSendUrl, secret: config.n8nSendSecret, log });
-  const desk = createDesk({ db, clock, hub, outbound, settings, log });
+  const notes = opts.notes ?? createHandoverNotes({ settings, config, log, fetchImpl: opts.fetch ?? globalThis.fetch });
+  const desk = createDesk({ db, clock, hub, outbound, settings, log, notes });
   const qa = opts.qa ?? createQa({ db, settings, clock, config, log, fetchImpl: opts.fetch ?? globalThis.fetch });
   const api = createApi({ db, desk, settings, clock, config, hub, qa, log });
   const server = http.createServer((req, res) => {

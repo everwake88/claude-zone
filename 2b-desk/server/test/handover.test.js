@@ -3,6 +3,7 @@ import { test, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { setup, teardown, MIN } from './helpers.js';
 import { cleanHandover } from '../src/settings.js';
+import { createHandoverNotes, noteFromChat, cleanNote, plainText, chatForNote } from '../src/handover.js';
 
 after(teardown);
 const settle = () => new Promise((r) => setTimeout(r, 40)); // the note to the customer leaves after the answer to n8n
@@ -63,6 +64,12 @@ test('at the limit the desk opens the chat with the AI history, tells the custom
   const fresh = await t.conv(c.id);
   assert.ok(fresh.waiting_since, 'the note is not a human reply: the customer is still waiting');
   assert.equal(fresh.first_reply_at, null);
+
+  // The note says what the case is, never that a limit was reached.
+  assert.equal(c.category, 'inquiry');
+  assert.equal(c.summary, 'آخر طلب من العميل: «and the warranty?»\nقبلها: «question 10» · «question 9» · «question 8»\nآخر رد من المساعد: «answer 10»');
+  const opened = await t.db.one(`SELECT data FROM desk.events WHERE conversation_id = $1 AND type = 'opened'`, [c.id]);
+  assert.equal(opened.data.summary, c.summary);
 
   const next = await t.desk.ingestMessage(msg('hello?'));
   assert.equal(next.human_active, true);
@@ -143,4 +150,96 @@ test('limit 0 switches it off; settings are checked', async () => {
   const s = await t.settings.get(undefined, { fresh: true });
   assert.equal(s.ai_handover.reply_limit, 0);
   assert.equal(s.ai_handover.when_nobody_ready, 'handover', 'untouched values keep their defaults');
+});
+
+// ------------------------------------------------------- the AI hand-off note
+
+const fakeSettings = { get: async () => ({ qa: { model: 'gpt-6-luna' } }) };
+
+function fakeOpenAI(answer, calls = []) {
+  return async (url, init) => {
+    calls.push({ url, body: JSON.parse(init.body) });
+    if (answer instanceof Error) throw answer;
+    return {
+      ok: true, status: 200,
+      text: async () => JSON.stringify({
+        model: 'gpt-6-luna',
+        output: [{ type: 'message', content: [{ type: 'output_text', text: JSON.stringify(answer) }] }],
+        usage: { input_tokens: 900, output_tokens: 120 },
+      }),
+    };
+  };
+}
+
+test('the AI sums the chat up in place of the plain note and picks the category', async () => {
+  const calls = [];
+  const notes = createHandoverNotes({
+    settings: fakeSettings, config: { openaiApiKey: 'sk-test', brandName: 'Kaza' }, log: { warn() {} },
+    fetchImpl: fakeOpenAI({
+      category: 'sales',
+      note: 'الطلب: حضرتك عايز تشتري تلاجة شارب 18 قدم\nالمنتج: #20002 Sharp SJ-48، 32,999 جنيه\nالمطلوب: تأكيد الأوردر والعنوان',
+    }, calls),
+  });
+  const t = await setup({ notes });
+  await t.agent('Sara');
+  await aiReplies(t, 10);
+  const res = await t.desk.ingestMessage(msg('تمام هاخدها'));
+  t.hub.clear();
+  await t.desk.notesIdle();
+  const c = await t.conv(res.conversation_id);
+  assert.equal(c.summary, 'الطلب: العميل عايز تشتري تلاجة شارب 18 قدم\nالمنتج: #20002 Sharp SJ-48، 32,999 جنيه\nالمطلوب: تأكيد الأوردر والعنوان');
+  assert.equal(c.category, 'sales');
+  assert.equal(c.ai_category, 'sales');
+  assert.ok(t.hub.sent.some((x) => x.kind === 'conv'), 'the team sees the new note at once');
+
+  const req = calls[0].body;
+  assert.equal(calls[0].url, 'https://api.openai.com/v1/responses');
+  assert.equal(req.reasoning.effort, 'low');
+  assert.equal(req.store, false);
+  assert.match(req.instructions, /Never write حضرتك/);
+  assert.match(req.instructions, /Do not say why the chat reached the team/);
+  const chat = req.input[0].content[0].text;
+  assert.match(chat, /Customer: question 1\nAssistant: answer 1/);
+  assert.match(chat, /Customer: تمام هاخدها/);
+  assert.doesNotMatch(chat, /limit/i);
+  await settle();
+});
+
+test('the AI note never overwrites a note the AI handed over with, nor a category a human set', async () => {
+  let release;
+  const gate = new Promise((r) => { release = r; });
+  const slow = fakeOpenAI({ category: 'complaint', note: 'الطلب: شكوى' });
+  const notes = createHandoverNotes({
+    settings: fakeSettings, config: { openaiApiKey: 'sk-test' }, log: { warn() {} },
+    fetchImpl: async (...a) => { await gate; return slow(...a); },
+  });
+  const t = await setup({ notes });
+  const sara = await t.agent('Sara');
+  await aiReplies(t, 10);
+  const res = await t.desk.ingestMessage(msg('x'));
+  await t.desk.setCategory(sara, res.conversation_id, 'followup');
+  release();
+  await t.desk.notesIdle();
+  let c = await t.conv(res.conversation_id);
+  assert.equal(c.category, 'followup', 'the human choice stays');
+  assert.equal(c.summary, 'الطلب: شكوى');
+
+  // No key, or a failed call: the plain note stays.
+  for (const n of [
+    createHandoverNotes({ settings: fakeSettings, config: {}, fetchImpl: fakeOpenAI({ category: 'sales', note: 'x' }) }),
+    createHandoverNotes({ settings: fakeSettings, config: { openaiApiKey: 'k' }, log: { warn() {} }, fetchImpl: fakeOpenAI(new Error('down')) }),
+  ]) assert.equal(await n.write([{ sender: 'customer', body: 'hi' }]), null);
+  await settle();
+});
+
+test('the plain note and the cleaning', () => {
+  assert.equal(noteFromChat([]), null);
+  assert.equal(
+    noteFromChat([{ sender: 'customer', body: '[[2BQUOTE:ab:ours:image:]] ممكن صور تانية؟' }, { sender: 'ai', body: 'أكيد [[photos:5]]' }]),
+    'آخر طلب من العميل: «ممكن صور تانية؟»\nآخر رد من المساعد: «أكيد»',
+  );
+  assert.equal(plainText('[[2BMEDIA:image:abc]] دي'), '[صورة] دي');
+  assert.equal(cleanNote('الطلب: حضرتك عايز لابتوب\nملحوظة: the AI reached its reply limit\n\nالمطلوب: ترشيح'), 'الطلب: العميل عايز لابتوب\nالمطلوب: ترشيح');
+  assert.equal(cleanNote('  '), null);
+  assert.match(chatForNote([{ sender: 'customer', body: 'x'.repeat(20000) }]), /^<chat>\n\[… start left out\]/);
 });

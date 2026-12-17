@@ -201,6 +201,12 @@ V9.1 (WhatsApp; the Meta agent gets the same once an effort is chosen):
   more than twice, consumer protection, social media); late shipment, cancelling after
   shipping, invoice, instalment and balance problems; a way to pay the store information
   does not list (sales); a question nothing can answer.
+- The hand-off note is written for the colleague to understand the case in seconds, in
+  labelled lines (الطلب / المنتج / التفاصيل / اللي اتعمل / الحالة / المطلوب), the customer
+  called by the name they wrote or العميل, never حضرتك. A sales handover needs the product
+  they chose (`product`, a new required argument): *Code: Agent Step* answers the model
+  "not yet, help them choose" when it is empty, so "I want to order, delivery" without a
+  product is no longer handed over.
 
 ```sh
 psql "$AGENT_DB" -f agent-v9.sql

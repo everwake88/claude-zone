@@ -185,7 +185,11 @@ last chat a person resolved with that customer, within the last 24 hours.
 When nobody is Ready, the developer chooses: hand over anyway (the chat waits in
 the queue and the customer is told a colleague will reply in working hours), or
 keep the AI answering until somebody is Ready. Comments on posts never trigger
-it. These chats show *Handed over automatically* at the top.
+it. The team sees the case, never the limit: the hand-off note starts as the
+customer's last requests, and a few seconds later becomes a short AI summary of
+the chat in labelled lines (الطلب، المنتج، التفاصيل، اللي اتعمل، المطلوب) with
+the category it fits. That summary uses the QA model at low thinking and needs
+`OPENAI_API_KEY`; without it the first note stays.
 
 ## What typing activity is — and isn't
 

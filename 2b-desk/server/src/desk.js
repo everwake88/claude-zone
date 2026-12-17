@@ -27,6 +27,7 @@ import { convSummaries, convSummary, teamSnapshot, publicUser, agentState } from
 import { publicSettings } from './settings.js';
 import { agentDayStats } from './reports.js';
 import { logAuth, isOffHours, normalizeShift, issueOneTimePassword } from './accounts.js';
+import { noteFromChat } from './handover.js';
 
 const ROUTING_LOCK = 727275;
 // What each channel accepts in one message.
@@ -118,8 +119,9 @@ function normalizeHistory(items, at) {
   return out;
 }
 
-export function createDesk({ db, clock, hub = null, outbound, settings, log = console }) {
+export function createDesk({ db, clock, hub = null, outbound, settings, log = console, notes = null }) {
   const now = () => clock.now();
+  const writingNotes = new Set();
 
   const lock = (c) => c.q('SELECT pg_advisory_xact_lock($1)', [ROUTING_LOCK]);
 
@@ -871,13 +873,43 @@ export function createDesk({ db, clock, hub = null, outbound, settings, log = co
     });
     await dispatch(fx);
     if (result.note) {
-      const { note, conv } = result;
+      const { note, conv, history } = result;
       delete result.note;
       delete result.conv;
+      delete result.history;
       serial(conv.id, () => deliverNote(note, conv)).catch((err) => log.error?.('[deliver note]', err));
+      if (notes) {
+        const job = writeAiNote(conv, history).catch((err) => log.error?.('[handoff note]', err));
+        writingNotes.add(job);
+        job.finally(() => writingNotes.delete(job));
+      }
     }
     return { ok: true, ...result };
   }
+
+  // The AI's summary of the chat, in place of the plain note, unless the note
+  // changed meanwhile (the AI handed over itself) or a human set the category.
+  async function writeAiNote(conv, history) {
+    const out = await notes.write(history);
+    if (!out) return;
+    const fx = new Effects();
+    await db.tx(async (c) => {
+      const row = await c.one(
+        `UPDATE desk.conversations
+            SET summary = $2,
+                category = CASE WHEN category = ai_category THEN $3 ELSE category END,
+                ai_category = $3
+          WHERE id = $1 AND summary IS NOT DISTINCT FROM $4
+          RETURNING id`,
+        [conv.id, out.note, out.category, conv.summary],
+      );
+      if (row) fx.conv(conv.id);
+    });
+    await dispatch(fx);
+  }
+
+  // Tests and shutdown: wait for the notes being written.
+  const notesIdle = () => Promise.all([...writingNotes]);
 
   // The AI reply limit (Developer → AI & QA). The customer has had this many AI
   // replies since the last chat a human resolved (and within the window): the
@@ -909,7 +941,8 @@ export function createDesk({ db, clock, hub = null, outbound, settings, log = co
       if (said) history.push({ sender: 'ai', body: said, at: new Date(r.finished_at || r.started_at) });
     }
     history.push({ sender: 'customer', body: text, external_id: externalMsgId, at });
-    const summary = `The AI answered ${runs.length} times, the reply limit, so the chat was handed to the team automatically.`;
+    // What the case is, never why it reached the team; the AI note replaces it shortly.
+    const summary = noteFromChat(history);
     const conv = await openFromAi(c, fx, {
       p, category: 'inquiry', summary, history, at, s, by: 'ai_limit', data: { ai_replies: runs.length },
     });
@@ -921,7 +954,7 @@ export function createDesk({ db, clock, hub = null, outbound, settings, log = co
     fx.message(note);
     return {
       human_active: true, conversation_id: conv.id, handed_over: 'reply_limit', ai_replies: runs.length,
-      note, conv,
+      note, conv, history,
     };
   }
 
@@ -1836,7 +1869,7 @@ export function createDesk({ db, clock, hub = null, outbound, settings, log = co
     // sessions
     login, authenticate, touch, connected, logout, setStatus, me,
     // n8n
-    ingestHandoff, ingestMessage,
+    ingestHandoff, ingestMessage, notesIdle,
     // chats
     sendReply, retryMessage, markRead, setCategory, close,
     requestTransfer, respondTransfer, cancelTransfer,

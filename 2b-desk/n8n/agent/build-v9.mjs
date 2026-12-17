@@ -29,7 +29,10 @@
 //   - photos go again whenever the customer asks for them (Code: Reply Tags), and a
 //     product with no stored photos says so on its line and card;
 //   - the handover cases of Kaza's escalation table (handoff_to_human's description and the
-//     playbook), and a way to pay the store information does not list.
+//     playbook), and a way to pay the store information does not list;
+//   - the hand-off note in labelled lines (الطلب / المنتج / التفاصيل / اللي اتعمل / المطلوب),
+//     the customer called by their name or العميل, never حضرتك; a sales handover only once
+//     they have chosen a product (Code: Agent Step answers the model "not yet" otherwise).
 //
 //   node build-v9.mjs whatsapp "<WhatsApp agent V8>.json" "<out>.json" "<WhatsApp playbook V9>.md" [low|medium]
 //   node build-v9.mjs meta     "<Meta Comments & DM agent V8>.json" "<out>.json" "<Meta playbook V9>.md" [low|medium]
@@ -98,6 +101,14 @@ const tool = (name, description, properties, required = []) => ({
   parameters: { type: 'object', additionalProperties: false, required, properties },
 });
 
+// V9.1: the note your colleague reads first in Kaza Desk, quick to scan
+export const HANDOFF_NOTE_V9 = 'The note your colleague reads first, to understand the case in seconds: 2-5 short lines in Egyptian Arabic, '
+  + 'each starting with its label, leaving out a line with nothing to say: '
+  + 'الطلب: (what they want now) / المنتج: (#ID name, the price told) / التفاصيل: (budget, way to pay, city, order number: only what they said) / '
+  + 'اللي اتعمل: (what you already told or sent) / الحالة: (only if angry or in a hurry) / المطلوب: (the next step for your colleague). '
+  + 'Call the customer by the name they wrote in the chat, otherwise العميل; never حضرتك.';
+export const HANDOFF_CHECK_V9 = { tool: 'handoff_to_human', sales_needs_product: true };
+
 // The tools, whole: names and arguments the tool nodes read, and what V9 changes.
 export const V9_TOOLS = [
   tool('find_products',
@@ -133,15 +144,16 @@ export const V9_TOOLS = [
     + 'at once if they are angry, ask for a manager, repeat the same thing more than twice, or mention consumer protection or posting about us), '
     + 'followup (an existing order: where it is, a late shipment, cancelling, also after shipping, an invoice or payment dispute, an instalment problem, '
     + 'a remaining balance, a return, an exchange, a warranty claim, an AC installation), '
-    + 'sales (a clear commitment to buy; a way to pay that the store information does not list, such as a wallet, InstaPay, Fawry or an unlisted bank or instalment company: never say yes or no to it; '
-    + 'or a wholesale, bulk or special price; put [[link:ID]] in your reply), '
+    + 'sales (only once they have chosen the product they want: they commit to buying it; or they want to pay for it in a way the store information does not list, such as a wallet, InstaPay, Fawry or an unlisted bank or instalment company: never say yes or no to it; '
+    + 'or a wholesale, bulk or special price for it; put [[link:ID]] in your reply. "I want to order" or "delivery" without a chosen product is not a handover: ask what they want and help them choose first), '
     + 'inquiry (they ask for a person, a website and branch price differ, or a question the store information, the product data and the tools cannot answer). '
     + 'Never for browsing, price or store questions you can answer. '
     + 'Answers: assigned (a colleague has it now), agents_ready (0 = nobody on shift), queue_position.',
     {
       category: S('Exactly one of: sales, complaint, followup, inquiry.'),
-      summary: S('1-3 short Arabic lines for your colleague: what they want, order number or product, budget, mood.'),
-    }, ['category', 'summary']),
+      product: S('The product they chose or the case is about: #ID and name, as a tool or PRODUCT_IN_FOCUS gave it. Required for sales. Empty if there is none.'),
+      summary: S(HANDOFF_NOTE_V9),
+    }, ['category', 'product', 'summary']),
 ];
 
 export function v9Tools(tools) {
@@ -209,7 +221,9 @@ function loopToV9(f, kind, effort, playbook, extra = {}) {
     nudge_after: NUDGE_AFTER_V9, nudge_text: NUDGE_TEXT_V9, cache_buckets: CACHE_BUCKETS_V9, customer_node: 'Code: Build Agent Input',
   });
   const step = configOf(f, 'Code: Agent Step');
-  f.node('Code: Agent Step').parameters.jsCode = codeOf('agent_step.js', { ...step, tools: step.tools.filter((t) => t !== 'list_categories') });
+  f.node('Code: Agent Step').parameters.jsCode = codeOf('agent_step.js', {
+    ...step, tools: step.tools.filter((t) => t !== 'list_categories'), handoff: HANDOFF_CHECK_V9,
+  });
   // the search's V9 answer, read as lines (nodes/agent_tool_result.js)
   f.node('Code: Agent Tool Result').parameters.jsCode = codeOf('agent_tool_result.js', configOf(f, 'Code: Agent Tool Result', true));
   f.node('Code: Reply Tags').parameters.jsCode = codeOf('reply_tags.js', { ...configOf(f, 'Code: Reply Tags'), ...(extra.tags || {}) });

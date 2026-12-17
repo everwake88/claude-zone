@@ -577,3 +577,61 @@ test('agent-v9.sql: the kind of product in any words, an appliance\'s specs, the
   assert.equal(loaded.quoted[0].how, 'photo');
   assert.equal(loaded.merged_text, '[[2BQUOTE:3EB0A:ours:image:]] دي');
 });
+
+test('V9.1: no sales handover before a product is chosen; the note is in labelled lines, never حضرتك', () => {
+  // "I want to order, home delivery" with no product: the tool answers "not yet" and nothing goes to the desk
+  {
+    const { wf, ex } = v9Turn();
+    const bodies = [];
+    const r = runLoop(ex, wf, {
+      tools: {},
+      answers: [
+        answer({ calls: [{ name: 'handoff_to_human', args: { category: 'sales', product: '', summary: 'حضرتك عايز تعمل أوردر توصيل' } }] }),
+        answer({ text: 'تمام، تحب تطلب إيه؟' }),
+      ],
+      beforeCall: (req) => { bodies.push(req.body); },
+    });
+    assert.deepEqual(r.toolNames, [], 'the desk was not called');
+    const out = JSON.parse(bodies[1].input.find((i) => i.type === 'function_call_output').output);
+    assert.match(out.error, /^Not handed over yet: a sales handover needs the product/);
+    for (const product of ['unknown', 'غير محدد', '-']) {
+      const { wf: w2, ex: e2 } = v9Turn();
+      const r2 = runLoop(e2, w2, { tools: {}, answers: [answer({ calls: [{ name: 'handoff_to_human', args: { category: 'sales', product, summary: 'x' } }] }), answer({ text: 'ok' })] });
+      assert.deepEqual(r2.toolNames, [], product);
+    }
+  }
+  // the product chosen: it goes, the note cleaned and the product line added
+  {
+    const { wf, ex } = v9Turn();
+    const sent = [];
+    const r = runLoop(ex, wf, {
+      tools: { handoff_to_human: (a) => { sent.push(a); return { assigned: true, agents_ready: 2, queue_position: 0 }; } },
+      answers: [
+        answer({ calls: [{ name: 'handoff_to_human', args: { category: 'sales', product: '#20002 Sharp Refrigerator SJ-48', summary: 'الطلب: حضرتك عايز تطلب التلاجة توصيل للبيت\nالمطلوب: تأكيد العنوان' } }] }),
+        answer({ text: 'تمام، زميلي معاك دلوقتي.' }),
+      ],
+    });
+    assert.deepEqual(r.toolNames, ['handoff_to_human']);
+    assert.equal(sent[0].summary, 'الطلب: العميل عايز تطلب التلاجة توصيل للبيت\nالمنتج: #20002 Sharp Refrigerator SJ-48\nالمطلوب: تأكيد العنوان');
+  }
+  // other categories need no product, and a note that names the product keeps its own line
+  {
+    const { wf, ex } = v9Turn();
+    const sent = [];
+    runLoop(ex, wf, {
+      tools: { handoff_to_human: (a) => { sent.push(a); return { assigned: true }; } },
+      answers: [
+        answer({ calls: [{ name: 'handoff_to_human', args: { category: 'complaint', product: '', summary: 'الطلب: التلاجة وصلت مكسورة\nالتفاصيل: أوردر 5512' } }] }),
+        answer({ text: 'حقك علينا.' }),
+      ],
+    });
+    assert.equal(sent[0].summary, 'الطلب: التلاجة وصلت مكسورة\nالتفاصيل: أوردر 5512');
+  }
+  // the tool tells the model all of it
+  const wf = v9Turn().wf;
+  const tool = configOf(wf, 'Code: Agent Request').tools.find((t) => t.name === 'handoff_to_human');
+  assert.deepEqual(tool.parameters.required, ['category', 'product', 'summary']);
+  assert.match(tool.description, /"I want to order" or "delivery" without a chosen product is not a handover/);
+  assert.match(tool.parameters.properties.summary.description, /الطلب: .*المنتج: .*المطلوب: .*never حضرتك/);
+  assert.deepEqual(configOf(wf, 'Code: Agent Step').handoff, { tool: 'handoff_to_human', sales_needs_product: true });
+});

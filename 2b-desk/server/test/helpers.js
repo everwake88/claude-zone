@@ -74,7 +74,7 @@ export async function sharedDb() {
 // Pre-hashed once: scrypt is deliberately slow and tests create many users.
 let pwHash;
 
-export async function setup({ settingsPatch = {} } = {}) {
+export async function setup({ settingsPatch = {}, notes = null } = {}) {
   const db = await sharedDb();
   await db.q('DROP SCHEMA IF EXISTS desk CASCADE');
   await migrate(db, { info: () => {} });
@@ -84,7 +84,7 @@ export async function setup({ settingsPatch = {} } = {}) {
   const hub = recordingHub();
   const outbound = fakeOutbound();
   const quiet = { info() {}, warn() {}, error: (...a) => console.error(...a) };
-  const desk = createDesk({ db, clock, hub, outbound, settings, log: quiet });
+  const desk = createDesk({ db, clock, hub, outbound, settings, log: quiet, notes });
   pwHash ??= await hashPassword('password-123');
 
   const auths = new Map(); // userId -> auth (logged-in sessions to keep alive)

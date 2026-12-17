@@ -120,6 +120,14 @@ function Queue({ activeId }) {
   </section>`;
 }
 
+// The hand-off note: one line each, "الطلب: …" with its label in bold.
+function noteLines(text) {
+  return String(text || '').split('\n').filter((l) => l.trim()).map((l) => {
+    const m = l.match(/^\s*([^:\n]{1,24}):\s*(.*)$/);
+    return html`<p dir="auto">${m ? html`<b>${m[1]}:</b> ${m[2]}` : l}</p>`;
+  });
+}
+
 // ------------------------------------------------------------------ thread
 
 function noteText(n, nameOf, settings) {
@@ -128,7 +136,7 @@ function noteText(n, nameOf, settings) {
   const d = n.data || {};
   switch (n.type) {
     case 'opened':
-      if (d.by === 'ai_limit') return { text: `Handed over automatically: the AI reached its limit of ${d.ai_replies} replies`, icon: 'sparkles' };
+      if (d.by === 'ai_limit') return { text: 'Handed over by the AI agent', icon: 'sparkles' };
       return { text: `Handed over by the AI agent · ${CATEGORIES[d.category] || d.category}`, icon: 'sparkles' };
     case 'assigned':
       if (d.how === 'sla') return { text: `Moved to ${who} — no reply in time`, icon: 'transfer', tone: 'hot' };
@@ -218,7 +226,7 @@ function Thread({ conv, thread, settings, nameOf }) {
   }}>
     ${conv.summary ? html`<div class="summary">
       <div class="summary__head"><${Icon} name="sparkles" cls="sm" />AI hand-off note</div>
-      <p dir="auto">${conv.summary}</p>
+      <div class="summary__body">${noteLines(conv.summary)}</div>
     </div>` : null}
     ${thread.loading && !thread.messages.length ? html`<div class="note">Loading the conversation…</div>` : null}
     ${out}
