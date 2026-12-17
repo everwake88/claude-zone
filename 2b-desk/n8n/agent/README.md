@@ -185,7 +185,9 @@ database first (it needs V4 to V7's SQL; V8 keeps working after it).
   mention `[[shown:ID]]`, `[[save:`, *find_products* and *handoff_to_human*.
   Internal procedures do not go in it.
 
-V9.1 (WhatsApp; the Meta agent gets the same once an effort is chosen):
+V9.1 (WhatsApp, and the Meta agent on medium, the effort chosen; Meta gets the handover
+rules, the hand-off note and the sales check, not the swipe-replies or photos, which are
+WhatsApp only):
 
 - A message the customer swiped to reply to is kept with their text (*Code: Normalize
   Inbound*, `nodes/wa_normalize_inbound.js`) and read as `[replying to your photo «…» — it
@@ -212,7 +214,7 @@ V9.1 (WhatsApp; the Meta agent gets the same once an effort is chosen):
 psql "$AGENT_DB" -f agent-v9.sql
 node build-v9.mjs whatsapp "WhatsApp V8.json" "WhatsApp V9 low.json"    playbook-wa.md   low
 node build-v9.mjs whatsapp "WhatsApp V8.json" "WhatsApp V9 medium.json" playbook-wa.md   medium
-node build-v9.mjs meta     "Meta V8.json"     "Meta V9 low.json"        playbook-meta.md low
+node build-v9.mjs meta     "Meta V8.json"     "Meta V9 medium.json"     playbook-meta.md medium
 ```
 
 ## Test

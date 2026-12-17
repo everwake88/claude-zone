@@ -122,6 +122,8 @@ test('Meta V9: the same, the Meta cache key and name', () => {
   assert.deepEqual([req.effort, req.cache_key, req.input_node], ['medium', 'kaza-meta-agent', 'Code: Agent Prompt']);
   assert.deepEqual(req.tools.map((t) => t.name), ['find_products', 'product_details', 'handoff_to_human']);
   assert.equal(byName(wf, 'Code: Agent Prompt').parameters.jsCode, byName(v8, 'Code: Agent Prompt').parameters.jsCode, 'your template is kept');
+  assert.deepEqual(configOf(wf, 'Code: Agent Step').handoff, { tool: 'handoff_to_human', sales_needs_product: true }, 'no sales handover before a product on Meta too');
+  assert.deepEqual(req.tools.find((t) => t.name === 'handoff_to_human').parameters.required, ['category', 'product', 'summary']);
 });
 
 test('the reply formatter: Ziad from كازا, kaza.com.eg links, the store\'s fixed links', () => {
