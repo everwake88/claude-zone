@@ -1,0 +1,165 @@
+{
+ "film": "Everwake Orders explainer",
+ "total": 244.5,
+ "direction": "content moves rightward (RTL forward); characters walk left",
+ "types_used": [
+  "cut-the-curve",
+  "zoom-through",
+  "inverse zoom (pull-in)"
+ ],
+ "seams": [
+  {
+   "at": 8.9,
+   "from": "queue",
+   "to": "table",
+   "type": "pull-back reveal",
+   "motion": "the queue shrinks into the wide shop; the friends enter from the right",
+   "exit": "x 0→+230, power4.in, 0.32 s",
+   "entry": "x −230→0 from opacity 0.35, power4.out, 0.45 s"
+  },
+  {
+   "at": 23.5,
+   "from": "table",
+   "to": "ask",
+   "type": "cut-the-curve",
+   "motion": "menu phone exits right, the same phone re-enters from the left with the mic bar",
+   "exit": "x 0→+230, power4.in, 0.32 s",
+   "entry": "x −230→0 from opacity 0.35, power4.out, 0.45 s"
+  },
+  {
+   "at": 31.9,
+   "from": "ask",
+   "to": "pay",
+   "type": "cut-the-curve",
+   "motion": "results sheet exits right; checkout enters from the left",
+   "exit": "x 0→+230, power4.in, 0.32 s",
+   "entry": "x −230→0 from opacity 0.35, power4.out, 0.45 s"
+  },
+  {
+   "at": 47.7,
+   "from": "pay",
+   "to": "cash",
+   "type": "cut-the-curve",
+   "motion": "lock screen exits right; the cash bill enters from the left",
+   "exit": "x 0→+230, power4.in, 0.32 s",
+   "entry": "x −230→0 from opacity 0.35, power4.out, 0.45 s"
+  },
+  {
+   "at": 62.5,
+   "from": "cash",
+   "to": "title",
+   "type": "inverse zoom (pull-in)",
+   "motion": "the street exits right; the lockup lands oversized and settles",
+   "exit": "x 0→+230, power4.in, 0.32 s",
+   "entry": "scale 1.25→1, blur 18→0, expo.out, 0.6 s"
+  },
+  {
+   "at": 69.4,
+   "from": "title",
+   "to": "everywhere",
+   "type": "cut-the-curve",
+   "motion": "lockup exits right; the table QR tent arrives with the stage",
+   "exit": "x 0→+230, power4.in, 0.32 s",
+   "entry": "x −230→0 from opacity 0.35, power4.out, 0.45 s"
+  },
+  {
+   "at": 88.6,
+   "from": "everywhere",
+   "to": "nfc",
+   "type": "cut-the-curve",
+   "motion": "order options exit right; the NFC stand enters from the left",
+   "exit": "x 0→+230, power4.in, 0.32 s",
+   "entry": "x −230→0 from opacity 0.35, power4.out, 0.45 s"
+  },
+  {
+   "at": 99,
+   "from": "nfc",
+   "to": "nour",
+   "type": "cut-the-curve",
+   "motion": "shop front exits right; Nour's avatar arrives with the stage",
+   "exit": "x 0→+230, power4.in, 0.32 s",
+   "entry": "x −230→0 from opacity 0.35, power4.out, 0.45 s"
+  },
+  {
+   "at": 120.7,
+   "from": "nour",
+   "to": "ownapp",
+   "type": "cut-the-curve",
+   "motion": "chat and delivery exit right; the owner and two phones enter from the left",
+   "exit": "x 0→+230, power4.in, 0.32 s",
+   "entry": "x −230→0 from opacity 0.35, power4.out, 0.45 s"
+  },
+  {
+   "at": 140.2,
+   "from": "ownapp",
+   "to": "kitchen",
+   "type": "cut-the-curve",
+   "motion": "the familiar menu exits right; the kitchen screen enters from the left",
+   "exit": "x 0→+230, power4.in, 0.32 s",
+   "entry": "x −230→0 from opacity 0.35, power4.out, 0.45 s"
+  },
+  {
+   "at": 156.5,
+   "from": "kitchen",
+   "to": "dash",
+   "type": "cut-the-curve",
+   "motion": "hall TV exits right; the dashboard monitor enters from the left",
+   "exit": "x 0→+230, power4.in, 0.32 s",
+   "entry": "x −230→0 from opacity 0.35, power4.out, 0.45 s"
+  },
+  {
+   "at": 189.9,
+   "from": "dash",
+   "to": "comeback",
+   "type": "cut-the-curve",
+   "motion": "analytics exit right; Ahmed walks in from the right",
+   "exit": "x 0→+230, power4.in, 0.32 s",
+   "entry": "x −230→0 from opacity 0.35, power4.out, 0.45 s"
+  },
+  {
+   "at": 224.6,
+   "from": "comeback",
+   "to": "friend",
+   "type": "cut-the-curve",
+   "motion": "the two rating phones exit right; the invite phones enter from the left",
+   "exit": "x 0→+230, power4.in, 0.32 s",
+   "entry": "x −230→0 from opacity 0.35, power4.out, 0.45 s"
+  },
+  {
+   "at": 235.8,
+   "from": "friend",
+   "to": "end",
+   "type": "inverse zoom (pull-in)",
+   "motion": "the network exits right; the lockup lands oversized and settles",
+   "exit": "x 0→+230, power4.in, 0.32 s",
+   "entry": "scale 1.25→1, blur 18→0, expo.out, 0.6 s"
+  }
+ ],
+ "inside_scenes": [
+  {
+   "scene": "table",
+   "type": "zoom-through",
+   "motion": "table wide shot pushes into the scanning phone"
+  },
+  {
+   "scene": "pay",
+   "type": "zoom-through",
+   "motion": "the phone on the table pushes into the locked phone"
+  },
+  {
+   "scene": "comeback",
+   "type": "zoom-through",
+   "motion": "Ahmed lifts his phone; push into the welcome gift"
+  },
+  {
+   "scene": "comeback",
+   "type": "cut-the-curve",
+   "motion": "phone tour exits right; the shop greeting enters from the left"
+  },
+  {
+   "scene": "friend",
+   "type": "cut-the-curve",
+   "motion": "invite phones exit right; the guest network enters from the left"
+  }
+ ]
+}

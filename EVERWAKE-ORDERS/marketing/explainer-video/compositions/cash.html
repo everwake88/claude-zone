@@ -1,0 +1,188 @@
+<template>
+  <style>
+    #root { position: absolute; inset: 0; }
+    #c-ph .bill { margin: -24px 18px 0; padding: 22px 22px 24px; text-align: center; position: relative; }
+    #c-ph .bill .say { font-size: 20px; color: var(--ink-2); }
+    #c-ph .bill .num { font-family: 'EW Board', sans-serif; font-size: 124px; line-height: 1.05; color: #B47A1E; direction: ltr; }
+    #c-ph .bill .lb { font-size: 20px; color: var(--ink-2); margin-top: 6px; }
+    #c-ph .bill .amt { font-family: 'EW Board', sans-serif; font-size: 70px; line-height: 1.1; }
+    #c-ph .bill .tag { display: inline-flex; gap: 8px; align-items: center; margin-top: 10px; font-size: 17px; font-weight: 600; background: var(--porc); border-radius: 12px; padding: 8px 14px; }
+    #c-ph .bill .tag svg { width: 24px; height: 24px; }
+    #c-ph .itm { margin: 14px 18px 0; padding: 14px 16px; display: flex; gap: 12px; align-items: center; font-size: 19px; }
+    #c-ph .itm .th { width: 58px; height: 58px; border-radius: 12px; position: relative; overflow: hidden; flex: none; }
+    #c-ph .itm b { flex: 1; font-weight: 600; }
+    #c-ph .itm em { font-style: normal; font-family: 'EW Board', sans-serif; font-size: 26px; }
+    .paid { position: absolute; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; background: var(--ok); color: #fff; font-family: 'EW Board', sans-serif; }
+    .paid svg { width: 64px; height: 64px; }
+    #c-mon .scr { background: #071822; }
+    #c-shot { position: absolute; left: 0; top: 0; width: 640px; height: 640px; background: url(assets/shots/kitchen.webp) no-repeat; background-size: 2880px 1800px; background-position: -1700px -470px; }
+    .tring { position: absolute; border-radius: 50%; border: 5px solid var(--gold-b); }
+    .txt { position: absolute; text-align: right; direction: rtl; }
+    .opaque { position: absolute; background: var(--navy); border: 4px solid rgba(159,179,188,.55); }
+  </style>
+  <div id="root" data-composition-id="cash" data-width="1920" data-height="1080">
+    <div class="stage" id="c-stage">
+      <!-- A: the same bill on both sides -->
+      <div id="c-a" style="position:absolute;inset:0">
+        <div class="phone" id="c-ph" style="left:330px;top:90px"><div class="island"></div>
+          <div class="scr"><div class="qr">
+            <div class="hd" style="padding:64px 26px 50px"><div class="nm" style="font-size:40px">مشويات النيل</div><div class="sb">الزمالك · استلام من الكاشير</div></div>
+            <div class="card bill">
+              <div class="say">قول للكاشير رقم طلبك</div>
+              <div class="num">#11</div>
+              <div class="lb">الحساب</div>
+              <div class="amt">190 ج</div>
+              <div class="tag"><span data-icon="cash"></span>كاش عند الكاشير</div>
+            </div>
+            <div class="card itm"><div class="th art" data-dish="shawarma"></div><b>ساندوتش كفتة</b><small style="color:var(--ink-2);font-size:16px">×2</small><em>190 ج</em></div>
+            <div class="card itm" style="font-size:17px;color:var(--ink-2)"><span data-icon="bell" style="width:30px;height:30px;color:#0E2430;flex:none"></span><b style="font-weight:500">الطلب بيدخل المطبخ أول ما الكاشير يأكّد الدفع</b></div>
+            <div class="paid" id="c-pd1" style="left:18px;right:18px;top:150px;height:470px;border-radius:22px;font-size:64px"><span data-icon="check"></span>اتدفع</div>
+          </div></div>
+        </div>
+        <div class="f-board" id="c-eq" style="position:absolute;left:850px;top:390px;width:180px;text-align:center;font-size:200px;line-height:1;color:var(--gold-b)">=</div>
+        <div class="monitor" id="c-mon" style="left:1120px;top:170px;width:672px;height:672px"><div class="scr"><div id="c-shot"></div>
+          <div class="paid" id="c-pd2" style="left:82px;top:152px;width:482px;height:348px;border-radius:20px;font-size:60px"><span data-icon="check"></span>اتدفع</div>
+        </div></div>
+        <div class="tring" id="c-tap" style="left:1468px;top:558px;width:96px;height:96px"></div>
+        <div class="lbl" id="c-l1" style="right:128px;top:108px">شاشة الكاشير</div>
+        <div class="txt f-board h-m" id="c-t1" style="right:128px;top:880px"><span class="wd">نفس</span> <span class="wd">الحساب،</span> <span class="wd gold">بالمليم</span></div>
+        <div class="txt f-board h-m" id="c-t2" style="right:128px;top:880px"><span class="wd">ثواني،</span> <span class="wd gold">وخلصوا</span></div>
+      </div>
+
+      <!-- B: they eat, pay, and walk out past the queue -->
+      <div class="cam" id="c-b">
+        <div class="floor"></div>
+        <div class="prop" style="left:40px;top:420px;width:190px;height:443px;border-radius:12px 12px 0 0"></div>
+        <div class="prop" style="left:300px;top:380px;width:340px;height:150px;border-radius:12px;opacity:.6"></div>
+        <div class="f-board" style="position:absolute;left:300px;top:395px;width:340px;text-align:center;font-size:44px;color:rgba(243,245,246,.6)">المنيو</div>
+        <div class="fig dim" id="c-cs" style="left:470px;top:734px" data-fig="acc:cap"></div>
+        <div class="opaque" style="left:320px;top:700px;width:300px;height:163px;border-radius:8px 8px 0 0;border-bottom:none"></div>
+        <div class="fig" id="c-q1" style="left:700px;top:734px" data-fig="acc:none"></div>
+        <div class="fig" id="c-q2" style="left:840px;top:734px" data-fig="acc:curly; propF:paper"></div>
+        <div class="fig" id="c-q3" style="left:980px;top:734px" data-fig="acc:hijab"></div>
+        <div class="fig" id="c-q4" style="left:1110px;top:734px" data-fig="acc:pony"></div>
+        <div class="bubble think" id="c-think" style="left:500px;top:430px">هاخد إيه؟</div>
+        <!-- the table -->
+        <div class="prop" style="left:1380px;top:728px;width:340px;height:0;border-width:8px 0 0 0;border-radius:4px"></div>
+        <div class="prop" style="left:1547px;top:736px;width:0;height:126px;border-width:0 0 0 6px"></div>
+        <div class="prop" style="left:1490px;top:858px;width:120px;height:0;border-width:5px 0 0 0"></div>
+        <div class="prop" style="left:1230px;top:786px;width:130px;height:0;border-width:6px 0 0 0"></div>
+        <div class="prop" style="left:1230px;top:690px;width:0;height:172px;border-width:0 0 0 6px"></div>
+        <div class="prop" style="left:1354px;top:786px;width:0;height:76px;border-width:0 0 0 6px"></div>
+        <div class="prop" style="left:1740px;top:786px;width:130px;height:0;border-width:6px 0 0 0"></div>
+        <div class="prop" style="left:1866px;top:690px;width:0;height:172px;border-width:0 0 0 6px"></div>
+        <div class="prop" style="left:1740px;top:786px;width:0;height:76px;border-width:0 0 0 6px"></div>
+        <div id="c-plates">
+          <div style="position:absolute;left:1420px;top:710px;width:96px;height:18px;border-radius:0 0 48px 48px;background:var(--paper);opacity:.9"></div>
+          <div style="position:absolute;left:1584px;top:710px;width:96px;height:18px;border-radius:0 0 48px 48px;background:var(--paper);opacity:.9"></div>
+        </div>
+        <div class="fig hero" id="c-fa" style="left:1295px;top:734px" data-fig="acc:cap"></div>
+        <div class="fig hero" id="c-fb" style="left:1805px;top:734px" data-fig="acc:curly; propF:phone"></div>
+        <div id="c-chk" style="position:absolute;left:1700px;top:520px;width:78px;height:78px;border-radius:50%;background:var(--ok);color:#fff;display:grid;place-items:center"><span data-icon="check" style="width:44px;height:44px;display:block"></span></div>
+        <div class="txt" id="c-steps" style="right:120px;top:120px">
+          <span class="f-board wd" style="font-size:88px;color:var(--paper)">يدخل</span><span class="f-board wd gold" style="font-size:88px">&nbsp;·&nbsp;</span><span class="f-board wd" style="font-size:88px;color:var(--paper)">ياكل</span><span class="f-board wd gold" style="font-size:88px">&nbsp;·&nbsp;</span><span class="f-board wd" style="font-size:88px;color:var(--paper)">يدفع</span><span class="f-board wd gold" style="font-size:88px">&nbsp;·&nbsp;</span><span class="f-board wd gold" style="font-size:88px">ويمشي</span>
+        </div>
+        <div class="txt" id="c-no" style="right:120px;top:110px">
+          <div class="f-board h-l" id="c-no1">من غير <span class="gold">طابور</span></div>
+          <div class="f-ui" id="c-no2" style="font-size:46px;font-weight:600;color:var(--paper);margin-top:10px">ومن غير ما يزحم الكاشير</div>
+        </div>
+      </div>
+    </div>
+  </div>
+  <script>
+    (function () {
+      const BEAT = /*beats*/{"L07":0.35,"L08":6.45,"END":14.8}/*end*/;
+      const R = document.querySelector('[data-composition-id="cash"]');
+      Kit.mount(R);
+      const $ = (s) => R.querySelector(s);
+      const tl = gsap.timeline({ paused: true });
+      const L7 = BEAT.L07, L8 = BEAT.L08, END = BEAT.END;
+
+      gsap.set(['#c-eq', '#c-mon', '#c-l1', '#c-t1 .wd', '#c-t2 .wd', '#c-pd1', '#c-pd2', '#c-tap'], { opacity: 0 });
+      gsap.set('#c-b', { opacity: 0 });
+      gsap.set(['#c-chk', '#c-steps .wd', '#c-no1', '#c-no2', '#c-think'], { opacity: 0 });
+      const FA = $('#c-fa'), FB = $('#c-fb');
+      Kit.place(tl, FA, { y: 52, pose: 'sitEat' });
+      Kit.place(tl, FB, { f: -1, y: 52, pose: 'sitEat' });
+      Kit.place(tl, $('#c-cs'), { f: 1 });
+      const Q = ['#c-q1', '#c-q2', '#c-q3', '#c-q4'].map((s) => $(s));
+      Q.forEach((q) => Kit.place(tl, q, { f: -1 }));
+      Kit.pose(tl, Q[0], 'think', 0, 0);
+      Kit.pose(tl, Q[1], { aF: -40, eF: -60, pF: 100 }, 0, 0);
+      Kit.pose(tl, Q[3], { aF: -20, eF: -130, aB: -20, eB: -130 }, 0, 0);
+
+      Kit.enter(tl, '#c-stage', 0);
+      // "الحساب واضح قدامهم وقدام الكاشير": the cashier's screen arrives beside the phone
+      const tm = L7 + 1.7;
+      tl.set('#c-mon', { opacity: 1 }, tm);
+      tl.fromTo('#c-mon', { x: -120 }, { x: 0, duration: 0.45, ease: 'power4.out', immediateRender: false }, tm);
+      tl.set('#c-l1', { opacity: 1 }, tm + 0.2);
+      tl.set('#c-eq', { opacity: 1 }, L7 + 2.8);
+      tl.fromTo('#c-eq', { scale: 0.4 }, { scale: 1, duration: 0.4, ease: 'back.out(2)', immediateRender: false }, L7 + 2.8);
+      Kit.cascade(tl, R.querySelectorAll('#c-t1 .wd'), L7 + 3.0, { y: 50, gap: 0.14 });
+      // "ثواني، وخلصوا": the cashier taps اتدفع, both sides turn paid
+      const tp = L7 + 4.4;
+      tl.set('#c-tap', { opacity: 1 }, tp);
+      tl.fromTo('#c-tap', { scale: 1.6 }, { scale: 0.8, duration: 0.3, ease: 'power2.out', immediateRender: false }, tp);
+      tl.to('#c-tap', { opacity: 0, duration: 0.2 }, tp + 0.32);
+      tl.set(['#c-pd2', '#c-pd1'], { opacity: 1 }, tp + 0.2);
+      tl.fromTo('#c-pd2', { scale: 0.9 }, { scale: 1, duration: 0.3, ease: 'back.out(2)', immediateRender: false }, tp + 0.2);
+      tl.fromTo('#c-pd1', { yPercent: 12 }, { yPercent: 0, duration: 0.3, ease: 'power4.out', immediateRender: false }, tp + 0.3);
+      tl.to('#c-t1 .wd', { opacity: 0, duration: 0.12 }, tp + 0.25);
+      Kit.cascade(tl, R.querySelectorAll('#c-t2 .wd'), tp + 0.4, { y: 50, gap: 0.2 });
+      Kit.exit(tl, '#c-a', L8 + 0.05);
+
+      // B: "يدخل، ياكل، يدفع ويمشي"
+      const tb = L8 + 0.05;
+      tl.set('#c-b', { opacity: 1 }, tb);
+      Kit.enter(tl, '#c-b', tb);
+      for (let i = 0; i < 4; i++) {
+        Kit.pose(tl, FA, { eF: -10, aF: -60 }, tb + 0.1 + i * 0.4, 0.2);
+        Kit.pose(tl, FA, { eF: -40, aF: -70 }, tb + 0.3 + i * 0.4, 0.2);
+        Kit.pose(tl, FB, { eF: -10, aF: -60 }, tb + 0.3 + i * 0.4, 0.2);
+        Kit.pose(tl, FB, { eF: -40, aF: -70 }, tb + 0.5 + i * 0.4, 0.2);
+      }
+      const W = R.querySelectorAll('#c-steps .wd');
+      Kit.cascade(tl, [W[0]], L8 + 0.75, { y: 50 });
+      Kit.cascade(tl, [W[1], W[2]], L8 + 1.25, { y: 50 });
+      Kit.cascade(tl, [W[3], W[4]], L8 + 1.7, { y: 50 });
+      Kit.cascade(tl, [W[5], W[6]], L8 + 2.15, { y: 50 });
+      // pay with a tap (the check), stand, walk out past the queue
+      Kit.pose(tl, FB, 'sitPhone', L8 + 1.7, 0.25);
+      tl.to($('#c-fb .mini-phone i'), { opacity: 1, duration: 0.1 }, L8 + 1.8);
+      tl.set('#c-chk', { opacity: 1 }, L8 + 1.95);
+      tl.fromTo('#c-chk', { scale: 0.3 }, { scale: 1, duration: 0.35, ease: 'back.out(2.4)', immediateRender: false }, L8 + 1.95);
+      tl.to('#c-chk', { opacity: 0, duration: 0.2 }, L8 + 2.6);
+      Kit.smile(tl, FA, L8 + 2.0); Kit.smile(tl, FB, L8 + 2.05);
+      Kit.stand(tl, FA, L8 + 2.3);
+      Kit.stand(tl, FB, L8 + 2.4);
+      Kit.turn(tl, FA, L8 + 2.7, -1);
+      Kit.walk(tl, FA, L8 + 2.85, 3.4, 0, -1650, { step: 0.4, y: 44 });
+      Kit.walk(tl, FB, L8 + 2.95, 3.6, 0, -2150, { step: 0.4, y: 44 });
+      // "من غير طابور، ومن غير ما يزحم الكاشير"
+      tl.to('#c-steps', { opacity: 0, y: -30, duration: 0.25, ease: 'power2.in' }, L8 + 2.75);
+      tl.set('#c-no1', { opacity: 1 }, L8 + 3.0);
+      tl.fromTo('#c-no1', { y: 60 }, { y: 0, duration: 0.4, ease: 'power4.out', immediateRender: false }, L8 + 3.0);
+      tl.set('#c-no2', { opacity: 1 }, L8 + 4.0);
+      tl.fromTo('#c-no2', { y: 40 }, { y: 0, duration: 0.35, ease: 'power4.out', immediateRender: false }, L8 + 4.0);
+      // the queue glances at them as they pass
+      Kit.pose(tl, Q[2], { n: -16 }, L8 + 4.3, 0.3);
+      Kit.turn(tl, Q[3], L8 + 4.1, 1);
+      Kit.turn(tl, Q[3], L8 + 5.0, -1);
+      // "والطابور؟ لسه بيفكّر": push in on the one who is still thinking
+      const tq = L8 + 5.5;
+      tl.to('#c-no', { opacity: 0, duration: 0.25 }, tq - 0.2);
+      tl.to('#c-b', { scale: 1.9, transformOrigin: '36% 62%', duration: 1.1, ease: 'power3.inOut' }, tq);
+      tl.set('#c-think', { opacity: 1 }, tq + 0.85);
+      tl.fromTo('#c-think', { scale: 0.5, transformOrigin: '50% 100%' }, { scale: 1, duration: 0.35, ease: 'back.out(2)', immediateRender: false }, tq + 0.85);
+      for (let i = 0; i < 3; i++) {
+        tl.to(Kit.part(Q[0], 'eF'), { rotation: -140, duration: 0.18, ease: 'sine.inOut' }, tq + 0.9 + i * 0.4);
+        tl.to(Kit.part(Q[0], 'eF'), { rotation: -150, duration: 0.18, ease: 'sine.inOut' }, tq + 1.1 + i * 0.4);
+      }
+      Kit.blink(tl, Q[0], tq + 1.6);
+
+      Kit.exit(tl, '#c-stage', END);
+      window.__timelines["cash"] = tl;
+    })();
+  </script>
+</template>

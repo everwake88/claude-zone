@@ -1,0 +1,182 @@
+<template>
+  <style>
+    #root { position: absolute; inset: 0; }
+    #nr-av { position: absolute; left: 260px; top: 290px; width: 400px; height: 400px; border-radius: 50%; background: var(--navy-deep); border: 8px solid var(--gold); box-sizing: border-box; padding: 70px; }
+    #nr-clock { position: absolute; right: 640px; top: 700px; width: 110px; height: 110px; border-radius: 50%; border: 6px solid var(--gold-b); box-sizing: border-box; }
+    #nr-clock i { position: absolute; left: 50%; top: 50%; width: 6px; height: 38px; margin-left: -3px; margin-top: -38px; border-radius: 3px; background: var(--paper); transform-origin: 50% 100%; display: block; }
+    #nr-clock u { position: absolute; left: 50%; top: 50%; width: 6px; height: 26px; margin-left: -3px; margin-top: -26px; border-radius: 3px; background: var(--gold-b); transform-origin: 50% 100%; display: block; transform: rotate(90deg); }
+    .chat .top { height: 128px; }
+    .chat .top .av { padding: 8px; box-sizing: border-box; }
+    .chat .list { top: 128px; }
+    .chat .m { display: none; }
+    .chat .m .pic { width: 270px; height: 190px; border-radius: 12px; position: relative; overflow: hidden; }
+    .chat .m .offer { margin-top: 8px; font-family: 'EW Board', sans-serif; font-size: 26px; color: #0E2430; }
+    #nr-sub2 { opacity: 0; }
+    .step { position: absolute; top: 240px; display: flex; flex-direction: column; align-items: center; gap: 12px; font-family: 'EW Board', sans-serif; font-size: 40px; color: var(--muted); direction: rtl; width: 220px; }
+    .step i { width: 56px; height: 56px; border-radius: 50%; border: 6px solid var(--hair); box-sizing: border-box; display: grid; place-items: center; color: var(--navy-deep); background: var(--navy); }
+    .step i svg { width: 30px; height: 30px; opacity: 0; }
+    .sline { position: absolute; top: 265px; height: 6px; border-radius: 3px; background: var(--hair); }
+    .sfill { position: absolute; inset: 0; border-radius: 3px; background: var(--gold-b); transform-origin: 100% 50%; transform: scaleX(0); }
+    .wheel { position: absolute; width: 64px; height: 64px; border-radius: 50%; border: 8px solid var(--gold-b); box-sizing: border-box; }
+    .txt { position: absolute; right: 140px; text-align: right; direction: rtl; }
+  </style>
+  <div id="root" data-composition-id="nour" data-width="1920" data-height="1080">
+    <div class="stage" id="nr-stage">
+      <!-- A: meet Nour -->
+      <div id="nr-a" style="position:absolute;inset:0">
+        <div id="nr-av" data-mark></div>
+        <div class="kick" id="nr-k" style="right:180px;top:250px">أعرّفك على</div>
+        <div class="txt f-board" id="nr-name" style="right:180px;top:270px;font-size:230px;line-height:1.1;color:var(--gold-b)">نور</div>
+        <div class="txt f-ui" id="nr-sub" style="right:180px;top:560px;font-size:50px;font-weight:600;color:var(--paper);line-height:1.4">الموظفة الذكية بتاعتك<br /><span class="muted">على الواتساب</span></div>
+        <div id="nr-clock"><i></i><u></u></div>
+        <div class="txt f-board h-m" id="nr-24" style="right:180px;top:716px">صاحية <span class="gold">24 ساعة</span></div>
+      </div>
+      <!-- B and C: the chat -->
+      <div id="nr-b" style="position:absolute;inset:0">
+        <div class="phone" style="left:330px;top:90px"><div class="island"></div>
+          <div class="scr"><div class="chat">
+            <div class="top"><span class="av" data-mark></span><div><b>نور · مشويات النيل</b><span id="nr-st1">متصلة</span><span id="nr-st2" style="display:none">بتكتب...</span></div></div>
+            <div class="list" id="nr-list">
+              <div class="m out" id="m1">مساء الخير، عايز أطلب من فضلك<small>8:41</small></div>
+              <div class="m out" id="m2"><span class="wave" id="nr-wave"></span> <span style="font-size:16px;color:var(--ink-2)">0:07</span><small>8:41</small></div>
+              <div class="m out" id="m3" style="padding:6px 6px 8px"><div class="pic art" data-dish="kofta"></div><div style="padding:6px 8px 0">وعايز دي كمان</div><small>8:42</small></div>
+              <div class="m in" id="m4">تمام يا محمد! 2 شاورما فراخ + كفتة مشوية<br />الإجمالي <b>410 ج</b>، التوصيل للمعادي<small>8:42</small></div>
+              <div class="m in" id="m5">تقدر تدفع من هنا:<span class="pay">ادفع 410 ج</span><small>8:42</small></div>
+              <div class="m in" id="m6">طلبك اتأكد وبيتجهز دلوقتي<small>8:43</small></div>
+              <div class="m in" id="m7">الطيار في الطريق، هيوصلك كمان 12 دقيقة<small>9:01</small></div>
+              <div class="m in" id="m8">وصل! بالهنا والشفا يا محمد<small>9:13</small></div>
+              <div class="m in" id="m9" style="padding:6px 6px 10px"><div class="pic art" data-dish="kofta"></div><div style="padding:6px 8px 0"><div class="offer">عرض الويك إند</div>كفتة + رز بـ 199 ج بس</div><small>الخميس 6:00</small></div>
+            </div>
+            <div class="bar"><i></i><u></u></div>
+          </div></div>
+        </div>
+        <!-- B: what she understands -->
+        <div id="nr-bt">
+          <div class="kick" id="nr-bk" style="right:140px;top:250px">زبونك يبعت</div>
+          <div class="txt f-board h-l" id="nr-b1" style="top:300px"><span class="wd">رسالة،</span> <span class="wd">فويس،</span> <span class="wd gold">أو صورة</span></div>
+          <div class="txt f-board h-m" id="nr-b2" style="top:470px">نور تفهمه وتاخد الأوردر</div>
+          <div class="txt f-board h-m" id="nr-b3" style="top:570px">وتبعتله <span class="gold">لينك الدفع</span></div>
+        </div>
+        <!-- C: step by step, to the door -->
+        <div id="nr-c">
+          <div class="kick" id="nr-ck" style="right:140px;top:130px">نور بتطمّنه خطوة بخطوة</div>
+          <div class="sline" style="left:1060px;width:620px"><div class="sfill" id="nr-f1" style="right:0;width:50%;left:auto"></div><div class="sfill" id="nr-f2" style="left:0;width:50%;right:auto"></div></div>
+          <div class="step" id="nr-s1" style="left:1580px"><i data-icon="check"></i>بيتجهز</div>
+          <div class="step" id="nr-s2" style="left:1260px"><i data-icon="check"></i>في الطريق</div>
+          <div class="step" id="nr-s3" style="left:950px"><i data-icon="check"></i>وصل</div>
+          <div class="prop" style="left:900px;top:860px;width:960px;height:0;border-width:4px 0 0 0"></div>
+          <div class="prop" style="left:960px;top:600px;width:240px;height:262px;border-bottom:none"></div>
+          <div class="prop" style="left:940px;top:480px;width:0;height:0;border-width:0;border-left:140px solid transparent;border-right:140px solid transparent;border-bottom:120px solid rgba(159,179,188,.55)"></div>
+          <div class="prop" style="left:1050px;top:720px;width:64px;height:142px;border-bottom:none"></div>
+          <div class="fig" id="nr-cu" style="left:1150px;top:734px" data-fig="acc:cap"></div>
+          <div id="nr-scoot" style="position:absolute;left:1560px;top:0;width:0;height:0">
+            <div class="wheel" style="left:-110px;top:796px"></div>
+            <div class="wheel" style="left:60px;top:796px"></div>
+            <div style="position:absolute;left:-76px;top:808px;width:170px;height:10px;border-radius:5px;background:var(--gold-b)"></div>
+            <div style="position:absolute;left:-96px;top:700px;width:10px;height:115px;border-radius:5px;background:var(--gold-b);transform:rotate(-14deg);transform-origin:50% 100%"></div>
+            <div style="position:absolute;left:-126px;top:696px;width:38px;height:10px;border-radius:5px;background:var(--gold-b)"></div>
+            <div style="position:absolute;left:48px;top:684px;width:88px;height:84px;border-radius:10px;border:7px solid var(--gold-b);box-sizing:border-box"></div>
+            <div class="fig hero" id="nr-rd" style="left:-6px;top:752px" data-fig="acc:helmet"></div>
+          </div>
+          <div class="txt f-board h-m" id="nr-c2" style="top:130px">والعروض الجديدة <span class="gold">أول بأول</span></div>
+        </div>
+      </div>
+    </div>
+  </div>
+  <script>
+    (function () {
+      const BEAT = /*beats*/{"L13":0.35,"L14":6.85,"L15":14.55,"END":21.7}/*end*/;
+      const R = document.querySelector('[data-composition-id="nour"]');
+      Kit.mount(R);
+      const $ = (s) => R.querySelector(s);
+      const tl = gsap.timeline({ paused: true });
+      const L13 = BEAT.L13, L14 = BEAT.L14, L15 = BEAT.L15, END = BEAT.END;
+
+      // voice-note bars (seeded)
+      const rnd = Kit.rng(5);
+      $('#nr-wave').innerHTML = Array.from({ length: 24 }, () => `<i style="height:${8 + Math.round(rnd() * 24)}px"></i>`).join('');
+
+      gsap.set(['#nr-k', '#nr-name', '#nr-sub', '#nr-clock', '#nr-24'], { opacity: 0 });
+      gsap.set('#nr-b', { opacity: 0 });
+      gsap.set(['#nr-bk', '#nr-b1 .wd', '#nr-b2', '#nr-b3', '#nr-c', '#nr-ck', '#nr-c2'], { opacity: 0 });
+      const CU = $('#nr-cu'), RD = $('#nr-rd');
+      Kit.place(tl, CU, { f: 1 });
+      Kit.place(tl, RD, { f: -1, pose: { lB: -70, kB: 70, lF: -80, kF: 80, t: 10, aF: -70, eF: -20, aB: -60, eB: -30 } });
+
+      Kit.enter(tl, '#nr-stage', 0);
+      // A: "وتعالى أعرّفك على نور"
+      // the avatar arrives with the scene and settles as her name is said
+      tl.fromTo('#nr-av', { scale: 0.86 }, { scale: 1, duration: 0.55, ease: 'back.out(1.7)', immediateRender: false }, L13 + 0.6);
+      tl.set('#nr-k', { opacity: 1 }, L13 + 0.7);
+      tl.fromTo('#nr-k', { y: 30 }, { y: 0, duration: 0.3, ease: 'power4.out', immediateRender: false }, L13 + 0.7);
+      tl.set('#nr-name', { opacity: 1 }, L13 + 1.5);
+      tl.fromTo('#nr-name', { y: 90 }, { y: 0, duration: 0.45, ease: 'power4.out', immediateRender: false }, L13 + 1.5);
+      // "الموظفة الذكية بتاعتك على الواتساب"
+      tl.set('#nr-sub', { opacity: 1 }, L13 + 2.3);
+      tl.fromTo('#nr-sub', { y: 40 }, { y: 0, duration: 0.4, ease: 'power4.out', immediateRender: false }, L13 + 2.3);
+      // "صاحية أربعة وعشرين ساعة": the clock runs a whole day
+      tl.set(['#nr-clock', '#nr-24'], { opacity: 1 }, L13 + 4.1);
+      tl.fromTo('#nr-24', { y: 40 }, { y: 0, duration: 0.35, ease: 'power4.out', immediateRender: false }, L13 + 4.1);
+      tl.fromTo('#nr-clock i', { rotation: 0 }, { rotation: 720, duration: 1.6, ease: 'power2.inOut', immediateRender: false }, L13 + 4.2);
+      tl.fromTo('#nr-clock u', { rotation: 90 }, { rotation: 150, duration: 1.6, ease: 'power2.inOut', immediateRender: false }, L13 + 4.2);
+      Kit.exit(tl, '#nr-a', L14 - 0.05);
+
+      // B: the chat
+      tl.set('#nr-b', { opacity: 1 }, L14 - 0.05);
+      Kit.enter(tl, '#nr-b', L14 - 0.05);
+      const msg = (id, t) => {
+        tl.set(id, { display: 'block' }, t);
+        tl.fromTo(id, { y: 40, opacity: 0 }, { y: 0, opacity: 1, duration: 0.3, ease: 'power3.out', immediateRender: false }, t);
+      };
+      const typing = (t0, t1) => {
+        tl.set('#nr-st1', { display: 'none' }, t0); tl.set('#nr-st2', { display: 'block' }, t0);
+        tl.set('#nr-st2', { display: 'none' }, t1); tl.set('#nr-st1', { display: 'block' }, t1);
+      };
+      // "زبونك يبعتلها رسالة، أو فويس نوت، أو حتى صورة الأكلة"
+      tl.set('#nr-bk', { opacity: 1 }, L14 + 0.2);
+      const W = R.querySelectorAll('#nr-b1 .wd');
+      msg('#m1', L14 + 0.5); Kit.cascade(tl, [W[0]], L14 + 0.6, { y: 50 });
+      msg('#m2', L14 + 1.4); Kit.cascade(tl, [W[1]], L14 + 1.5, { y: 50 });
+      msg('#m3', L14 + 2.5); Kit.cascade(tl, [W[2]], L14 + 2.6, { y: 50 });
+      // "تفهمه، تاخد الأوردر، وتبعتله لينك الدفع"
+      typing(L14 + 3.1, L14 + 3.7);
+      msg('#m4', L14 + 3.7);
+      tl.set('#nr-b2', { opacity: 1 }, L14 + 3.8);
+      tl.fromTo('#nr-b2', { y: 40 }, { y: 0, duration: 0.35, ease: 'power4.out', immediateRender: false }, L14 + 3.8);
+      msg('#m5', L14 + 5.4);
+      tl.set('#nr-b3', { opacity: 1 }, L14 + 5.5);
+      tl.fromTo('#nr-b3', { y: 40 }, { y: 0, duration: 0.35, ease: 'power4.out', immediateRender: false }, L14 + 5.5);
+      tl.fromTo('#m5 .pay', { scale: 1 }, { scale: 1.06, duration: 0.18, yoyo: true, repeat: 1, ease: 'power2.out', immediateRender: false }, L14 + 6.0);
+      Kit.exit(tl, '#nr-bt', L15 + 0.05);
+
+      // C: "وتطمّنه خطوة بخطوة: طلبك بيتجهز… الطيار في الطريق… وصل!"
+      const tc = L15 + 0.05;
+      tl.set('#nr-c', { opacity: 1 }, tc);
+      Kit.enter(tl, '#nr-c', tc);
+      tl.set('#nr-ck', { opacity: 1 }, tc + 0.2);
+      const stepOn = (s, t) => {
+        tl.to(s + ' i', { backgroundColor: '#D4A94B', borderColor: '#D4A94B', duration: 0.15 }, t);
+        tl.to(s + ' i svg', { opacity: 1, duration: 0.1 }, t + 0.05);
+        tl.fromTo(s + ' i', { scale: 0.7 }, { scale: 1, duration: 0.35, ease: 'back.out(2.4)', immediateRender: false }, t);
+        tl.to(s, { color: '#F3F5F6', duration: 0.15 }, t);
+      };
+      msg('#m6', L15 + 1.2); stepOn('#nr-s1', L15 + 1.25);
+      tl.to('#nr-f1', { scaleX: 1, duration: 0.5, ease: 'power2.inOut' }, L15 + 2.2);
+      msg('#m7', L15 + 2.5); stepOn('#nr-s2', L15 + 2.6);
+      tl.fromTo('#nr-scoot', { x: 420 }, { x: 0, duration: 1.4, ease: 'power3.out', immediateRender: false }, L15 + 2.3);
+      R.querySelectorAll('#nr-scoot .wheel').forEach((w) => tl.fromTo(w, { rotation: 0 }, { rotation: -600, duration: 1.4, ease: 'power3.out', immediateRender: false }, L15 + 2.3));
+      tl.to('#nr-f2', { scaleX: 1, duration: 0.5, ease: 'power2.inOut' }, L15 + 3.2);
+      msg('#m8', L15 + 3.6); stepOn('#nr-s3', L15 + 3.65);
+      Kit.pose(tl, CU, 'cheer', L15 + 3.7, 0.3, 'back.out(1.6)');
+      Kit.smile(tl, CU, L15 + 3.7);
+      // "وتبلّغه بالعروض الجديدة أول بأول"
+      tl.to(['#nr-ck'], { opacity: 0, y: -30, duration: 0.2 }, L15 + 4.4);
+      tl.set('#nr-c2', { opacity: 1 }, L15 + 4.6);
+      tl.fromTo('#nr-c2', { y: 40 }, { y: 0, duration: 0.35, ease: 'power4.out', immediateRender: false }, L15 + 4.6);
+      msg('#m9', L15 + 4.7);
+
+      Kit.exit(tl, '#nr-stage', END);
+      window.__timelines["nour"] = tl;
+    })();
+  </script>
+</template>

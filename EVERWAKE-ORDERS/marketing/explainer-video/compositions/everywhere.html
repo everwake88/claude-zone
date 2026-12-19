@@ -1,0 +1,214 @@
+<template>
+  <style>
+    #root { position: absolute; inset: 0; }
+    .st { position: absolute; top: 0; width: 760px; height: 1080px; }
+    .st .name { position: absolute; left: 0; right: 0; top: 860px; text-align: center; font-family: 'EW Board', sans-serif; font-size: 60px; color: var(--paper); direction: rtl; }
+    .qbox { position: absolute; background: var(--paper); color: var(--navy); padding: 10px; border-radius: 10px; }
+    .bizcard { position: absolute; width: 420px; height: 240px; border-radius: 18px; background: var(--paper); color: var(--navy); direction: rtl; font-family: 'EW Text', sans-serif; }
+    .bizcard .nm { position: absolute; right: 30px; top: 34px; font-family: 'EW Board', sans-serif; font-size: 44px; color: #0E2430; }
+    .bizcard .sb { position: absolute; right: 30px; top: 96px; font-size: 20px; color: var(--ink-2); }
+    .bizcard .ln { position: absolute; right: 30px; bottom: 34px; font-size: 20px; font-weight: 600; color: #0E2430; }
+    .bag { position: absolute; width: 300px; height: 360px; background: #E3CFAE; clip-path: polygon(6% 0, 94% 0, 100% 100%, 0 100%); }
+    .post { position: absolute; inset: 0; background: #fff; direction: rtl; font-family: 'EW Text', sans-serif; color: var(--ink); }
+    .post .ph { display: flex; align-items: center; gap: 10px; padding: 64px 16px 12px; }
+    .post .ph i { width: 44px; height: 44px; border-radius: 50%; background: #0E2430; display: block; flex: none; }
+    .post .ph b { font-size: 18px; display: block; }
+    .post .ph span { font-size: 14px; color: var(--ink-2); display: block; }
+    .post .pic { height: 330px; position: relative; overflow: hidden; }
+    .post .cap { padding: 14px 16px 0; font-size: 18px; line-height: 1.45; }
+    .post .go { margin: 14px 16px 0; border-radius: 14px; background: #0E2430; color: #fff; text-align: center; padding: 12px; font-size: 19px; font-weight: 600; }
+    /* B */
+    #e-modes .opt { margin: 12px 18px 0; background: #fff; border-radius: 20px; border: 3px solid transparent; padding: 18px 18px; display: flex; align-items: center; gap: 16px; }
+    #e-modes .opt .ic { width: 60px; height: 60px; border-radius: 16px; background: var(--porc); display: grid; place-items: center; color: #0E2430; flex: none; }
+    #e-modes .opt .ic svg { width: 34px; height: 34px; }
+    #e-modes .opt b { font-size: 24px; display: block; }
+    #e-modes .opt span { font-size: 16px; color: var(--ink-2); display: block; margin-top: 2px; }
+    .vg { position: absolute; left: 860px; top: 0; width: 1000px; height: 1080px; }
+    .vg .gl { position: absolute; left: 0; right: 0; top: 860px; height: 0; border-top: 4px solid rgba(159,179,188,.55); }
+    .vg .cap { position: absolute; right: 40px; top: 150px; font-family: 'EW Board', sans-serif; font-size: 96px; color: var(--paper); direction: rtl; white-space: nowrap; }
+    .wheel { position: absolute; width: 74px; height: 74px; border-radius: 50%; border: 8px solid var(--gold-b); box-sizing: border-box; }
+    .pay { position: absolute; display: flex; align-items: center; gap: 18px; direction: rtl; font-family: 'EW Board', sans-serif; font-size: 64px; color: var(--paper); }
+    .pay .ic { width: 96px; height: 96px; border-radius: 22px; border: 4px solid var(--gold-b); color: var(--gold-b); display: grid; place-items: center; }
+    .pay .ic svg { width: 56px; height: 56px; }
+  </style>
+  <div id="root" data-composition-id="everywhere" data-width="1920" data-height="1080">
+    <div class="stage" id="e-stage">
+      <!-- A: one QR, four places. Stations run right to left; the strip slides right -->
+      <div id="e-a" style="position:absolute;inset:0">
+        <div id="e-strip" style="position:absolute;left:0;top:0;width:1920px;height:1080px">
+          <!-- 1. the table -->
+          <div class="st" id="e-s1" style="left:1080px">
+            <div class="prop" style="left:170px;top:650px;width:420px;height:0;border-width:8px 0 0 0;border-radius:4px"></div>
+            <div class="prop" style="left:377px;top:658px;width:0;height:202px;border-width:0 0 0 6px"></div>
+            <div class="prop" style="left:300px;top:856px;width:160px;height:0;border-width:5px 0 0 0"></div>
+            <div class="tent" style="left:290px;top:440px;width:180px;height:210px;border-radius:16px 16px 4px 4px"><div class="q" style="width:130px;height:130px" data-qrcode></div></div>
+            <div class="name">على الترابيزة</div>
+          </div>
+          <!-- 2. the card -->
+          <div class="st" id="e-s2" style="left:320px">
+            <div class="bizcard" style="left:170px;top:420px;transform:rotate(-6deg)">
+              <div class="nm">مشويات النيل</div><div class="sb">مشويات على الفحم · الزمالك</div><div class="ln">اعمل سكان واطلب</div>
+              <div class="qbox" style="left:28px;top:40px;width:150px;height:150px" data-qrcode></div>
+            </div>
+            <div class="name">على الكارت</div>
+          </div>
+          <!-- 3. the delivery bag -->
+          <div class="st" id="e-s3" style="left:-440px">
+            <div class="bag" style="left:230px;top:440px"></div>
+            <div class="prop" style="left:320px;top:380px;width:120px;height:90px;border-radius:60px 60px 0 0;border-bottom:none;border-color:#E3CFAE;border-width:10px"></div>
+            <div class="qbox" style="left:305px;top:540px;width:150px;height:150px" data-qrcode></div>
+            <div class="f-board" style="position:absolute;left:230px;top:470px;width:300px;text-align:center;font-size:34px;color:#7A5A2E">مشويات النيل</div>
+            <div class="name">على شنطة الأوردر</div>
+          </div>
+          <!-- 4. the social page -->
+          <div class="st" id="e-s4" style="left:-1200px">
+            <div class="phone" style="left:200px;top:110px;width:360px;height:720px;border-radius:52px"><div class="island" style="top:22px;width:96px;height:26px;margin-left:-48px"></div>
+              <div class="scr" style="inset:12px;border-radius:40px"><div class="post">
+                <div class="ph"><i></i><div><b>مشويات النيل</b><span>ممول · منذ ساعة</span></div></div>
+                <div class="pic art" data-dish="kofta"></div>
+                <div class="cap">الكفتة على الفحم زي ما بتحبها. اطلب من هنا وهتوصلك سخنة</div>
+                <div class="go">اطلب دلوقتي</div>
+              </div></div>
+            </div>
+            <div class="qbox" style="left:470px;top:560px;width:130px;height:130px;box-shadow:0 0 0 6px var(--gold-b)" data-qrcode></div>
+            <div class="name">على صفحتك</div>
+          </div>
+        </div>
+        <div class="kick" id="e-k" style="right:140px;top:120px">نفس الكيو آر</div>
+        <div class="f-board h-l rtl" id="e-h" style="position:absolute;right:140px;top:170px"><span class="wd">في</span> <span class="wd">كل</span> <span class="wd gold">حتة</span></div>
+      </div>
+
+      <!-- B: one scan, three ways to get it, two ways to pay -->
+      <div id="e-b" style="position:absolute;inset:0">
+        <div class="phone" style="left:330px;top:90px"><div class="island"></div>
+          <div class="scr"><div class="qr" id="e-modes">
+            <div class="hd" style="padding:64px 26px 54px"><div class="nm" style="font-size:40px">مشويات النيل</div><div class="sb">الزمالك</div></div>
+            <div class="sec" style="font-size:36px;padding-top:22px">هتطلب إزاي؟</div>
+            <div class="opt" id="e-o1"><span class="ic" data-icon="dine"></span><div><b>آكل في المطعم</b><span>اطلب من الترابيزة</span></div></div>
+            <div class="opt" id="e-o2"><span class="ic" data-icon="bag"></span><div><b>تيك أواي</b><span>استلم من الفرع</span></div></div>
+            <div class="opt" id="e-o3"><span class="ic" data-icon="scooter"></span><div><b>دليفري</b><span>يوصلك لحد البيت</span></div></div>
+            <div style="margin:22px 18px 0;padding:16px 18px;border-radius:20px;background:#fff;display:flex;align-items:center;gap:12px;font-size:19px;color:var(--ink-2)"><span data-icon="card" style="width:32px;height:32px;color:#0E2430;flex:none"></span><span data-icon="cash" style="width:32px;height:32px;color:#0E2430;flex:none"></span>ادفع أونلاين أو كاش</div>
+          </div></div>
+        </div>
+        <!-- vignette 1: eat in -->
+        <div class="vg" id="e-v1">
+          <div class="gl"></div>
+          <div class="prop" style="left:420px;top:728px;width:320px;height:0;border-width:8px 0 0 0;border-radius:4px"></div>
+          <div class="prop" style="left:577px;top:736px;width:0;height:126px;border-width:0 0 0 6px"></div>
+          <div class="prop" style="left:760px;top:786px;width:130px;height:0;border-width:6px 0 0 0"></div>
+          <div class="prop" style="left:886px;top:690px;width:0;height:172px;border-width:0 0 0 6px"></div>
+          <div class="prop" style="left:760px;top:786px;width:0;height:76px;border-width:0 0 0 6px"></div>
+          <div style="position:absolute;left:600px;top:710px;width:96px;height:18px;border-radius:0 0 48px 48px;background:var(--paper)"></div>
+          <div class="fig hero" id="e-f1" style="left:825px;top:734px" data-fig="acc:hijab"></div>
+          <div class="cap">في المطعم</div>
+        </div>
+        <!-- vignette 2: take away -->
+        <div class="vg" id="e-v2">
+          <div class="gl"></div>
+          <div class="prop" style="left:700px;top:430px;width:220px;height:432px;border-radius:12px 12px 0 0"></div>
+          <div class="f-board" style="position:absolute;left:700px;top:370px;width:220px;text-align:center;font-size:36px;color:rgba(243,245,246,.7)">مشويات النيل</div>
+          <div class="fig hero" id="e-f2" style="left:810px;top:734px" data-fig="acc:cap; propF:bag"></div>
+          <div class="cap">تيك أواي</div>
+        </div>
+        <!-- vignette 3: delivery -->
+        <div class="vg" id="e-v3">
+          <div class="gl"></div>
+          <div class="prop" style="left:60px;top:560px;width:260px;height:302px;border-bottom:none"></div>
+          <div class="prop" style="left:40px;top:430px;width:300px;height:0;border-width:0;border-left:150px solid transparent;border-right:150px solid transparent;border-bottom:130px solid rgba(159,179,188,.55)"></div>
+          <div class="prop" style="left:160px;top:700px;width:70px;height:162px;border-bottom:none"></div>
+          <div class="fig" id="e-f4" style="left:196px;top:734px" data-fig="acc:hair"></div>
+          <div id="e-scoot" style="position:absolute;left:760px;top:0;width:0;height:0">
+            <div class="wheel" style="left:-120px;top:786px"></div>
+            <div class="wheel" style="left:70px;top:786px"></div>
+            <div style="position:absolute;left:-84px;top:800px;width:190px;height:10px;border-radius:5px;background:var(--gold-b)"></div>
+            <div style="position:absolute;left:-104px;top:690px;width:10px;height:120px;border-radius:5px;background:var(--gold-b);transform:rotate(-14deg);transform-origin:50% 100%"></div>
+            <div style="position:absolute;left:-136px;top:686px;width:40px;height:10px;border-radius:5px;background:var(--gold-b)"></div>
+            <div style="position:absolute;left:56px;top:668px;width:96px;height:90px;border-radius:10px;border:7px solid var(--gold-b);box-sizing:border-box"></div>
+            <div class="fig hero" id="e-f3" style="left:-10px;top:742px" data-fig="acc:helmet"></div>
+          </div>
+          <div class="cap">دليفري</div>
+        </div>
+        <div class="f-board h-l rtl" id="e-same" style="position:absolute;right:140px;top:150px">من نفس <span class="gold">السكان</span></div>
+        <div class="pay" id="e-p1" style="right:140px;top:900px"><span class="ic" data-icon="card"></span>أونلاين</div>
+        <div class="pay" id="e-p2" style="right:640px;top:900px"><span class="ic" data-icon="cash"></span>أو كاش</div>
+      </div>
+    </div>
+  </div>
+  <script>
+    (function () {
+      const BEAT = /*beats*/{"L10":0.35,"L11":9.85,"END":19.2}/*end*/;
+      const R = document.querySelector('[data-composition-id="everywhere"]');
+      Kit.mount(R);
+      const $ = (s) => R.querySelector(s);
+      const tl = gsap.timeline({ paused: true });
+      const L10 = BEAT.L10, L11 = BEAT.L11, END = BEAT.END;
+
+      gsap.set(['#e-k', '#e-h .wd', '#e-s2', '#e-s3', '#e-s4'], { opacity: 0 });
+      gsap.set('#e-b', { opacity: 0 });
+      gsap.set(['#e-v1', '#e-v2', '#e-v3', '#e-p1', '#e-p2', '#e-same'], { opacity: 0 });
+      Kit.place(tl, $('#e-f1'), { f: -1, y: 52, pose: 'sitEat' });
+      Kit.place(tl, $('#e-f2'), { f: -1, pose: 'hold' });
+      Kit.place(tl, $('#e-f3'), { f: -1, pose: { lB: -70, kB: 70, lF: -80, kF: 80, t: 10, aF: -70, eF: -20, aB: -60, eB: -30 } });
+      Kit.place(tl, $('#e-f4'), { f: 1 });
+
+      Kit.enter(tl, '#e-stage', 0);
+      // "ونفس الكيو آر بيشتغل في كل حتة"
+      // the table's QR arrives with the scene (it is the QR the guests just scanned)
+      tl.set('#e-k', { opacity: 1 }, L10 + 0.1);
+      tl.fromTo('#e-k', { y: 30 }, { y: 0, duration: 0.3, ease: 'power4.out', immediateRender: false }, L10 + 0.1);
+      Kit.cascade(tl, R.querySelectorAll('#e-h .wd'), L10 + 1.4, { y: 60, gap: 0.14, dur: 0.22 });
+      // stations land as they are named; the strip slides one station right each time
+      const land = (s, t) => { tl.set(s, { opacity: 1 }, t); tl.fromTo(s, { y: 80 }, { y: 0, duration: 0.4, ease: 'power4.out', immediateRender: false }, t); };
+      land('#e-s2', L10 + 4.0);
+      Kit.nudge(tl, '#e-strip', L10 + 3.8, 'x', 0, 380, 0.9);
+      land('#e-s3', L10 + 5.0);
+      Kit.nudge(tl, '#e-strip', L10 + 4.8, 'x', 380, 760, 0.9);
+      land('#e-s4', L10 + 6.6);
+      Kit.nudge(tl, '#e-strip', L10 + 6.3, 'x', 760, 1140, 1.0);
+      // the QR on each station pulses gold when it lands
+      ['#e-s1 .tent', '#e-s2 .qbox', '#e-s3 .qbox', '#e-s4 .qbox'].forEach((s, i) => {
+        const t = [3.1, 4.1, 5.1, 6.7][i] + L10;
+        tl.fromTo(s, { scale: 1 }, { scale: 1.08, duration: 0.16, ease: 'power2.out', yoyo: true, repeat: 1, immediateRender: false }, t + 0.2);
+      });
+      // pull back: all four places in one frame
+      tl.to('#e-strip', { x: 768, y: 236, scale: 0.6, transformOrigin: '0px 0px', duration: 1.0, ease: 'power3.inOut' }, L10 + 7.75);
+      Kit.exit(tl, '#e-a', L11 - 0.05);
+
+      // B: "ومن نفس السكان يطلب"
+      tl.set('#e-b', { opacity: 1 }, L11 - 0.05);
+      Kit.enter(tl, '#e-b', L11 - 0.05);
+      const pick = (o, t) => tl.to(o, { borderColor: '#B8913F', duration: 0.15 }, t);
+      const drop = (o, t) => tl.to(o, { borderColor: 'rgba(0,0,0,0)', duration: 0.15 }, t);
+      const vin = (v, t) => { tl.set(v, { opacity: 1 }, t); tl.fromTo(v, { x: -160 }, { x: 0, duration: 0.45, ease: 'power4.out', immediateRender: false }, t); };
+      const vout = (v, t) => { tl.to(v, { x: 160, duration: 0.28, ease: 'power4.in' }, t); tl.to(v, { opacity: 0, duration: 0.2, ease: 'none' }, t + 0.08); };
+      // "ياكل في المطعم"
+      tl.set('#e-same', { opacity: 1 }, L11 + 0.4);
+      tl.fromTo('#e-same', { y: 60 }, { y: 0, duration: 0.4, ease: 'power4.out', immediateRender: false }, L11 + 0.4);
+      const t1 = L11 + 1.9;
+      tl.to('#e-same', { opacity: 0, y: -40, duration: 0.2, ease: 'power2.in' }, t1 - 0.25);
+      pick('#e-o1', t1); vin('#e-v1', t1);
+      for (let i = 0; i < 3; i++) {
+        Kit.pose(tl, $('#e-f1'), { eF: -10, aF: -60 }, t1 + 0.2 + i * 0.4, 0.2);
+        Kit.pose(tl, $('#e-f1'), { eF: -40, aF: -70 }, t1 + 0.4 + i * 0.4, 0.2);
+      }
+      // "أو ياخده تيك أواي"
+      const t2 = L11 + 3.35;
+      drop('#e-o1', t2); pick('#e-o2', t2); vout('#e-v1', t2 - 0.1); vin('#e-v2', t2 + 0.15);
+      Kit.walk(tl, $('#e-f2'), t2 + 0.3, 1.5, 0, -480, { keepArms: true });
+      // "أو يوصله دليفري لحد البيت"
+      const t3 = L11 + 4.9;
+      drop('#e-o2', t3); pick('#e-o3', t3); vout('#e-v2', t3 - 0.1); vin('#e-v3', t3 + 0.15);
+      tl.fromTo('#e-scoot', { x: 300 }, { x: 0, duration: 1.3, ease: 'power3.out', immediateRender: false }, t3 + 0.2);
+      R.querySelectorAll('#e-scoot .wheel').forEach((w) => tl.fromTo(w, { rotation: 0 }, { rotation: -540, duration: 1.3, ease: 'power3.out', immediateRender: false }, t3 + 0.2));
+      Kit.pose(tl, $('#e-f4'), 'wave', t3 + 1.3, 0.3, 'back.out(1.6)');
+      Kit.smile(tl, $('#e-f4'), t3 + 1.3);
+      // "ويدفع أونلاين أو كاش"
+      const tp = L11 + 7.1;
+      Kit.cascade(tl, ['#e-p1'], tp, { y: 40 });
+      Kit.cascade(tl, ['#e-p2'], tp + 0.8, { y: 40 });
+
+      Kit.exit(tl, '#e-stage', END);
+      window.__timelines["everywhere"] = tl;
+    })();
+  </script>
+</template>

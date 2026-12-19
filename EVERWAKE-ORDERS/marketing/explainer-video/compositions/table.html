@@ -1,0 +1,117 @@
+<template>
+  <style>
+    #root { position: absolute; inset: 0; }
+  </style>
+  <div id="root" data-composition-id="table" data-width="1920" data-height="1080">
+    <div class="stage" id="t-stage">
+      <!-- part A: the shop, the friends skip the queue -->
+      <div class="cam" id="t-cam">
+        <div class="floor"></div>
+        <div class="prop" style="left:2050px;top:420px;width:200px;height:443px;border-radius:12px 12px 0 0"></div>
+        <!-- back plane: counter and queue (smaller, dimmer) -->
+        <div class="prop" style="left:640px;top:690px;width:300px;height:141px;border-radius:8px 8px 0 0;opacity:.6"></div>
+        <div class="prop" style="left:610px;top:380px;width:340px;height:150px;border-radius:12px;opacity:.5"></div>
+        <div class="f-board" style="position:absolute;left:610px;top:395px;width:340px;text-align:center;font-size:44px;color:rgba(243,245,246,.55)">المنيو</div>
+        <div class="fig dim" id="t-q1" style="left:1000px;top:727px" data-fig="acc:hair"></div>
+        <div class="fig dim" id="t-q2" style="left:1150px;top:727px" data-fig="acc:curly; propF:paper"></div>
+        <div class="fig dim" id="t-q3" style="left:1300px;top:727px" data-fig="acc:hijab"></div>
+        <div class="fig dim" id="t-q4" style="left:1450px;top:727px" data-fig="acc:cap"></div>
+        <div class="fig dim" id="t-q5" style="left:1600px;top:727px" data-fig="acc:pony"></div>
+        <div class="bubble think" id="t-think" style="left:900px;top:520px;font-size:40px">هاخد إيه؟</div>
+        <!-- front plane: the table and two chairs -->
+        <div class="prop" style="left:-180px;top:728px;width:360px;height:0;border-width:8px 0 0 0;border-radius:4px"></div>
+        <div class="prop" style="left:-3px;top:736px;width:0;height:126px;border-width:0 0 0 6px"></div>
+        <div class="prop" style="left:-60px;top:858px;width:120px;height:0;border-width:5px 0 0 0"></div>
+        <div class="prop" style="left:-340px;top:786px;width:130px;height:0;border-width:6px 0 0 0"></div>
+        <div class="prop" style="left:-340px;top:690px;width:0;height:172px;border-width:0 0 0 6px"></div>
+        <div class="prop" style="left:-216px;top:786px;width:0;height:76px;border-width:0 0 0 6px"></div>
+        <div class="prop" style="left:210px;top:786px;width:130px;height:0;border-width:6px 0 0 0"></div>
+        <div class="prop" style="left:336px;top:690px;width:0;height:172px;border-width:0 0 0 6px"></div>
+        <div class="prop" style="left:210px;top:786px;width:0;height:76px;border-width:0 0 0 6px"></div>
+        <div class="tent" id="t-tent" style="left:-37px;top:636px"><div class="q" data-qrcode></div></div>
+        <div class="scanbox" id="t-scan" style="left:-51px;top:622px;width:102px;height:120px"></div>
+        <div class="fig hero" id="t-a" style="left:2050px;top:734px" data-fig="acc:cap"></div>
+        <div class="fig hero" id="t-b" style="left:2190px;top:734px" data-fig="acc:curly; propF:phone"></div>
+        <div id="t-beam" style="position:absolute;left:44px;top:672px;width:140px;height:6px;border-radius:3px;background:var(--gold-b);transform-origin:100% 50%"></div>
+      </div>
+      <!-- part B: inside the phone, the menu -->
+      <div id="t-menu" style="position:absolute;inset:0">
+        <div class="phone" id="t-phone" style="left:330px;top:90px"><div class="island"></div><div class="scr"><div class="qr" data-qr="menu"></div></div></div>
+        <div class="kick" id="t-k" style="right:140px;top:250px">المنيو على موبايلك</div>
+        <div class="f-board h-l rtl" id="t-h1" style="position:absolute;right:140px;top:310px;text-align:right">
+          <span class="wd">صور</span> <span class="wd">وأسعار</span> <span class="wd">وشكل</span> <span class="wd gold">سهل</span>
+        </div>
+        <div class="f-ui rtl" id="t-h2" style="position:absolute;right:140px;top:470px;width:1000px;text-align:right;font-size:44px;font-weight:600;line-height:1.45;color:var(--paper)">
+          زي تطبيقات الدليفري اللي <span class="gold">متعودين عليها</span> بالظبط
+        </div>
+        <div id="t-tap" style="position:absolute;left:560px;top:600px;width:64px;height:64px;border-radius:50%;border:5px solid var(--gold-b)"></div>
+      </div>
+    </div>
+  </div>
+  <script>
+    (function () {
+      const BEAT = /*beats*/{"L02":0.35,"L03":7.65,"END":14.6}/*end*/;
+      const R = document.querySelector('[data-composition-id="table"]');
+      Kit.mount(R);
+      const $ = (s) => R.querySelector(s);
+      const tl = gsap.timeline({ paused: true });
+      const END = BEAT.END, L3 = BEAT.L03;
+
+      ['#t-q1', '#t-q2', '#t-q3', '#t-q4', '#t-q5'].forEach((s, i) => Kit.place(tl, $(s), { f: -1, s: 0.82 }));
+      Kit.pose(tl, $('#t-q1'), 'think', 0, 0);
+      Kit.pose(tl, $('#t-q2'), { aF: -40, eF: -60, pF: 100 }, 0, 0);
+      const A = $('#t-a'), B = $('#t-b');
+      Kit.place(tl, A, { f: -1 });
+      Kit.place(tl, B, { f: -1 });
+      gsap.set(['#t-scan', '#t-beam'], { opacity: 0 });
+      gsap.set('#t-menu', { opacity: 0 });
+      gsap.set(['#t-k', '#t-h1 .wd', '#t-h2', '#t-tap'], { opacity: 0 });
+
+      Kit.enter(tl, '#t-stage', 0);
+      // the friends walk in, stop, look at the queue, at each other
+      Kit.walk(tl, A, 0.25, 1.9, 0, -770);
+      Kit.walk(tl, B, 0.35, 1.9, 0, -760);
+      Kit.turn(tl, A, 2.45, 1);
+      Kit.pose(tl, B, 'shrug', 2.55, 0.3, 'back.out(1.6)');
+      Kit.smile(tl, A, 2.6); Kit.smile(tl, B, 2.7);
+      Kit.pose(tl, B, 'stand', 3.15, 0.25);
+      Kit.turn(tl, A, 3.2, -1);
+      // ...and walk past it to a table; the camera follows (content drifts right)
+      tl.to('#t-cam', { x: 900, duration: 2.8, ease: 'sine.inOut' }, 3.2);
+      Kit.walk(tl, B, 3.35, 1.75, -760, -1920, { step: 0.39 });
+      Kit.walk(tl, A, 3.35, 2.45, -770, -2320, { step: 0.39 });
+      Kit.sit(tl, B, 5.35, 74, 'sit');
+      Kit.turn(tl, A, 5.85, 1);
+      Kit.sit(tl, A, 5.95, 74, 'sitTalk');
+      // B scans the QR on the table
+      const ts = 6.1;
+      Kit.pose(tl, B, { lB: -86, kB: 88, lF: -92, kF: 92, aF: -74, eF: -30, pF: 104, n: 22, t: 14 }, ts, 0.35, 'power2.out');
+      tl.to('#t-beam', { opacity: 1, duration: 0.08 }, ts + 0.45);
+      tl.fromTo('#t-beam', { scaleX: 0 }, { scaleX: 1, duration: 0.2, ease: 'power2.out' }, ts + 0.45);
+      tl.to('#t-scan', { opacity: 1, duration: 0.08 }, ts + 0.6);
+      tl.fromTo('#t-scan', { scale: 1.3 }, { scale: 1, duration: 0.25, ease: 'back.out(2)' }, ts + 0.6);
+      tl.to($('#t-b .mini-phone i'), { opacity: 1, duration: 0.1 }, ts + 0.75);
+      // the camera dives into his phone: zoom-through into the menu
+      tl.to('#t-cam', { scale: 2.6, transformOrigin: '9.4% 61%', duration: 0.55, ease: 'power3.in' }, L3 - 0.7);
+      Kit.zoomOut(tl, '#t-cam', L3 - 0.05);
+      tl.set('#t-menu', { opacity: 1 }, L3 - 0.05);
+      Kit.zoomIn(tl, '#t-menu', L3 - 0.05);
+      tl.set('#t-cam', { opacity: 0 }, L3);
+
+      // the menu scrolls: featured dishes, then the grill
+      Kit.nudge(tl, $('#t-phone .qr-pan'), L3 + 1.0, 'y', 0, -420, 1.3);
+      Kit.nudge(tl, $('#t-phone .qr-pan'), L3 + 3.3, 'y', -420, -760, 1.2);
+      tl.set('#t-k', { opacity: 1 }, L3 + 0.35);
+      Kit.cascade(tl, R.querySelectorAll('#t-h1 .wd'), L3 + 0.9, { y: 60 });
+      tl.set('#t-h2', { opacity: 1 }, L3 + 3.2);
+      tl.fromTo('#t-h2', { y: 40 }, { y: 0, duration: 0.35, ease: 'power4.out' }, L3 + 3.2);
+      // a tap on a dish: the + fills
+      tl.set('#t-tap', { opacity: 1 }, L3 + 5.0);
+      tl.fromTo('#t-tap', { scale: 1.6 }, { scale: 0.8, duration: 0.3, ease: 'power2.out' }, L3 + 5.0);
+      tl.to('#t-tap', { opacity: 0, duration: 0.2 }, L3 + 5.35);
+
+      Kit.exit(tl, '#t-stage', END);
+      window.__timelines["table"] = tl;
+    })();
+  </script>
+</template>

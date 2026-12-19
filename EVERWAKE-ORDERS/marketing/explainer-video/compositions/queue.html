@@ -1,0 +1,99 @@
+<template>
+  <style>
+    #root { position: absolute; inset: 0; }
+  </style>
+  <div id="root" data-composition-id="queue" data-width="1920" data-height="1080">
+    <div class="stage" id="q-stage">
+      <div class="cam" id="q-cam">
+        <!-- the shop: a menu board over the counter, the counter, a door far right -->
+        <div class="floor"></div>
+        <div class="prop" id="q-board" style="left:150px;top:300px;width:400px;height:190px;border-radius:14px"></div>
+        <div class="f-board rtl" id="q-board-t" style="position:absolute;left:150px;top:316px;width:400px;text-align:center;font-size:52px;color:rgba(243,245,246,.8)">المنيو</div>
+        <div class="prop-fill" style="left:186px;top:400px;width:150px;height:8px;border-radius:4px"></div>
+        <div class="prop-fill" style="left:186px;top:424px;width:120px;height:8px;border-radius:4px"></div>
+        <div class="prop-fill" style="left:186px;top:448px;width:140px;height:8px;border-radius:4px"></div>
+        <div class="prop-fill" style="left:374px;top:400px;width:140px;height:8px;border-radius:4px"></div>
+        <div class="prop-fill" style="left:374px;top:424px;width:110px;height:8px;border-radius:4px"></div>
+        <div class="prop-fill" style="left:374px;top:448px;width:130px;height:8px;border-radius:4px"></div>
+        <div class="fig dim" id="q-cashier" style="left:300px;top:734px" data-fig="acc:hair"></div>
+        <div class="prop" id="q-counter" style="left:150px;top:650px;width:400px;height:213px;border-radius:10px 10px 0 0;background:var(--navy)"></div>
+        <div class="prop" style="left:420px;top:600px;width:90px;height:54px;border-radius:8px;background:var(--navy)"></div>
+        <div class="prop" style="left:1780px;top:420px;width:200px;height:443px;border-radius:12px 12px 0 0"></div>
+
+        <!-- the queue, facing the counter (left) -->
+        <div class="fig" id="q-p1" style="left:640px;top:734px" data-fig="acc:hair"></div>
+        <div class="fig" id="q-p2" style="left:820px;top:734px" data-fig="acc:curly; propF:paper"></div>
+        <div class="fig" id="q-p3" style="left:1010px;top:734px" data-fig="acc:hijab"></div>
+        <div class="fig" id="q-p4" style="left:1180px;top:734px" data-fig="acc:cap"></div>
+        <div class="fig" id="q-p5" style="left:1350px;top:734px" data-fig="acc:pony"></div>
+        <div class="fig" id="q-p6" style="left:1520px;top:734px" data-fig="acc:hair"></div>
+        <!-- the long order unrolled along the floor -->
+        <div id="q-roll" style="position:absolute;left:794px;top:852px;width:420px;height:10px;border-radius:3px;background:var(--paper);transform-origin:0 50%"></div>
+
+        <!-- thoughts -->
+        <div class="bubble think" id="q-think" style="left:580px;top:440px">؟</div>
+        <i id="q-dot1" style="position:absolute;left:640px;top:560px;width:18px;height:18px;border-radius:50%;background:var(--paper)"></i>
+        <i id="q-dot2" style="position:absolute;left:626px;top:590px;width:11px;height:11px;border-radius:50%;background:var(--paper)"></i>
+        <div class="bubble think" id="q-think2" style="left:520px;top:440px">هاخد إيه؟</div>
+      </div>
+    </div>
+  </div>
+  <script>
+    (function () {
+      const BEAT = /*beats*/{"L01":1,"END":8.9}/*end*/;
+      const R = document.querySelector('[data-composition-id="queue"]');
+      Kit.mount(R);
+      const $ = (s) => R.querySelector(s);
+      const tl = gsap.timeline({ paused: true });
+      const L = BEAT.L01, END = BEAT.END;
+
+      const p = ['#q-p1', '#q-p2', '#q-p3', '#q-p4', '#q-p5', '#q-p6'].map($);
+      Kit.place(tl, $('#q-cashier'), { f: 1, s: 0.96 });
+      p.forEach((f, i) => Kit.place(tl, f, { f: -1, s: [1, 1.04, 0.94, 1, 0.95, 1.02][i] }));
+      Kit.pose(tl, p[1], { aF: -40, eF: -60, pF: 100 }, 0, 0);
+      gsap.set('#q-roll', { scaleX: 0 });
+      gsap.set($('#q-p2 .paper'), { scaleY: 0.12 });
+      gsap.set(['#q-think', '#q-think2', '#q-dot1', '#q-dot2'], { opacity: 0, scale: 0.6, transformOrigin: '70% 100%' });
+
+      // camera: a slow truck along the queue toward the counter (content drifts right)
+      tl.fromTo('#q-cam', { x: -120, scale: 1.3, transformOrigin: '40% 80%' }, { x: 110, scale: 1.36, duration: END - 0.3, ease: 'sine.inOut' }, 0);
+
+      // "واحد لسه بيفكر هياخد إيه" — the front man looks up, hand to chin, a question mark
+      const t1 = L + 1.4;
+      Kit.pose(tl, p[0], 'think', t1 - 0.2, 0.45, 'back.out(1.6)');
+      tl.to(['#q-dot2', '#q-dot1'], { opacity: 1, scale: 1, duration: 0.16, stagger: 0.08, ease: 'back.out(2)' }, t1 - 0.2);
+      tl.to('#q-think', { opacity: 1, scale: 1, duration: 0.3, ease: 'back.out(2)' }, t1);
+      tl.to('#q-think', { opacity: 0, scale: 0.8, duration: 0.18 }, t1 + 1.0);
+      tl.to('#q-think2', { opacity: 1, scale: 1, duration: 0.3, ease: 'back.out(2)' }, t1 + 1.05);
+      tl.to(Kit.part(p[0], 'n'), { rotation: -18, duration: 0.5, ease: 'sine.inOut' }, t1 + 1.2);
+      tl.to(Kit.part(p[0], 'n'), { rotation: -6, duration: 0.6, ease: 'sine.inOut' }, t1 + 2.2);
+      // the cashier waits, then leans on the counter
+      tl.to(Kit.part($('#q-cashier'), 't'), { rotation: 8, duration: 0.6, ease: 'sine.inOut' }, t1 + 0.8);
+      Kit.pose(tl, $('#q-cashier'), { aF: -60, eF: -20, aB: -50, eB: -30 }, t1 + 0.8, 0.5);
+
+      // "وواحد طالب نص المنيو" — his order unrolls down to the floor and along it
+      const t2 = L + 3.3;
+      Kit.pose(tl, p[1], { aF: -70, eF: -30, pF: 100, n: 10 }, t2 - 0.25, 0.3, 'power2.out');
+      tl.to($('#q-p2 .paper'), { scaleY: 1, duration: 0.7, ease: 'power2.in' }, t2);
+      tl.to('#q-roll', { scaleX: 1, duration: 0.9, ease: 'power3.out' }, t2 + 0.62);
+      tl.to(Kit.part(p[2], 'n'), { rotation: 22, duration: 0.3, ease: 'power2.out' }, t2 + 0.9);
+      tl.to(Kit.part(p[2], 't'), { rotation: -6, duration: 0.3, ease: 'power2.out' }, t2 + 0.9);
+
+      // "والكل واقف مستني" — the rest: a watch check, a sigh, a foot tap
+      const t3 = L + 5.0;
+      Kit.pose(tl, p[3], { aF: -70, eF: -100, n: 14 }, t3, 0.35, 'back.out(1.4)');
+      tl.to(Kit.part(p[4], 't'), { rotation: 10, duration: 0.5, ease: 'sine.inOut' }, t3 + 0.2);
+      tl.to(Kit.part(p[4], 'n'), { rotation: 16, duration: 0.5, ease: 'sine.inOut' }, t3 + 0.2);
+      tl.to(p[4], { y: 6, duration: 0.5, ease: 'sine.inOut' }, t3 + 0.2);
+      for (let i = 0; i < 4; i++) {
+        tl.to(Kit.part(p[5], 'lF'), { rotation: -14, duration: 0.12, ease: 'sine.out' }, t3 + 0.3 + i * 0.32);
+        tl.to(Kit.part(p[5], 'lF'), { rotation: -3, duration: 0.12, ease: 'sine.in' }, t3 + 0.44 + i * 0.32);
+      }
+      Kit.pose(tl, p[5], { aF: 30, eF: -100, aB: -30, eB: -100 }, t3, 0.3);   // hands on hips
+      Kit.blink(tl, p[2], 1.8); Kit.blink(tl, p[4], 3.1); Kit.blink(tl, p[0], 6.4);
+
+      Kit.exit(tl, '#q-stage', END);
+      window.__timelines["queue"] = tl;
+    })();
+  </script>
+</template>

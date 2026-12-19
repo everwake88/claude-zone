@@ -1,0 +1,122 @@
+<template>
+  <style>
+    #root { position: absolute; inset: 0; }
+    #n-stand { position: absolute; left: 860px; top: 400px; width: 270px; height: 460px; border-radius: 26px 26px 6px 6px; background: var(--paper); color: #0E2430; direction: rtl; text-align: center; font-family: 'EW Text', sans-serif; }
+    #n-stand .nf { width: 120px; height: 120px; margin: 40px auto 0; color: #0E2430; }
+    #n-stand b { display: block; font-family: 'EW Board', sans-serif; font-size: 40px; line-height: 1.15; margin-top: 10px; }
+    #n-stand span { display: block; font-size: 20px; color: var(--ink-2); margin-top: 6px; }
+    #n-stand .q { width: 110px; height: 110px; margin: 26px auto 0; }
+    .arc { position: absolute; border: 6px solid var(--gold-b); border-radius: 50%; border-color: transparent var(--gold-b) transparent transparent; }
+    #n-ph .off { position: absolute; inset: 0; background: #0A1C26; }
+    .note { position: absolute; width: 620px; background: var(--paper); color: var(--ink); border-radius: 24px; padding: 16px 18px; display: flex; gap: 14px; direction: rtl; font-family: 'EW Text', sans-serif; box-shadow: 0 20px 40px rgba(3,12,18,.35); }
+    .note .ap { width: 56px; height: 56px; border-radius: 14px; background: #0E2430; color: var(--gold-b); display: grid; place-items: center; font-family: 'EW Board', sans-serif; font-size: 32px; flex: none; }
+    .note b { font-size: 22px; display: block; }
+    .note b small { font-weight: 400; color: var(--ink-2); font-size: 15px; margin-inline-start: 8px; }
+    .note p { font-size: 27px; line-height: 1.4; margin-top: 2px; }
+    .txt { position: absolute; right: 140px; text-align: right; direction: rtl; }
+  </style>
+  <div id="root" data-composition-id="nfc" data-width="1920" data-height="1080">
+    <div class="stage" id="n-stage">
+      <!-- A: tap the stand -->
+      <div id="n-a" style="position:absolute;inset:0">
+        <div class="prop" style="left:700px;top:860px;width:600px;height:0;border-width:8px 0 0 0;border-radius:4px"></div>
+        <div id="n-stand"><div class="nf" data-icon="nfc"></div><b>قرّب موبايلك</b><span>أو اعمل سكان</span><div class="q" data-qrcode></div></div>
+        <div class="arc" id="n-w1" style="left:720px;top:470px;width:120px;height:160px"></div>
+        <div class="arc" id="n-w2" style="left:690px;top:440px;width:160px;height:220px"></div>
+        <div class="arc" id="n-w3" style="left:660px;top:410px;width:200px;height:280px"></div>
+        <div class="phone" id="n-ph" style="left:300px;top:150px;width:330px;height:690px;border-radius:50px"><div class="island" style="top:24px;width:96px;height:26px;margin-left:-48px"></div>
+          <div class="scr" style="inset:12px;border-radius:40px"><div style="position:absolute;left:0;top:0;width:400px;height:870px;transform:scale(.765);transform-origin:0 0"><div class="qr" data-qr="menu"></div></div><div class="off" id="n-off"></div></div>
+        </div>
+        <div class="kick" id="n-k" style="right:140px;top:250px">وكمان</div>
+        <div class="txt f-board h-xl" id="n-h" style="top:300px;direction:ltr">NFC</div>
+        <div class="txt f-board h-m" id="n-s1" style="top:470px">قرّب الموبايل من الاستاند</div>
+        <div class="txt f-board h-m" id="n-s2" style="top:560px">المنيو يفتح <span class="gold">في ثانية</span></div>
+      </div>
+      <!-- B: walking past the branch -->
+      <div class="cam" id="n-b">
+        <div class="floor"></div>
+        <div class="prop" style="left:560px;top:420px;width:640px;height:443px;border-bottom:none"></div>
+        <div class="prop" style="left:520px;top:340px;width:720px;height:80px;border-radius:10px"></div>
+        <div class="f-board" style="position:absolute;left:520px;top:344px;width:720px;text-align:center;font-size:56px;color:var(--paper)">مشويات النيل</div>
+        <div class="prop" style="left:610px;top:480px;width:330px;height:240px;border-radius:8px"></div>
+        <div class="prop" style="left:1030px;top:520px;width:130px;height:343px;border-bottom:none;border-radius:8px 8px 0 0"></div>
+        <div style="position:absolute;left:640px;top:510px;width:96px;height:96px;border-radius:12px;background:var(--paper);color:#0E2430;padding:14px;box-sizing:border-box" data-icon="nfc"></div>
+        <div class="fig" id="n-f" style="left:1900px;top:734px" data-fig="acc:hijab; propF:phone"></div>
+        <div class="note" id="n-note" style="left:240px;top:380px"><span class="ap">م</span><div><b>مشويات النيل<small>دلوقتي</small></b><p>معدّية جنبنا؟ قهوتك التركي علينا النهارده</p></div></div>
+        <div class="txt f-board h-m" id="n-b1" style="top:110px">يعدّي جنب الفرع،</div>
+        <div class="txt f-board h-m" id="n-b2" style="top:200px">يوصله عرض <span class="gold">يفكّره بيك</span></div>
+      </div>
+    </div>
+  </div>
+  <script>
+    (function () {
+      const BEAT = /*beats*/{"L12":0.35,"END":10.4}/*end*/;
+      const R = document.querySelector('[data-composition-id="nfc"]');
+      Kit.mount(R);
+      const $ = (s) => R.querySelector(s);
+      const tl = gsap.timeline({ paused: true });
+      const L = BEAT.L12, END = BEAT.END;
+      const F = $('#n-f');
+
+      gsap.set(['#n-k', '#n-h', '#n-s1', '#n-s2', '#n-w1', '#n-w2', '#n-w3'], { opacity: 0 });
+      gsap.set('#n-ph', { x: -260, y: 60, rotation: -10 });
+      gsap.set('#n-b', { opacity: 0 });
+      gsap.set(['#n-note', '#n-b1', '#n-b2'], { opacity: 0 });
+      Kit.place(tl, F, { f: -1, pose: 'stand' });
+      const pan = $('#n-ph .qr-pan');
+      gsap.set(pan, { y: 300 });
+
+      Kit.enter(tl, '#n-stage', 0);
+      // "وكمان فيه إن إف سي"
+      tl.set('#n-k', { opacity: 1 }, L + 0.2);
+      tl.fromTo('#n-k', { y: 30 }, { y: 0, duration: 0.3, ease: 'power4.out', immediateRender: false }, L + 0.2);
+      tl.set('#n-h', { opacity: 1 }, L + 0.9);
+      tl.fromTo('#n-h', { y: 70 }, { y: 0, duration: 0.4, ease: 'power4.out', immediateRender: false }, L + 0.9);
+      // "يقرّب موبايله من الاستاند": the phone glides in and touches
+      const tt = L + 2.0;
+      tl.to('#n-ph', { x: 0, y: 0, rotation: 0, duration: 0.9, ease: 'power3.inOut' }, tt);
+      tl.to('#n-ph', { x: 14, duration: 0.12, ease: 'power2.out' }, tt + 0.9);
+      tl.to('#n-ph', { x: 0, duration: 0.2, ease: 'power2.inOut' }, tt + 1.02);
+      tl.set('#n-s1', { opacity: 1 }, tt + 0.1);
+      tl.fromTo('#n-s1', { y: 40 }, { y: 0, duration: 0.35, ease: 'power4.out', immediateRender: false }, tt + 0.1);
+      ['#n-w1', '#n-w2', '#n-w3'].forEach((s, i) => {
+        for (let k = 0; k < 2; k++) {
+          const t = tt + 0.95 + i * 0.08 + k * 0.45;
+          tl.set(s, { opacity: 1 }, t);
+          tl.to(s, { opacity: 0, duration: 0.25, ease: 'none' }, t + 0.15);
+        }
+      });
+      // "يفتح المنيو في ثانية"
+      tl.to('#n-off', { opacity: 0, duration: 0.15 }, tt + 1.05);
+      tl.to(pan, { y: 0, duration: 0.5, ease: 'power4.out' }, tt + 1.05);
+      tl.set('#n-s2', { opacity: 1 }, tt + 1.5);
+      tl.fromTo('#n-s2', { y: 40 }, { y: 0, duration: 0.35, ease: 'power4.out', immediateRender: false }, tt + 1.5);
+      const tb = L + 5.0;
+      Kit.exit(tl, '#n-a', tb);
+
+      // B: "ولما يعدّي جنب الفرع، يوصله عرض يفكّره بيك"
+      tl.set('#n-b', { opacity: 1 }, tb);
+      Kit.enter(tl, '#n-b', tb);
+      tl.set('#n-b1', { opacity: 1 }, tb + 0.3);
+      tl.fromTo('#n-b1', { y: 40 }, { y: 0, duration: 0.35, ease: 'power4.out', immediateRender: false }, tb + 0.3);
+      Kit.walk(tl, F, tb + 0.1, 2.0, 0, -1140, { step: 0.38 });
+      const tn = tb + 2.15;
+      Kit.pose(tl, F, 'phoneUp', tn, 0.25);
+      tl.to($('#n-f .mini-phone i'), { opacity: 1, duration: 0.08 }, tn + 0.05);
+      Kit.shake(tl, $('#n-f .mini-phone'), tn + 0.05, 0.5, 12);
+      tl.set('#n-note', { opacity: 1 }, tn + 0.15);
+      tl.fromTo('#n-note', { y: -40, scale: 0.9 }, { y: 0, scale: 1, duration: 0.4, ease: 'back.out(1.6)', immediateRender: false }, tn + 0.15);
+      tl.set('#n-b2', { opacity: 1 }, tn + 0.3);
+      tl.fromTo('#n-b2', { y: 40 }, { y: 0, duration: 0.35, ease: 'power4.out', immediateRender: false }, tn + 0.3);
+      Kit.smile(tl, F, tn + 0.8);
+      // she turns back and walks in
+      Kit.turn(tl, F, tn + 1.5, 1);
+      Kit.walk(tl, F, tn + 1.6, 0.75, -1140, -805, { step: 0.375, keepArms: true });
+      tl.to(F, { opacity: 0, duration: 0.2 }, tn + 2.3);
+      tl.to('#n-note', { opacity: 0, duration: 0.25 }, tn + 2.45);
+
+      Kit.exit(tl, '#n-stage', END);
+      window.__timelines["nfc"] = tl;
+    })();
+  </script>
+</template>

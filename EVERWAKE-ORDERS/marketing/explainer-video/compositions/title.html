@@ -1,0 +1,45 @@
+<template>
+  <style>
+    #root { position: absolute; inset: 0; }
+    #ti-g { position: absolute; left: 400px; top: 250px; width: 1120px; }
+    #ti-logo { display: block; width: 1120px; height: auto; }
+    #ti-orders { position: absolute; right: 0; top: 196px; font-family: 'EW Text', sans-serif; font-weight: 600; font-size: 40px; letter-spacing: .42em; color: var(--gold-b); direction: ltr; }
+    #ti-rule { position: absolute; right: 0; top: 300px; width: 1120px; height: 3px; background: var(--hair); transform-origin: 100% 50%; }
+    #ti-a { position: absolute; right: 0; top: 340px; text-align: right; direction: rtl; }
+    #ti-b { position: absolute; right: 0; top: 470px; text-align: right; direction: rtl; font-size: 52px; font-weight: 600; color: var(--paper); white-space: nowrap; }
+  </style>
+  <div id="root" data-composition-id="title" data-width="1920" data-height="1080">
+    <div class="stage" id="ti-stage">
+      <div id="ti-g">
+        <img id="ti-logo" src="assets/brand/everwake-lockup.svg" alt="Everwake" />
+        <div id="ti-orders">ORDERS</div>
+        <div id="ti-rule"></div>
+        <div id="ti-a" class="f-board h-l"><span class="wd">حل</span> <span class="wd gold">متكامل</span></div>
+        <div id="ti-b" class="f-ui"><span class="wd">بيخلّي الطلب أسهل</span> <span class="wd gold">لزبونك،</span> <span class="wd">وأسهل</span> <span class="wd gold">ليك</span></div>
+      </div>
+    </div>
+  </div>
+  <script>
+    (function () {
+      const BEAT = /*beats*/{"L09":0.5,"END":6.9}/*end*/;
+      const R = document.querySelector('[data-composition-id="title"]');
+      const tl = gsap.timeline({ paused: true });
+      const L = BEAT.L09, END = BEAT.END;
+      gsap.set(['#ti-orders', '#ti-a .wd', '#ti-b .wd'], { opacity: 0 });
+      gsap.set('#ti-rule', { scaleX: 0 });
+      // arrival: inverse zoom, the name lands oversized and settles
+      Kit.pullIn(tl, '#ti-g', 0);
+      tl.set('#ti-orders', { opacity: 1 }, L + 0.9);
+      tl.fromTo('#ti-orders', { x: 60 }, { x: 0, duration: 0.5, ease: 'power4.out', immediateRender: false }, L + 0.9);
+      tl.to('#ti-rule', { scaleX: 1, duration: 0.6, ease: 'power3.inOut' }, L + 1.3);
+      // "حل متكامل"
+      Kit.cascade(tl, R.querySelectorAll('#ti-a .wd'), L + 1.7, { y: 60, gap: 0.14, dur: 0.22 });
+      // "بيخلّي الطلب أسهل لزبونك، وأسهل ليك"
+      const W = R.querySelectorAll('#ti-b .wd');
+      Kit.cascade(tl, [W[0], W[1]], L + 2.6, { y: 40, gap: 0.3 });
+      Kit.cascade(tl, [W[2], W[3]], L + 4.0, { y: 40, gap: 0.22 });
+      Kit.exit(tl, '#ti-stage', END);
+      window.__timelines["title"] = tl;
+    })();
+  </script>
+</template>

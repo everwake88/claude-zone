@@ -1,0 +1,227 @@
+<template>
+  <style>
+    #root { position: absolute; inset: 0; }
+    #p-co .li { display: flex; align-items: center; gap: 12px; padding: 10px 0; border-bottom: 1px solid #ECEAE5; font-size: 19px; }
+    #p-co .li .th { width: 58px; height: 58px; border-radius: 12px; position: relative; overflow: hidden; flex: none; }
+    #p-co .li b { font-weight: 600; flex: 1; }
+    #p-co .li small { color: var(--ink-2); font-size: 16px; }
+    #p-co .li em { font-style: normal; font-family: 'EW Board', sans-serif; font-size: 24px; width: 70px; text-align: left; }
+    #p-co .tot { display: flex; align-items: center; padding: 14px 0 8px; }
+    #p-co .tot b { font-size: 21px; font-weight: 700; flex: 1; }
+    #p-co .tot em { font-style: normal; font-family: 'EW Board', sans-serif; font-size: 36px; }
+    #p-co .opt { margin: 10px 18px 0; background: #fff; border-radius: 18px; border: 3px solid transparent; padding: 14px 16px; display: flex; align-items: center; gap: 14px; }
+    #p-co .opt .ic { width: 48px; height: 48px; border-radius: 14px; background: var(--porc); display: grid; place-items: center; color: #0E2430; flex: none; }
+    #p-co .opt .ic svg { width: 28px; height: 28px; }
+    #p-co .opt b { font-size: 20px; display: block; }
+    #p-co .opt span { font-size: 15px; color: var(--ink-2); display: block; }
+    #p-co .opt .rd { margin-inline-start: auto; width: 26px; height: 26px; border-radius: 50%; border: 3px solid #C9C6BF; box-sizing: border-box; flex: none; position: relative; }
+    #p-co .opt .rd u { position: absolute; inset: 4px; border-radius: 50%; background: var(--gold); display: block; opacity: 0; }
+    #p-btn { position: absolute; left: 16px; right: 16px; bottom: 26px; height: 78px; border-radius: 22px; background: #0E2430; color: #fff; display: grid; place-items: center; font-size: 24px; font-weight: 700; overflow: hidden; }
+    #p-btn .ok { position: absolute; inset: 0; background: var(--ok); display: flex; align-items: center; justify-content: center; gap: 10px; }
+    #p-btn .ok svg { width: 34px; height: 34px; }
+    .scr .page { position: absolute; inset: 0; }
+    #p-off { position: absolute; inset: 0; background: #000; }
+    .tring { position: absolute; border-radius: 50%; border: 5px solid var(--gold-b); }
+    /* the lock screen */
+    .lock { position: absolute; inset: 0; background: #0A1C26; direction: rtl; font-family: 'EW Text', sans-serif; color: #fff; text-align: center; }
+    .lock .lk { width: 34px; height: 34px; margin: 92px auto 0; color: #fff; opacity: .9; }
+    .lock .tm { font-size: 128px; font-weight: 500; line-height: 1; margin-top: 10px; direction: ltr; }
+    .lock .dt { font-size: 22px; opacity: .75; margin-top: 10px; }
+    .note { position: absolute; left: 14px; right: 14px; top: 330px; background: rgba(243,245,246,.96); color: var(--ink); border-radius: 26px; padding: 16px 18px; display: flex; gap: 14px; text-align: right; }
+    .note .ap { width: 52px; height: 52px; border-radius: 14px; background: #0E2430; color: var(--gold-b); display: grid; place-items: center; font-family: 'EW Board', sans-serif; font-size: 30px; flex: none; }
+    .note b { font-size: 19px; display: block; }
+    .note b small { font-weight: 400; color: var(--ink-2); font-size: 15px; margin-inline-start: 8px; }
+    .note p { font-size: 20px; line-height: 1.4; margin-top: 2px; }
+    .arc { position: absolute; border: 6px solid var(--gold-b); border-radius: 50%; }
+    .arc.l { border-color: transparent transparent transparent var(--gold-b); }
+    .arc.r { border-color: transparent var(--gold-b) transparent transparent; }
+    .arc.u { border-color: var(--gold-b) transparent transparent transparent; }
+    .txt { position: absolute; right: 140px; text-align: right; direction: rtl; }
+  </style>
+  <div id="root" data-composition-id="pay" data-width="1920" data-height="1080">
+    <div class="stage" id="p-stage">
+      <!-- A: the phone, paying and then waiting -->
+      <div id="p-a" style="position:absolute;inset:0">
+        <div class="phone" id="p-phone" style="left:330px;top:90px"><div class="island"></div>
+          <div class="scr">
+            <div class="qr page" id="p-co">
+              <div class="hd" style="padding:64px 26px 30px"><div class="nm" style="font-size:40px">طلبك</div><div class="sb">مشويات النيل · الزمالك</div><span class="tb" style="top:72px">ترابيزة 7</span></div>
+              <div class="card" style="margin:16px 18px 0;padding:4px 16px">
+                <div class="li"><div class="th art" data-dish="shish"></div><b>شيش طاووق</b><small>×1</small><em>140 ج</em></div>
+                <div class="li"><div class="th art" data-dish="shawarma"></div><b>شاورما فراخ</b><small>×1</small><em>85 ج</em></div>
+                <div class="li"><div class="th art" data-dish="drink"></div><b>مشروب غازي</b><small>×1</small><em>20 ج</em></div>
+                <div class="tot"><b>الإجمالي</b><em>245 ج</em></div>
+              </div>
+              <div class="sec" style="font-size:30px">هتدفع إزاي؟</div>
+              <div class="opt" id="p-o1"><span class="ic" data-icon="card"></span><div><b>كارت أو محفظة</b><span>فيزا · ميزة · المحافظ الإلكترونية</span></div><i class="rd"><u></u></i></div>
+              <div class="opt" id="p-o2"><span class="ic" data-icon="cash"></span><div><b>كاش عند الكاشير</b><span>والحساب بيظهر عنده جاهز</span></div><i class="rd"><u></u></i></div>
+              <div id="p-btn">ادفع 245 ج<div class="ok" id="p-ok"><span data-icon="check"></span>اتدفع</div></div>
+            </div>
+            <div class="page" id="p-wait" style="background:#F1F2EF"><img src="assets/shots/qr-waiting.webp" style="width:100%;display:block" alt="" /></div>
+            <div id="p-off"></div>
+          </div>
+        </div>
+        <div class="tring" id="p-t1" style="left:510px;top:678px;width:70px;height:70px"></div>
+        <div class="tring" id="p-t2" style="left:500px;top:870px;width:90px;height:90px"></div>
+        <div id="p-tx1">
+          <div class="kick" id="p-k1" style="right:140px;top:250px">الدفع</div>
+          <div class="txt f-board h-l" style="top:310px" id="p-h1"><span class="wd">ادفع</span> <span class="wd gold">أونلاين</span></div>
+          <div class="txt f-ui" id="p-s1" style="top:445px;font-size:46px;font-weight:600;color:var(--paper)">بالكارت أو المحفظة</div>
+          <div class="txt f-board h-m" id="p-s2" style="top:600px;color:var(--gold-b)">من غير ما حد يقوم من مكانه</div>
+        </div>
+        <div id="p-tx2">
+          <div class="kick" id="p-k2" style="right:140px;top:250px">بعد الدفع</div>
+          <div class="txt f-board h-l" style="top:310px" id="p-h2"><span class="wd">شاشة</span> <span class="wd gold">الانتظار</span></div>
+          <div class="txt f-ui" id="p-s3" style="top:445px;width:900px;font-size:44px;font-weight:600;line-height:1.45;color:var(--paper)">برقم الطلب، وبتتحدث لوحدها<br /><span class="muted">اتأكد ← بيتجهز ← جاهز</span></div>
+        </div>
+      </div>
+
+      <!-- B: the table, the phone lying face-up, they just talk -->
+      <div class="cam" id="p-b">
+        <div class="floor"></div>
+        <div class="prop" style="left:780px;top:728px;width:360px;height:0;border-width:8px 0 0 0;border-radius:4px"></div>
+        <div class="prop" style="left:957px;top:736px;width:0;height:126px;border-width:0 0 0 6px"></div>
+        <div class="prop" style="left:900px;top:858px;width:120px;height:0;border-width:5px 0 0 0"></div>
+        <div class="prop" style="left:620px;top:786px;width:130px;height:0;border-width:6px 0 0 0"></div>
+        <div class="prop" style="left:620px;top:690px;width:0;height:172px;border-width:0 0 0 6px"></div>
+        <div class="prop" style="left:744px;top:786px;width:0;height:76px;border-width:0 0 0 6px"></div>
+        <div class="prop" style="left:1170px;top:786px;width:130px;height:0;border-width:6px 0 0 0"></div>
+        <div class="prop" style="left:1296px;top:690px;width:0;height:172px;border-width:0 0 0 6px"></div>
+        <div class="prop" style="left:1170px;top:786px;width:0;height:76px;border-width:0 0 0 6px"></div>
+        <div id="p-mp" style="position:absolute;left:932px;top:712px;width:56px;height:12px;border-radius:5px;background:var(--navy-deep);border:3px solid var(--paper);box-sizing:border-box;transform-origin:50% 100%"></div>
+        <div class="arc u" id="p-w1" style="left:925px;top:672px;width:70px;height:70px"></div>
+        <div class="arc u" id="p-w2" style="left:905px;top:648px;width:110px;height:110px"></div>
+        <div class="arc u" id="p-w3" style="left:885px;top:624px;width:150px;height:150px"></div>
+        <div class="fig hero" id="p-fa" style="left:685px;top:734px" data-fig="acc:cap"></div>
+        <div class="fig hero" id="p-fb" style="left:1235px;top:734px" data-fig="acc:curly"></div>
+        <div class="bubble" id="p-ba" style="left:520px;top:520px">وبعدين قالي…</div>
+        <div class="bubble" id="p-bb" style="left:1180px;top:540px">ههههه</div>
+      </div>
+
+      <!-- C: the ring, on a locked phone -->
+      <div id="p-c" style="position:absolute;inset:0">
+        <div class="arc l" id="p-c1" style="left:180px;top:380px;width:200px;height:320px"></div>
+        <div class="arc l" id="p-c2" style="left:120px;top:330px;width:280px;height:420px"></div>
+        <div class="arc r" id="p-c3" style="left:710px;top:380px;width:200px;height:320px"></div>
+        <div class="arc r" id="p-c4" style="left:690px;top:330px;width:280px;height:420px"></div>
+        <div class="phone" id="p-lp" style="left:330px;top:90px"><div class="island"></div>
+          <div class="scr">
+            <div class="lock"><div class="lk" data-icon="lock"></div><div class="tm">8:42</div><div class="dt">الجمعة، 18 ديسمبر</div>
+              <div class="note" id="p-note"><span class="ap">م</span><div><b>مشويات النيل<small>دلوقتي</small></b><p>طلبك NG-123 جاهز! استلمه من الكاونتر</p></div></div>
+            </div>
+          </div>
+        </div>
+        <div class="kick" id="p-k3" style="right:140px;top:330px">الموبايل بيرن</div>
+        <div class="txt f-board h-xl" id="p-h3" style="top:390px"><span class="wd">حتى</span> <span class="wd">وهو</span> <span class="wd gold">مقفول</span></div>
+      </div>
+    </div>
+  </div>
+  <script>
+    (function () {
+      const BEAT = /*beats*/{"L05":0.35,"L06":6.85,"END":15.8}/*end*/;
+      const R = document.querySelector('[data-composition-id="pay"]');
+      Kit.mount(R);
+      const $ = (s) => R.querySelector(s);
+      const tl = gsap.timeline({ paused: true });
+      const L5 = BEAT.L05, L6 = BEAT.L06, END = BEAT.END;
+
+      gsap.set(['#p-k1', '#p-h1 .wd', '#p-s1', '#p-s2', '#p-tx2', '#p-k2', '#p-h2 .wd', '#p-s3', '#p-off', '#p-t1', '#p-t2', '#p-ok'], { opacity: 0 });
+      gsap.set('#p-wait', { x: -420 });
+      gsap.set(['#p-b', '#p-c'], { opacity: 0 });
+      gsap.set(['#p-ba', '#p-bb', '#p-w1', '#p-w2', '#p-w3', '#p-k3', '#p-h3 .wd', '#p-c1', '#p-c2', '#p-c3', '#p-c4'], { opacity: 0 });
+      gsap.set('#p-note', { y: -260, opacity: 0 });
+      const FA = $('#p-fa'), FB = $('#p-fb');
+      Kit.place(tl, FA, { y: 52, pose: 'sitTalk' });
+      Kit.place(tl, FB, { f: -1, y: 52, pose: 'sitTalk' });
+
+      Kit.enter(tl, '#p-stage', 0);
+      // "اختاروا، ودفعوا أونلاين بالكارت أو المحفظة"
+      tl.set('#p-k1', { opacity: 1 }, L5 + 0.1);
+      tl.fromTo('#p-k1', { y: 30 }, { y: 0, duration: 0.3, ease: 'power4.out', immediateRender: false }, L5 + 0.1);
+      Kit.cascade(tl, R.querySelectorAll('#p-h1 .wd'), L5 + 0.8, { y: 60, gap: 0.12 });
+      const tap = (sel, t) => {
+        tl.set(sel, { opacity: 1 }, t);
+        tl.fromTo(sel, { scale: 1.6 }, { scale: 0.8, duration: 0.3, ease: 'power2.out', immediateRender: false }, t);
+        tl.to(sel, { opacity: 0, duration: 0.2 }, t + 0.32);
+      };
+      tap('#p-t1', L5 + 1.7);
+      tl.to('#p-o1', { borderColor: '#B8913F', duration: 0.15 }, L5 + 1.8);
+      tl.to('#p-o1 .rd u', { opacity: 1, duration: 0.12 }, L5 + 1.8);
+      tl.to('#p-o1 .rd', { borderColor: '#B8913F', duration: 0.12 }, L5 + 1.8);
+      tl.set('#p-s1', { opacity: 1 }, L5 + 1.8);
+      tl.fromTo('#p-s1', { y: 40 }, { y: 0, duration: 0.35, ease: 'power4.out', immediateRender: false }, L5 + 1.8);
+      tap('#p-t2', L5 + 3.0);
+      tl.set('#p-ok', { opacity: 1 }, L5 + 3.2);
+      tl.fromTo('#p-ok', { yPercent: 100 }, { yPercent: 0, duration: 0.3, ease: 'power4.out', immediateRender: false }, L5 + 3.2);
+      tl.fromTo('#p-ok svg', { scale: 0.3 }, { scale: 1, duration: 0.35, ease: 'back.out(2.4)', immediateRender: false }, L5 + 3.3);
+      // "من غير ما حد فيهم يقوم من مكانه"
+      tl.set('#p-s2', { opacity: 1 }, L5 + 3.7);
+      tl.fromTo('#p-s2', { y: 50 }, { y: 0, duration: 0.4, ease: 'power4.out', immediateRender: false }, L5 + 3.7);
+
+      // "وظهرتلهم شاشة الانتظار برقم الطلب": the next page pushes in (from the left, RTL forward)
+      Kit.exit(tl, '#p-tx1', L6 + 0.05);
+      tl.to('#p-co', { x: 420, duration: 0.45, ease: 'power4.inOut' }, L6);
+      tl.to('#p-wait', { x: 0, duration: 0.5, ease: 'power4.out' }, L6 + 0.05);
+      tl.set('#p-tx2', { opacity: 1 }, L6 + 0.2);
+      tl.set('#p-k2', { opacity: 1 }, L6 + 0.2);
+      tl.fromTo('#p-k2', { y: 30 }, { y: 0, duration: 0.3, ease: 'power4.out', immediateRender: false }, L6 + 0.2);
+      Kit.cascade(tl, R.querySelectorAll('#p-h2 .wd'), L6 + 0.45, { y: 60, gap: 0.12 });
+      tl.set('#p-s3', { opacity: 1 }, L6 + 1.1);
+      tl.fromTo('#p-s3', { y: 40 }, { y: 0, duration: 0.35, ease: 'power4.out', immediateRender: false }, L6 + 1.1);
+
+      // "قفلوا الموبايل وقعدوا يدردشوا": the screen goes dark, cut to the table
+      tl.to('#p-off', { opacity: 1, duration: 0.14, ease: 'power2.in' }, L6 + 2.4);
+      const tb = L6 + 2.75;
+      Kit.exit(tl, '#p-a', tb);
+      tl.set('#p-b', { opacity: 1 }, tb);
+      Kit.enter(tl, '#p-b', tb);
+      tl.set('#p-ba', { opacity: 1 }, tb + 0.25);
+      tl.fromTo('#p-ba', { scale: 0.6, transformOrigin: '70% 100%' }, { scale: 1, duration: 0.3, ease: 'back.out(1.8)', immediateRender: false }, tb + 0.25);
+      Kit.talk(tl, FA, tb + 0.2, 1.4, { eF: -58, n: -4 });
+      Kit.blink(tl, FB, tb + 0.6);
+      tl.set('#p-bb', { opacity: 1 }, tb + 1.05);
+      tl.fromTo('#p-bb', { scale: 0.6, transformOrigin: '30% 100%' }, { scale: 1, duration: 0.3, ease: 'back.out(1.8)', immediateRender: false }, tb + 1.05);
+      Kit.smile(tl, FA, tb + 1.1); Kit.smile(tl, FB, tb + 1.05);
+      tl.to(FB, { y: 46, duration: 0.12, ease: 'sine.inOut', yoyo: true, repeat: 5 }, tb + 1.1);
+      Kit.pose(tl, FB, { t: -10, n: -14 }, tb + 1.1, 0.3);
+      Kit.pose(tl, FB, { t: -2, n: -4 }, tb + 1.9, 0.3);
+      tl.to(['#p-ba', '#p-bb'], { opacity: 0, duration: 0.15 }, tb + 1.95);
+
+      // "ولما الأكل جهز، الموبايل رنّ": a held beat, then the phone on the table lights and shakes
+      const tr = L6 + 5.15;
+      tl.to('#p-mp', { backgroundColor: '#D4A94B', borderColor: '#D4A94B', duration: 0.1 }, tr);
+      for (let i = 0; i < 10; i++) tl.to('#p-mp', { x: i % 2 ? -5 : 5, duration: 0.05, ease: 'none' }, tr + i * 0.05);
+      tl.to('#p-mp', { x: 0, duration: 0.05 }, tr + 0.5);
+      ['#p-w1', '#p-w2', '#p-w3'].forEach((s, i) => {
+        tl.set(s, { opacity: 1 }, tr + 0.06 + i * 0.08);
+        tl.to(s, { opacity: 0, duration: 0.2 }, tr + 0.4 + i * 0.08);
+      });
+      Kit.pose(tl, FA, { n: 26, t: 10, aF: -20, eF: -20 }, tr + 0.12, 0.25, 'power3.out');
+      Kit.pose(tl, FB, { n: 26, t: 10, aF: -20, eF: -20 }, tr + 0.18, 0.25, 'power3.out');
+      // dive into that phone
+      tl.to('#p-b', { scale: 3.2, transformOrigin: '49.8% 66%', duration: 0.42, ease: 'power3.in' }, tr + 0.3);
+      tl.to('#p-b', { filter: 'blur(18px)', opacity: 0.15, duration: 0.2, ease: 'power3.in' }, tr + 0.52);
+      const tc = tr + 0.72;
+      tl.set('#p-c', { opacity: 1 }, tc);
+      Kit.zoomIn(tl, '#p-c', tc);
+      tl.set('#p-b', { opacity: 0 }, tc + 0.05);
+      // the locked phone rings: notification, shake, sound arcs
+      tl.to('#p-note', { y: 0, opacity: 1, duration: 0.45, ease: 'power4.out' }, tc + 0.15);
+      Kit.shake(tl, '#p-lp', tc + 0.2, 1.4, 3.5);
+      [['#p-c1', '#p-c3'], ['#p-c2', '#p-c4']].forEach((pair, i) => {
+        for (let k = 0; k < 3; k++) {
+          const t = tc + 0.25 + i * 0.12 + k * 0.5;
+          tl.set(pair, { opacity: 1 }, t);
+          tl.to(pair, { opacity: 0, duration: 0.3, ease: 'none' }, t + 0.18);
+        }
+      });
+      // "حتى وهو مقفول"
+      tl.set('#p-k3', { opacity: 1 }, tc + 0.45);
+      tl.fromTo('#p-k3', { y: 30 }, { y: 0, duration: 0.3, ease: 'power4.out', immediateRender: false }, tc + 0.45);
+      Kit.cascade(tl, R.querySelectorAll('#p-h3 .wd'), tc + 0.6, { y: 70, gap: 0.16, dur: 0.22 });
+
+      Kit.exit(tl, '#p-stage', END);
+      window.__timelines["pay"] = tl;
+    })();
+  </script>
+</template>

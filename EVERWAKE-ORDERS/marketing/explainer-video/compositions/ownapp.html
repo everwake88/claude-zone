@@ -1,0 +1,175 @@
+<template>
+  <style>
+    #root { position: absolute; inset: 0; }
+    .ph2 { position: absolute; width: 330px; height: 680px; border-radius: 50px; background: var(--navy-deep); box-shadow: 0 30px 60px rgba(3,12,18,.45), inset 0 0 0 3px #22404F; }
+    .ph2 .scr { position: absolute; inset: 12px; border-radius: 40px; overflow: hidden; background: #fff; direction: rtl; font-family: 'EW Text', sans-serif; }
+    .gen .ghd { height: 120px; background: #8C98A1; display: flex; align-items: flex-end; gap: 10px; padding: 0 18px 16px; color: #fff; font-size: 20px; font-weight: 600; }
+    .gen .ghd i { width: 40px; height: 40px; border-radius: 50%; background: #D5DADD; display: block; }
+    .gen .gb { margin: 16px; height: 120px; border-radius: 14px; background: #E5E8EA; display: grid; place-items: center; font-size: 19px; color: #6E7880; }
+    .gen .gc { margin: 10px 16px; text-align: center; }
+    .gen .gc b { display: block; font-family: 'EW Board', sans-serif; font-size: 110px; line-height: 1; color: #1D1C1A; direction: ltr; }
+    .gen .gc span { font-size: 22px; color: #6E7880; }
+    .gen .gg { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin: 16px; }
+    .gen .gg i { height: 70px; border-radius: 10px; background: #EEF0F1; display: block; }
+    .dl .dhd { height: 120px; background: #5E6B75; display: flex; align-items: flex-end; gap: 10px; padding: 0 18px 16px; color: #fff; font-size: 21px; font-weight: 700; }
+    .dl .dhd span { width: 38px; height: 38px; display: block; }
+    .dl .tix { display: flex; flex-direction: column; gap: 10px; padding: 14px; }
+    .dl .tk { display: none; background: #F2F4F5; border-radius: 14px; padding: 12px 14px; border-right: 6px solid var(--gold); }
+    .dl .tk b { font-size: 18px; display: block; }
+    .dl .tk span { font-size: 15px; color: #6E7880; display: block; margin-top: 2px; }
+    .coin { position: absolute; width: 50px; height: 50px; border-radius: 50%; background: var(--gold-b); color: var(--navy-deep); display: grid; place-items: center; font-family: 'EW Board', sans-serif; font-size: 30px; }
+    /* B */
+    .clut { position: absolute; inset: 0; background: #fff; direction: rtl; font-family: 'EW Text', sans-serif; }
+    .clut .chd { height: 110px; background: #7B8690; display: flex; align-items: flex-end; justify-content: space-between; padding: 0 16px 14px; color: #fff; font-size: 15px; }
+    .clut .tiny { padding: 10px 14px; display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+    .clut .tiny i { height: 74px; border-radius: 6px; background: #E9ECEE; display: block; }
+    .clut .rows { padding: 0 14px; }
+    .clut .rows i { height: 12px; border-radius: 6px; background: #E3E6E8; display: block; margin: 10px 0; }
+    .clut .scrim { position: absolute; inset: 0; background: rgba(20,28,34,.55); }
+    .clut .modal { position: absolute; left: 30px; right: 30px; top: 250px; background: #fff; border-radius: 16px; padding: 22px 20px; text-align: center; }
+    .clut .modal b { font-size: 22px; display: block; }
+    .clut .modal i { height: 46px; border-radius: 8px; border: 2px solid #D6DADD; display: block; margin-top: 12px; }
+    .clut .modal u { height: 50px; border-radius: 8px; background: #7B8690; display: grid; place-items: center; color: #fff; margin-top: 14px; text-decoration: none; font-size: 17px; }
+    .row2 { position: absolute; right: 140px; display: flex; align-items: center; gap: 22px; direction: rtl; }
+    .row2 .ic { width: 92px; height: 92px; border-radius: 22px; border: 4px solid var(--gold-b); color: var(--gold-b); display: grid; place-items: center; position: relative; flex: none; }
+    .row2 .ic svg { width: 54px; height: 54px; }
+    .row2 .ic .x { position: absolute; left: -8px; right: -8px; top: 42px; height: 7px; border-radius: 4px; background: var(--bad); transform: rotate(-35deg); }
+    .txt { position: absolute; right: 140px; text-align: right; direction: rtl; }
+  </style>
+  <div id="root" data-composition-id="ownapp" data-width="1920" data-height="1080">
+    <div class="stage" id="o-stage">
+      <!-- A: the app nobody downloads -->
+      <div id="o-a" style="position:absolute;inset:0">
+        <div class="floor"></div>
+        <div class="fig" id="o-ow" style="left:200px;top:734px" data-fig="acc:hair"></div>
+        <div class="ph2" id="o-own" style="left:330px;top:120px"><div class="scr gen">
+          <div class="ghd"><i></i>أبلكيشن المطعم</div>
+          <div class="gb">حمّل الأبلكيشن واطلب منه</div>
+          <div class="gc"><b id="o-n">0</b><span>تحميل</span></div>
+          <div class="gg"><i></i><i></i><i></i><i></i></div>
+        </div></div>
+        <div class="ph2" id="o-del" style="left:860px;top:120px"><div class="scr dl">
+          <div class="dhd"><span data-icon="scooter"></span>تطبيق دليفري</div>
+          <div class="tix">
+            <div class="tk" id="tk6"><b>طلب جديد · مشويات النيل</b><span>#4818 · 330 ج</span></div>
+            <div class="tk" id="tk5"><b>طلب جديد · مشويات النيل</b><span>#4817 · 145 ج</span></div>
+            <div class="tk" id="tk4"><b>طلب جديد · مشويات النيل</b><span>#4816 · 240 ج</span></div>
+            <div class="tk" id="tk3"><b>طلب جديد · مشويات النيل</b><span>#4815 · 410 ج</span></div>
+            <div class="tk" id="tk2"><b>طلب جديد · مشويات النيل</b><span>#4814 · 95 ج</span></div>
+            <div class="tk" id="tk1"><b>طلب جديد · مشويات النيل</b><span>#4813 · 286 ج</span></div>
+          </div>
+        </div></div>
+        <div class="coin" id="o-c1">ج</div><div class="coin" id="o-c2">ج</div><div class="coin" id="o-c3">ج</div><div class="coin" id="o-c4">ج</div>
+        <div class="kick" id="o-k" style="right:140px;top:200px">مطاعم كتير بتصرف على</div>
+        <div class="txt f-board h-m" id="o-h" style="top:250px;line-height:1.3">أبلكيشن أو ويبسايت<br />مخصوص</div>
+        <div class="txt f-board h-m" id="o-h2" style="top:520px;line-height:1.3">والطلبات لسه جاية<br /><span class="gold">من تطبيقات الدليفري</span></div>
+      </div>
+      <!-- B: why, and the answer -->
+      <div id="o-b" style="position:absolute;inset:0">
+        <div class="floor"></div>
+        <div class="phone" id="o-ph" style="left:330px;top:90px"><div class="island"></div>
+          <div class="scr">
+            <div class="qr" id="o-menu" data-qr="menu"></div>
+            <div class="clut" id="o-clut">
+              <div class="chd"><span style="width:26px;height:18px;border-top:3px solid #fff;border-bottom:3px solid #fff;display:block;box-sizing:border-box"></span><span style="font-size:18px;font-weight:600">FOOD APP</span><span style="width:22px;height:22px;border-radius:50%;border:3px solid #fff;display:block;box-sizing:border-box"></span></div>
+              <div class="tiny"><i></i><i></i><i></i><i></i><i></i><i></i></div>
+              <div class="rows"><i></i><i style="width:70%"></i><i></i><i style="width:55%"></i><i></i><i style="width:80%"></i></div>
+              <div class="scrim"></div>
+              <div class="modal"><b>سجّل حساب الأول</b><i></i><i></i><u>حمّل آخر تحديث 2.3.1</u></div>
+            </div>
+          </div>
+        </div>
+        <div class="fig" id="o-cu" style="left:900px;top:734px" data-fig="acc:curly; propF:phone"></div>
+        <div class="bubble think" id="o-q" style="left:850px;top:470px">؟</div>
+        <div class="txt f-board h-xl" id="o-why" style="top:110px">ليه؟</div>
+        <div class="txt f-ui" id="o-why2" style="top:300px;font-size:50px;font-weight:600;color:var(--paper)">لأن الشكل <span class="gold">غريب</span> على الزبون</div>
+        <div class="kick" id="o-k2" style="right:140px;top:130px">إحنا بنعملك</div>
+        <div class="txt f-board h-m" id="o-w1" style="top:180px;line-height:1.3">واجهة يحبها ويتعوّد عليها<br /><span class="gold">من أول مرة</span></div>
+        <div class="row2" id="o-r1" style="top:470px"><span class="ic" data-icon="download"></span><span class="f-board h-m">من غير تحميل</span></div>
+        <div class="row2" id="o-r2" style="top:600px"><span class="ic" data-icon="qr"></span><span class="f-board h-m">سكان واحد، <span class="gold">ويبقى جوه</span></span></div>
+      </div>
+    </div>
+  </div>
+  <script>
+    (function () {
+      const BEAT = /*beats*/{"L16":0.35,"L17":9.35,"END":19.5}/*end*/;
+      const R = document.querySelector('[data-composition-id="ownapp"]');
+      Kit.mount(R);
+      const $ = (s) => R.querySelector(s);
+      const tl = gsap.timeline({ paused: true });
+      const L16 = BEAT.L16, L17 = BEAT.L17, END = BEAT.END;
+      $('#o-r1 .ic').insertAdjacentHTML('beforeend', '<i class="x"></i>');
+
+      const OW = $('#o-ow'), CU = $('#o-cu');
+      Kit.place(tl, OW, { f: 1, pose: 'hold' });
+      Kit.place(tl, CU, { f: -1, pose: 'phoneUp' });
+      gsap.set(['#o-k', '#o-h', '#o-h2', '#o-c1', '#o-c2', '#o-c3', '#o-c4'], { opacity: 0 });
+      gsap.set('#o-b', { opacity: 0 });
+      gsap.set(['#o-q', '#o-why', '#o-why2', '#o-k2', '#o-w1', '#o-r1', '#o-r2'], { opacity: 0 });
+      gsap.set('#o-menu', { filter: 'blur(14px)' });
+
+      Kit.enter(tl, '#o-stage', 0);
+      // "مطاعم كتير بتصرف على أبلكيشن أو ويبسايت مخصوص"
+      tl.set('#o-k', { opacity: 1 }, L16 + 0.2);
+      tl.fromTo('#o-k', { y: 30 }, { y: 0, duration: 0.3, ease: 'power4.out', immediateRender: false }, L16 + 0.2);
+      tl.set('#o-h', { opacity: 1 }, L16 + 1.3);
+      tl.fromTo('#o-h', { y: 50 }, { y: 0, duration: 0.4, ease: 'power4.out', immediateRender: false }, L16 + 1.3);
+      // money goes in: coins arc from the owner's hand into his app
+      Kit.pose(tl, OW, { aF: -80, eF: -40 }, L16 + 0.6, 0.25);
+      ['#o-c1', '#o-c2', '#o-c3', '#o-c4'].forEach((c, i) => {
+        const t = L16 + 0.8 + i * 0.32;
+        tl.set(c, { opacity: 1 }, t);
+        tl.fromTo(c, { x: 250, y: 610 }, { x: 470, duration: 0.6, ease: 'none', immediateRender: false }, t);
+        tl.fromTo(c, { y: 610 }, { y: 420, duration: 0.3, ease: 'power2.out', immediateRender: false }, t);
+        tl.to(c, { y: 470, duration: 0.3, ease: 'power2.in' }, t + 0.3);
+        tl.to(c, { opacity: 0, scale: 0.6, duration: 0.12 }, t + 0.55);
+      });
+      // "وفي الآخر قليل اللي بيستخدمه": the counter crawls to 12 and stops
+      Kit.count(tl, $('#o-n'), L16 + 2.6, 0, 12, 1.4);
+      Kit.pose(tl, OW, 'hold', L16 + 2.4, 0.3);
+      Kit.pose(tl, OW, { n: 18, t: 6, aF: 10, eF: -4, aB: 12, eB: -4 }, L16 + 4.0, 0.5);
+      // "والطلبات لسه جاية من تطبيقات الدليفري": tickets keep dropping in on the other phone
+      for (let i = 1; i <= 6; i++) {
+        const t = L16 + 5.1 + (i - 1) * 0.42;
+        tl.set('#tk' + i, { display: 'block' }, t);
+        tl.fromTo('#tk' + i, { y: -40, opacity: 0 }, { y: 0, opacity: 1, duration: 0.25, ease: 'power3.out', immediateRender: false }, t);
+      }
+      tl.set('#o-h2', { opacity: 1 }, L16 + 5.3);
+      tl.fromTo('#o-h2', { y: 50 }, { y: 0, duration: 0.4, ease: 'power4.out', immediateRender: false }, L16 + 5.3);
+      Kit.turn(tl, OW, L16 + 5.6, 1);
+      Kit.exit(tl, '#o-a', L17 - 0.05);
+
+      // B: "ليه؟ لأن الشكل غريب على الزبون"
+      tl.set('#o-b', { opacity: 1 }, L17 - 0.05);
+      Kit.enter(tl, '#o-b', L17 - 0.05);
+      tl.set('#o-why', { opacity: 1 }, L17 + 0.1);
+      tl.fromTo('#o-why', { y: 80 }, { y: 0, duration: 0.45, ease: 'power4.out', immediateRender: false }, L17 + 0.1);
+      tl.set('#o-q', { opacity: 1 }, L17 + 0.9);
+      tl.fromTo('#o-q', { scale: 0.4, transformOrigin: '50% 100%' }, { scale: 1, duration: 0.35, ease: 'back.out(2)', immediateRender: false }, L17 + 0.9);
+      Kit.pose(tl, CU, { aB: -30, eB: -120, n: -8 }, L17 + 1.0, 0.3);
+      tl.set('#o-why2', { opacity: 1 }, L17 + 1.1);
+      tl.fromTo('#o-why2', { y: 40 }, { y: 0, duration: 0.35, ease: 'power4.out', immediateRender: false }, L17 + 1.1);
+      // "إحنا بنعملك واجهة يحبها": rack focus from the strange app to the menu
+      const tr = L17 + 3.0;
+      tl.to('#o-clut', { filter: 'blur(14px)', opacity: 0, duration: 0.5, ease: 'power2.inOut' }, tr);
+      tl.to('#o-menu', { filter: 'blur(0px)', duration: 0.5, ease: 'power2.inOut' }, tr + 0.1);
+      tl.to(['#o-why', '#o-why2', '#o-q'], { opacity: 0, y: -30, duration: 0.25, ease: 'power2.in' }, tr - 0.1);
+      Kit.pose(tl, CU, 'phoneUp', tr + 0.2, 0.3);
+      Kit.smile(tl, CU, tr + 0.5);
+      tl.set('#o-k2', { opacity: 1 }, tr + 0.2);
+      tl.fromTo('#o-k2', { y: 30 }, { y: 0, duration: 0.3, ease: 'power4.out', immediateRender: false }, tr + 0.2);
+      tl.set('#o-w1', { opacity: 1 }, tr + 0.4);
+      tl.fromTo('#o-w1', { y: 50 }, { y: 0, duration: 0.4, ease: 'power4.out', immediateRender: false }, tr + 0.4);
+      Kit.nudge(tl, $('#o-ph .qr-pan'), tr + 1.4, 'y', 0, -420, 1.2);
+      // "ومن غير تحميل: سكان واحد، ويبقى جوه"
+      tl.set('#o-r1', { opacity: 1 }, L17 + 6.6);
+      tl.fromTo('#o-r1', { y: 50 }, { y: 0, duration: 0.4, ease: 'power4.out', immediateRender: false }, L17 + 6.6);
+      tl.fromTo('#o-r1 .x', { scaleX: 0 }, { scaleX: 1, duration: 0.3, ease: 'power3.out', immediateRender: false }, L17 + 6.9);
+      tl.set('#o-r2', { opacity: 1 }, L17 + 7.8);
+      tl.fromTo('#o-r2', { y: 50 }, { y: 0, duration: 0.4, ease: 'power4.out', immediateRender: false }, L17 + 7.8);
+
+      Kit.exit(tl, '#o-stage', END);
+      window.__timelines["ownapp"] = tl;
+    })();
+  </script>
+</template>

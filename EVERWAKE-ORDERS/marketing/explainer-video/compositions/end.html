@@ -1,0 +1,52 @@
+<template>
+  <style>
+    #root { position: absolute; inset: 0; }
+    #en-g { position: absolute; right: 250px; top: 260px; width: 960px; }
+    #en-logo { display: block; width: 960px; height: auto; }
+    #en-orders { position: absolute; right: 0; top: 170px; font-family: 'EW Text', sans-serif; font-weight: 600; font-size: 36px; letter-spacing: .42em; color: var(--gold-b); direction: ltr; }
+    #en-rule { position: absolute; right: 0; top: 262px; width: 960px; height: 3px; background: var(--hair); transform-origin: 100% 50%; }
+    #en-a { position: absolute; right: 0; top: 300px; text-align: right; direction: rtl; white-space: nowrap; }
+    #en-qr { position: absolute; left: 250px; top: 300px; width: 380px; height: 380px; border-radius: 34px; background: var(--paper); padding: 40px; box-sizing: border-box; color: var(--navy-deep); }
+    #en-qr svg { width: 100%; height: 100%; display: block; }
+    #en-scan { position: absolute; left: 250px; top: 712px; width: 380px; text-align: center; font-family: 'EW Text', sans-serif; font-weight: 600; font-size: 32px; color: var(--muted); }
+  </style>
+  <div id="root" data-composition-id="end" data-width="1920" data-height="1080">
+    <div class="stage" id="en-stage">
+      <div id="en-qr" data-qrcode></div>
+      <div id="en-scan">سكان، واطلب</div>
+      <div id="en-g">
+        <img id="en-logo" src="assets/brand/everwake-lockup.svg" alt="Everwake" />
+        <div id="en-orders">ORDERS</div>
+        <div id="en-rule"></div>
+        <div id="en-a" class="f-board"><div class="h-l"><span class="wd">سكان</span> <span class="wd">واحد،</span></div><div class="h-m"><span class="wd">وزبون</span> <span class="wd">يرجعلك</span> <span class="wd gold">على</span> <span class="wd gold">طول</span></div></div>
+      </div>
+    </div>
+  </div>
+  <script>
+    (function () {
+      const BEAT = /*beats*/{"L30":0.4,"END":8.7}/*end*/;
+      const R = document.querySelector('[data-composition-id="end"]');
+      Kit.mount(R);
+      const tl = gsap.timeline({ paused: true });
+      const L = BEAT.L30;
+      gsap.set(['#en-orders', '#en-qr', '#en-scan'], { opacity: 0 });
+      gsap.set(R.querySelectorAll('#en-a .wd'), { opacity: 0 });
+      gsap.set('#en-rule', { scaleX: 0 });
+      // "إيفر ويك أوردرز…": the name lands oversized and settles (the title's own move, closing the loop)
+      Kit.pullIn(tl, '#en-g', 0);
+      tl.set('#en-orders', { opacity: 1 }, L + 0.7);
+      tl.fromTo('#en-orders', { x: 60 }, { x: 0, duration: 0.5, ease: 'power4.out', immediateRender: false }, L + 0.7);
+      tl.to('#en-rule', { scaleX: 1, duration: 0.6, ease: 'power3.inOut' }, L + 1.1);
+      // "سكان واحد،"
+      const W = R.querySelectorAll('#en-a .wd');
+      Kit.cascade(tl, [W[0], W[1]], L + 1.6, { y: 60, gap: 0.16, dur: 0.25 });
+      tl.set('#en-qr', { opacity: 1 }, L + 1.7);
+      tl.fromTo('#en-qr', { scale: 0.85, y: 30 }, { scale: 1, y: 0, duration: 0.5, ease: 'back.out(1.6)', immediateRender: false }, L + 1.7);
+      tl.to('#en-scan', { opacity: 1, duration: 0.3 }, L + 2.0);
+      // "وزبون يرجعلك على طول."
+      Kit.cascade(tl, [W[2], W[3], W[4], W[5]], L + 2.7, { y: 50, gap: 0.16, dur: 0.25 });
+      // hold to the end: the last 3 seconds are still
+      window.__timelines["end"] = tl;
+    })();
+  </script>
+</template>

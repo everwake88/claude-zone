@@ -1,0 +1,179 @@
+<template>
+  <style>
+    #root { position: absolute; inset: 0; }
+    #k-mon .scr, #k-tv .scr { background: #071822; }
+    #k-mon .scr > img, #k-tv .scr > img { width: 100%; display: block; }
+    .cnt { position: absolute; background: #12222C; font-family: 'EW Board', sans-serif; font-size: 22px; line-height: 20px; text-align: left; overflow: hidden; }
+    .ring { position: absolute; border: 4px solid var(--gold-b); }
+    .note { position: absolute; width: 560px; background: var(--paper); color: var(--ink); border-radius: 24px; padding: 16px 18px; display: flex; gap: 14px; direction: rtl; font-family: 'EW Text', sans-serif; box-shadow: 0 20px 40px rgba(3,12,18,.35); }
+    .note .ap { width: 56px; height: 56px; border-radius: 14px; background: #0E2430; color: var(--gold-b); display: grid; place-items: center; font-family: 'EW Board', sans-serif; font-size: 32px; flex: none; }
+    .note b { font-size: 22px; display: block; }
+    .note b small { font-weight: 400; color: var(--ink-2); font-size: 15px; margin-inline-start: 8px; }
+    .note p { font-size: 27px; line-height: 1.4; margin-top: 2px; }
+    .txt { position: absolute; right: 140px; text-align: right; direction: rtl; }
+    #k-say .micb { position: absolute; right: -30px; top: -30px; width: 76px; height: 76px; border-radius: 50%; background: var(--navy-deep); color: var(--gold-b); border: 5px solid var(--gold-b); display: grid; place-items: center; }
+    #k-say .micb svg { width: 36px; height: 36px; }
+    .tvtile { position: absolute; border-radius: 10px; background: #207A53; color: #fff; display: grid; place-items: center; font-family: 'EW Board', sans-serif; direction: ltr; }
+  </style>
+  <div id="root" data-composition-id="kitchen" data-width="1920" data-height="1080">
+    <div class="stage" id="k-stage">
+      <!-- A + B1: the kitchen screen -->
+      <div id="k-a" style="position:absolute;inset:0">
+        <div class="floor"></div>
+        <div class="monitor" id="k-mon" style="left:100px;top:150px;width:1152px;height:732px"><div class="scr" id="k-scr"><img src="assets/shots/kitchen.webp" alt="" /></div></div>
+        <div class="fig" id="k-chef" style="left:1620px;top:734px" data-fig="acc:chef"></div>
+        <div class="bubble gold" id="k-say" style="left:1330px;top:410px;padding:10px 34px 16px;border-radius:34px"><span class="f-board" style="font-size:64px;color:var(--navy-deep)">«123 جاهز»</span><span class="micb" data-icon="mic"></span></div>
+        <div class="kick" id="k-k1" style="right:140px;top:110px">ورا الكواليس</div>
+        <div class="txt f-board h-m" id="k-h1" style="top:150px;line-height:1.25">الطلب على<br /><span class="gold">شاشة المطبخ</span></div>
+        <div class="note" id="k-note" style="right:120px;top:120px"><span class="ap">م</span><div><b>مشويات النيل<small>دلوقتي</small></b><p>طلبك NG-123 جاهز! استلمه من الكاونتر</p></div></div>
+        <div class="kick" id="k-k2" style="right:140px;top:110px">والكاشير</div>
+        <div class="txt f-board h-m" id="k-h2" style="top:150px;line-height:1.3">بضغطة يأكّد الكاش<br /><span class="gold">ويدخّل الطلب المطبخ</span></div>
+      </div>
+      <!-- B2: the hall -->
+      <div id="k-b" style="position:absolute;inset:0">
+        <div class="floor"></div>
+        <div class="monitor" id="k-tv" style="left:120px;top:140px;width:1072px;height:682px"><div class="scr" id="k-tscr"><img src="assets/shots/tv.webp" alt="" /></div></div>
+        <div class="fig hero" id="k-fb" style="left:1380px;top:734px" data-fig="acc:curly; propF:phone"></div>
+        <div class="fig hero" id="k-fa" style="left:1540px;top:734px" data-fig="acc:cap"></div>
+        <div class="kick" id="k-k3" style="right:140px;top:110px">وفي الصالة</div>
+        <div class="txt f-board h-m" id="k-h3" style="top:150px;line-height:1.3">شاشة بتعرض الأرقام<br /><span class="muted">اللي بتتجهز</span> و<span class="gold">اللي جهزت</span></div>
+      </div>
+    </div>
+  </div>
+  <script>
+    (function () {
+      const BEAT = /*beats*/{"L18":0.35,"L19":8.95,"END":16.3}/*end*/;
+      const R = document.querySelector('[data-composition-id="kitchen"]');
+      Kit.mount(R);
+      const $ = (s) => R.querySelector(s);
+      const tl = gsap.timeline({ paused: true });
+      const L18 = BEAT.L18, L19 = BEAT.L19, END = BEAT.END;
+
+      /* overlays on the real kitchen screen (screenshot px → screen px) */
+      const s = 1120 / 2340, OY = 150, BG = '#12222C';
+      const px = (v) => (v * s).toFixed(2) + 'px';
+      const crop = (id, x, y, w, h, cx, cy, z) => '<div id="' + id + '" style="position:absolute;left:' + px(x - (cx || 0)) + ';top:' + px(y - (cy ? cy : OY)) + ';width:' + px(w) + ';height:' + px(h) +
+        ';background:url(assets/shots/kitchen.webp) no-repeat;background-size:' + px(2880) + ' ' + px(1800) + ';background-position:-' + px(x) + ' -' + px(y) + ';border-radius:' + px(26) + (z ? ';z-index:' + z : '') + '"></div>';
+      const box = (id, x, y, w, h, extra) => '<div id="' + id + '" style="position:absolute;left:' + px(x) + ';top:' + px(y - OY) + ';width:' + px(w) + ';height:' + px(h) + ';background:' + BG + ';' + (extra || '') + '"></div>';
+      const cnt = (id, x, col, v) => '<div class="cnt" id="' + id + '" style="left:' + px(x) + ';top:' + px(528 - OY) + ';width:' + px(46) + ';height:' + px(52) + ';color:' + col + '">' + v + '</div>';
+      $('#k-scr img').style.cssText = 'width:' + px(2880) + ';max-width:none;margin-top:-' + px(OY);
+      // the screenshot's page margin shows as light slivers at both edges: paint them panel-dark
+      $('#k-scr').insertAdjacentHTML('beforeend', '<div style="position:absolute;left:0;top:0;bottom:0;width:' + px(34) + ';background:#071822;z-index:3"></div><div style="position:absolute;left:' + px(2326) + ';top:0;bottom:0;width:24px;background:#071822;z-index:3"></div>');
+      $('#k-scr').insertAdjacentHTML('beforeend',
+        // ready column: a window whose cards can slide down
+        '<div id="k-rc" style="position:absolute;left:' + px(72) + ';top:' + px(604 - OY) + ';width:' + px(524) + ';height:' + px(980) + ';overflow:hidden;background:' + BG + '">' + crop('k-rcards', 72, 604, 524, 960, 72, 604).replace('border-radius:' + px(26), 'border-radius:0') + '</div>' +
+        // new column: NG-1016 first sits on top, NG-1019 drops in later
+        '<div id="k-nc" style="position:absolute;left:' + px(1202) + ';top:' + px(604 - OY) + ';width:' + px(516) + ';height:' + px(980) + ';overflow:hidden;background:' + BG + '">' +
+          '<div id="k-nstack" style="position:absolute;left:0;top:0;width:100%;height:100%">' + crop('k-n1016', 1218, 1110, 484, 466, 1202, 604) + crop('k-n1019', 1218, 620, 484, 466, 1202, 604) + '</div></div>' +
+        box('k-pc', 648, 1100, 506, 488) + box('k-cc', 1772, 612, 504, 372) +
+        cnt('k-c-r', 92, '#42C982', '3') + cnt('k-c-p', 656, '#6BACDF', '1') + cnt('k-c-n', 1220, '#F5C469', '1') + cnt('k-c-n2', 1220, '#F5C469', '2') + cnt('k-c-n3', 1220, '#F5C469', '3') + cnt('k-c-c', 1782, '#F2B83E', '0') +
+        crop('k-card', 656, 1110, 484, 464, 0, 0, 5) + crop('k-c11', 1782, 622, 482, 348, 0, 0, 5) +
+        '<div class="ring" id="k-talk" style="left:' + px(1904) + ';top:' + px(324 - OY) + ';width:' + px(392) + ';height:' + px(142) + ';border-radius:' + px(71) + '"></div>' +
+        '<div class="ring" id="k-ncol" style="left:' + px(1190) + ';top:' + px(492 - OY) + ';width:' + px(540) + ';height:' + px(1120) + ';border-radius:' + px(30) + '"></div>' +
+        '<div class="ring" id="k-ccol" style="left:' + px(1752) + ';top:' + px(492 - OY) + ';width:' + px(542) + ';height:' + px(1120) + ';border-radius:' + px(30) + '"></div>' +
+        '<div class="ring" id="k-tap" style="left:' + px(2080 - 60) + ';top:' + px(890 - 60 - OY) + ';width:' + px(120) + ';height:' + px(120) + ';border-radius:50%;border-width:5px"></div>');
+
+      /* overlays on the hall TV */
+      const t2 = 1040 / 2880;
+      const tpx = (v) => (v * t2).toFixed(2) + 'px';
+      $('#k-tscr').insertAdjacentHTML('beforeend',
+        '<div id="k-tcover" style="position:absolute;left:' + tpx(1866) + ';top:' + tpx(418) + ';width:' + tpx(440) + ';height:' + tpx(192) + ';background:#071822"></div>' +
+        '<div id="k-tmove" style="position:absolute;left:' + tpx(1872) + ';top:' + tpx(424) + ';width:' + tpx(428) + ';height:' + tpx(180) + ';border-radius:' + tpx(26) + ';background:url(assets/shots/tv.webp) no-repeat;background-size:1040px 650px;background-position:-' + tpx(1872) + ' -' + tpx(424) + '"></div>' +
+        '<div class="tvtile" id="k-tnew" style="left:' + tpx(800) + ';top:' + tpx(688) + ';width:' + tpx(616) + ';height:' + tpx(232) + ';font-size:' + tpx(150) + ';border-radius:' + tpx(30) + '">NG-123</div>');
+
+      const CH = $('#k-chef'), FA = $('#k-fa'), FB = $('#k-fb');
+      Kit.place(tl, CH, { f: -1, x: 120 });
+      Kit.place(tl, FA, { f: -1 });
+      Kit.place(tl, FB, { f: -1 });
+      Kit.pose(tl, FA, { n: -14 }, 0, 0);
+      Kit.pose(tl, FB, { n: -14 }, 0, 0);
+      gsap.set(['#k-say', '#k-k1', '#k-h1', '#k-note', '#k-k2', '#k-h2'], { opacity: 0 });
+      gsap.set(['#k-pc', '#k-cc', '#k-c-r', '#k-c-p', '#k-c-n2', '#k-c-n3', '#k-c-c', '#k-talk', '#k-ncol', '#k-ccol', '#k-tap'], { opacity: 0 });
+      gsap.set('#k-n1016', { y: -490 * s });
+      gsap.set('#k-n1019', { opacity: 0 });
+      gsap.set('#k-b', { opacity: 0 });
+      gsap.set(['#k-k3', '#k-h3', '#k-tcover', '#k-tnew'], { opacity: 0 });
+
+      Kit.enter(tl, '#k-stage', 0);
+      // "وورا الكواليس، الطلب بينزل على شاشة المطبخ في نفس اللحظة"
+      tl.set('#k-k1', { opacity: 1 }, L18 + 0.2);
+      tl.fromTo('#k-k1', { y: 30 }, { y: 0, duration: 0.3, ease: 'power4.out', immediateRender: false }, L18 + 0.2);
+      tl.set('#k-h1', { opacity: 1 }, L18 + 1.4);
+      tl.fromTo('#k-h1', { y: 50 }, { y: 0, duration: 0.4, ease: 'power4.out', immediateRender: false }, L18 + 1.4);
+      const tn = L18 + 2.2;
+      tl.to('#k-n1016', { y: 0, duration: 0.45, ease: 'power3.inOut' }, tn);
+      tl.set('#k-n1019', { opacity: 1 }, tn + 0.1);
+      tl.fromTo('#k-n1019', { y: -300 }, { y: 0, duration: 0.5, ease: 'power4.out', immediateRender: false }, tn + 0.1);
+      tl.set('#k-c-n2', { opacity: 1 }, tn + 0.3);
+      tl.set('#k-ncol', { opacity: 1 }, tn + 0.3);
+      tl.to('#k-ncol', { opacity: 0, duration: 0.5 }, tn + 1.2);
+      // "والشيف يقول بصوته: «مية تلاتة وعشرين جاهز»"
+      const tv = L18 + 4.2;
+      Kit.walk(tl, CH, tv - 0.9, 0.85, 120, 0, { step: 0.42 });
+      tl.set('#k-talk', { opacity: 1 }, tv);
+      tl.fromTo('#k-talk', { scale: 1.25 }, { scale: 1, duration: 0.35, ease: 'power2.out', immediateRender: false }, tv);
+      Kit.pose(tl, CH, { aF: -70, eF: -100, n: -8 }, tv, 0.3, 'back.out(1.5)');
+      tl.to(['#k-k1', '#k-h1'], { opacity: 0, y: -30, duration: 0.2, ease: 'power2.in' }, tv + 0.4);
+      tl.set('#k-say', { opacity: 1 }, tv + 0.6);
+      tl.fromTo('#k-say', { scale: 0.7, transformOrigin: '80% 100%' }, { scale: 1, duration: 0.35, ease: 'back.out(1.8)', immediateRender: false }, tv + 0.6);
+      Kit.talk(tl, CH, tv + 0.6, 1.2, { eF: -100, n: -8 });
+      // the ticket moves to Ready; the ready cards make room
+      const tm = L18 + 5.9;
+      tl.to('#k-rcards', { y: 488 * s, duration: 0.4, ease: 'power3.inOut' }, tm);
+      tl.set('#k-pc', { opacity: 1 }, tm + 0.15);
+      tl.to('#k-card', { x: (92 - 656) * s, y: (620 - 1110) * s, duration: 0.6, ease: 'power3.inOut' }, tm + 0.15);
+      tl.fromTo('#k-card', { scale: 1 }, { scale: 1.05, duration: 0.3, yoyo: true, repeat: 1, ease: 'sine.inOut', immediateRender: false }, tm + 0.15);
+      tl.set(['#k-c-r', '#k-c-p'], { opacity: 1 }, tm + 0.7);
+      Kit.smile(tl, CH, tm + 0.5);
+      tl.to('#k-talk', { opacity: 0, duration: 0.2 }, tm + 0.2);
+      // "والزبون يتبلّغ"
+      tl.to('#k-say', { opacity: 0, duration: 0.2 }, L18 + 6.5);
+      tl.set('#k-note', { opacity: 1 }, L18 + 6.6);
+      tl.fromTo('#k-note', { y: -50, scale: 0.92 }, { y: 0, scale: 1, duration: 0.4, ease: 'back.out(1.6)', immediateRender: false }, L18 + 6.6);
+
+      // B1: "والكاشير بضغطة يأكّد الكاش ويدخّل الطلب المطبخ"
+      tl.to('#k-note', { opacity: 0, y: -30, duration: 0.2, ease: 'power2.in' }, L19 - 0.2);
+      Kit.turn(tl, CH, L19, 1);
+      Kit.walk(tl, CH, L19 + 0.1, 1.0, 0, 420, { step: 0.4 });
+      tl.set('#k-k2', { opacity: 1 }, L19 + 0.1);
+      tl.fromTo('#k-k2', { y: 30 }, { y: 0, duration: 0.3, ease: 'power4.out', immediateRender: false }, L19 + 0.1);
+      tl.set('#k-h2', { opacity: 1 }, L19 + 0.4);
+      tl.fromTo('#k-h2', { y: 50 }, { y: 0, duration: 0.4, ease: 'power4.out', immediateRender: false }, L19 + 0.4);
+      tl.set('#k-ccol', { opacity: 1 }, L19 + 0.3);
+      const tc = L19 + 1.2;
+      tl.set('#k-tap', { opacity: 1 }, tc);
+      tl.fromTo('#k-tap', { scale: 1.6 }, { scale: 0.8, duration: 0.3, ease: 'power2.out', immediateRender: false }, tc);
+      tl.to('#k-tap', { opacity: 0, duration: 0.2 }, tc + 0.32);
+      tl.to('#k-nstack', { y: 372 * s, duration: 0.4, ease: 'power3.inOut' }, tc + 0.35);
+      tl.set(['#k-cc', '#k-c-c'], { opacity: 1 }, tc + 0.4);
+      tl.to('#k-c11', { x: (1218 - 1782) * s, y: (620 - 622) * s, duration: 0.6, ease: 'power3.inOut' }, tc + 0.4);
+      tl.to('#k-ccol', { opacity: 0, duration: 0.2 }, tc + 0.4);
+      tl.set('#k-ncol', { opacity: 1 }, tc + 0.9);
+      tl.to('#k-ncol', { opacity: 0, duration: 0.5 }, tc + 1.6);
+      tl.set('#k-c-n3', { opacity: 1 }, tc + 1.0);
+      const tb = L19 + 3.4;
+      Kit.exit(tl, '#k-a', tb);
+
+      // B2: "وشاشة في الصالة بتعرض الأرقام اللي بتتجهز واللي جهزت"
+      tl.set('#k-b', { opacity: 1 }, tb);
+      Kit.enter(tl, '#k-b', tb);
+      tl.set('#k-k3', { opacity: 1 }, tb + 0.2);
+      tl.fromTo('#k-k3', { y: 30 }, { y: 0, duration: 0.3, ease: 'power4.out', immediateRender: false }, tb + 0.2);
+      tl.set('#k-h3', { opacity: 1 }, tb + 0.6);
+      tl.fromTo('#k-h3', { y: 50 }, { y: 0, duration: 0.4, ease: 'power4.out', immediateRender: false }, tb + 0.6);
+      const tt = tb + 1.6;
+      tl.set('#k-tcover', { opacity: 1 }, tt);
+      tl.to('#k-tmove', { x: (800 - 1872 + 94) * t2, y: (688 - 424 + 26) * t2, duration: 0.65, ease: 'power3.inOut' }, tt);
+      tl.set('#k-tnew', { opacity: 1 }, tt + 0.6);
+      tl.fromTo('#k-tnew', { scale: 0.8 }, { scale: 1, duration: 0.35, ease: 'back.out(2)', immediateRender: false }, tt + 0.6);
+      tl.set('#k-tmove', { opacity: 0 }, tt + 0.65);
+      Kit.pose(tl, FB, 'cheer', tt + 0.8, 0.3, 'back.out(1.6)');
+      Kit.smile(tl, FB, tt + 0.8);
+      Kit.pose(tl, FA, 'point', tt + 0.9, 0.3);
+      Kit.smile(tl, FA, tt + 0.9);
+
+      Kit.exit(tl, '#k-stage', END);
+      window.__timelines["kitchen"] = tl;
+    })();
+  </script>
+</template>

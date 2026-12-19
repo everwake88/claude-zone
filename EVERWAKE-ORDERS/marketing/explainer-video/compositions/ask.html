@@ -1,0 +1,107 @@
+<template>
+  <style>
+    #root { position: absolute; inset: 0; }
+    #a-bar { position: absolute; left: 16px; right: 16px; bottom: 26px; height: 78px; border-radius: 22px; background: #fff; border: 2px solid var(--gold-line); display: flex; align-items: center; gap: 12px; padding: 0 14px; direction: rtl; font-family: 'EW Text', sans-serif; z-index: 3; }
+    #a-bar .mic { width: 52px; height: 52px; border-radius: 50%; background: var(--gold-b); color: var(--navy-deep); display: grid; place-items: center; flex: none; }
+    #a-bar .mic svg { width: 28px; height: 28px; }
+    #a-bar .ph { font-size: 19px; color: var(--ink-2); white-space: nowrap; }
+    #a-bar .wv { position: absolute; right: 80px; top: 19px; display: flex; gap: 5px; align-items: center; height: 40px; }
+    #a-bar .wv i { width: 6px; height: 36px; border-radius: 3px; background: var(--gold); display: block; transform-origin: 50% 50%; }
+    #a-sheet { position: absolute; left: 0; right: 0; top: 150px; bottom: 0; background: var(--porc); border-radius: 30px 30px 0 0; box-shadow: 0 -12px 30px rgba(0,0,0,.12); direction: rtl; z-index: 4; padding-top: 18px; }
+    #a-sheet .who { display: flex; align-items: center; gap: 12px; padding: 4px 20px 10px; font-family: 'EW Text', sans-serif; }
+    #a-sheet .who .av { width: 50px; height: 50px; border-radius: 50%; background: var(--navy); padding: 6px; flex: none; }
+    #a-sheet .who b { font-size: 21px; display: block; }
+    #a-sheet .who span { font-size: 16px; color: var(--ink-2); display: block; }
+    .ring { position: absolute; border-radius: 50%; border: 5px solid var(--gold-b); }
+    #a-say .micb { position: absolute; right: -34px; top: -34px; width: 84px; height: 84px; border-radius: 50%; background: var(--navy-deep); color: var(--gold-b); border: 5px solid var(--gold-b); display: grid; place-items: center; }
+    #a-say .micb svg { width: 40px; height: 40px; }
+  </style>
+  <div id="root" data-composition-id="ask" data-width="1920" data-height="1080">
+    <div class="stage" id="a-stage">
+      <div class="phone" id="a-phone" style="left:330px;top:90px"><div class="island"></div>
+        <div class="scr">
+          <div class="qr" data-qr="menu"></div>
+          <div id="a-bar"><span class="mic" data-icon="mic"></span><span class="ph" id="a-ph">اسأل نور… قول عايز إيه</span>
+            <span class="wv" id="a-wv"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></span></div>
+          <div id="a-sheet">
+            <div class="who"><span class="av" data-mark></span><div><b>نور لقيتلك اختيارين</b><span>فراخ · مش حراقة · تحت 150 ج</span></div></div>
+            <div class="qr" style="position:relative;inset:auto;background:transparent">
+              <div class="chip-row" id="a-chips"><i>فراخ ✓</i><i>مش حراقة ✓</i><i>تحت 150 ج ✓</i></div>
+              <div id="a-r1"></div>
+              <div id="a-r2"></div>
+            </div>
+          </div>
+        </div>
+      </div>
+      <div class="ring" id="a-ring1" style="left:649px;top:870px;width:80px;height:80px"></div>
+      <div class="ring" id="a-ring2" style="left:649px;top:870px;width:80px;height:80px"></div>
+
+      <div class="kick" id="a-k" style="right:150px;top:200px">اسأل نور بصوتك</div>
+      <div class="bubble gold" id="a-say" style="right:150px;top:270px;white-space:normal;width:900px;padding:26px 40px 34px;border-radius:40px">
+        <div class="f-board" style="font-size:66px;line-height:1.3;text-align:right;color:var(--navy-deep)">
+          <span class="wd">«عايزين</span> <span class="wd">فراخ</span> <span class="wd">مش</span> <span class="wd">حراقة</span><br />
+          <span class="wd">وتحت</span> <span class="wd">150</span> <span class="wd">جنيه»</span>
+        </div>
+        <span class="micb" data-icon="mic"></span>
+      </div>
+      <div class="f-ui rtl" id="a-done" style="position:absolute;right:150px;top:640px;font-size:44px;font-weight:600;color:var(--paper)">والمنيو <span class="gold">اتفلتر لوحده</span></div>
+    </div>
+  </div>
+  <script>
+    (function () {
+      const BEAT = /*beats*/{"L04":0.35,"END":8.4}/*end*/;
+      const R = document.querySelector('[data-composition-id="ask"]');
+      Kit.mount(R);
+      const $ = (s) => R.querySelector(s);
+      const tl = gsap.timeline({ paused: true });
+      const L = BEAT.L04, END = BEAT.END;
+      // the two results, drawn as the menu draws them
+      const it = (id) => Kit.MENU.flatMap((g) => g.items).find((x) => x.id === id);
+      $('#a-r1').outerHTML = Kit.row(it('shish')).replace('class="card row"', 'class="card row" id="a-r1"');
+      $('#a-r2').outerHTML = Kit.row(it('shawarma')).replace('class="card row"', 'class="card row" id="a-r2"');
+
+      const pan = $('#a-phone .qr-pan');
+      gsap.set(pan, { y: -760 });
+      gsap.set(['#a-k', '#a-say', '#a-say .wd', '#a-done', '#a-ring1', '#a-ring2', '#a-wv'], { opacity: 0 });
+      gsap.set('#a-sheet', { yPercent: 105 });
+      gsap.set(['#a-chips i', '#a-r1', '#a-r2'], { opacity: 0 });
+
+      Kit.enter(tl, '#a-stage', 0);
+      // "مش محتاجين يقلبوا كتير": a long flick through the menu
+      tl.to(pan, { y: -1500, duration: 0.7, ease: 'power2.inOut' }, L + 0.4);
+      tl.to(pan, { y: -380, duration: 0.8, ease: 'power3.inOut' }, L + 1.15);
+      // "قالوا لنور": the mic
+      const tm = L + 1.9;
+      tl.set('#a-k', { opacity: 1 }, tm - 0.2);
+      tl.fromTo('#a-k', { y: 30 }, { y: 0, duration: 0.3, ease: 'power4.out', immediateRender: false }, tm - 0.2);
+      [['#a-ring1', 0], ['#a-ring2', 0.35]].forEach(([s, d]) => {
+        tl.set(s, { opacity: 1 }, tm + d);
+        tl.fromTo(s, { scale: 0.6 }, { scale: 2.2, duration: 0.8, ease: 'power2.out', immediateRender: false }, tm + d);
+        tl.to(s, { opacity: 0, duration: 0.5, ease: 'none' }, tm + d + 0.3);
+      });
+      tl.to('#a-ph', { opacity: 0, duration: 0.1 }, tm + 0.2);
+      tl.set('#a-wv', { opacity: 1 }, tm + 0.3);
+      // the waveform follows the speech (seeded heights)
+      const rnd = Kit.rng(11), bars = R.querySelectorAll('#a-wv i');
+      for (let k = 0; k < 14; k++) {
+        bars.forEach((b) => tl.to(b, { scaleY: 0.2 + rnd() * 0.8, duration: 0.2, ease: 'sine.inOut' }, tm + 0.3 + k * 0.2));
+      }
+      bars.forEach((b) => tl.to(b, { scaleY: 0.15, duration: 0.2 }, tm + 3.2));
+      // the request, word by word
+      tl.set('#a-say', { opacity: 1 }, tm + 0.7);
+      tl.fromTo('#a-say', { scale: 0.85, transformOrigin: '100% 0%' }, { scale: 1, duration: 0.35, ease: 'back.out(1.6)', immediateRender: false }, tm + 0.7);
+      Kit.cascade(tl, R.querySelectorAll('#a-say .wd'), tm + 0.85, { y: 40, gap: 0.22 });
+      // "والمنيو اتفلتر لوحده": Nour's answer slides up with the two dishes
+      const tf = L + 5.7;
+      tl.to('#a-wv', { opacity: 0, duration: 0.15 }, tf - 0.3);
+      tl.to('#a-sheet', { yPercent: 0, duration: 0.55, ease: 'power4.out' }, tf);
+      Kit.cascade(tl, R.querySelectorAll('#a-chips i'), tf + 0.35, { y: 24 });
+      Kit.cascade(tl, [$('#a-r1'), $('#a-r2')], tf + 0.6, { y: 60, gap: 0.12, dur: 0.24 });
+      tl.set('#a-done', { opacity: 1 }, tf + 0.2);
+      tl.fromTo('#a-done', { y: 40 }, { y: 0, duration: 0.35, ease: 'power4.out', immediateRender: false }, tf + 0.2);
+
+      Kit.exit(tl, '#a-stage', END);
+      window.__timelines["ask"] = tl;
+    })();
+  </script>
+</template>

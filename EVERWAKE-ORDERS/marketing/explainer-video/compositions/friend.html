@@ -1,0 +1,182 @@
+<template>
+  <style>
+    #root { position: absolute; inset: 0; }
+    .lay { position: absolute; inset: 0; }
+    .txt { position: absolute; text-align: right; direction: rtl; }
+    .pgx { position: absolute; inset: 0; background: var(--porc); overflow: hidden; }
+    .pgx > img { width: 100%; display: block; }
+    .tring { position: absolute; border: 5px solid var(--gold-b); border-radius: 50%; box-sizing: border-box; }
+    .chat .top { height: 128px; }
+    .chat .top .av { padding: 8px; box-sizing: border-box; }
+    .chat .top .av.u { background: var(--gold-b); color: var(--navy-deep); font-family: 'EW Board', sans-serif; font-size: 30px; padding: 0; }
+    .chat .list { top: 128px; bottom: 18px; }
+    .chat .m { display: none; }
+    .lnk { margin-top: 10px; border-radius: 12px; background: #0E2430; color: #fff; padding: 12px 14px; display: flex; gap: 12px; align-items: center; }
+    .lnk .ic { width: 44px; height: 44px; color: var(--gold-b); flex: none; }
+    .lnk b { display: block; font-size: 19px; }
+    .lnk span { display: block; font-size: 14px; opacity: .75; }
+    #f-fly { position: absolute; left: 0; top: 0; width: 64px; height: 64px; border-radius: 50%; background: var(--wa); color: #fff; display: grid; place-items: center; }
+    #f-fly span { width: 34px; height: 34px; display: block; }
+    #f-net { position: absolute; left: 0; top: 0; width: 1280px; height: 1080px; }
+    #f-net svg { position: absolute; left: 0; top: 0; overflow: visible; }
+    .nd { position: absolute; width: 46px; height: 46px; margin: -23px 0 0 -23px; border-radius: 50%; border: 7px solid var(--paper); background: var(--navy); box-sizing: border-box; }
+    .nd.on { border-color: var(--gold-b); }
+    .nd.big { width: 76px; height: 76px; margin: -38px 0 0 -38px; border-width: 10px; }
+    .nd i { position: absolute; right: 6px; top: 9px; width: 6px; height: 6px; border-radius: 50%; background: currentColor; color: var(--paper); display: block; }
+    .nd.on i { color: var(--gold-b); }
+    .nd.big i { right: 12px; top: 18px; width: 9px; height: 9px; }
+    .nm { position: absolute; transform: translate(-50%, 0); font-family: 'EW Board', sans-serif; font-size: 40px; color: var(--paper); white-space: nowrap; }
+  </style>
+  <div id="root" data-composition-id="friend" data-width="1920" data-height="1080">
+    <div class="stage" id="f-stage">
+      <!-- A: the invite -->
+      <div class="lay" id="f-a">
+        <div class="phone" id="f-p1" style="left:250px;top:90px"><div class="island"></div><div class="scr">
+          <div class="pgx" style="padding-top:50px;box-sizing:border-box"><img src="assets/shots/qr-served-scrolled.webp" alt="" /></div>
+        </div></div>
+        <div class="phone" id="f-p2" style="left:1290px;top:90px"><div class="island"></div><div class="scr">
+          <div class="pgx" id="f-chat"><div class="chat">
+            <div class="top"><span class="av u">أ</span><div><b>أحمد حسن</b><span>متصل</span></div></div>
+            <div class="list">
+              <div class="m in" id="f-m1">تعالى ناكل في مشويات النيل، وإحنا الاتنين ناخد هدية
+                <div class="lnk"><span class="ic" data-icon="gift"></span><div><b>قهوة تركي هدية ليك</b><span>مشويات النيل · افتح الهدية</span></div></div><small>8:15</small></div>
+            </div>
+          </div></div>
+          <div class="pgx" id="f-wel"><img src="assets/shots/qr-welcome.webp" alt="" /></div>
+        </div></div>
+        <div class="tring" id="f-tap" style="left:0;top:0;width:80px;height:80px"></div>
+        <div id="f-fly"><span data-icon="chat"></span></div>
+        <div class="kick" id="f-k" style="right:690px;top:300px">ويبعت لصاحبه</div>
+        <div class="txt f-board h-m" id="f-q" style="right:690px;top:350px"><span class="wd">«تعالى،</span> <span class="wd">وإحنا</span><br /><span class="wd">الاتنين</span> <span class="wd">ناخد</span> <span class="wd gold">هدية»</span></div>
+        <div class="txt f-board h-m" id="f-same" style="right:690px;top:560px"><span class="wd">وصاحبه</span> <span class="wd">يبدأ</span><br /><span class="wd gold">نفس</span> <span class="wd gold">الرحلة</span></div>
+      </div>
+      <!-- B and C: every guest brings a guest -->
+      <div class="lay" id="f-b">
+        <div id="f-net"><svg width="1280" height="1080" id="f-svg"></svg></div>
+        <div class="txt f-board h-l" id="f-t1" style="right:140px;top:330px"><span class="wd">كل</span> <span class="wd">زبون</span><br /><span class="wd">بيجيب</span> <span class="wd gold">زبون،</span></div>
+        <div class="txt f-board h-m" id="f-t2" style="right:140px;top:580px"><span class="wd">والدايرة</span> <span class="wd">بتكبر</span><br /><span class="wd gold">لوحدها</span></div>
+      </div>
+    </div>
+  </div>
+  <script>
+    (function () {
+      const BEAT = /*beats*/{"L28":0.35,"L29":7.25,"END":11.2}/*end*/;
+      const R = document.querySelector('[data-composition-id="friend"]');
+      Kit.mount(R);
+      const $ = (s) => R.querySelector(s);
+      const tl = gsap.timeline({ paused: true });
+      const L28 = BEAT.L28, L29 = BEAT.L29, END = BEAT.END;
+      const NS = 'http://www.w3.org/2000/svg';
+
+      // ---- the network: Ahmed in the middle, three rings of guests he (and they) brought
+      const C = { x: 620, y: 560 }, RAD = [0, 175, 325, 470];
+      const nodes = [{ g: 0, a: 0, p: -1 }];
+      [-40, 80, 200].forEach((a) => nodes.push({ g: 1, a: a, p: 0 }));
+      nodes.filter((n) => n.g === 1).forEach((n) => [-24, 24].forEach((d) => nodes.push({ g: 2, a: n.a + d, p: nodes.indexOf(n) })));
+      nodes.filter((n) => n.g === 2).forEach((n) => [-12, 12].forEach((d) => nodes.push({ g: 3, a: n.a + d, p: nodes.indexOf(n) })));
+      const svg = $('#f-svg'), net = $('#f-net');
+      // faint rings: the circle that grows
+      const rings = RAD.slice(1).map((r) => {
+        const c = document.createElementNS(NS, 'circle');
+        c.setAttribute('cx', C.x); c.setAttribute('cy', C.y); c.setAttribute('r', r);
+        c.setAttribute('fill', 'none'); c.setAttribute('stroke', '#2B4A59'); c.setAttribute('stroke-width', '3');
+        svg.appendChild(c); return c;
+      });
+      nodes.forEach((n, i) => {
+        const rr = RAD[n.g], a = n.a * Math.PI / 180;
+        n.x = C.x + rr * Math.cos(a); n.y = C.y + rr * Math.sin(a);
+        if (n.p >= 0) {
+          const P = nodes[n.p], l = document.createElementNS(NS, 'line');
+          l.setAttribute('x1', P.x); l.setAttribute('y1', P.y); l.setAttribute('x2', n.x); l.setAttribute('y2', n.y);
+          l.setAttribute('stroke', '#D4A94B'); l.setAttribute('stroke-width', n.g === 3 ? '3' : '5'); l.setAttribute('stroke-linecap', 'round');
+          const len = Math.hypot(n.x - P.x, n.y - P.y);
+          l.setAttribute('stroke-dasharray', len); l.setAttribute('stroke-dashoffset', len);
+          l.style.opacity = '0';   // a round cap on an undrawn line still paints a dot
+          n.len = len; n.line = l; svg.appendChild(l);
+        }
+        const d = document.createElement('div');
+        d.className = 'nd' + (i === 0 ? ' big on' : ''); d.innerHTML = '<i></i>';
+        d.style.left = n.x + 'px'; d.style.top = n.y + 'px';
+        if (n.g === 3) { d.style.transform = 'scale(.8)'; }
+        net.appendChild(d); n.el = d;
+      });
+      const label = (txt, n, dy) => {
+        const s = document.createElement('div'); s.className = 'nm'; s.textContent = txt;
+        s.style.left = n.x + 'px'; s.style.top = (n.y + dy) + 'px'; net.appendChild(s); return s;
+      };
+      const omar = nodes[1], sara = nodes[4];
+      const lA = label('أحمد', nodes[0], 48), lO = label('عمر', omar, -86), lS = label('سارة', sara, -86);
+
+      gsap.set('#f-b', { opacity: 0 });
+      gsap.set(['#f-k', '#f-tap', '#f-fly', lO, lS], { opacity: 0 });
+      gsap.set(R.querySelectorAll('#f-q .wd, #f-same .wd, #f-t1 .wd, #f-t2 .wd'), { opacity: 0 });
+      gsap.set('#f-wel', { x: -400 });
+      gsap.set(rings, { scale: 0.6, opacity: 0, svgOrigin: C.x + ' ' + C.y });
+      gsap.set(nodes.slice(1).map((n) => n.el), { opacity: 0 });
+
+      const grow = (n, t, d) => {
+        tl.set(n.line, { opacity: 1 }, t);
+        tl.to(n.line, { attr: { 'stroke-dashoffset': 0 }, duration: d || 0.3, ease: 'power2.out' }, t);
+        tl.set(n.el, { opacity: 1 }, t + (d || 0.3) * 0.7);
+        tl.fromTo(n.el, { scale: 0.3 }, { scale: n.g === 3 ? 0.8 : 1, duration: 0.3, ease: 'back.out(2.4)', immediateRender: false }, t + (d || 0.3) * 0.7);
+      };
+      const join = (n, t) => {     // a new guest turns gold once the gift is claimed
+        tl.to(n.el, { borderColor: '#D4A94B', duration: 0.2 }, t);
+        tl.to(n.el.querySelector('i'), { color: '#D4A94B', duration: 0.2 }, t);
+      };
+
+      // ---- A: "ويبعت لصاحبه: «تعالى، وإحنا الاتنين ناخد هدية»"
+      Kit.enter(tl, '#f-stage', 0);
+      Kit.cascade(tl, ['#f-k'], L28 + 0.1, { y: 30, dur: 0.25 });
+      // "ابعتها على واتساب" on Ahmed's referral card
+      const bx = 250 + 15 + 186, by = 90 + 15 + 50 + 334;
+      tl.set('#f-tap', { x: bx - 40, y: by - 40, opacity: 1 }, L28 + 0.8);
+      tl.fromTo('#f-tap', { scale: 1.6 }, { scale: 0.8, duration: 0.3, ease: 'power2.out', immediateRender: false }, L28 + 0.8);
+      tl.to('#f-tap', { opacity: 0, duration: 0.2 }, L28 + 1.12);
+      // the message flies across (rightward: forward)
+      tl.set('#f-fly', { opacity: 1, x: bx - 32, y: by - 32 }, L28 + 1.05);
+      tl.to('#f-fly', { x: 1505 - 32, duration: 0.7, ease: 'power2.inOut' }, L28 + 1.05);
+      tl.to('#f-fly', { keyframes: [{ y: by - 32 - 190, duration: 0.35, ease: 'power2.out' }, { y: 700 - 32, duration: 0.35, ease: 'power2.in' }] }, L28 + 1.05);
+      tl.to('#f-fly', { scale: 0.3, opacity: 0, duration: 0.15 }, L28 + 1.72);
+      tl.set('#f-m1', { display: 'block' }, L28 + 1.75);
+      tl.fromTo('#f-m1', { y: 40, opacity: 0 }, { y: 0, opacity: 1, duration: 0.3, ease: 'power3.out', immediateRender: false }, L28 + 1.75);
+      Kit.cascade(tl, R.querySelectorAll('#f-q .wd'), L28 + 1.4, { y: 50, gap: 0.2, dur: 0.3 });
+      // "والصاحب الجديد يبدأ نفس الرحلة"
+      const ox = 1290 + 15 + 200, oy = 90 + 15 + 700;
+      tl.set('#f-tap', { x: ox - 40, y: oy - 40, opacity: 1 }, L28 + 3.4);
+      tl.fromTo('#f-tap', { scale: 1.6 }, { scale: 0.8, duration: 0.3, ease: 'power2.out', immediateRender: false }, L28 + 3.4);
+      tl.to('#f-tap', { opacity: 0, duration: 0.2 }, L28 + 3.72);
+      tl.to('#f-chat', { x: 400, duration: 0.32, ease: 'power4.in' }, L28 + 3.55);
+      tl.fromTo('#f-wel', { x: -400 }, { x: 0, duration: 0.45, ease: 'power4.out', immediateRender: false }, L28 + 3.75);
+      Kit.cascade(tl, R.querySelectorAll('#f-same .wd'), L28 + 3.7, { y: 50, gap: 0.16, dur: 0.3 });
+
+      // ---- B: the network. Omar joined; "ويجيب صاحبه"
+      const tb = L28 + 5.35;
+      Kit.exit(tl, '#f-a', tb);
+      tl.set('#f-b', { opacity: 1 }, tb);
+      Kit.enter(tl, '#f-b', tb);
+      tl.to(rings[0], { opacity: 1, scale: 1, duration: 0.5, ease: 'power3.out' }, tb + 0.1);
+      grow(omar, tb + 0.1, 0.25);
+      join(omar, tb + 0.55);
+      tl.to(lO, { opacity: 1, duration: 0.2 }, tb + 0.4);
+      tl.to(rings[1], { opacity: 1, scale: 1, duration: 0.5, ease: 'power3.out' }, L28 + 5.9);
+      grow(sara, L28 + 6.0, 0.35);
+      join(sara, L28 + 6.5);
+      tl.to(lS, { opacity: 1, duration: 0.2 }, L28 + 6.3);
+
+      // ---- C: "وكل زبون بيجيب زبون، والدايرة بتكبر لوحدها."
+      Kit.cascade(tl, R.querySelectorAll('#f-t1 .wd'), L29 + 0.15, { y: 50, gap: 0.14, dur: 0.3 });
+      nodes.filter((n) => n.g === 1 && n !== omar).forEach((n, i) => { grow(n, L29 + 0.3 + i * 0.12); join(n, L29 + 0.8 + i * 0.1); });
+      nodes.filter((n) => n.g === 2 && n !== sara).forEach((n, i) => { grow(n, L29 + 0.8 + i * 0.08); join(n, L29 + 1.3 + i * 0.08); });
+      tl.to(rings[2], { opacity: 1, scale: 1, duration: 0.6, ease: 'power3.out' }, L29 + 1.3);
+      nodes.filter((n) => n.g === 3).forEach((n, i) => { grow(n, L29 + 1.4 + i * 0.05, 0.25); join(n, L29 + 2.0 + i * 0.05); });
+      Kit.cascade(tl, R.querySelectorAll('#f-t2 .wd'), L29 + 1.8, { y: 50, gap: 0.14, dur: 0.3 });
+      tl.to([lO, lS], { opacity: 0, duration: 0.3 }, L29 + 1.2);
+      // the whole circle keeps turning, slowly, while it grows
+      tl.fromTo('#f-net', { rotation: 0, scale: 1, transformOrigin: C.x + 'px ' + C.y + 'px' }, { rotation: 0, scale: 0.97, duration: END - tb, ease: 'none', immediateRender: false }, tb);
+
+      Kit.exit(tl, '#f-stage', END);
+      window.__timelines["friend"] = tl;
+    })();
+  </script>
+</template>
