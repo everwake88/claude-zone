@@ -1,68 +1,265 @@
 # Everwake Orders explainer: voice-over script
 
-The film runs **4:04.5** at 1920×1080. It is silent: the voice is yours to make in ElevenLabs. Every line below has a start time in the film and the room it has before the next line starts. If a take runs long, send me the audio and I'll re-time the film to your voice. Each scene's motion is tied to its line starts, so this is a quick change.
+The film runs **4:04.5**. Every line below is ready to paste into ElevenLabs as it is.
+
+- **Vowel marks on every word**, spelled the way Cairo says it, so the voice doesn't read it in formal Arabic (فصحى).
+- **Every English word in English letters**, so it is read the English way: Everwake Orders, QR, NFC, menu, scan, WhatsApp, delivery, online, cash, Google…
+- Under each line, **how it should sound**, in Latin letters, to check a take by ear.
+
+## How the Arabic is spelled, and why
+
+Some words are spelled the way they sound, not the way they are written in فصحى. This only affects what you paste into ElevenLabs; the text on screen stays normal.
+
+| Sound in Cairo | Spelled in the script | Examples |
+|---|---|---|
+| ق said as a catch in the throat (ʾ) | ء / أ / ئ / آ | أَعَدُوا (قعدوا)، وَائِف (واقف)، رَأَم (رقم)، أُدَّام (قدام)، تَأْرِير (تقرير)، الطَّرِيء (الطريق) |
+| ث said as s | س | سَوَانِي (ثواني)، سَانْيَة (ثانية)، مُحَادْسَات (محادثات) |
+| ذ / ظ said as z | ز | الزَّكِيَّة (الذكية)، بِالزَّبْط (بالظبط)، اللَّحْزَة (اللحظة)، الْمُوَزَّفَة (الموظفة)، زَهَرِتْلُهُم (ظهرتلهم) |
+| و = "we" / "wi", not "wa" | وِ | وِالْكُلّ، وِيِدْفَع |
+| English word after الـ | الـ + the English word | الـ menu (el-menu)، الـ WhatsApp، لِلـ QR (lel-QR) |
+
+ج stays ج: an Egyptian voice says it as a hard g (جاهز = gāhez). If yours says "j", it's the wrong voice for this film; pick another Egyptian one.
+
+Two words stay in Arabic on purpose:
+- **الْكْرِيب** (krēb), because in English letters "crepe" comes out as "creep" or "krayp".
+- **اِتْفَلْتَر** (etfaltar), because it is an Arabic verb made from "filter" and has no English spelling.
+
+The assistant's name **نُور** (Nour) stays in Arabic as well.
 
 ## Settings in ElevenLabs
 
-- **Voice:** in the Voice Library, filter by Arabic and look for an **Egyptian** accent. Pick a warm, friendly voice, not a news-reader voice. Before generating everything, try two or three voices on L01 and L24.
-- **Model:** Eleven v3 for the most natural Egyptian delivery. Multilingual v2 is the steadier fallback if v3 drifts towards formal Arabic.
-- **Stability** about 40–50%, **Similarity** about 75%, **Style** low (0–15%). Speed 1.0; go down to 0.95 only if the lines feel rushed.
-- **Generate each line on its own** (L01, L02…). This makes each one easy to place at its start time and to re-take on its own. If you'd rather do one long take, use `full-script.txt`: one paragraph per scene.
-- Keep the "…" and the commas. They give the pauses the film was timed for.
+- **Voice:** in the Voice Library, filter by Arabic and pick an **Egyptian** voice that sounds warm and friendly, not like a news reader. Test two or three voices on L01, L09 and L24 first. L09 has "Everwake Orders" mid-sentence; L24 has the most feeling.
+- **Model:** **Eleven v3**: it handles the vowel marks and the Arabic–English switches best. Multilingual v2 is the fallback.
+- **Stability** 40–50%, **Similarity** about 75%, **Style** 0–15%, **Speed** 1.0.
+- **Generate one line at a time** (L01, L02…) and name the files `L01.mp3` … `L30.mp3`. If one word comes out wrong, re-generate only that line.
+- Keep the "…", the commas and the «quotes» exactly as they are. They make the pauses and the change of voice for quoted speech.
 
-## Words to watch
+## Checking a take
 
-| Write it as | Say it like | Note |
-|---|---|---|
-| إيفر ويك أوردرز | Ever-wake Orders | the product name; never call it "سيستم" |
-| الكيو آر | el-QR (kyu-ar) | |
-| إن إف سي | en-ef-si | the NFC stand |
-| نور | Nour | the AI assistant on WhatsApp (her name in the product can be changed) |
-| مية تلاتة وعشرين | 123 | the order number the chef calls out; already spelled out in words |
-| مية وخمسين جنيه | 150 EGP | spelled out on purpose; numbers in digits get read in formal Arabic |
-| بُص، نُص | Egyptian "boss", "noss" | the marks stop the voice reading them in formal Arabic |
+Listen for these. They are the words a voice most often gets wrong:
+- **Everwake Orders** should sound like "Ever-wake Orders", in English.
+- **QR** is "kyu-ar". **NFC** is "en-ef-si".
+- **ق words** have no hard q: أَعَدُوا = ʾaʿadu, not qaʿadu.
+- **Numbers** are said as words: مِيَّة وِخَمْسِين جِنِيه (150), مِيَّة تَلَاتَة وِعِشْرِين (123), أَرْبَعَة وِعِشْرِين (24).
 
-If a word comes out in formal Arabic (MSA), re-spell it the way it sounds in Egyptian, or add a mark (ُ َ ِ) on the letter it gets wrong.
+If a word still comes out wrong, compare it with the Latin line under it and re-generate only that line.
 
 ## The lines
 
-"Room" is the time from that line's start to the next line's start, minus a short breath. A take shorter than its room is fine: the picture holds. A take longer than its room needs a re-time, so send it to me.
+"Room" is how long each line has before the next one starts. A shorter take is fine. A longer one is fine too: send it, and I'll retime the film to your voice.
 
-| # | Starts at | Room (s) | Scene | Line |
-|---|---|---|---|---|
-| L01 | 0:01.0 | 8.1 | queue | بُص على الطابور ده… واحد لسه بيفكّر هياخد إيه، وواحد طالب نُص المنيو، والكل واقف مستني. |
-| L02 | 0:09.3 | 7.1 | table | بس الاتنين دول ما وقفوش في الطابور خالص… قعدوا على الترابيزة، وعملوا سكان للكيو آر. |
-| L03 | 0:16.6 | 7.1 | table | والمنيو فتح على طول: صور وأسعار وشكل سهل، زي تطبيقات الدليفري اللي متعودين عليها بالظبط. |
-| L04 | 0:23.9 | 8.2 | ask | ومش محتاجين يقلّبوا كتير… قالوا لنور: «عايزين فراخ مش حراقة وتحت مية وخمسين جنيه»، والمنيو اتفلتر لوحده. |
-| L05 | 0:32.3 | 6.3 | pay | اختاروا، ودفعوا أونلاين بالكارت أو المحفظة، من غير ما حد فيهم يقوم من مكانه. |
-| L06 | 0:38.8 | 9.1 | pay | وظهرتلهم شاشة الانتظار برقم الطلب. قفلوا الموبايل وقعدوا يدردشوا… ولما الأكل جهز، الموبايل رنّ، حتى وهو مقفول. |
-| L07 | 0:48.1 | 5.9 | cash | ولو حابين يدفعوا كاش؟ الحساب واضح قدامهم وقدام الكاشير بالمليم… ثواني، وخلصوا. |
-| L08 | 0:54.2 | 8.6 | cash | يعني زبونك يدخل، ياكل، يدفع ويمشي… من غير طابور، ومن غير ما يزحم الكاشير. والطابور؟ لسه بيفكّر. |
-| L09 | 1:03.0 | 6.5 | title | ده إيفر ويك أوردرز… حل متكامل بيخلّي الطلب أسهل لزبونك، وأسهل ليك. |
-| L10 | 1:09.8 | 9.3 | everywhere | ونفس الكيو آر بيشتغل في كل حتة: على الترابيزة، على الكارت، على شنطة الأوردر اللي فات، وعلى صفحتك على السوشيال ميديا. |
-| L11 | 1:19.3 | 9.5 | everywhere | ومن نفس السكان يطلب: ياكل في المطعم، أو ياخده تيك أواي، أو يوصله دليفري لحد البيت… ويدفع أونلاين أو كاش. |
-| L12 | 1:28.9 | 10.2 | nfc | وكمان فيه إن إف سي: يقرّب موبايله من الاستاند يفتح المنيو في ثانية، ولما يعدّي جنب الفرع، يوصله عرض يفكّره بيك. |
-| L13 | 1:39.3 | 6.3 | nour | وتعالى أعرّفك على نور… الموظفة الذكية بتاعتك على الواتساب، صاحية أربعة وعشرين ساعة. |
-| L14 | 1:45.8 | 7.5 | nour | زبونك يبعتلها رسالة، أو فويس نوت، أو حتى صورة الأكلة… تفهمه، تاخد الأوردر، وتبعتله لينك الدفع. |
-| L15 | 1:53.5 | 7.3 | nour | وتطمّنه خطوة بخطوة: طلبك بيتجهز… الطيار في الطريق… وصل! وتبلّغه بالعروض الجديدة أول بأول. |
-| L16 | 2:01.0 | 8.8 | ownapp | مطاعم كتير بتصرف على أبلكيشن أو ويبسايت مخصوص… وفي الآخر قليل اللي بيستخدمه، والطلبات لسه جاية من تطبيقات الدليفري. |
-| L17 | 2:10.1 | 10.3 | ownapp | ليه؟ لأن الشكل غريب على الزبون. إحنا بنعملك واجهة يحبها ويتعوّد عليها من أول مرة… ومن غير تحميل: سكان واحد، ويبقى جوه. |
-| L18 | 2:20.5 | 8.4 | kitchen | وورا الكواليس، الطلب بينزل على شاشة المطبخ في نفس اللحظة. والشيف يقول بصوته: «مية تلاتة وعشرين جاهز»، والزبون يتبلّغ. |
-| L19 | 2:29.1 | 7.5 | kitchen | والكاشير بضغطة يأكّد الكاش ويدخّل الطلب المطبخ، وشاشة في الصالة بتعرض الأرقام اللي بتتجهز واللي جهزت. |
-| L20 | 2:36.8 | 6.8 | dash | والمنيو بتتحكم فيه من مكان واحد: لكل فرع أصنافه وأسعاره وإضافاته، واللي يخلص تقفله بكلمة. |
-| L21 | 2:43.8 | 7.6 | dash | الفروع ومناطق التوصيل على الخريطة، والطيارين بتضيفهم برقم الواتساب: الطلب والعنوان والخريطة قدامهم، وإنت شايف مكانهم لايف. |
-| L22 | 2:51.7 | 7.6 | dash | وكل محادثات الواتساب في مكان واحد، وحجز الترابيزات، وملف لكل زبون: بيحب إيه، وبييجي إمتى، وعرفك منين. |
-| L23 | 2:59.4 | 10.6 | dash | وأرقامك كلها قدامك: المبيعات، أكتر الأصناف طلب، ساعات الزحمة، والزباين اللي رجعوا… وتقرير يوصلك على الواتساب كل يوم، ويتربط بالكاشير والحسابات اللي عندك. |
-| L24 | 3:10.3 | 8.4 | comeback | بس أهم حاجة… إن زبونك يرجعلك. أول ما يفتح المنيو، يلاقي هدية مستنياه، بكود خاص بيه هو بس. |
-| L25 | 3:18.8 | 7.9 | comeback | وفي عيد ميلاده، نور تبعتله باسمه: «كل سنة وإنت طيب يا أحمد… الكريب اللي بتحبه، هديتك النهارده». |
-| L26 | 3:27.0 | 8.8 | comeback | عروض على الأكل اللي هو بيحبه، معمولة له مخصوص… فيحس إن المكان ده فاكره، وإنه واحد من أهل البيت. |
-| L27 | 3:36.0 | 8.8 | comeback | وبعد الأكل يقيّم بلمسة: لو مبسوط، يكتبلك ريفيو على جوجل… ولو زعلان، الشكوى توصلك إنت الأول. |
-| L28 | 3:44.9 | 6.7 | friend | ويبعت لصاحبه: «تعالى، وإحنا الاتنين ناخد هدية». والصاحب الجديد يبدأ نفس الرحلة… ويجيب صاحبه. |
-| L29 | 3:51.8 | 4.2 | friend | وكل زبون بيجيب زبون، والدايرة بتكبر لوحدها. |
-| L30 | 3:56.2 | 5.1 | end | إيفر ويك أوردرز… سكان واحد، وزبون يرجعلك على طول. |
+### Scene: queue
+
+**L01** · starts 0:01.0 · room 8.0 s
+
+<p dir="rtl" lang="ar">بُصّ عَلَى الطَّابُور دَه… وَاحِد لِسَّه بِيْفَكَّر هَيَاخُد إِيه، وِوَاحِد طَالِب نُصّ الـ menu، وِالْكُلّ وَائِف مِسْتَنِّي.</p>
+
+*boṣṣ ʿala eṭ-ṭabūr da… wāḥed lessa beyfakkar hayākhod ēh, we-wāḥed ṭāleb noṣṣ el-menu, wel-koll wāʾef mestanni.*
+
+### Scene: table
+
+**L02** · starts 0:09.3 · room 7.0 s
+
+<p dir="rtl" lang="ar">بَسّ الاِتْنِين دُول مَا وِئْفُوش فِي الطَّابُور خَالِص… أَعَدُوا عَلَى التَّرَابِيزَة، وِعَمَلُوا scan لِلـ QR.</p>
+
+*bass el-etnēn dōl ma weʾfūsh feṭ-ṭabūr khāleṣ… ʾaʿadu ʿala et-tarabēza, we-ʿamalu scan lel-QR.*
+
+**L03** · starts 0:16.6 · room 7.0 s
+
+<p dir="rtl" lang="ar">وِالـ menu فَتَح عَلَى طُول: صُوَر وِأَسْعَار وِشَكْل سَهْل، زَيّ تَطْبِيئَات الـ delivery اللِّي مِتْعَوِّدِين عَلِيهَا بِالزَّبْط.</p>
+
+*wel-menu fataḥ ʿala ṭūl: ṣowar we-asʿār we-shakl sahl, zayy taṭbīʾāt el-delivery elli metʿawwedīn ʿalēha bez-zabṭ.*
+
+### Scene: ask
+
+**L04** · starts 0:23.9 · room 8.1 s
+
+<p dir="rtl" lang="ar">وِمِش مِحْتَاجِين يِأَلِّبُوا كِتِير… آلُوا لِنُور: «عَايْزِين فِرَاخ مِش حَرَّاءَة، وِتَحْت مِيَّة وِخَمْسِين جِنِيه»، وِالـ menu اِتْفَلْتَر لِوَحْدُه.</p>
+
+*we-mesh meḥtagīn yeʾallebu ketīr… ʾālu le-Nour: «ʿayzīn ferākh mesh ḥarrāʾa, we-taḥt meyya w-khamsīn genēh», wel-menu etfaltar le-waḥdo.*
+
+### Scene: pay
+
+**L05** · starts 0:32.3 · room 6.2 s
+
+<p dir="rtl" lang="ar">اِخْتَارُوا، وِدَفَعُوا online بِالـ card أَوْ الْمَحْفَظَة، مِن غِير مَا حَدّ فِيهُم يِئُوم مِن مَكَانُه.</p>
+
+*ekhtāru, we-dafaʿu online bel-card aw el-maḥfaza, men ghēr ma ḥadd fīhom yeʾūm men makāno.*
+
+**L06** · starts 0:38.8 · room 9.0 s
+
+<p dir="rtl" lang="ar">وِزَهَرِتْلُهُم شَاشِةْ الاِنْتِزَار بِرَأَم الطَّلَب. أَفَلُوا الـ mobile وِأَعَدُوا يِدَرْدِشُوا… وِلَمَّا الأَكْل جِهِز، الـ mobile رَنّ، حَتَّى وِهُوَّ مَأْفُول.</p>
+
+*we-zaharetlohom shāshet el-entezār be-raʾam eṭ-ṭalab. ʾafalu el-mobile we-ʾaʿadu yedardeshu… we-lamma el-akl gehez, el-mobile rann, ḥatta we-howwa maʾfūl.*
+
+### Scene: cash
+
+**L07** · starts 0:48.1 · room 5.8 s
+
+<p dir="rtl" lang="ar">وِلَوْ حَابِّين يِدْفَعُوا cash؟ الْحِسَاب وَاضِح أُدَّامْهُم وِأُدَّام الـ cashier بِالْمَلِّيم… سَوَانِي، وِخِلْصُوا.</p>
+
+*we-law ḥabbīn yedfaʿu cash? el-ḥesāb wāḍeḥ ʾoddamhom we-ʾoddām el-cashier bel-mallīm… sawāni, we-kheleṣu.*
+
+**L08** · starts 0:54.2 · room 8.5 s
+
+<p dir="rtl" lang="ar">يَعْنِي زِبُونَك يِدْخُل، يَاكُل، يِدْفَع وِيِمْشِي… مِن غِير طَابُور، وِمِن غِير مَا يِزَحَّم الـ cashier. وِالطَّابُور؟ لِسَّه بِيْفَكَّر.</p>
+
+*yaʿni zbūnak yedkhol, yākol, yedfaʿ we-yemshi… men ghēr ṭabūr, we-men ghēr ma yezaḥḥam el-cashier. weṭ-ṭabūr? lessa beyfakkar.*
+
+### Scene: title
+
+**L09** · starts 1:03.0 · room 6.5 s
+
+<p dir="rtl" lang="ar">دَه Everwake Orders… حَلّ مِتْكَامِل بِيْخَلِّي الطَّلَب أَسْهَل لِزِبُونَك، وِأَسْهَل لِيك.</p>
+
+*da Everwake Orders… ḥall metkāmel beykhalli eṭ-ṭalab ashal le-zbūnak, we-ashal līk.*
+
+### Scene: everywhere
+
+**L10** · starts 1:09.8 · room 9.2 s
+
+<p dir="rtl" lang="ar">وِنَفْس الـ QR بِيِشْتَغَل فِي كُلّ حِتَّة: عَلَى التَّرَابِيزَة، عَلَى الـ card، عَلَى شَنْطِةْ الـ order اللِّي فَات، وِعَلَى صَفْحِتَك عَلَى الـ social media.</p>
+
+*we-nafs el-QR beyeshtaghal fe koll ḥetta: ʿala et-tarabēza, ʿala el-card, ʿala shanṭet el-order elli fāt, we-ʿala ṣafḥetak ʿala es-social media.*
+
+**L11** · starts 1:19.3 · room 9.4 s
+
+<p dir="rtl" lang="ar">وِمِن نَفْس الـ scan يُطْلُب: يَاكُل فِي الْمَطْعَم، أَوْ يَاخْدُه take away، أَوْ يِوْصَلُّه delivery لِحَدّ الْبِيت… وِيِدْفَع online أَوْ cash.</p>
+
+*we-men nafs el-scan yoṭlob: yākol fel-maṭʿam, aw yakhdo take away, aw yewṣallo delivery le-ḥadd el-bēt… we-yedfaʿ online aw cash.*
+
+### Scene: nfc
+
+**L12** · starts 1:28.9 · room 10.1 s
+
+<p dir="rtl" lang="ar">وِكَمَان فِيه NFC: يِأَرَّب الـ mobile بْتَاعُه مِن الـ stand، يِفْتَح الـ menu فِي سَانْيَة، وِلَمَّا يِعَدِّي جَمْب الْفَرْع، يِوْصَلُّه عَرْض يِفَكَّرُه بِيك.</p>
+
+*we-kamān fīh NFC: yeʾarrab el-mobile betāʿo men el-stand, yeftaḥ el-menu fe sanya, we-lamma yeʿaddi gamb el-farʿ, yewṣallo ʿarḍ yefakkaro bīk.*
+
+### Scene: nour
+
+**L13** · starts 1:39.3 · room 6.2 s
+
+<p dir="rtl" lang="ar">وِتَعَالَى أَعَرَّفَك عَلَى نُور… الْمُوَزَّفَة الزَّكِيَّة بِتَاعْتَك عَلَى الـ WhatsApp، صَاحْيَة أَرْبَعَة وِعِشْرِين سَاعَة.</p>
+
+*we-taʿāla aʿarrafak ʿala Nour… el-mowazzafa ez-zakeyya betaʿtak ʿala el-WhatsApp, ṣaḥya arbaʿa w-ʿeshrīn sāʿa.*
+
+**L14** · starts 1:45.8 · room 7.4 s
+
+<p dir="rtl" lang="ar">زِبُونَك يِبْعَتْلَهَا رِسَالَة، أَوْ voice note، أَوْ حَتَّى صُورِةْ الأَكْلَة… تِفْهَمُه، تَاخُد الـ order، وِتِبْعَتْلُه الـ link بْتَاع الدَّفْع.</p>
+
+*zbūnak yebʿatlaha resāla, aw voice note, aw ḥatta ṣūret el-akla… tefhamo, tākhod el-order, we-tebʿatlo el-link betāʿ ed-dafʿ.*
+
+**L15** · starts 1:53.5 · room 7.2 s
+
+<p dir="rtl" lang="ar">وِتْطَمِّنُه خُطْوَة بِخُطْوَة: طَلَبَك بِيِتْجَهِّز… الطَّيَّار فِي الطَّرِيء… وِصِل! وِتْبَلَّغُه بِالْعُرُوض الْجِدِيدَة أَوِّل بِأَوِّل.</p>
+
+*we-tṭammeno khaṭwa be-khaṭwa: ṭalabak beyetgahhez… eṭ-ṭayyār feṭ-ṭarīʾ… weṣel! we-tballagho bel-ʿorūḍ el-gedīda awwel be-awwel.*
+
+### Scene: ownapp
+
+**L16** · starts 2:01.0 · room 8.7 s
+
+<p dir="rtl" lang="ar">مَطَاعِم كِتِير بِتِصْرِف عَلَى application أَوْ website مَخْصُوص… وِفِي الآخِر أُلَيِّل اللِّي بِيِسْتَخْدِمُه، وِالطَّلَبَات لِسَّه جَايَّة مِن تَطْبِيئَات الـ delivery.</p>
+
+*maṭāʿem ketīr beteṣref ʿala application aw website makhṣūṣ… we-fel-ākher ʾolayyel elli beyestakhdemo, weṭ-ṭalabāt lessa gayya men taṭbīʾāt el-delivery.*
+
+**L17** · starts 2:10.1 · room 10.2 s
+
+<p dir="rtl" lang="ar">لِيه؟ لِإِنّ الشَّكْل غَرِيب عَلَى الزِّبُون. إِحْنَا بِنِعْمِلَّك وَاجْهَة يِحِبَّهَا وِيِتْعَوِّد عَلِيهَا مِن أَوِّل مَرَّة… وِمِن غِير تَحْمِيل: scan وَاحِد، وِيِبْأَى جُوَّه.</p>
+
+*lēh? le-enn esh-shakl gharīb ʿala ez-zbūn. eḥna beneʿmellak wagha yeḥebbaha we-yetʿawwed ʿalēha men awwel marra… we-men ghēr taḥmīl: scan wāḥed, we-yebʾa gowwa.*
+
+### Scene: kitchen
+
+**L18** · starts 2:20.5 · room 8.3 s
+
+<p dir="rtl" lang="ar">وِوَرَا الْكَوَالِيس، الطَّلَب بِيِنْزِل عَلَى شَاشِةْ الْمَطْبَخ فِي نَفْس اللَّحْزَة. وِالـ chef يِئُول بِصُوتُه: «مِيَّة تَلَاتَة وِعِشْرِين جَاهِز»، وِالزِّبُون يِتْبَلَّغ.</p>
+
+*we-wara el-kawālīs, eṭ-ṭalab beyenzel ʿala shāshet el-maṭbakh fe nafs el-laḥza. wel-chef yeʾūl be-ṣōto: «meyya talāta w-ʿeshrīn gāhez», wez-zbūn yetballagh.*
+
+**L19** · starts 2:29.1 · room 7.4 s
+
+<p dir="rtl" lang="ar">وِالـ cashier بِضَغْطَة يِأَكِّد الـ cash وِيِدَخَّل الطَّلَب الْمَطْبَخ، وِشَاشَة فِي الصَّالَة بِتِعْرِض الأَرْأَام اللِّي بِتِتْجَهِّز وِاللِّي جِهْزِت.</p>
+
+*wel-cashier be-ḍaghṭa yeʾakked el-cash we-yedakhkhal eṭ-ṭalab el-maṭbakh, we-shāsha feṣ-ṣāla beteʿreḍ el-arʾām elli betetgahhez we-elli gehzet.*
+
+### Scene: dash
+
+**L20** · starts 2:36.8 · room 6.7 s
+
+<p dir="rtl" lang="ar">وِالـ menu بِتِتْحَكِّم فِيه مِن مَكَان وَاحِد: لِكُلّ فَرْع أَصْنَافُه وِأَسْعَارُه وِإِضَافَاتُه، وِاللِّي يِخْلَص تِئْفِلُه بِكِلْمَة.</p>
+
+*wel-menu betetḥakkem fīh men makān wāḥed: le-koll farʿ aṣnāfo we-asʿāro we-eḍafāto, we-elli yekhlaṣ teʾfelo be-kelma.*
+
+**L21** · starts 2:43.8 · room 7.5 s
+
+<p dir="rtl" lang="ar">الْفُرُوع وِمَنَاطِء التَّوْصِيل عَلَى الْخَرِيطَة، وِالطَّيَّارِين بِتْضِيفْهُم بِرَأَم الـ WhatsApp: الطَّلَب وِالْعِنْوَان وِالْخَرِيطَة أُدَّامْهُم، وِإِنْتَ شَايِف مَكَانْهُم لَحْزَة بِلَحْزَة.</p>
+
+*el-forūʿ we-manāṭeʾ et-tawṣīl ʿala el-kharīṭa, weṭ-ṭayyarīn betḍifhom be-raʾam el-WhatsApp: eṭ-ṭalab wel-ʿenwān wel-kharīṭa ʾoddamhom, we-enta shāyef makanhom laḥza be-laḥza.*
+
+**L22** · starts 2:51.7 · room 7.5 s
+
+<p dir="rtl" lang="ar">وِكُلّ مُحَادْسَات الـ WhatsApp فِي مَكَان وَاحِد، وِحَجْز التَّرَابِيزَات، وِمَلَفّ لِكُلّ زِبُون: بِيْحِبّ إِيه، وِبِيِيجِي إِمْتَى، وِعِرْفَك مِنِين.</p>
+
+*we-koll moḥadsāt el-WhatsApp fe makān wāḥed, we-ḥagz et-tarabezāt, we-malaff le-koll zbūn: beyḥebb ēh, we-beyīgi emta, we-ʿerfak menēn.*
+
+**L23** · starts 2:59.4 · room 10.5 s
+
+<p dir="rtl" lang="ar">وِأَرْأَامَك كُلَّهَا أُدَّامَك: الْمَبِيعَات، أَكْتَر الأَصْنَاف طَلَب، سَاعَات الزَّحْمَة، وِالزَّبَايِن اللِّي رِجْعُوا… وِتَأْرِير يِوْصَلَّك عَلَى الـ WhatsApp كُلّ يُوم، وِيِتْرِبِط بِالـ cashier وِالْحِسَابَات اللِّي عَنْدَك.</p>
+
+*we-arʾāmak kollaha ʾoddāmak: el-mabīʿāt, aktar el-aṣnāf ṭalab, sāʿāt ez-zaḥma, wez-zabāyen elli regʿu… we-taʾrīr yewṣallak ʿala el-WhatsApp koll yōm, we-yetrebeṭ bel-cashier wel-ḥesabāt elli ʿandak.*
+
+### Scene: comeback
+
+**L24** · starts 3:10.3 · room 8.3 s
+
+<p dir="rtl" lang="ar">بَسّ أَهَمّ حَاجَة… إِنّ زِبُونَك يِرْجَعْلَك. أَوِّل مَا يِفْتَح الـ menu، يِلَائِي هِدِيَّة مِسْتَنِّيَاه، بِـ code خَاصّ بِيه هُوَّ بَسّ.</p>
+
+*bass ahamm ḥāga… enn zbūnak yergaʿlak. awwel ma yeftaḥ el-menu, yelāʾi hedeyya mestanniyāh, be-code khāṣṣ bīh howwa bass.*
+
+**L25** · starts 3:18.8 · room 7.8 s
+
+<p dir="rtl" lang="ar">وِفِي عِيد مِيلَادُه، نُور تِبْعَتْلُه بِاسْمُه: «كُلّ سَنَة وِإِنْتَ طَيِّب يَا أَحْمَد… الْكْرِيب اللِّي بِتْحِبُّه، هِدِيِّتَك النَّهَارْدَه».</p>
+
+*we-fe ʿīd milādo, Nour tebʿatlo be-esmo: «koll sana we-enta ṭayyeb ya Aḥmad… el-krēb elli betḥebbo, hedeyyetak en-naharda».*
+
+**L26** · starts 3:27.0 · room 8.7 s
+
+<p dir="rtl" lang="ar">عُرُوض عَلَى الأَكْل اللِّي هُوَّ بِيْحِبُّه، مَعْمُولَالُه مَخْصُوص… فَيِحِسّ إِنّ الْمَكَان دَه فَاكْرُه، وِإِنُّه وَاحِد مِن أَهْل الْبِيت.</p>
+
+*ʿorūḍ ʿala el-akl elli howwa beyḥebbo, maʿmūlalo makhṣūṣ… fa-yeḥess enn el-makān da fakro, we-enno wāḥed men ahl el-bēt.*
+
+**L27** · starts 3:36.0 · room 8.7 s
+
+<p dir="rtl" lang="ar">وِبَعْد الأَكْل يِأَيِّم بِلَمْسَة: لَوْ مَبْسُوط، يِكْتِبْلَك review عَلَى Google… وِلَوْ زَعْلَان، الشَّكْوَى تِوْصَلَّك إِنْتَ الأَوِّل.</p>
+
+*we-baʿd el-akl yeʾayyem be-lamsa: law mabsūṭ, yekteblak review ʿala Google… we-law zaʿlān, esh-shakwa tewṣallak enta el-awwel.*
+
+### Scene: friend
+
+**L28** · starts 3:44.9 · room 6.6 s
+
+<p dir="rtl" lang="ar">وِيِبْعَت لِصَاحْبُه: «تَعَالَى، وِإِحْنَا الاِتْنِين نَاخُد هِدِيَّة». وِالصَّاحْب الْجِدِيد يِبْدَأ نَفْس الرِّحْلَة… وِيِجِيب صَاحْبُه.</p>
+
+*we-yebʿat le-ṣaḥbo: «taʿāla, we-eḥna el-etnēn nākhod hedeyya». weṣ-ṣāḥb el-gedīd yebdaʾ nafs er-reḥla… we-ygīb ṣaḥbo.*
+
+**L29** · starts 3:51.8 · room 4.1 s
+
+<p dir="rtl" lang="ar">وِكُلّ زِبُون بِيْجِيب زِبُون، وِالدَّايْرَة بِتِكْبَر لِوَحْدَهَا.</p>
+
+*we-koll zbūn beygīb zbūn, wed-dayra betekbar le-waḥdaha.*
+
+### Scene: end
+
+**L30** · starts 3:56.2 · room 8.0 s
+
+<p dir="rtl" lang="ar">Everwake Orders… scan وَاحِد، وِزِبُون يِرْجَعْلَك عَلَى طُول.</p>
+
+*Everwake Orders… scan wāḥed, we-zbūn yergaʿlak ʿala ṭūl.*
 
 ## After you have the audio
 
-1. Send the takes, one file per line named `L01.mp3` … `L30.mp3`, or one long file.
-2. I transcribe them for timestamps, move each scene's line starts to where your voice says them, rebuild, and render the film with your voice mixed in, plus soft music under it if you want it.
-3. You get the final MP4 with the voice in it, and the silent version for editing.
+1. Send the takes: `L01.mp3` … `L30.mp3`, or one long file.
+2. I'll find where each line starts in your audio, move the film's beats to match your voice, and mix it over the sound effects (they dip while the voice talks).
+3. You get the final MP4 with the voice, plus a version without it.

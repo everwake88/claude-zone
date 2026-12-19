@@ -5,8 +5,9 @@ A 4-minute, 16:9 film (1920×1080, 30 fps) that sells the Everwake Orders soluti
 It is built with [HyperFrames](https://hyperframes.heygen.com): HTML scenes animated with GSAP and rendered to MP4.
 
 - `SPEC.md`: the brief, the story, the shot table and the style rules.
-- `VOICEOVER.md`: the 30 voice-over lines, with the ElevenLabs settings and the words to watch.
-- `full-script.txt`: the same lines as one script.
+- `VOICEOVER.md`: the 30 voice-over lines with full Egyptian vowel marks and English words in English letters, plus how each should sound and the ElevenLabs settings.
+- `voiceover-lines.txt`: the 30 lines alone, one per take, ready to paste into ElevenLabs.
+- `full-script.txt`: the same lines as one paragraph per scene, for a single long take.
 
 ## Layout
 
