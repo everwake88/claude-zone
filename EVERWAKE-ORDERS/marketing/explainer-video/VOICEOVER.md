@@ -20,9 +20,7 @@ Some words are spelled the way they sound, not the way they are written in فص�
 
 ج stays ج: an Egyptian voice says it as a hard g (جاهز = gāhez). If yours says "j", it's the wrong voice for this film; pick another Egyptian one.
 
-Two words stay in Arabic on purpose:
-- **الْكْرِيب** (krēb), because in English letters "crepe" comes out as "creep" or "krayp".
-- **اِتْفَلْتَر** (etfaltar), because it is an Arabic verb made from "filter" and has no English spelling.
+One word stays in Arabic on purpose: **اِتْفَلْتَر** (etfaltar). It is an Arabic verb made from "filter" and has no English spelling.
 
 The assistant's name **نُور** (Nour) stays in Arabic as well.
 
@@ -220,9 +218,9 @@ If a word still comes out wrong, compare it with the Latin line under it and re-
 
 **L25** · starts 3:18.8 · room 7.8 s
 
-<p dir="rtl" lang="ar">وِفِي عِيد مِيلَادُه، نُور تِبْعَتْلُه بِاسْمُه: «كُلّ سَنَة وِإِنْتَ طَيِّب يَا أَحْمَد… الْكْرِيب اللِّي بِتْحِبُّه، هِدِيِّتَك النَّهَارْدَه».</p>
+<p dir="rtl" lang="ar">وِفِي عِيد مِيلَادُه، نُور تِبْعَتْلُه بِاسْمُه: «كُلّ سَنَة وِإِنْتَ طَيِّب يَا أَحْمَد… الـ milkshake اللِّي بِتْحِبُّه، هِدِيِّتَك النَّهَارْدَه».</p>
 
-*we-fe ʿīd milādo, Nour tebʿatlo be-esmo: «koll sana we-enta ṭayyeb ya Aḥmad… el-krēb elli betḥebbo, hedeyyetak en-naharda».*
+*we-fe ʿīd milādo, Nour tebʿatlo be-esmo: «koll sana we-enta ṭayyeb ya Aḥmad… el-milkshake elli betḥebbo, hedeyyetak en-naharda».*
 
 **L26** · starts 3:27.0 · room 8.7 s
 

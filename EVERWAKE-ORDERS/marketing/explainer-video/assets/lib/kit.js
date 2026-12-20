@@ -254,46 +254,53 @@
   /* ---------- drawn dishes (top view, flat) ---------- */
   const plate = (inner, bg) => `<svg viewBox="0 0 200 200" preserveAspectRatio="xMidYMid slice"><rect width="200" height="200" fill="${bg || '#E9DCC8'}"/>` +
     `<circle cx="100" cy="104" r="80" fill="#000" opacity=".08"/><circle cx="100" cy="100" r="80" fill="#FBF8F3"/><circle cx="100" cy="100" r="62" fill="none" stroke="#EDE6DA" stroke-width="3"/>${inner}</svg>`;
+  const drum = (x, y, r, glaze) => `<g transform="translate(${x} ${y}) rotate(${r})"><ellipse cx="0" cy="0" rx="30" ry="22" fill="${glaze || '#C47A2C'}"/><ellipse cx="-6" cy="-6" rx="17" ry="9" fill="${glaze ? '#D9583A' : '#E6A852'}" opacity=".85"/><circle cx="-14" cy="8" r="3" fill="#9C5A1E"/><circle cx="4" cy="10" r="2.5" fill="#9C5A1E"/><circle cx="10" cy="-12" r="2.5" fill="#F0C277"/><rect x="24" y="-5" width="20" height="10" rx="5" fill="#F4ECDF"/><circle cx="46" cy="-6" r="6" fill="#F4ECDF"/><circle cx="46" cy="6" r="6" fill="#F4ECDF"/></g>`;
+  const strip = (x, y, r) => `<g transform="translate(${x} ${y}) rotate(${r})"><rect x="-40" y="-11" width="80" height="22" rx="11" fill="#C98232"/><rect x="-34" y="-8" width="52" height="8" rx="4" fill="#E8AE5A" opacity=".9"/><circle cx="-20" cy="6" r="2.5" fill="#9C5A1E"/><circle cx="8" cy="5" r="2.5" fill="#9C5A1E"/><circle cx="26" cy="-3" r="2.5" fill="#9C5A1E"/></g>`;
+  const bun = (inner) => `<path d="M46 132 h108 q0 20 -14 20 h-80 q-14 0 -14 -20z" fill="#D7964A"/>${inner}<path d="M44 84 q0 -42 56 -42 q56 0 56 42 z" fill="#E0A458"/><path d="M60 70 q12 -20 34 -22" stroke="#EBBE7C" stroke-width="6" fill="none" stroke-linecap="round"/><g fill="#FBF1DC"><ellipse cx="80" cy="58" rx="4" ry="2.4" transform="rotate(-20 80 58)"/><ellipse cx="102" cy="52" rx="4" ry="2.4"/><ellipse cx="124" cy="60" rx="4" ry="2.4" transform="rotate(20 124 60)"/><ellipse cx="94" cy="70" rx="4" ry="2.4"/><ellipse cx="116" cy="72" rx="4" ry="2.4"/></g>`;
+  const lettuce = (y) => `<path d="M40 ${y} q8 -8 16 0 t16 0 t16 0 t16 0 t16 0 t16 0 t16 0 v6 h-112z" fill="#6FA34A"/>`;
   const DISH = {
-    kofta: plate('<g transform="rotate(-18 100 100)"><rect x="40" y="70" width="120" height="22" rx="11" fill="#8A4A2B"/><rect x="40" y="104" width="120" height="22" rx="11" fill="#7A3F24"/><rect x="28" y="79" width="144" height="4" rx="2" fill="#B9A58A"/><rect x="28" y="113" width="144" height="4" rx="2" fill="#B9A58A"/><circle cx="62" cy="80" r="3" fill="#5A2E19"/><circle cx="110" cy="84" r="3" fill="#5A2E19"/><circle cx="84" cy="114" r="3" fill="#4C2615"/><circle cx="136" cy="112" r="3" fill="#4C2615"/></g><circle cx="58" cy="146" r="10" fill="#5E8F3E"/><circle cx="72" cy="152" r="8" fill="#78A84E"/><path d="M128 140 q14 -10 26 4" stroke="#D84B32" stroke-width="7" fill="none" stroke-linecap="round"/>'),
-    chicken: plate('<path d="M58 118 q-6 -46 40 -58 q44 -8 52 34 q6 30 -30 44 q-40 12 -62 -20z" fill="#C9772F"/><path d="M70 110 q0 -30 30 -38" stroke="#E3A15A" stroke-width="8" fill="none" stroke-linecap="round"/><path d="M118 132 q18 -8 22 -26" stroke="#9E5520" stroke-width="6" fill="none" stroke-linecap="round"/><circle cx="148" cy="148" r="11" fill="#F0E2B6"/><circle cx="150" cy="146" r="5" fill="#F7EFD4"/><path d="M48 70 l14 8" stroke="#5E8F3E" stroke-width="7" stroke-linecap="round"/>'),
-    shish: plate('<g transform="rotate(14 100 100)"><rect x="26" y="96" width="148" height="5" rx="2" fill="#B9A58A"/><rect x="42" y="84" width="22" height="28" rx="7" fill="#E1A04A"/><rect x="70" y="86" width="14" height="24" rx="5" fill="#5E8F3E"/><rect x="90" y="84" width="22" height="28" rx="7" fill="#D98E3A"/><rect x="118" y="86" width="14" height="24" rx="5" fill="#D84B32"/><rect x="138" y="84" width="22" height="28" rx="7" fill="#E1A04A"/></g><circle cx="70" cy="146" r="16" fill="#F2EEE6" stroke="#E2D9C9" stroke-width="3"/><circle cx="132" cy="58" r="9" fill="#F3D36B"/>'),
-    shawarma: plate('<g transform="rotate(-24 100 100)"><rect x="44" y="76" width="112" height="48" rx="24" fill="#E8C98E"/><rect x="44" y="76" width="34" height="48" rx="17" fill="#F2DDB2"/><path d="M56 88 h86 M56 112 h86" stroke="#D3AE6C" stroke-width="3"/><rect x="134" y="82" width="22" height="36" rx="10" fill="#B9672E"/><rect x="140" y="86" width="10" height="10" rx="4" fill="#5E8F3E"/></g><path d="M44 150 h40" stroke="#D84B32" stroke-width="7" stroke-linecap="round"/>'),
-    fries: plate('<rect x="64" y="60" width="72" height="84" rx="10" fill="#C2512F"/><g fill="#F3C24E"><rect x="72" y="40" width="10" height="44" rx="3"/><rect x="86" y="34" width="10" height="50" rx="3"/><rect x="100" y="38" width="10" height="46" rx="3"/><rect x="114" y="42" width="10" height="42" rx="3"/></g><rect x="64" y="78" width="72" height="66" rx="10" fill="#C2512F"/>'),
-    salad: plate('<circle cx="100" cy="100" r="44" fill="#EFE6CF"/><circle cx="100" cy="100" r="30" fill="#E3D2A6"/><path d="M84 98 q16 -12 32 0" stroke="#C49B4E" stroke-width="5" fill="none"/><circle cx="96" cy="88" r="4" fill="#5E8F3E"/><circle cx="110" cy="106" r="4" fill="#5E8F3E"/>'),
-    crepe: plate('<g transform="rotate(-12 100 100)"><path d="M34 118 L92 58 L110 130 Z" fill="#D9A65B"/><path d="M80 128 L136 56 L166 122 Z" fill="#E2B46A"/><path d="M80 128 L136 56" stroke="#B57E34" stroke-width="4"/><path d="M48 112 l12 -10 l10 12 l12 -14 l10 12 l12 -14 l12 12 l12 -16 l12 14" stroke="#5A3420" stroke-width="6" fill="none" stroke-linecap="round" stroke-linejoin="round"/></g><circle cx="140" cy="150" r="9" fill="#D84B32"/><circle cx="154" cy="140" r="8" fill="#C93F2A"/><circle cx="153" cy="156" r="7" fill="#E05A3E"/><circle cx="62" cy="150" r="3" fill="#fff" opacity=".9"/><circle cx="74" cy="156" r="2.5" fill="#fff" opacity=".9"/>'),
+    burger: plate(bun(`<rect x="40" y="114" width="120" height="18" rx="9" fill="#5A2E19"/><path d="M40 110 h120 v6 l-10 12 l-8 -10 l-10 14 l-10 -12 l-12 10 l-10 -10 l-10 12 l-10 -12 l-12 10 l-8 -10 l-10 8z" fill="#F2B632"/><rect x="40" y="94" width="120" height="18" rx="9" fill="#6B3820"/><path d="M40 92 h120 v5 l-14 10 l-12 -8 l-14 10 l-14 -8 l-14 9 l-14 -9 l-14 8 l-10 -7z" fill="#F2B632"/>${lettuce(86)}`)),
+    crispy: plate(bun(`<path d="M30 112 q4 -10 14 -8 q6 -8 16 -4 q8 -8 18 -3 q10 -7 20 -2 q10 -6 20 0 q10 -6 18 2 q10 -4 16 6 q10 0 10 10 q0 10 -10 12 q-4 8 -16 6 q-8 8 -18 2 q-10 6 -20 0 q-10 6 -20 0 q-10 6 -18 -1 q-10 4 -16 -4 q-12 -2 -14 -10 q-6 -4 0 -6z" fill="#C98232"/><path d="M44 112 q30 -6 60 -2 q30 -4 52 2" stroke="#E8AE5A" stroke-width="5" fill="none" stroke-linecap="round"/><path d="M46 104 q54 6 108 0" stroke="#FFF8EC" stroke-width="6" fill="none" stroke-linecap="round"/>${lettuce(92)}`)),
+    bucket: plate(`${drum(84, 76, -30)}${drum(78, 128, 20)}${drum(128, 104, 160)}<circle cx="150" cy="150" r="13" fill="#F4EEE2" stroke="#E2D8C6" stroke-width="3"/><circle cx="150" cy="150" r="8" fill="#E9C46A"/>`),
+    wings: plate(`${drum(86, 80, -20, '#B8401F')}${drum(112, 128, 150, '#B8401F')}${drum(64, 130, 40, '#B8401F')}<path d="M130 58 l8 -6 M142 66 l9 -4" stroke="#5E8F3E" stroke-width="5" stroke-linecap="round"/>`),
+    strips: plate(`${strip(90, 72, -14)}${strip(96, 98, -6)}${strip(92, 124, 6)}${strip(98, 148, 14)}<circle cx="148" cy="70" r="16" fill="#F4EEE2" stroke="#E2D8C6" stroke-width="3"/><circle cx="148" cy="70" r="10" fill="#F2EDE0"/><circle cx="145" cy="67" r="3" fill="#8DB36A"/>`),
+    fries: plate('<rect x="64" y="60" width="72" height="84" rx="10" fill="#C2512F"/><g fill="#F3C24E"><rect x="72" y="40" width="10" height="44" rx="3"/><rect x="86" y="34" width="10" height="50" rx="3"/><rect x="100" y="38" width="10" height="46" rx="3"/><rect x="114" y="42" width="10" height="42" rx="3"/></g><rect x="64" y="78" width="72" height="66" rx="10" fill="#C2512F"/><path d="M84 112 h32" stroke="#F7E3C8" stroke-width="6" stroke-linecap="round"/>'),
+    coleslaw: plate('<circle cx="100" cy="100" r="46" fill="#F4F1E8" stroke="#E2D8C6" stroke-width="4"/><g stroke-width="5" stroke-linecap="round" fill="none"><path d="M72 92 q14 -8 26 2" stroke="#9CC26B"/><path d="M104 82 q14 6 22 18" stroke="#E58B3A"/><path d="M78 114 q12 8 28 2" stroke="#B9D58C"/><path d="M110 108 q10 10 4 20" stroke="#9CC26B"/><path d="M90 100 q8 6 18 0" stroke="#E58B3A"/><path d="M86 74 q10 2 16 -2" stroke="#C9DFA8"/></g>'),
     drink: plate('<circle cx="100" cy="100" r="40" fill="#3A1F14"/><circle cx="100" cy="100" r="40" fill="none" stroke="#D9D2C6" stroke-width="6"/><circle cx="88" cy="90" r="6" fill="#E8D8C6" opacity=".6"/><rect x="104" y="40" width="7" height="60" rx="3" fill="#C2512F" transform="rotate(20 107 70)"/>'),
-    coffee: plate('<circle cx="100" cy="100" r="34" fill="#F7F2EA" stroke="#DED4C4" stroke-width="5"/><circle cx="100" cy="100" r="24" fill="#5A3420"/><circle cx="100" cy="100" r="9" fill="#8A5A36"/><rect x="132" y="94" width="22" height="12" rx="6" fill="#F7F2EA" stroke="#DED4C4" stroke-width="4"/>'),
+    shake: plate('<path d="M70 70 h60 l-8 84 h-44z" fill="#C98B4E"/><path d="M70 70 h60 l-2 20 h-56z" fill="#B57636" opacity=".5"/><path d="M64 72 q0 -18 18 -18 q4 -16 18 -16 q14 0 18 16 q18 0 18 18z" fill="#FFF6E8" stroke="#D9C3A0" stroke-width="3"/><path d="M78 64 q10 -8 22 -2" stroke="#E8D6B8" stroke-width="3" fill="none" stroke-linecap="round"/><circle cx="100" cy="46" r="9" fill="#9A5B2A"/><circle cx="100" cy="46" r="5" fill="#B87842"/><rect x="112" y="18" width="7" height="46" rx="3" fill="#C2512F" transform="rotate(16 115 40)"/><path d="M84 96 v44" stroke="#E3B47C" stroke-width="5" stroke-linecap="round" opacity=".7"/>'),
+    sundae: plate('<path d="M60 104 h80 q-4 34 -40 34 q-36 0 -40 -34z" fill="#EFE7DA" stroke="#D9CDB9" stroke-width="3"/><rect x="94" y="136" width="12" height="16" fill="#E2D6C3"/><rect x="78" y="150" width="44" height="8" rx="4" fill="#E2D6C3"/><circle cx="84" cy="96" r="20" fill="#FFF8EE"/><circle cx="116" cy="96" r="20" fill="#6B3A20"/><circle cx="100" cy="78" r="20" fill="#FFF8EE"/><path d="M72 88 q14 10 28 -4 q14 12 30 0" stroke="#4A2412" stroke-width="5" fill="none" stroke-linecap="round"/><circle cx="102" cy="56" r="8" fill="#C8322A"/><path d="M102 48 q4 -10 12 -12" stroke="#5E8F3E" stroke-width="3" fill="none"/>'),
   };
-  K.dish = (n) => DISH[n] || DISH.kofta;
+  // older scene names, kept so nothing breaks
+  Object.assign(DISH, { kofta: DISH.burger, chicken: DISH.bucket, shish: DISH.strips, shawarma: DISH.crispy, salad: DISH.coleslaw, crepe: DISH.shake, coffee: DISH.sundae });
+  K.dish = (n) => DISH[n] || DISH.burger;
 
 
   /* ---------- the QR menu replica (the product's layout, with drawn dishes) ---------- */
   K.MENU = [
-    { sec: 'مشويات', items: [
-      { id: 'kofta', n: 'كفتة مشوية', d: 'نص كيلو على الفحم', p: 240, dish: 'kofta' },
-      { id: 'chicken', n: 'فرخة مشوية', d: 'فرخة كاملة بالتتبيلة', p: 286, dish: 'chicken' },
-      { id: 'wings', n: 'أجنحة فراخ', d: 'بالشطة والليمون', p: 120, dish: 'shish', hot: 1 },
-      { id: 'shish', n: 'شيش طاووق', d: 'فراخ متبلة على الفحم', p: 140, dish: 'shish' },
+    { sec: 'برجر وتشيكن', items: [
+      { id: 'kofta', n: 'دبل سماش برجر', d: 'لحمتين سماش وجبنة تشيدر', p: 240, dish: 'burger' },
+      { id: 'chicken', n: 'بوكس فرايد تشيكن', d: '6 قطع مقرمشة', p: 286, dish: 'bucket' },
+      { id: 'wings', n: 'أجنحة سبايسي', d: 'بالشطة والعسل', p: 120, dish: 'wings', hot: 1 },
+      { id: 'shish', n: 'تشيكن ستربس', d: '5 قطع بصوص الرانش', p: 140, dish: 'strips' },
     ] },
     { sec: 'ساندوتشات', items: [
-      { id: 'shawarma', n: 'ساندوتش شاورما فراخ', d: 'بالتومية والمخلل', p: 85, dish: 'shawarma' },
-      { id: 'koftasand', n: 'ساندوتش كفتة', d: 'عيش بلدي وطحينة', p: 95, dish: 'shawarma' },
+      { id: 'shawarma', n: 'كرسبي تشيكن ساندوتش', d: 'بالكول سلو والمايونيز', p: 85, dish: 'crispy' },
+      { id: 'koftasand', n: 'كلاسيك برجر', d: 'لحمة وخس وطماطم', p: 95, dish: 'burger' },
     ] },
-    { sec: 'أطباق جانبية', items: [
-      { id: 'fries', n: 'بطاطس محمرة', d: 'مقرمشة', p: 35, dish: 'fries' },
-      { id: 'tahini', n: 'سلطة طحينة', d: '', p: 25, dish: 'salad' },
+    { sec: 'سايدز', items: [
+      { id: 'fries', n: 'بطاطس', d: 'مقرمشة', p: 35, dish: 'fries' },
+      { id: 'tahini', n: 'كول سلو', d: '', p: 25, dish: 'coleslaw' },
     ] },
   ];
   K.row = (it) => `<div class="card row" data-item="${it.id}"><div class="art">${K.dish(it.dish)}</div><div class="tx"><b>${it.n}${it.hot ? ' <span style="color:#C2512F;font-size:15px;font-weight:700">• حراق</span>' : ''}</b><span>${it.d}</span><em>${it.p} ج</em></div><i class="pl">+</i></div>`;
   K.qrMenu = function () {
     const feat = `<div class="sec">أشهر أكلاتنا</div><div class="feat">` +
-      `<div class="fc"><div class="art">${K.dish('kofta')}</div><div class="lb">كفتة مشوية<small>240 ج</small></div><i class="pl">+</i></div>` +
-      `<div class="fc"><div class="art">${K.dish('chicken')}</div><div class="lb">فرخة مشوية<small>286 ج</small></div><i class="pl">+</i></div></div>`;
+      `<div class="fc"><div class="art">${K.dish('burger')}</div><div class="lb">دبل سماش برجر<small>240 ج</small></div><i class="pl">+</i></div>` +
+      `<div class="fc"><div class="art">${K.dish('bucket')}</div><div class="lb">بوكس فرايد تشيكن<small>286 ج</small></div><i class="pl">+</i></div></div>`;
     const secs = K.MENU.map((g) => `<div class="sec">${g.sec}</div>` + g.items.map(K.row).join('')).join('');
-    return `<div class="pan qr-pan"><div class="hd"><div class="nm">مشويات النيل</div><div class="sb">الزمالك</div><span class="tb">ترابيزة 7</span></div>` +
+    return `<div class="pan qr-pan"><div class="hd"><div class="nm">برجر النيل</div><div class="sb">الزمالك</div><span class="tb">ترابيزة 7</span></div>` +
       `<div class="card info"><span class="ic">${K.icon('dine')}</span><div><b>على الترابيزة 7</b><span>جاهز في حوالي 15 دقيقة · كاش أو كارت</span></div></div>` +
-      `<div class="tabs"><i class="on">مشويات</i><i>ساندوتشات</i><i>أطباق جانبية</i><i>مشروبات</i></div>${feat}${secs}<div style="height:160px"></div></div>`;
+      `<div class="tabs"><i class="on">برجر وتشيكن</i><i>ساندوتشات</i><i>سايدز</i><i>مشروبات</i></div>${feat}${secs}<div style="height:160px"></div></div>`;
   };
 
   /* ---------- line icons (stroke 4, round) ---------- */
