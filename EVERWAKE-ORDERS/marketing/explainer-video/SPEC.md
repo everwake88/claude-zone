@@ -57,10 +57,10 @@ three cards in a row, a logo docked in a corner, emoji as icons, crossfades betw
 | 9 | nour | 99–120.7 | Nour's mark (gold ring + wave) and "نور · صاحية 24 ساعة". WhatsApp chat: voice note, photo, order summary, pay link; then status messages with a delivery figure on a scooter. |
 | 10 | ownapp | 120.7–140.2 | An owner holds his own app: download counter stuck low; order tickets keep flowing to generic delivery-app phones. Answer: a familiar menu opened by one scan, a crossed-out download bar. |
 | 11 | kitchen | 140.2–156.5 | Kitchen screen with three columns; chef figure says "123 جاهز", ticket slides to Ready; cashier tablet "اتدفع"; TV in the hall with numbers. |
-| 12 | dash | 156.5–189.9 | Dashboard tour, one panel per line: menu per branch (toggle per branch, price per branch, "خلص"), map with zones and live drivers, inbox + bookings + customer card, analytics + daily WhatsApp report + POS link. |
-| 13 | comeback | 189.9–224.6 | Welcome gift sheet and code; birthday WhatsApp from Nour by name with his favourite dish; "Ahmed" feels at home; stars → Google review / complaint to owner. |
-| 14 | friend | 224.6–235.8 | Ahmed sends an invite; friend arrives, both gifts; the chain branches into a network of figures. |
-| 15 | end | 235.8–244.5 | Inverse zoom to the lockup, "سكان واحد… وزبون يرجعلك على طول", hold 3 s. |
+| 12 | dash | 156.5–216.95 | Dashboard tour, one section per line, the index on the right lighting up: every branch on one screen (open/closed, today's orders, the kitchen queue), "زحمة جداً" pauses a branch and Nour moves the customer to another one, team accounts per branch; the menu read from a photo or PDF by AI, then per-branch items and prices and "خلص"; delivery zones on the map, giving an order to a driver from the orders board, the driver's WhatsApp, the customer told when he is close, the driver live on the map; the inbox with "استلم المحادثة" (taking the chat over from Nour), bookings, the customer file; the numbers, the commission kept from delivery apps, the daily WhatsApp report, cashier and accounts links. |
+| 13 | comeback | 216.95–254.65 | Welcome gift sheet and code; birthday WhatsApp from Nour by name with his favourite dish; offers made for him, "part of the place"; stars → Google review / complaint to owner. |
+| 14 | friend | 254.65–265.85 | Ahmed sends an invite; friend arrives, both gifts; the chain branches into a network of figures. |
+| 15 | end | 265.85–275.35 | Inverse zoom to the lockup, six tiles for the whole solution (menu and orders, Nour, kitchen, branches, drivers, guests who come back), "مطعمك كله في إيدك، وزبونك يرجعلك على طول", hold 3 s. |
 
 ## Sound
 

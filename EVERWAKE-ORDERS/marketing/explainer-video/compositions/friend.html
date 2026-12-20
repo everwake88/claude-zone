@@ -60,12 +60,12 @@
   </div>
   <script>
     (function () {
-      const BEAT = /*beats*/{"L28":0.35,"L29":7.25,"END":11.2}/*end*/;
+      const BEAT = /*beats*/{"L29":0.35,"L30":7.25,"END":11.2}/*end*/;
       const R = document.querySelector('[data-composition-id="friend"]');
       Kit.mount(R);
       const $ = (s) => R.querySelector(s);
       const tl = gsap.timeline({ paused: true });
-      const L28 = BEAT.L28, L29 = BEAT.L29, END = BEAT.END;
+      const L29 = BEAT.L29, L30 = BEAT.L30, END = BEAT.END;
       const NS = 'http://www.w3.org/2000/svg';
 
       // ---- the network: Ahmed in the middle, three rings of guests he (and they) brought
@@ -127,31 +127,31 @@
 
       // ---- A: "ويبعت لصاحبه: «تعالى، وإحنا الاتنين ناخد هدية»"
       Kit.enter(tl, '#f-stage', 0);
-      Kit.cascade(tl, ['#f-k'], L28 + 0.1, { y: 30, dur: 0.25 });
+      Kit.cascade(tl, ['#f-k'], L29 + 0.1, { y: 30, dur: 0.25 });
       // "ابعتها على واتساب" on Ahmed's referral card
       const bx = 250 + 15 + 186, by = 90 + 15 + 50 + 334;
-      tl.set('#f-tap', { x: bx - 40, y: by - 40, opacity: 1 }, L28 + 0.8);
-      tl.fromTo('#f-tap', { scale: 1.6 }, { scale: 0.8, duration: 0.3, ease: 'power2.out', immediateRender: false }, L28 + 0.8);
-      tl.to('#f-tap', { opacity: 0, duration: 0.2 }, L28 + 1.12);
+      tl.set('#f-tap', { x: bx - 40, y: by - 40, opacity: 1 }, L29 + 0.8);
+      tl.fromTo('#f-tap', { scale: 1.6 }, { scale: 0.8, duration: 0.3, ease: 'power2.out', immediateRender: false }, L29 + 0.8);
+      tl.to('#f-tap', { opacity: 0, duration: 0.2 }, L29 + 1.12);
       // the message flies across (rightward: forward)
-      tl.set('#f-fly', { opacity: 1, x: bx - 32, y: by - 32 }, L28 + 1.05);
-      tl.to('#f-fly', { x: 1505 - 32, duration: 0.7, ease: 'power2.inOut' }, L28 + 1.05);
-      tl.to('#f-fly', { keyframes: [{ y: by - 32 - 190, duration: 0.35, ease: 'power2.out' }, { y: 700 - 32, duration: 0.35, ease: 'power2.in' }] }, L28 + 1.05);
-      tl.to('#f-fly', { scale: 0.3, opacity: 0, duration: 0.15 }, L28 + 1.72);
-      tl.set('#f-m1', { display: 'block' }, L28 + 1.75);
-      tl.fromTo('#f-m1', { y: 40, opacity: 0 }, { y: 0, opacity: 1, duration: 0.3, ease: 'power3.out', immediateRender: false }, L28 + 1.75);
-      Kit.cascade(tl, R.querySelectorAll('#f-q .wd'), L28 + 1.4, { y: 50, gap: 0.2, dur: 0.3 });
+      tl.set('#f-fly', { opacity: 1, x: bx - 32, y: by - 32 }, L29 + 1.05);
+      tl.to('#f-fly', { x: 1505 - 32, duration: 0.7, ease: 'power2.inOut' }, L29 + 1.05);
+      tl.to('#f-fly', { keyframes: [{ y: by - 32 - 190, duration: 0.35, ease: 'power2.out' }, { y: 700 - 32, duration: 0.35, ease: 'power2.in' }] }, L29 + 1.05);
+      tl.to('#f-fly', { scale: 0.3, opacity: 0, duration: 0.15 }, L29 + 1.72);
+      tl.set('#f-m1', { display: 'block' }, L29 + 1.75);
+      tl.fromTo('#f-m1', { y: 40, opacity: 0 }, { y: 0, opacity: 1, duration: 0.3, ease: 'power3.out', immediateRender: false }, L29 + 1.75);
+      Kit.cascade(tl, R.querySelectorAll('#f-q .wd'), L29 + 1.4, { y: 50, gap: 0.2, dur: 0.3 });
       // "والصاحب الجديد يبدأ نفس الرحلة"
       const ox = 1290 + 15 + 200, oy = 90 + 15 + 700;
-      tl.set('#f-tap', { x: ox - 40, y: oy - 40, opacity: 1 }, L28 + 3.4);
-      tl.fromTo('#f-tap', { scale: 1.6 }, { scale: 0.8, duration: 0.3, ease: 'power2.out', immediateRender: false }, L28 + 3.4);
-      tl.to('#f-tap', { opacity: 0, duration: 0.2 }, L28 + 3.72);
-      tl.to('#f-chat', { x: 400, duration: 0.32, ease: 'power4.in' }, L28 + 3.55);
-      tl.fromTo('#f-wel', { x: -400 }, { x: 0, duration: 0.45, ease: 'power4.out', immediateRender: false }, L28 + 3.75);
-      Kit.cascade(tl, R.querySelectorAll('#f-same .wd'), L28 + 3.7, { y: 50, gap: 0.16, dur: 0.3 });
+      tl.set('#f-tap', { x: ox - 40, y: oy - 40, opacity: 1 }, L29 + 3.4);
+      tl.fromTo('#f-tap', { scale: 1.6 }, { scale: 0.8, duration: 0.3, ease: 'power2.out', immediateRender: false }, L29 + 3.4);
+      tl.to('#f-tap', { opacity: 0, duration: 0.2 }, L29 + 3.72);
+      tl.to('#f-chat', { x: 400, duration: 0.32, ease: 'power4.in' }, L29 + 3.55);
+      tl.fromTo('#f-wel', { x: -400 }, { x: 0, duration: 0.45, ease: 'power4.out', immediateRender: false }, L29 + 3.75);
+      Kit.cascade(tl, R.querySelectorAll('#f-same .wd'), L29 + 3.7, { y: 50, gap: 0.16, dur: 0.3 });
 
       // ---- B: the network. Omar joined; "ويجيب صاحبه"
-      const tb = L28 + 5.35;
+      const tb = L29 + 5.35;
       Kit.exit(tl, '#f-a', tb);
       tl.set('#f-b', { opacity: 1 }, tb);
       Kit.enter(tl, '#f-b', tb);
@@ -159,19 +159,19 @@
       grow(omar, tb + 0.1, 0.25);
       join(omar, tb + 0.55);
       tl.to(lO, { opacity: 1, duration: 0.2 }, tb + 0.4);
-      tl.to(rings[1], { opacity: 1, scale: 1, duration: 0.5, ease: 'power3.out' }, L28 + 5.9);
-      grow(sara, L28 + 6.0, 0.35);
-      join(sara, L28 + 6.5);
-      tl.to(lS, { opacity: 1, duration: 0.2 }, L28 + 6.3);
+      tl.to(rings[1], { opacity: 1, scale: 1, duration: 0.5, ease: 'power3.out' }, L29 + 5.9);
+      grow(sara, L29 + 6.0, 0.35);
+      join(sara, L29 + 6.5);
+      tl.to(lS, { opacity: 1, duration: 0.2 }, L29 + 6.3);
 
       // ---- C: "وكل زبون بيجيب زبون، والدايرة بتكبر لوحدها."
-      Kit.cascade(tl, R.querySelectorAll('#f-t1 .wd'), L29 + 0.15, { y: 50, gap: 0.14, dur: 0.3 });
-      nodes.filter((n) => n.g === 1 && n !== omar).forEach((n, i) => { grow(n, L29 + 0.3 + i * 0.12); join(n, L29 + 0.8 + i * 0.1); });
-      nodes.filter((n) => n.g === 2 && n !== sara).forEach((n, i) => { grow(n, L29 + 0.8 + i * 0.08); join(n, L29 + 1.3 + i * 0.08); });
-      tl.to(rings[2], { opacity: 1, scale: 1, duration: 0.6, ease: 'power3.out' }, L29 + 1.3);
-      nodes.filter((n) => n.g === 3).forEach((n, i) => { grow(n, L29 + 1.4 + i * 0.05, 0.25); join(n, L29 + 2.0 + i * 0.05); });
-      Kit.cascade(tl, R.querySelectorAll('#f-t2 .wd'), L29 + 1.8, { y: 50, gap: 0.14, dur: 0.3 });
-      tl.to([lO, lS], { opacity: 0, duration: 0.3 }, L29 + 1.2);
+      Kit.cascade(tl, R.querySelectorAll('#f-t1 .wd'), L30 + 0.15, { y: 50, gap: 0.14, dur: 0.3 });
+      nodes.filter((n) => n.g === 1 && n !== omar).forEach((n, i) => { grow(n, L30 + 0.3 + i * 0.12); join(n, L30 + 0.8 + i * 0.1); });
+      nodes.filter((n) => n.g === 2 && n !== sara).forEach((n, i) => { grow(n, L30 + 0.8 + i * 0.08); join(n, L30 + 1.3 + i * 0.08); });
+      tl.to(rings[2], { opacity: 1, scale: 1, duration: 0.6, ease: 'power3.out' }, L30 + 1.3);
+      nodes.filter((n) => n.g === 3).forEach((n, i) => { grow(n, L30 + 1.4 + i * 0.05, 0.25); join(n, L30 + 2.0 + i * 0.05); });
+      Kit.cascade(tl, R.querySelectorAll('#f-t2 .wd'), L30 + 1.8, { y: 50, gap: 0.14, dur: 0.3 });
+      tl.to([lO, lS], { opacity: 0, duration: 0.3 }, L30 + 1.2);
       // the whole circle keeps turning, slowly, while it grows
       tl.fromTo('#f-net', { rotation: 0, scale: 1, transformOrigin: C.x + 'px ' + C.y + 'px' }, { rotation: 0, scale: 0.97, duration: END - tb, ease: 'none', immediateRender: false }, tb);
 

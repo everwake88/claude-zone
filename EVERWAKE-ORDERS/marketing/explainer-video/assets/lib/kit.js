@@ -328,6 +328,10 @@
     calendar: ic('<rect x="6" y="9" width="36" height="33" rx="4"/><path d="M6 18h36M15 5v8M33 5v8"/>'),
     cake: ic('<path d="M8 42h32V26H8zM8 32c5 3 11 3 16 0s11-3 16 0"/><path d="M24 26v-8M24 12v-1"/>'),
     google: ic('<path d="M38 24H24v6h8a9 9 0 1 1-3-10"/>'),
+    store: ic('<path d="M6 18l4-10h28l4 10"/><path d="M6 18a6 6 0 0 0 12 0 6 6 0 0 0 12 0 6 6 0 0 0 12 0"/><path d="M9 24v18h30V24M20 42V31h8v11"/>'),
+    sparkle: ic('<path d="M20 6l3.5 10.5L34 20l-10.5 3.5L20 34l-3.5-10.5L6 20l10.5-3.5z"/><path d="M37 30l1.6 4.4L43 36l-4.4 1.6L37 42l-1.6-4.4L31 36l4.4-1.6z"/>'),
+    users: ic('<circle cx="18" cy="17" r="7"/><path d="M5 41c1.6-8 6.4-12 13-12s11.4 4 13 12"/><circle cx="33" cy="15" r="6"/><path d="M34 27c5 .4 8.4 3.8 9.6 10"/>'),
+    piggy: ic('<path d="M10 22a14 11 0 0 1 26-3h5v9l-4 2-2 6h-5l-1-3H19l-1 3h-5l-2-6c-2-2-2-5-1-8z"/><path d="M21 13h8"/><circle cx="32" cy="22" r="1"/>'),
     lock: ic('<rect x="9" y="21" width="30" height="21" rx="4"/><path d="M15 21v-6a9 9 0 0 1 18 0v6"/>'),
   };
   K.icon = (n) => ICON[n] || ICON.qr;

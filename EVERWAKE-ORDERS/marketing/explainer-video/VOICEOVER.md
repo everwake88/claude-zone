@@ -1,6 +1,6 @@
 # Everwake Orders explainer: voice-over script
 
-The film runs **4:07.5**. Every line below is ready to paste into ElevenLabs as it is.
+The film runs **4:35.4**. Every line below is ready to paste into ElevenLabs as it is.
 
 - **Vowel marks on every word**, spelled the way Cairo says it, so the voice doesn't read it in formal Arabic (فصحى).
 - **Every English word in English letters**, so it is read the English way: Everwake Orders, QR, NFC, menu, scan, WhatsApp, delivery, online, cash, Google…
@@ -26,10 +26,10 @@ The assistant's name **نُور** (Nour) stays in Arabic as well.
 
 ## Settings in ElevenLabs
 
-- **Voice:** in the Voice Library, filter by Arabic and pick an **Egyptian** voice that sounds warm and friendly, not like a news reader. Test two or three voices on L01, L09 and L24 first. L09 has "Everwake Orders" mid-sentence; L24 has the most feeling.
+- **Voice:** in the Voice Library, filter by Arabic and pick an **Egyptian** voice that sounds warm and friendly, not like a news reader. Test two or three voices on L01, L09 and L25 first. L09 has "Everwake Orders" mid-sentence; L25 has the most feeling.
 - **Model:** **Eleven v3**: it handles the vowel marks and the Arabic–English switches best. Multilingual v2 is the fallback.
 - **Stability** 40–50%, **Similarity** about 75%, **Style** 0–15%, **Speed** 1.0.
-- **Generate one line at a time** (L01, L02…) and name the files `L01.mp3` … `L30.mp3`. If one word comes out wrong, re-generate only that line.
+- **Generate one line at a time** (L01, L02…) and name the files `L01.mp3` … `L31.mp3`. If one word comes out wrong, re-generate only that line.
 - Keep the "…", the commas and the «quotes» exactly as they are. They make the pauses and the change of voice for quoted speech.
 
 ## Checking a take
@@ -184,51 +184,57 @@ If a word still comes out wrong, compare it with the Latin line under it and re-
 
 ### Scene: dash
 
-**L20** · starts 2:36.8 · room 6.7 s
+**L20** · starts 2:36.8 · room 13.5 s
 
-<p dir="rtl" lang="ar">وِالـ menu بِتِتْحَكِّم فِيه مِن مَكَان وَاحِد: لِكُلّ فَرْع أَصْنَافُه وِأَسْعَارُه وِإِضَافَاتُه، وِاللِّي يِخْلَص تِئْفِلُه بِكِلْمَة.</p>
+<p dir="rtl" lang="ar">وِعَنْدَك كَزَا فَرْع؟ كُلُّهُم أُدَّامَك فِي شَاشَة وَاحْدَة: مِين فَاتِح، وِكَام طَلَب النَّهَارْدَه، وِالْمَطْبَخ وَرَاه إِيه. فَرْع زَحْمَة؟ تِوَأَّفُه بِضَغْطَة، وِنُور تِحَوِّل الزِّبُون عَلَى فَرْع تَانِي. وِلِكُلّ مُدِير فَرْع حِسَابُه عَلَى فَرْعُه.</p>
 
-*wel-menu betetḥakkem fīh men makān wāḥed: le-koll farʿ aṣnāfo we-asʿāro we-eḍafāto, we-elli yekhlaṣ teʾfelo be-kelma.*
+*we-ʿandak kaza farʿ? kollohom ʾoddāmak fe shāsha waḥda: mīn fāteḥ, we-kām ṭalab en-naharda, wel-maṭbakh warāh ēh. farʿ zaḥma? tewaʾʾafo be-ḍaghṭa, we-Nour teḥawwel ez-zebūn ʿala farʿ tāni. we-le-koll modīr farʿ ḥesābo ʿala farʿo.*
 
-**L21** · starts 2:43.8 · room 7.5 s
+**L21** · starts 2:50.7 · room 9.9 s
 
-<p dir="rtl" lang="ar">الْفُرُوع وِمَنَاطِء التَّوْصِيل عَلَى الْخَرِيطَة، وِالطَّيَّارِين بِتْضِيفْهُم بِرَأَم الـ WhatsApp: الطَّلَب وِالْعِنْوَان وِالْخَرِيطَة أُدَّامْهُم، وِإِنْتَ شَايِف مَكَانْهُم لَحْزَة بِلَحْزَة.</p>
+<p dir="rtl" lang="ar">وِالـ menu مِش مِحْتَاج تِكْتِبُه: اِبْعَت صُورْتُه أَوْ الـ PDF، وِالـ AI يِدَخَّلُه كُلُّه بِالأَسْعَار وِالإِضَافَات… وِلِكُلّ فَرْع أَصْنَافُه وِأَسْعَارُه، وِاللِّي يِخْلَص تِئْفِلُه بِكِلْمَة.</p>
 
-*el-forūʿ we-manāṭeʾ et-tawṣīl ʿala el-kharīṭa, weṭ-ṭayyarīn betḍifhom be-raʾam el-WhatsApp: eṭ-ṭalab wel-ʿenwān wel-kharīṭa ʾoddamhom, we-enta shāyef makanhom laḥza be-laḥza.*
+*wel-menu mesh meḥtāg tektebo: ebʿat ṣorto aw el-PDF, wel-AI yedakhkhalo kollo bel-asʿār wel-eḍafāt… we-le-koll farʿ aṣnāfo we-asʿāro, we-elli yekhlaṣ teʾfelo be-kelma.*
 
-**L22** · starts 2:51.7 · room 7.5 s
+**L22** · starts 3:00.8 · room 12.3 s
 
-<p dir="rtl" lang="ar">وِكُلّ مُحَادْسَات الـ WhatsApp فِي مَكَان وَاحِد، وِحَجْز التَّرَابِيزَات، وِمَلَفّ لِكُلّ زِبُون: بِيْحِبّ إِيه، وِبِيِيجِي إِمْتَى، وِعِرْفَك مِنِين.</p>
+<p dir="rtl" lang="ar">وِالـ delivery: كُلّ مَنْطِأَة عَلَى الْخَرِيطَة لِيهَا فَرْعْهَا وِمَصَارِيفْهَا. وِمِن شَاشِةْ الطَّلَبَات، تِدِّي الـ order لِطَيَّار بِضَغْطَة: يِوْصَلُه عَلَى الـ WhatsApp بِالْعِنْوَان وِالْخَرِيطَة… وِالزِّبُون يِتْبَلَّغ لَمَّا يِأَرَّب، وِإِنْتَ شَايِف مَكَانُه لَحْزَة بِلَحْزَة.</p>
 
-*we-koll moḥadsāt el-WhatsApp fe makān wāḥed, we-ḥagz et-tarabezāt, we-malaff le-koll zbūn: beyḥebb ēh, we-beyīgi emta, we-ʿerfak menēn.*
+*wel-delivery: koll manṭeʾa ʿala el-kharīṭa līha farʿaha we-maṣarifha. we-men shāshet eṭ-ṭalabāt, teddi el-order le-ṭayyār be-ḍaghṭa: yewṣalo ʿala el-WhatsApp bel-ʿenwān wel-kharīṭa… wez-zebūn yetballagh lamma yeʾarrab, we-enta shāyef makāno laḥza be-laḥza.*
 
-**L23** · starts 2:59.4 · room 10.5 s
+**L23** · starts 3:13.4 · room 10.3 s
 
-<p dir="rtl" lang="ar">وِأَرْأَامَك كُلَّهَا أُدَّامَك: الْمَبِيعَات، أَكْتَر الأَصْنَاف طَلَب، سَاعَات الزَّحْمَة، وِالزَّبَايِن اللِّي رِجْعُوا… وِتَأْرِير يِوْصَلَّك عَلَى الـ WhatsApp كُلّ يُوم، وِيِتْرِبِط بِالـ cashier وِالْحِسَابَات اللِّي عَنْدَك.</p>
+<p dir="rtl" lang="ar">وِكُلّ مُحَادْسَات الـ WhatsApp أُدَّامَك، وِلَوْ حَابِب تِرُدّ بِنَفْسَك، تَاخُد الـ chat مِن نُور بِضَغْطَة. وِحَجْز التَّرَابِيزَات، وِمَلَفّ لِكُلّ زِبُون: بِيْحِبّ إِيه، وِبِيِيجِي إِمْتَى، وِعِرْفَك مِنِين.</p>
 
-*we-arʾāmak kollaha ʾoddāmak: el-mabīʿāt, aktar el-aṣnāf ṭalab, sāʿāt ez-zaḥma, wez-zabāyen elli regʿu… we-taʾrīr yewṣallak ʿala el-WhatsApp koll yōm, we-yetrebeṭ bel-cashier wel-ḥesabāt elli ʿandak.*
+*we-koll moḥadsāt el-WhatsApp ʾoddāmak, we-law ḥābeb terodd be-nafsak, tākhod el-chat men Nour be-ḍaghṭa. we-ḥagz et-tarabezāt, we-malaff le-koll zbūn: beyḥebb ēh, we-beyīgi emta, we-ʿerfak menēn.*
+
+**L24** · starts 3:24.1 · room 12.9 s
+
+<p dir="rtl" lang="ar">وِأَرْأَامَك كُلَّهَا أُدَّامَك: الْمَبِيعَات، أَكْتَر الأَصْنَاف طَلَب، سَاعَات الزَّحْمَة، وِالزَّبَايِن اللِّي رِجْعُوا… وِكَمَان وَفَّرْت كَام مِن عُمُولِةْ تَطْبِيأَات الـ delivery. وِتَأْرِير يِوْصَلَّك عَلَى الـ WhatsApp كُلّ يُوم، وِيِتْرِبِط بِالـ cashier وِالْحِسَابَات اللِّي عَنْدَك.</p>
+
+*we-arʾāmak kollaha ʾoddāmak: el-mabīʿāt, aktar el-aṣnāf ṭalab, sāʿāt ez-zaḥma, wez-zabāyen elli regʿu… we-kamān waffart kām men ʿomūlet taṭbiʾāt el-delivery. we-taʾrīr yewṣallak ʿala el-WhatsApp koll yōm, we-yetrebeṭ bel-cashier wel-ḥesabāt elli ʿandak.*
 
 ### Scene: comeback
 
-**L24** · starts 3:10.3 · room 8.3 s
+**L25** · starts 3:37.3 · room 8.3 s
 
 <p dir="rtl" lang="ar">بَسّ أَهَمّ حَاجَة… إِنّ زِبُونَك يِرْجَعْلَك. أَوِّل مَا يِفْتَح الـ menu، يِلَائِي هِدِيَّة مِسْتَنِّيَاه، بِـ code خَاصّ بِيه هُوَّ بَسّ.</p>
 
 *bass ahamm ḥāga… enn zbūnak yergaʿlak. awwel ma yeftaḥ el-menu, yelāʾi hedeyya mestanniyāh, be-code khāṣṣ bīh howwa bass.*
 
-**L25** · starts 3:18.8 · room 7.8 s
+**L26** · starts 3:45.9 · room 7.8 s
 
 <p dir="rtl" lang="ar">وِفِي عِيد مِيلَادُه، نُور تِبْعَتْلُه بِاسْمُه: «كُلّ سَنَة وِإِنْتَ طَيِّب يَا أَحْمَد… الـ milkshake اللِّي بِتْحِبُّه، هِدِيِّتَك النَّهَارْدَه».</p>
 
 *we-fe ʿīd milādo, Nour tebʿatlo be-esmo: «koll sana we-enta ṭayyeb ya Aḥmad… el-milkshake elli betḥebbo, hedeyyetak en-naharda».*
 
-**L26** · starts 3:27.0 · room 11.7 s
+**L27** · starts 3:54.0 · room 11.7 s
 
 <p dir="rtl" lang="ar">عُرُوض عَلَى الأَكْل اللِّي هُوَّ بِيْحِبُّه، مَعْمُولَالُه مَخْصُوص… فَيِحِسّ إِنّ الْمَكَان دَه فَاكْرُه، وِإِنُّه بَأَى جُزْء مِن الْمَكَان، مِش مُجَرَّد زِبُون هَيِيجِي مَرَّة وِخَلَاص.</p>
 
 *ʿorūḍ ʿala el-akl elli howwa beyḥebbo, maʿmūlalo makhṣūṣ… fa-yeḥess enn el-makān da fakro, we-enno baʾa gozʾ men el-makān, mesh mogarrad zebūn hayīgi marra we-khalāṣ.*
 
-**L27** · starts 3:39.0 · room 8.7 s
+**L28** · starts 4:06.0 · room 8.7 s
 
 <p dir="rtl" lang="ar">وِبَعْد الأَكْل يِأَيِّم بِلَمْسَة: لَوْ مَبْسُوط، يِكْتِبْلَك review عَلَى Google… وِلَوْ زَعْلَان، الشَّكْوَى تِوْصَلَّك إِنْتَ الأَوِّل.</p>
 
@@ -236,13 +242,13 @@ If a word still comes out wrong, compare it with the Latin line under it and re-
 
 ### Scene: friend
 
-**L28** · starts 3:47.9 · room 6.6 s
+**L29** · starts 4:15.0 · room 6.6 s
 
 <p dir="rtl" lang="ar">وِيِبْعَت لِصَاحْبُه: «تَعَالَى، وِإِحْنَا الاِتْنِين نَاخُد هِدِيَّة». وِالصَّاحْب الْجِدِيد يِبْدَأ نَفْس الرِّحْلَة… وِيِجِيب صَاحْبُه.</p>
 
 *we-yebʿat le-ṣaḥbo: «taʿāla, we-eḥna el-etnēn nākhod hedeyya». weṣ-ṣāḥb el-gedīd yebdaʾ nafs er-reḥla… we-ygīb ṣaḥbo.*
 
-**L29** · starts 3:54.8 · room 4.1 s
+**L30** · starts 4:21.9 · room 4.1 s
 
 <p dir="rtl" lang="ar">وِكُلّ زِبُون بِيْجِيب زِبُون، وِالدَّايْرَة بِتِكْبَر لِوَحْدَهَا.</p>
 
@@ -250,14 +256,14 @@ If a word still comes out wrong, compare it with the Latin line under it and re-
 
 ### Scene: end
 
-**L30** · starts 3:59.2 · room 8.0 s
+**L31** · starts 4:26.3 · room 8.8 s
 
-<p dir="rtl" lang="ar">Everwake Orders… scan وَاحِد، وِزِبُون يِرْجَعْلَك عَلَى طُول.</p>
+<p dir="rtl" lang="ar">Everwake Orders… مَطْعَمَك كُلُّه فِي إِيدَك، وِزِبُونَك يِرْجَعْلَك عَلَى طُول.</p>
 
-*Everwake Orders… scan wāḥed, we-zbūn yergaʿlak ʿala ṭūl.*
+*Everwake Orders… maṭʿamak kollo fe īdak, we-zbūnak yergaʿlak ʿala ṭūl.*
 
 ## After you have the audio
 
-1. Send the takes: `L01.mp3` … `L30.mp3`, or one long file.
+1. Send the takes: `L01.mp3` … `L31.mp3`, or one long file.
 2. I'll find where each line starts in your audio, move the film's beats to match your voice, and mix it over the sound effects (they dip while the voice talks).
 3. You get the final MP4 with the voice, plus a version without it.

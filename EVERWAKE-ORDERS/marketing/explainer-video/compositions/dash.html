@@ -31,11 +31,11 @@
     .ib-row b { font-size: 17px; display: block; }
     .ib-row span { font-size: 14px; color: #6E6A64; display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 230px; }
     .ib-row em { font-style: normal; margin-inline-start: auto; font-size: 12px; color: #2E7D5B; font-weight: 700; }
-    .ib-chat { position: absolute; left: 0; right: 382px; top: 160px; bottom: 0; background: #F7F5F0; padding: 24px; display: flex; flex-direction: column; gap: 14px; }
+    .ib-chat { position: absolute; left: 0; right: 382px; top: 218px; bottom: 0; background: #F7F5F0; padding: 24px; display: flex; flex-direction: column; gap: 14px; }
     .ib-chat .m { max-width: 72%; padding: 12px 16px; border-radius: 16px; font-size: 17px; line-height: 1.5; background: #fff; align-self: flex-start; box-shadow: 0 1px 0 rgba(0,0,0,.05); }
     .ib-chat .m.o { align-self: flex-end; background: #E7F6DC; }
     .ib-chat .m small { display: block; font-size: 12px; color: #2E7D5B; font-weight: 700; margin-top: 4px; }
-    .bk { position: absolute; left: 40px; top: 470px; width: 470px; background: #fff; border-radius: 18px; border-right: 8px solid var(--gold); padding: 18px 22px; box-shadow: 0 16px 40px rgba(14,36,48,.18); }
+    .bk { position: absolute; left: 40px; top: 572px; width: 470px; background: #fff; border-radius: 18px; border-right: 8px solid var(--gold); padding: 18px 22px; box-shadow: 0 16px 40px rgba(14,36,48,.18); }
     .bk b { font-size: 20px; display: flex; align-items: center; gap: 10px; }
     .bk b span { width: 30px; height: 30px; color: #2E7D5B; display: block; }
     .bk p { font-size: 17px; color: #45423D; margin-top: 8px; line-height: 1.6; }
@@ -77,11 +77,96 @@
     .lk .ic { width: 96px; height: 96px; border-radius: 24px; border: 4px solid var(--gold-b); color: var(--gold-b); display: grid; place-items: center; background: var(--navy); }
     .lk .ic svg { width: 54px; height: 54px; }
     .lkl { position: absolute; height: 5px; border-radius: 3px; background: var(--gold-b); transform-origin: 100% 50%; }
+    /* branches page */
+    .rg { position: absolute; border: 4px solid var(--gold-b); border-radius: 18px; box-shadow: 0 0 0 6px rgba(212,169,75,.22); }
+    .pill { position: absolute; height: 28px; border-radius: 14px; background: #FBEBD0; color: #94560A; font-family: 'EW Text', sans-serif; font-weight: 700; font-size: 14px; display: flex; align-items: center; gap: 6px; padding: 0 12px; direction: rtl; white-space: nowrap; box-shadow: 0 0 0 3px #FDFDFD; }
+    .pill::before { content: ''; width: 8px; height: 8px; border-radius: 50%; background: #E08A1E; }
+    .btn { position: absolute; height: 34px; border-radius: 17px; background: #0E2430; color: #fff; font-family: 'EW Text', sans-serif; font-weight: 700; font-size: 15px; display: flex; align-items: center; justify-content: center; padding: 0 16px; direction: rtl; white-space: nowrap; }
+    .card { position: absolute; background: #fff; border-radius: 20px; box-shadow: 0 0 0 2px #ECEDEA, 0 24px 60px rgba(14,36,48,.22); direction: rtl; font-family: 'EW Text', sans-serif; color: #1D1C1A; }
+    .card h4 { display: flex; align-items: center; gap: 12px; font-size: 22px; font-weight: 700; }
+    .card h4 .ic { width: 30px; height: 30px; color: var(--gold-ink); display: block; }
+    .tm { display: flex; align-items: center; gap: 14px; padding: 12px 0; border-top: 1px solid #F0F1EF; font-size: 18px; }
+    .tm .av { width: 44px; height: 44px; border-radius: 50%; background: #0E2430; color: #fff; display: grid; place-items: center; font-weight: 700; flex: none; }
+    .tm b { font-weight: 700; min-width: 150px; }
+    .tm i { font-style: normal; font-size: 15px; font-weight: 700; border-radius: 10px; padding: 4px 12px; background: #EEF0EF; color: #45423D; }
+    .tm i.br { margin-inline-start: auto; background: #F6F0E2; color: #8A6B23; }
+    /* menu import */
+    .sheet { position: absolute; width: 200px; height: 260px; background: #FFFDF7; border-radius: 6px; box-shadow: 0 24px 50px rgba(3,12,18,.45); direction: rtl; font-family: 'EW Text', sans-serif; color: #1D1C1A; padding: 16px 16px; box-sizing: border-box; }
+    .sheet b { display: block; font-family: 'EW Board', sans-serif; font-weight: 400; font-size: 24px; text-align: center; }
+    .sheet small { display: block; text-align: center; font-size: 12px; color: #8A6B23; margin-bottom: 8px; }
+    .sheet p { display: flex; justify-content: space-between; font-size: 12px; padding: 4px 0; border-bottom: 1px dashed #D9D2C2; }
+    .file { position: absolute; border-radius: 14px; background: #F6F0E2; border: 2px dashed #C9A85A; display: flex; align-items: center; justify-content: center; gap: 16px; direction: rtl; font-family: 'EW Text', sans-serif; font-size: 19px; font-weight: 700; color: #1D1C1A; }
+    .file .th { width: 44px; height: 58px; border-radius: 4px; background: #fff; box-shadow: 0 2px 6px rgba(0,0,0,.18); display: block; position: relative; }
+    .file .th::after { content: ''; position: absolute; left: 8px; right: 8px; top: 10px; height: 30px; background: repeating-linear-gradient(#D9D2C2 0 2px, transparent 2px 7px); }
+    .file em { font-style: normal; font-size: 15px; color: #2E7D5B; }
+    .prog { position: absolute; height: 6px; border-radius: 3px; background: var(--gold); transform-origin: 100% 50%; }
+    .res { padding: 22px 26px; }
+    .res .sub2 { font-size: 15px; color: #6E6A64; margin-top: 4px; }
+    .res .go { position: absolute; left: 26px; top: 22px; }
+    .dl { display: grid; grid-template-columns: 1fr 1fr; gap: 10px 22px; margin-top: 16px; }
+    .dl div { display: flex; align-items: center; gap: 10px; background: #F7F8F7; border-radius: 12px; padding: 10px 14px; font-size: 17px; }
+    .dl div b { font-weight: 700; }
+    .dl div span { font-size: 13px; color: #6E6A64; }
+    .dl div em { font-style: normal; margin-inline-start: auto; font-family: 'EW Board', sans-serif; font-size: 22px; }
+    .dl div i { width: 22px; height: 22px; border-radius: 50%; background: #2E7D5B; display: grid; place-items: center; color: #fff; font-style: normal; font-size: 14px; flex: none; }
+    /* orders: driver dropdown */
+    .dd { position: absolute; background: #fff; border-radius: 12px; box-shadow: 0 0 0 2px #E2E3E0, 0 18px 40px rgba(14,36,48,.22); direction: rtl; font-family: 'EW Text', sans-serif; overflow: hidden; transform-origin: 50% 0; }
+    .dd div { height: 40px; display: flex; align-items: center; gap: 8px; padding: 0 14px; font-size: 16px; font-weight: 700; color: #1D1C1A; white-space: nowrap; }
+    .dd div span { font-size: 13px; font-weight: 600; color: #6E6A64; }
+    .dd div.mt { color: #8A8780; font-weight: 600; }
+    .crop { position: absolute; background-repeat: no-repeat; background-size: 1280px 800px; }
+    .toast { position: absolute; background: #fff; border-radius: 16px; box-shadow: 0 0 0 2px #ECEDEA, 0 18px 40px rgba(14,36,48,.18); direction: rtl; font-family: 'EW Text', sans-serif; padding: 14px 16px; color: #1D1C1A; }
+    .toast h6 { font-size: 14px; color: #2E7D5B; font-weight: 700; display: flex; align-items: center; gap: 8px; }
+    .toast h6::before { content: ''; width: 10px; height: 10px; border-radius: 50%; background: #25D366; }
+    .toast p { font-size: 17px; font-weight: 600; margin-top: 6px; line-height: 1.5; }
+    /* inbox takeover */
+    .tk { position: absolute; left: 0; right: 382px; top: 160px; height: 58px; background: #fff; border-bottom: 2px solid #EEF0EF; display: flex; align-items: center; gap: 10px; padding: 0 22px; font-size: 16px; font-weight: 600; color: #45423D; }
+    .tk .dot { width: 10px; height: 10px; border-radius: 50%; background: #2E7D5B; display: block; }
+    .tk .btn { position: static; margin-inline-start: auto; }
+    .tk.me .dot { background: #E08A1E; }
+    .tk.me .btn { background: #fff; color: #0E2430; box-shadow: inset 0 0 0 2px #0E2430; }
+    /* savings */
+    .veil { position: absolute; inset: 0; background: rgba(243,245,247,.86); }
   </style>
   <div id="root" data-composition-id="dash" data-width="1920" data-height="1080">
     <div class="stage" id="d-stage">
       <div class="monitor" id="d-mon" style="left:70px;top:140px;width:1312px;height:832px"><div class="scr" id="d-scr">
-        <!-- 1. the menu, per branch -->
+        <!-- 1. every branch on one screen -->
+        <div class="pg" id="d-pb"><img src="assets/shots/branches.webp" alt="" />
+          <div class="rg" id="d-r1" style="left:544px;top:175px;width:108px;height:34px"></div>
+          <div class="rg" id="d-r2" style="left:51px;top:175px;width:108px;height:34px"></div>
+          <div class="rg" id="d-r3" style="left:843px;top:288px;width:153px;height:68px"></div>
+          <div class="rg" id="d-r4" style="left:351px;top:288px;width:153px;height:68px"></div>
+          <div class="rg" id="d-r5" style="left:622px;top:356px;width:376px;height:34px"></div>
+          <div class="rg" id="d-r6" style="left:129px;top:356px;width:376px;height:34px"></div>
+          <div class="pill" id="d-pause" style="left:546px;top:178px">متوقف مؤقتاً (زحمة)</div>
+          <div class="btn" id="d-resume" style="right:534px;top:506px">استئناف الآن</div>
+          <div class="card" id="d-team" style="left:250px;top:436px;width:700px;padding:20px 26px 10px">
+            <h4><span class="ic" data-icon="users"></span>الفريق</h4>
+            <div class="tm" style="margin-top:12px"><span class="av">إ</span><b>إنت</b><i>المالك</i><i class="br">كل الفروع</i></div>
+            <div class="tm" id="d-t2"><span class="av">م</span><b>محمد سمير</b><i>مدير</i><i class="br">الزمالك بس</i></div>
+            <div class="tm" id="d-t3"><span class="av">ي</span><b>ياسمين علي</b><i>مدير</i><i class="br">المعادي بس</i></div>
+          </div>
+        </div>
+        <!-- 2. the menu, read from a photo or a PDF -->
+        <div class="pg" id="d-pi"><img src="assets/shots/import.webp" alt="" />
+          <div class="file" id="d-file" style="left:57px;top:271px;width:934px;height:107px"><span class="th"></span><span>منيو برجر هاوس</span><span dir="ltr" style="color:#8A6B23">PDF</span><span style="font-weight:600;color:#6E6A64">4 صفحات</span><em id="d-fok">اتقرا ✓</em></div>
+          <div class="prog" id="d-prog" style="left:57px;top:386px;width:934px"></div>
+          <div class="card res" id="d-res" style="left:37px;top:462px;width:973px">
+            <h4><span class="ic" data-icon="sparkle"></span>لقينا 4 أقسام · 18 صنف</h4>
+            <div class="sub2">بالأسعار والأحجام والإضافات. راجعهم وانشر.</div>
+            <div class="btn go" style="background:var(--gold-ink)">انشر المنيو</div>
+            <div class="dl">
+              <div><i>✓</i><b>دبل سماش برجر</b><span>3 إضافات</span><em>240</em></div>
+              <div><i>✓</i><b>كلاسيك برجر</b><span>حجمين</span><em>110</em></div>
+              <div><i>✓</i><b>بوكس فرايد تشيكن</b><span>2 إضافات</span><em>286</em></div>
+              <div><i>✓</i><b>تشيكن ستربس</b><span>3 صوصات</span><em>140</em></div>
+              <div><i>✓</i><b>كرسبي تشيكن</b><span>إضافتين</span><em>85</em></div>
+              <div><i>✓</i><b>بطاطس</b><span>حجمين</span><em>45</em></div>
+            </div>
+          </div>
+        </div>
+        <!-- 3. the menu, per branch -->
         <div class="pg" id="d-p1">
           <div class="side" style="background-image:url(assets/shots/menu.webp)"></div>
           <div class="main">
@@ -95,15 +180,26 @@
             </div>
           </div>
         </div>
-        <!-- 2. branches and zones on the map; drivers live -->
+        <!-- 4. delivery zones on the map; the driver live -->
         <div class="pg" id="d-p2"><img src="assets/shots/zones.webp" alt="" />
+          <div class="rg" id="d-rz" style="left:31px;top:262px;width:332px;height:142px"></div>
           <div id="d-drv" style="position:absolute;left:0;top:0">
             <div style="position:absolute;left:-17px;top:-17px;width:34px;height:34px;border-radius:50%;background:var(--gold-b);border:4px solid #fff;box-sizing:border-box;box-shadow:0 4px 10px rgba(0,0,0,.3)"></div>
             <div id="d-drvring" style="position:absolute;left:-30px;top:-30px;width:60px;height:60px;border-radius:50%;border:4px solid var(--gold-b);box-sizing:border-box"></div>
-            <div style="position:absolute;left:24px;top:-18px;background:#0E2430;color:#fff;font-family:'EW Text',sans-serif;font-size:15px;font-weight:600;border-radius:10px;padding:5px 10px;white-space:nowrap;direction:rtl">كريم · في الطريق <span style="color:#5BD08F">● لايف</span></div>
+            <div style="position:absolute;left:24px;top:-18px;background:#0E2430;color:#fff;font-family:'EW Text',sans-serif;font-size:15px;font-weight:600;border-radius:10px;padding:5px 10px;white-space:nowrap;direction:rtl">محمود · في الطريق <span style="color:#5BD08F">● لايف</span></div>
+          </div>
+          <div class="toast" id="d-near" style="left:37px;top:432px;width:320px;box-sizing:border-box"><h6>اتبعت لنهى على الواتساب</h6><p>«الطيار قرّب منك، حوالي 6 دقايق»</p></div>
+        </div>
+        <!-- 5. orders: give one to a driver -->
+        <div class="pg" id="d-po"><img src="assets/shots/orders.webp" alt="" />
+          <div class="crop" id="d-aft" style="left:549px;top:345px;width:177px;height:37px;background-image:url(assets/shots/orders-after.webp);background-position:-549px -345px"></div>
+          <div class="dd" id="d-dd" style="left:549px;top:385px;width:176px">
+            <div class="mt">من غير طيار</div>
+            <div id="d-ddm">محمود <span>· كل الفروع</span></div>
+            <div>كريم <span>· المعادي</span></div>
           </div>
         </div>
-        <!-- 3. inbox, bookings, the customer's file -->
+        <!-- 6. inbox, taking a chat over, bookings, the customer's file -->
         <div class="pg" id="d-p3">
           <div class="side" style="background-image:url(assets/shots/inbox.webp)"></div>
           <div class="main">
@@ -118,7 +214,10 @@
             <div class="ib-chat">
               <div class="m">مساء الخير، عايزة أحجز ترابيزة لـ 4 بكرة الساعة 8:30</div>
               <div class="m o">أكيد يا هالة! حجزتلك ترابيزة لـ 4 بكرة الساعة 8:30 مساءً. مستنيينك<small>نور</small></div>
+              <div class="m o" id="d-own">منورانا يا هالة، وهنجهزلك الترابيزة اللي جنب الشباك<small style="color:#94560A">إنت</small></div>
             </div>
+            <div class="tk" id="d-tk1"><span class="dot"></span>نور بترد على الشات ده<span class="btn">استلم المحادثة</span></div>
+            <div class="tk me" id="d-tk2"><span class="dot"></span>إنت بترد دلوقتي، ونور ساكتة<span class="btn">رجّعها للمساعد</span></div>
             <div class="bk" id="d-bk"><b><span data-icon="calendar"></span>حجز جديد · اتأكد</b><p>هالة محمود · 4 أفراد<br />بكرة، الجمعة · 8:30 مساءً · ترابيزة 4</p></div>
             <div class="cp" id="d-cp">
               <div class="who"><span class="av">أ</span><div><b>أحمد حسن</b><span>زبون من 8 شهور</span></div></div>
@@ -130,7 +229,7 @@
             </div>
           </div>
         </div>
-        <!-- 4. the numbers -->
+        <!-- 7. the numbers, and the commission kept -->
         <div class="pg" id="d-p4"><img src="assets/shots/analytics.webp" alt="" />
           <div class="tring" id="d-rev" style="left:524px;top:210px;width:246px;height:166px;border-radius:22px"></div>
           <div class="ov" id="d-top" style="left:30px;top:380px;width:340px;height:300px">
@@ -148,41 +247,61 @@
           <div class="ov" id="d-back" style="left:24px;top:214px;width:240px;height:160px;background:#F6F0E2">
             <h5>رجعوا تاني</h5><div class="f-board" style="font-size:52px;line-height:1.2;margin-top:6px">42%</div><div style="font-size:14px;color:#6E6A64">من زباين الشهر اللي فات</div>
           </div>
+          <div class="veil" id="d-veil"></div>
+          <div class="crop" id="d-sav" style="left:153px;top:300px;width:973px;height:112px;border-radius:18px;background-image:url(assets/shots/growth.webp);background-position:-37px -162px;box-shadow:0 30px 70px rgba(14,36,48,.35)"></div>
+          <div class="rg" id="d-savr" style="left:868px;top:328px;width:180px;height:50px;border-radius:14px"></div>
         </div>
       </div></div>
 
+      <!-- the customer's WhatsApp while a branch is paused -->
+      <div class="ph3" id="d-nph" style="left:1030px;top:300px"><div class="scr"><div class="chat">
+        <div class="top" style="height:110px"><span class="av" data-mark style="padding:8px;box-sizing:border-box"></span><div><b>برجر هاوس</b><span>نور بترد</span></div></div>
+        <div class="list" style="top:110px;bottom:0;justify-content:flex-start">
+          <div class="m out" id="d-nm1">عايز دبل سماش، أنا في الزمالك</div>
+          <div class="m in" id="d-nm2">فرع الزمالك عليه ضغط دلوقتي. أبعتهولك من فرع المعادي؟ هيوصلك في حوالي 35 دقيقة<small>نور</small></div>
+          <div class="m out" id="d-nm3">تمام، ابعتهولي</div>
+        </div>
+      </div></div></div>
       <!-- the driver's WhatsApp, and the owner's daily report -->
       <div class="ph3" id="d-dph" style="left:110px;top:330px"><div class="scr"><div class="chat">
         <div class="top" style="height:110px"><span class="av" data-mark style="padding:8px;box-sizing:border-box"></span><div><b>برجر هاوس</b><span>طلبات الطيارين</span></div></div>
         <div class="list" style="top:110px;bottom:0;justify-content:flex-start">
-          <div class="m in" id="d-dm1"><b>طلب جديد BH-1022</b><br />المعادي، شارع 9، عمارة 12<br />410 ج كاش</div>
-          <div class="m in" id="d-dm2" style="padding:6px"><div style="width:250px;height:130px;border-radius:10px;background:url(assets/shots/zones.webp) no-repeat;background-size:1440px 900px;background-position:-560px -330px"></div><span class="pay" style="margin-top:8px">افتح الخريطة</span></div>
+          <div class="m in" id="d-dm1" style="font-size:18px;max-width:94%"><b>طلب جديد معاك</b> <b dir="ltr" style="white-space:nowrap">BH-1021</b><br />المعادي، شارع 77<br />389.8 ج · مدفوع أونلاين</div>
+          <div class="m in" id="d-dm2" style="padding:6px"><div style="width:250px;height:130px;border-radius:10px;background:url(assets/shots/zones.webp) no-repeat;background-size:1440px 900px;background-position:-560px -330px"></div><span class="pay" style="margin-top:8px">افتح طلباتك</span></div>
           <div class="m out" id="d-dm3">استلمت ✓</div>
         </div>
       </div></div></div>
       <div class="ph3" id="d-rph" style="left:1030px;top:300px"><div class="scr"><div class="chat">
         <div class="top" style="height:110px"><span class="av" data-mark style="padding:8px;box-sizing:border-box"></span><div><b>نور · تقرير يومي</b><span>كل يوم 11 بالليل</span></div></div>
         <div class="list" style="top:110px;bottom:0;justify-content:flex-start">
-          <div class="m in" id="d-rm1" style="font-size:22px"><b>تقرير النهارده · برجر هاوس</b><br />67 طلب · 28,836 ج<br />أكتر صنف: دبل سماش برجر<br />الزحمة: 9 بالليل<br />رجعوا تاني: 42%</div>
+          <div class="m in" id="d-rm1" style="font-size:19px;max-width:94%"><b>تقرير النهارده</b><br />53 طلب · 21,775 ج<br />الزمالك 33 · المعادي 20<br />أكتر صنف: دبل سماش<br />الزحمة: 9 بالليل<br />وفّرت 5,443 ج عمولة</div>
         </div>
       </div></div></div>
 
       <!-- the index of sections -->
       <div class="kick" id="d-k" style="right:90px;top:84px">كله من مكان واحد</div>
-      <div class="ix" id="d-i1" style="top:150px"><i class="br"></i><span class="ic" data-icon="dine"></span>المنيو</div>
-      <div class="ix" id="d-i2" style="top:232px"><i class="br"></i><span class="ic" data-icon="pin"></span>الفروع والتوصيل</div>
-      <div class="ix" id="d-i3" style="top:314px"><i class="br"></i><span class="ic" data-icon="scooter"></span>الطيارين</div>
+      <div class="ix" id="d-i1" style="top:150px"><i class="br"></i><span class="ic" data-icon="store"></span>الفروع</div>
+      <div class="ix" id="d-i2" style="top:232px"><i class="br"></i><span class="ic" data-icon="dine"></span>المنيو</div>
+      <div class="ix" id="d-i3" style="top:314px"><i class="br"></i><span class="ic" data-icon="scooter"></span>التوصيل والطيارين</div>
       <div class="ix" id="d-i4" style="top:396px"><i class="br"></i><span class="ic" data-icon="chat"></span>المحادثات</div>
       <div class="ix" id="d-i5" style="top:478px"><i class="br"></i><span class="ic" data-icon="calendar"></span>الحجوزات</div>
       <div class="ix" id="d-i6" style="top:560px"><i class="br"></i><span class="ic" data-icon="user"></span>العملاء</div>
       <div class="ix" id="d-i7" style="top:642px"><i class="br"></i><span class="ic" data-icon="chart"></span>الأرقام</div>
-      <div class="cap" id="d-c-1">لكل فرع أصنافه وأسعاره، واللي يخلص <span class="gold">تقفله بكلمة</span></div>
-      <div class="cap" id="d-c-2">الفروع ومناطق التوصيل <span class="gold">على الخريطة</span></div>
-      <div class="cap" id="d-c-3">برقم الواتساب بس، وإنت شايف مكانهم <span class="gold">لايف</span></div>
-      <div class="cap" id="d-c-4">كل الواتساب <span class="gold">في مكان واحد</span></div>
-      <div class="cap" id="d-c-5">حجز الترابيزات <span class="gold">من نفس الشات</span></div>
-      <div class="cap" id="d-c-6">ملف لكل زبون: <span class="gold">بيحب إيه، وبييجي إمتى</span></div>
-      <div class="cap" id="d-c-7">وتقرير كل يوم <span class="gold">على الواتساب</span></div>
+      <div class="cap" id="d-c-b1">كل الفروع <span class="gold">في شاشة واحدة</span></div>
+      <div class="cap" id="d-c-b2">فرع زحمة؟ <span class="gold">نور تحوّل الزبون على فرع تاني</span></div>
+      <div class="cap" id="d-c-b3">ولكل مدير <span class="gold">حسابه على فرعه</span></div>
+      <div class="cap" id="d-c-m1">ابعت صورة المنيو، <span class="gold">ويتدخّل لوحده</span></div>
+      <div class="cap" id="d-c-m2">لكل فرع أصنافه وأسعاره، واللي يخلص <span class="gold">تقفله بكلمة</span></div>
+      <div class="cap" id="d-c-d1">كل منطقة ليها <span class="gold">فرعها ومصاريفها</span></div>
+      <div class="cap" id="d-c-d2">تدّي الأوردر لطيار <span class="gold">بضغطة</span></div>
+      <div class="cap" id="d-c-d3">والزبون يتبلّغ لما يقرّب، <span class="gold">وإنت شايفه لايف</span></div>
+      <div class="cap" id="d-c-i1">كل الواتساب <span class="gold">قدامك</span></div>
+      <div class="cap" id="d-c-i2">عايز ترد بنفسك؟ <span class="gold">استلم الشات من نور</span></div>
+      <div class="cap" id="d-c-i3">حجز الترابيزات <span class="gold">من نفس الشات</span></div>
+      <div class="cap" id="d-c-i4">ملف لكل زبون: <span class="gold">بيحب إيه، وبييجي إمتى</span></div>
+      <div class="cap" id="d-c-n1">وأرقامك كلها <span class="gold">قدامك</span></div>
+      <div class="cap" id="d-c-n2">ووفّرت كام <span class="gold">من عمولة التطبيقات</span></div>
+      <div class="cap" id="d-c-n3">وتقرير كل يوم <span class="gold">على الواتساب</span></div>
       <div id="d-link">
         <div class="lkl" id="d-ll1" style="left:1678px;top:886px;width:64px"></div>
         <div class="lkl" id="d-ll2" style="left:1518px;top:886px;width:64px"></div>
@@ -190,42 +309,49 @@
         <div class="lk" id="d-n2" style="left:1565px;top:840px"><span class="ic" data-mark style="padding:10px;box-sizing:border-box"></span>إيفر ويك</div>
         <div class="lk" id="d-n3" style="left:1405px;top:840px"><span class="ic" data-icon="chart"></span>الحسابات</div>
       </div>
+      <div class="sheet" id="d-sheet" style="left:520px;top:330px"><b>برجر هاوس</b><small>المنيو</small><p><span>دبل سماش برجر</span><span>240</span></p><p><span>كلاسيك برجر</span><span>110</span></p><p><span>بوكس فرايد تشيكن</span><span>286</span></p><p><span>تشيكن ستربس</span><span>140</span></p><p><span>كرسبي تشيكن</span><span>85</span></p><p><span>بطاطس</span><span>45</span></p></div>
       <div class="bubble gold" id="d-say" style="left:560px;top:22px;padding:10px 34px 16px;border-radius:34px"><span class="f-board" style="font-size:58px;color:var(--navy-deep)">«السماش خلص»</span></div>
       <div class="tring" id="d-tap" style="left:0;top:0;width:70px;height:70px"></div>
     </div>
   </div>
   <script>
     (function () {
-      const BEAT = /*beats*/{"L20":0.35,"L21":7.35,"L22":15.15,"L23":22.95,"END":33.4}/*end*/;
+      const BEAT = /*beats*/{"L20":0.35,"L21":14.15,"L22":24.35,"L23":36.95,"L24":47.55,"END":60.45}/*end*/;
       const R = document.querySelector('[data-composition-id="dash"]');
       Kit.mount(R);
       const $ = (s) => R.querySelector(s);
       const tl = gsap.timeline({ paused: true });
-      const L20 = BEAT.L20, L21 = BEAT.L21, L22 = BEAT.L22, L23 = BEAT.L23, END = BEAT.END;
+      const L20 = BEAT.L20, L21 = BEAT.L21, L22 = BEAT.L22, L23 = BEAT.L23, L24 = BEAT.L24, END = BEAT.END;
       const SX = 86, SY = 156;   // the monitor's screen origin in frame px
 
-      // segmented control: the dark pad sits under the active branch
-      // fixed widths (110 px each, RTL): الزمالك sits right, المعادي left
+      // segmented control: the dark pad sits under the active branch (110 px each, RTL)
       gsap.set('#d-segon', { left: 119, width: 110, x: 0 });
 
-      gsap.set(['#d-p2', '#d-p3', '#d-p4'], { opacity: 0 });
-      gsap.set(['#d-off1', '#d-off2', '#d-gone', '#d-say', '#d-tap', '#d-bk', '#d-drv', '#d-dm1', '#d-dm2', '#d-dm3', '#d-rm1', '#d-rev', '#d-top', '#d-hrs', '#d-back'], { opacity: 0 });
+      const pages = ['#d-pi', '#d-p1', '#d-p2', '#d-po', '#d-p3', '#d-p4'];
+      gsap.set(pages, { opacity: 0 });
+      gsap.set(['#d-r1', '#d-r2', '#d-r3', '#d-r4', '#d-r5', '#d-r6', '#d-pause', '#d-resume', '#d-team', '#d-file', '#d-fok', '#d-res', '#d-rz', '#d-near', '#d-aft', '#d-dd', '#d-own', '#d-tk2', '#d-veil', '#d-sav', '#d-savr',
+        '#d-off1', '#d-off2', '#d-gone', '#d-say', '#d-tap', '#d-bk', '#d-drv', '#d-dm1', '#d-dm2', '#d-dm3', '#d-nm1', '#d-nm2', '#d-nm3', '#d-rm1', '#d-rev', '#d-top', '#d-hrs', '#d-back', '#d-sheet'], { opacity: 0 });
+      gsap.set('#d-prog', { scaleX: 0 });
       gsap.set('#d-cp', { xPercent: -105 });
-      gsap.set(['#d-dph', '#d-rph'], { y: 820 });
-      gsap.set(['#d-k', '#d-c-1', '#d-c-2', '#d-c-3', '#d-c-4', '#d-c-5', '#d-c-6', '#d-c-7', '#d-n1', '#d-n2', '#d-n3'], { opacity: 0 });
+      gsap.set(['#d-dph', '#d-rph', '#d-nph'], { y: 820 });
+      gsap.set(['#d-k', '.cap', '#d-n1', '#d-n2', '#d-n3'], { opacity: 0 });
       gsap.set(['#d-ll1', '#d-ll2'], { scaleX: 0 });
       gsap.set('#d-drv', { x: 700, y: 330 });
 
+      // the index on the right: one item lit at a time
       let cur = null, curCap = null;
-      const on = (i, t) => {
+      const idx = (i, t) => {
         if (cur) { tl.to(cur, { opacity: 0.32, duration: 0.2 }, t); tl.to(cur + ' .br', { scaleY: 0, duration: 0.2 }, t); tl.to(cur + ' .ic', { color: '#9FB3BC', duration: 0.2 }, t); }
         const s = '#d-i' + i;
         tl.to(s, { opacity: 1, duration: 0.2 }, t);
         tl.to(s + ' .br', { scaleY: 1, duration: 0.3, ease: 'back.out(2)' }, t);
         tl.to(s + ' .ic', { color: '#D4A94B', duration: 0.2 }, t);
         cur = s;
+      };
+      // the caption under it: the old one lifts away, the new one rises in
+      const cap = (k, t) => {
         if (curCap) tl.to(curCap, { opacity: 0, y: -20, duration: 0.18, ease: 'power2.in' }, t);
-        const c = '#d-c-' + i;
+        const c = '#d-c-' + k;
         tl.set(c, { opacity: 1 }, t + 0.12);
         tl.fromTo(c, { y: 30 }, { y: 0, duration: 0.35, ease: 'power4.out', immediateRender: false }, t + 0.12);
         curCap = c;
@@ -236,81 +362,154 @@
         tl.set(to, { opacity: 1 }, t);
         tl.fromTo(to, { x: -230, opacity: 0.35 }, { x: 0, opacity: 1, duration: 0.45, ease: 'power4.out', immediateRender: false }, t);
       };
+      // a tap at a point on the screen (screen px, 1280 x 800)
       const tap = (x, y, t) => {
-        tl.set('#d-tap', { x: x - 35, y: y - 35, opacity: 1 }, t);
+        tl.set('#d-tap', { x: SX + x - 35, y: SY + y - 35, opacity: 1 }, t);
         tl.fromTo('#d-tap', { scale: 1.6 }, { scale: 0.8, duration: 0.3, ease: 'power2.out', immediateRender: false }, t);
         tl.to('#d-tap', { opacity: 0, duration: 0.2 }, t + 0.32);
       };
+      const pop = (s, t, y = 40) => { tl.set(s, { opacity: 1 }, t); tl.fromTo(s, { y: y, scale: 0.95 }, { y: 0, scale: 1, duration: 0.4, ease: 'back.out(1.5)', immediateRender: false }, t); };
+      const ring = (s, t) => { tl.set(s, { opacity: 1 }, t); tl.fromTo(s, { scale: 1.12 }, { scale: 1, duration: 0.35, ease: 'power2.out', immediateRender: false }, t); };
+      const hl = (s, t) => tl.fromTo(s, { backgroundColor: 'rgba(246,240,226,0)' }, { backgroundColor: 'rgba(246,240,226,1)', duration: 0.25, immediateRender: false }, t);
 
       Kit.enter(tl, '#d-stage', 0);
       tl.set('#d-k', { opacity: 1 }, 0.3);
-      // L20: "والمنيو بتتحكم فيه من مكان واحد: لكل فرع أصنافه وأسعاره وإضافاته"
-      on(1, L20 + 0.2);
-      const tb = L20 + 2.5;
-      tap(SX + 12 + 30 + 5 + 55, SY + 8 + 78 + 26, tb);
+
+      // L20: "وعندك كذا فرع؟ كلهم قدامك في شاشة واحدة: مين فاتح، وكام طلب النهارده، والمطبخ وراه إيه."
+      idx(1, L20 + 0.2);
+      cap('b1', L20 + 0.2);
+      ring('#d-r1', L20 + 3.1); ring('#d-r2', L20 + 3.1);
+      tl.to(['#d-r1', '#d-r2'], { opacity: 0, duration: 0.15 }, L20 + 3.9);
+      ring('#d-r3', L20 + 4.0); ring('#d-r4', L20 + 4.0);
+      tl.to(['#d-r3', '#d-r4'], { opacity: 0, duration: 0.15 }, L20 + 5.0);
+      ring('#d-r5', L20 + 5.1); ring('#d-r6', L20 + 5.1);
+      tl.to(['#d-r5', '#d-r6'], { opacity: 0, duration: 0.2 }, L20 + 6.3);
+      // "فرع زحمة؟ توقّفه بضغطة"
+      tap(699, 523, L20 + 7.0);
+      pop('#d-resume', L20 + 7.25, 10);
+      pop('#d-pause', L20 + 7.35, 10);
+      // "ونور تحوّل الزبون على فرع تاني"
+      cap('b2', L20 + 7.9);
+      tl.to('#d-nph', { y: 0, duration: 0.55, ease: 'power4.out' }, L20 + 7.8);
+      Kit.cascade(tl, ['#d-nm1'], L20 + 8.3, { y: 30, dur: 0.25 });
+      Kit.cascade(tl, ['#d-nm2'], L20 + 8.9, { y: 30, dur: 0.25 });
+      Kit.cascade(tl, ['#d-nm3'], L20 + 9.8, { y: 30, dur: 0.25 });
+      // "ولكل مدير فرع حسابه على فرعه"
+      tl.to('#d-nph', { y: 820, duration: 0.4, ease: 'power3.in' }, L20 + 10.2);
+      cap('b3', L20 + 10.4);
+      pop('#d-team', L20 + 10.5);
+      hl('#d-t2', L20 + 11.4); hl('#d-t3', L20 + 11.9);
+
+      // L21: "والمنيو مش محتاج تكتبه: ابعت صورته أو الـ PDF، والـ AI يدخّله كله بالأسعار والإضافات…"
+      page('#d-pb', '#d-pi', L21 - 0.05);
+      idx(2, L21 + 0.1);
+      cap('m1', L21 + 0.1);
+      tl.set('#d-sheet', { opacity: 1 }, L21 + 1.3);
+      tl.fromTo('#d-sheet', { x: -760, y: 260, rotation: -16 }, { x: 0, y: 0, rotation: -4, duration: 0.6, ease: 'power3.out', immediateRender: false }, L21 + 1.3);
+      tl.to('#d-sheet', { scale: 0.3, y: 60, opacity: 0, duration: 0.35, ease: 'power3.in' }, L21 + 2.15);
+      pop('#d-file', L21 + 2.4, 0);
+      tap(933, 413, L21 + 3.0);
+      tl.to('#d-prog', { scaleX: 1, duration: 0.8, ease: 'power1.inOut' }, L21 + 3.15);
+      tl.to('#d-prog', { opacity: 0, duration: 0.2 }, L21 + 4.0);
+      tl.to('#d-fok', { opacity: 1, duration: 0.2 }, L21 + 3.95);
+      pop('#d-res', L21 + 4.0);
+      Kit.cascade(tl, Array.from(R.querySelectorAll('#d-res .dl div')), L21 + 4.25, { y: 20, gap: 0.07, dur: 0.25 });
+      // "ولكل فرع أصنافه وأسعاره"
+      page('#d-pi', '#d-p1', L21 + 5.9);
+      cap('m2', L21 + 6.0);
+      const tb = L21 + 6.5;
+      tap(12 + 30 + 5 + 55, 8 + 78 + 26, tb);
       tl.to('#d-segon', { x: -114, duration: 0.3, ease: 'power3.inOut' }, tb + 0.15);
       tl.to('#d-sz', { color: '#1D1C1A', duration: 0.2 }, tb + 0.15);
       tl.to('#d-sm', { color: '#ffffff', duration: 0.2 }, tb + 0.15);
       [[1, 240, 250], [2, 286, 295], [3, 140, 150], [4, 85, 90]].forEach(([i, a, b]) => Kit.count(tl, $('#d-p-' + i), tb + 0.3, a, b, 0.6));
       tl.to('#d-off2', { opacity: 1, duration: 0.25 }, tb + 0.35);
-      tl.fromTo('#d-ad1', { backgroundColor: 'rgba(246,240,226,0)' }, { backgroundColor: 'rgba(246,240,226,1)', duration: 0.25, immediateRender: false }, L20 + 3.6);
       // "واللي يخلص تقفله بكلمة"
-      const tk = L20 + 4.8;
+      const tk = L21 + 7.6;
       tl.set('#d-say', { opacity: 1 }, tk);
       tl.fromTo('#d-say', { scale: 0.7, transformOrigin: '70% 100%' }, { scale: 1, duration: 0.35, ease: 'back.out(1.8)', immediateRender: false }, tk);
       tl.to('#d-off1', { opacity: 1, duration: 0.25 }, tk + 0.6);
       tl.set('#d-gone', { opacity: 1 }, tk + 0.65);
       tl.fromTo('#d-gone', { scale: 1.6 }, { scale: 1, duration: 0.3, ease: 'back.out(2.4)', immediateRender: false }, tk + 0.65);
-      tl.to('#d-say', { opacity: 0, duration: 0.2 }, tk + 1.6);
+      tl.to('#d-say', { opacity: 0, duration: 0.2 }, tk + 1.5);
 
-      // L21: "الفروع ومناطق التوصيل على الخريطة"
-      page('#d-p1', '#d-p2', L21 - 0.05);
-      on(2, L21 + 0.1);
-      // "والطيارين بتضيفهم برقم الواتساب: الطلب والعنوان والخريطة قدامهم"
-      on(3, L21 + 2.6);
-      tl.to('#d-dph', { y: 0, duration: 0.55, ease: 'power4.out' }, L21 + 2.6);
-      Kit.cascade(tl, ['#d-dm1'], L21 + 3.2, { y: 30, dur: 0.25 });
-      Kit.cascade(tl, ['#d-dm2'], L21 + 4.4, { y: 30, dur: 0.25 });
-      Kit.cascade(tl, ['#d-dm3'], L21 + 5.3, { y: 30, dur: 0.25 });
-      // "وإنت شايف مكانهم لايف": the driver's dot moves on the map
-      tl.set('#d-drv', { opacity: 1 }, L21 + 5.6);
-      tl.fromTo('#d-drv', { scale: 0.3 }, { scale: 1, duration: 0.3, ease: 'back.out(2)', immediateRender: false }, L21 + 5.6);
-      tl.to('#d-drv', { x: 760, y: 420, duration: 0.6, ease: 'none' }, L21 + 5.9);
-      tl.to('#d-drv', { x: 735, y: 520, duration: 0.6, ease: 'none' }, L21 + 6.5);
-      tl.to('#d-drv', { x: 800, y: 600, duration: 0.7, ease: 'power1.out' }, L21 + 7.1);
-      for (let k = 0; k < 3; k++) tl.fromTo('#d-drvring', { scale: 0.6, opacity: 1 }, { scale: 1.6, opacity: 0, duration: 0.6, ease: 'power2.out', immediateRender: false }, L21 + 5.8 + k * 0.6);
+      // L22: "والدليفري: كل منطقة على الخريطة ليها فرعها ومصاريفها."
+      page('#d-p1', '#d-p2', L22 - 0.05);
+      idx(3, L22 + 0.1);
+      cap('d1', L22 + 0.1);
+      ring('#d-rz', L22 + 1.6);
+      tl.to('#d-rz', { opacity: 0, duration: 0.2 }, L22 + 2.9);
+      // "ومن شاشة الطلبات، تدّي الأوردر لطيار بضغطة"
+      page('#d-p2', '#d-po', L22 + 3.1);
+      cap('d2', L22 + 3.2);
+      tap(637, 363, L22 + 4.4);
+      tl.set('#d-dd', { opacity: 1 }, L22 + 4.55);
+      tl.fromTo('#d-dd', { scaleY: 0.6, y: -8 }, { scaleY: 1, y: 0, duration: 0.25, ease: 'power3.out', immediateRender: false }, L22 + 4.55);
+      tap(637, 445, L22 + 5.25);
+      tl.to('#d-ddm', { backgroundColor: '#F6F0E2', duration: 0.15 }, L22 + 5.25);
+      tl.to('#d-dd', { opacity: 0, duration: 0.18 }, L22 + 5.5);
+      tl.to('#d-aft', { opacity: 1, duration: 0.2 }, L22 + 5.5);
+      // "يوصله على الواتساب بالعنوان والخريطة…"
+      tl.to('#d-dph', { y: 0, duration: 0.55, ease: 'power4.out' }, L22 + 5.8);
+      Kit.cascade(tl, ['#d-dm1'], L22 + 6.3, { y: 30, dur: 0.25 });
+      Kit.cascade(tl, ['#d-dm2'], L22 + 7.0, { y: 30, dur: 0.25 });
+      Kit.cascade(tl, ['#d-dm3'], L22 + 7.6, { y: 30, dur: 0.25 });
+      // "والزبون يتبلّغ لما يقرّب، وإنت شايف مكانه لحظة بلحظة."
+      tl.to('#d-dph', { y: 820, duration: 0.4, ease: 'power3.in' }, L22 + 8.0);
+      page('#d-po', '#d-p2', L22 + 8.3);
+      cap('d3', L22 + 8.35);
+      tl.set('#d-drv', { opacity: 1 }, L22 + 8.5);
+      tl.fromTo('#d-drv', { scale: 0.3 }, { scale: 1, duration: 0.3, ease: 'back.out(2)', immediateRender: false }, L22 + 8.5);
+      tl.to('#d-drv', { x: 760, y: 420, duration: 0.6, ease: 'none' }, L22 + 8.8);
+      tl.to('#d-drv', { x: 735, y: 520, duration: 0.6, ease: 'none' }, L22 + 9.4);
+      tl.to('#d-drv', { x: 800, y: 600, duration: 0.8, ease: 'power1.out' }, L22 + 10.0);
+      for (let k = 0; k < 4; k++) tl.fromTo('#d-drvring', { scale: 0.6, opacity: 1 }, { scale: 1.6, opacity: 0, duration: 0.6, ease: 'power2.out', immediateRender: false }, L22 + 8.7 + k * 0.6);
+      pop('#d-near', L22 + 9.0, 24);
 
-      // L22: "وكل محادثات الواتساب في مكان واحد"
-      tl.to('#d-dph', { y: 820, duration: 0.4, ease: 'power3.in' }, L22 - 0.45);
-      page('#d-p2', '#d-p3', L22 - 0.05);
-      on(4, L22 + 0.1);
+      // L23: "وكل محادثات الواتساب قدامك، ولو حابب ترد بنفسك، تاخد الشات من نور بضغطة."
+      page('#d-p2', '#d-p3', L23 - 0.05);
+      idx(4, L23 + 0.1);
+      cap('i1', L23 + 0.1);
+      cap('i2', L23 + 2.6);
+      tap(12 + 22 + 70, 8 + 160 + 29, L23 + 3.6);
+      tl.set('#d-tk2', { opacity: 1 }, L23 + 3.75);
+      tl.set('#d-tk1', { opacity: 0 }, L23 + 3.75);
+      tl.fromTo('#d-tk2', { y: -10 }, { y: 0, duration: 0.25, ease: 'power3.out', immediateRender: false }, L23 + 3.75);
+      Kit.cascade(tl, ['#d-own'], L23 + 4.3, { y: 30, dur: 0.25 });
       // "وحجز الترابيزات"
-      on(5, L22 + 2.5);
-      tl.set('#d-bk', { opacity: 1 }, L22 + 2.55);
-      tl.fromTo('#d-bk', { y: 40, scale: 0.94 }, { y: 0, scale: 1, duration: 0.4, ease: 'back.out(1.6)', immediateRender: false }, L22 + 2.55);
-      // "وملف لكل زبون: بيحب إيه، وبييجي إمتى، وعرفك منين"
-      on(6, L22 + 3.6);
-      tl.to('#d-cp', { xPercent: 0, duration: 0.55, ease: 'power4.out' }, L22 + 3.6);
-      const hl = (s, t) => tl.fromTo(s, { backgroundColor: 'rgba(246,240,226,0)' }, { backgroundColor: 'rgba(246,240,226,1)', duration: 0.25, immediateRender: false }, t);
-      hl('#d-l1', L22 + 4.8); hl('#d-l2', L22 + 5.6); hl('#d-l3', L22 + 6.4);
+      idx(5, L23 + 5.2);
+      cap('i3', L23 + 5.2);
+      pop('#d-bk', L23 + 5.25);
+      // "وملف لكل زبون: بيحب إيه، وبييجي إمتى، وعرفك منين."
+      idx(6, L23 + 6.0);
+      cap('i4', L23 + 6.0);
+      tl.to('#d-cp', { xPercent: 0, duration: 0.55, ease: 'power4.out' }, L23 + 6.0);
+      hl('#d-l1', L23 + 7.2); hl('#d-l2', L23 + 8.0); hl('#d-l3', L23 + 8.8);
 
-      // L23: "وأرقامك كلها قدامك: المبيعات، أكتر الأصناف طلب، ساعات الزحمة، والزباين اللي رجعوا"
-      page('#d-p3', '#d-p4', L23 - 0.05);
-      on(7, L23 + 0.1);
-      tl.set('#d-rev', { opacity: 1 }, L23 + 1.7);
-      tl.fromTo('#d-rev', { scale: 1.12 }, { scale: 1, duration: 0.35, ease: 'power2.out', immediateRender: false }, L23 + 1.7);
-      const pop = (s, t) => { tl.set(s, { opacity: 1 }, t); tl.fromTo(s, { y: 40, scale: 0.95 }, { y: 0, scale: 1, duration: 0.4, ease: 'back.out(1.5)', immediateRender: false }, t); };
-      pop('#d-top', L23 + 2.4);
-      R.querySelectorAll('#d-top .bar i').forEach((b, i) => tl.fromTo(b, { scaleX: 0 }, { scaleX: 1, duration: 0.5, ease: 'power3.out', immediateRender: false }, L23 + 2.6 + i * 0.08));
-      pop('#d-hrs', L23 + 3.7);
-      R.querySelectorAll('#d-hrs .hrs i').forEach((b, i) => tl.fromTo(b, { scaleY: 0 }, { scaleY: 1, duration: 0.4, ease: 'power3.out', immediateRender: false }, L23 + 3.9 + i * 0.04));
-      tl.to('#d-rev', { opacity: 0, duration: 0.2 }, L23 + 3.6);
-      pop('#d-back', L23 + 4.6);
+      // L24: "وأرقامك كلها قدامك: المبيعات، أكتر الأصناف طلب، ساعات الزحمة، والزباين اللي رجعوا…"
+      page('#d-p3', '#d-p4', L24 - 0.05);
+      idx(7, L24 + 0.1);
+      cap('n1', L24 + 0.1);
+      ring('#d-rev', L24 + 1.2);
+      pop('#d-top', L24 + 1.6);
+      R.querySelectorAll('#d-top .bar i').forEach((b, i) => tl.fromTo(b, { scaleX: 0 }, { scaleX: 1, duration: 0.5, ease: 'power3.out', immediateRender: false }, L24 + 1.8 + i * 0.08));
+      tl.to('#d-rev', { opacity: 0, duration: 0.2 }, L24 + 2.7);
+      pop('#d-hrs', L24 + 2.8);
+      R.querySelectorAll('#d-hrs .hrs i').forEach((b, i) => tl.fromTo(b, { scaleY: 0 }, { scaleY: 1, duration: 0.4, ease: 'power3.out', immediateRender: false }, L24 + 3.0 + i * 0.04));
+      pop('#d-back', L24 + 3.6);
+      // "وكمان وفّرت كام من عمولة تطبيقات الدليفري."
+      tl.to('#d-veil', { opacity: 1, duration: 0.3 }, L24 + 4.7);
+      cap('n2', L24 + 4.8);
+      tl.set('#d-sav', { opacity: 1 }, L24 + 4.85);
+      tl.fromTo('#d-sav', { y: 60, scale: 0.92 }, { y: 0, scale: 1, duration: 0.5, ease: 'back.out(1.4)', immediateRender: false }, L24 + 4.85);
+      ring('#d-savr', L24 + 6.2);
       // "وتقرير يوصلك على الواتساب كل يوم"
-      tl.to('#d-rph', { y: 0, duration: 0.55, ease: 'power4.out' }, L23 + 6.1);
-      Kit.cascade(tl, ['#d-rm1'], L23 + 6.6, { y: 30, dur: 0.25 });
-      // "ويتربط بالكاشير والحسابات اللي عندك"
-      const tz = L23 + 8.0;
+      tl.to(['#d-savr', '#d-sav', '#d-veil'], { opacity: 0, duration: 0.3 }, L24 + 7.2);
+      cap('n3', L24 + 7.5);
+      tl.to('#d-rph', { y: 0, duration: 0.55, ease: 'power4.out' }, L24 + 7.4);
+      Kit.cascade(tl, ['#d-rm1'], L24 + 7.9, { y: 30, dur: 0.25 });
+      // "ويتربط بالكاشير والحسابات اللي عندك."
+      const tz = L24 + 9.9;
       tl.to(curCap, { opacity: 0, y: -20, duration: 0.18 }, tz - 0.2);
       Kit.cascade(tl, ['#d-n2'], tz, { y: 40, dur: 0.25 });
       Kit.cascade(tl, ['#d-n1'], tz + 0.25, { y: 40, dur: 0.25 });
