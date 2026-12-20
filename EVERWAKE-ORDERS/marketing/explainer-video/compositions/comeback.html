@@ -93,7 +93,7 @@
         <div class="fig hero" id="cb-ah2" style="left:1735px;top:734px" data-fig="acc:cap"></div>
         <div class="bubble" id="cb-hi" style="left:470px;top:470px">أهلاً يا أحمد! زي كل جمعة؟<i class="bub-tail" style="left:40px"></i></div>
         <div class="txt f-board h-l" id="cb-c1" style="top:110px"><span class="wd">يحس</span> <span class="wd">إن</span> <span class="wd">المكان</span> <span class="wd">ده</span> <span class="wd gold">فاكره</span></div>
-        <div class="txt f-board h-m" id="cb-c2" style="top:236px"><span class="wd">وإنه</span> <span class="wd gold">مش</span> <span class="wd gold">مجرد</span> <span class="wd">زبون</span></div>
+        <div class="txt f-board h-m" id="cb-c2" style="top:236px"><span class="wd">وإنه</span> <span class="wd">بقى</span> <span class="wd gold">جزء</span> <span class="wd gold">من</span> <span class="wd gold">المكان</span></div>
       </div>
 
       <!-- D: one tap after the meal -->
@@ -134,7 +134,7 @@
   </div>
   <script>
     (function () {
-      const BEAT = /*beats*/{"L24":0.35,"L25":8.95,"L26":17.05,"L27":26.05,"END":34.7}/*end*/;
+      const BEAT = /*beats*/{"L24":0.35,"L25":8.95,"L26":17.05,"L27":29.05,"END":37.7}/*end*/;
       const R = document.querySelector('[data-composition-id="comeback"]');
       Kit.mount(R);
       const $ = (s) => R.querySelector(s);
@@ -232,7 +232,7 @@
       msg('#cb-m4', L26 + 1.6);
       Kit.cascade(tl, ['#cb-b4'], L26 + 2.2, { y: 40, dur: 0.28 });
 
-      // ---- C: "فيحس إن المكان ده فاكره، وإنه مش مجرد زبون."
+      // ---- C: "فيحس إن المكان ده فاكره، وإنه بقى جزء من المكان، مش مجرد زبون هييجي مرة وخلاص"
       const Lc = L26 + 4.4;
       Kit.exit(tl, '#cb-ab', Lc);
       tl.set('#cb-c', { opacity: 1 }, Lc);
@@ -250,7 +250,7 @@
       Kit.pose(tl, a2, 'wave', Lc + 2.1, 0.3);
       Kit.pose(tl, sf, 'talk', Lc + 2.3, 0.3);
       Kit.talk(tl, sf, Lc + 2.4, 1.6, { eF: -52 });
-      Kit.cascade(tl, R.querySelectorAll('#cb-c2 .wd'), Lc + 2.5, { y: 50, gap: 0.13, dur: 0.3 });
+      Kit.cascade(tl, R.querySelectorAll('#cb-c2 .wd'), Lc + 2.9, { y: 50, gap: 0.13, dur: 0.3 });
       Kit.pose(tl, a2, 'stand', Lc + 3.3, 0.4);
 
       // ---- D: "وبعد الأكل يقيّم بلمسة: لو مبسوط، يكتبلك ريفيو على جوجل… ولو زعلان، الشكوى توصلك إنت الأول."

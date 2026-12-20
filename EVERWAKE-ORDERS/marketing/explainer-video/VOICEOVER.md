@@ -1,6 +1,6 @@
 # Everwake Orders explainer: voice-over script
 
-The film runs **4:04.5**. Every line below is ready to paste into ElevenLabs as it is.
+The film runs **4:07.5**. Every line below is ready to paste into ElevenLabs as it is.
 
 - **Vowel marks on every word**, spelled the way Cairo says it, so the voice doesn't read it in formal Arabic (فصحى).
 - **Every English word in English letters**, so it is read the English way: Everwake Orders, QR, NFC, menu, scan, WhatsApp, delivery, online, cash, Google…
@@ -222,13 +222,13 @@ If a word still comes out wrong, compare it with the Latin line under it and re-
 
 *we-fe ʿīd milādo, Nour tebʿatlo be-esmo: «koll sana we-enta ṭayyeb ya Aḥmad… el-milkshake elli betḥebbo, hedeyyetak en-naharda».*
 
-**L26** · starts 3:27.0 · room 8.7 s
+**L26** · starts 3:27.0 · room 11.7 s
 
-<p dir="rtl" lang="ar">عُرُوض عَلَى الأَكْل اللِّي هُوَّ بِيْحِبُّه، مَعْمُولَالُه مَخْصُوص… فَيِحِسّ إِنّ الْمَكَان دَه فَاكْرُه، وِإِنُّه مِش مُجَرَّد زِبُون.</p>
+<p dir="rtl" lang="ar">عُرُوض عَلَى الأَكْل اللِّي هُوَّ بِيْحِبُّه، مَعْمُولَالُه مَخْصُوص… فَيِحِسّ إِنّ الْمَكَان دَه فَاكْرُه، وِإِنُّه بَأَى جُزْء مِن الْمَكَان، مِش مُجَرَّد زِبُون هَيِيجِي مَرَّة وِخَلَاص.</p>
 
-*ʿorūḍ ʿala el-akl elli howwa beyḥebbo, maʿmūlalo makhṣūṣ… fa-yeḥess enn el-makān da fakro, we-enno mesh mogarrad zebūn.*
+*ʿorūḍ ʿala el-akl elli howwa beyḥebbo, maʿmūlalo makhṣūṣ… fa-yeḥess enn el-makān da fakro, we-enno baʾa gozʾ men el-makān, mesh mogarrad zebūn hayīgi marra we-khalāṣ.*
 
-**L27** · starts 3:36.0 · room 8.7 s
+**L27** · starts 3:39.0 · room 8.7 s
 
 <p dir="rtl" lang="ar">وِبَعْد الأَكْل يِأَيِّم بِلَمْسَة: لَوْ مَبْسُوط، يِكْتِبْلَك review عَلَى Google… وِلَوْ زَعْلَان، الشَّكْوَى تِوْصَلَّك إِنْتَ الأَوِّل.</p>
 
@@ -236,13 +236,13 @@ If a word still comes out wrong, compare it with the Latin line under it and re-
 
 ### Scene: friend
 
-**L28** · starts 3:44.9 · room 6.6 s
+**L28** · starts 3:47.9 · room 6.6 s
 
 <p dir="rtl" lang="ar">وِيِبْعَت لِصَاحْبُه: «تَعَالَى، وِإِحْنَا الاِتْنِين نَاخُد هِدِيَّة». وِالصَّاحْب الْجِدِيد يِبْدَأ نَفْس الرِّحْلَة… وِيِجِيب صَاحْبُه.</p>
 
 *we-yebʿat le-ṣaḥbo: «taʿāla, we-eḥna el-etnēn nākhod hedeyya». weṣ-ṣāḥb el-gedīd yebdaʾ nafs er-reḥla… we-ygīb ṣaḥbo.*
 
-**L29** · starts 3:51.8 · room 4.1 s
+**L29** · starts 3:54.8 · room 4.1 s
 
 <p dir="rtl" lang="ar">وِكُلّ زِبُون بِيْجِيب زِبُون، وِالدَّايْرَة بِتِكْبَر لِوَحْدَهَا.</p>
 
@@ -250,7 +250,7 @@ If a word still comes out wrong, compare it with the Latin line under it and re-
 
 ### Scene: end
 
-**L30** · starts 3:56.2 · room 8.0 s
+**L30** · starts 3:59.2 · room 8.0 s
 
 <p dir="rtl" lang="ar">Everwake Orders… scan وَاحِد، وِزِبُون يِرْجَعْلَك عَلَى طُول.</p>
 
