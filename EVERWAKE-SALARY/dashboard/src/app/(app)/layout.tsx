@@ -14,8 +14,12 @@ export const dynamic = 'force-dynamic';
 export default async function AppLayout({ children }: { children: React.ReactNode }) {
   const user = await requireUser();
   const { t, lang } = await getT();
-  const s = await one<{ company_name: string; open_disputes: number }>(
-    `select company_name, (select count(*)::int from salary.disputes where status = 'open') as open_disputes from salary.settings`);
+  const s = await one<{ company_name: string; open_disputes: number; asked: number }>(
+    `select company_name, (select count(*)::int from salary.disputes where status = 'open') as open_disputes,
+            -- people waiting for a new password that this person is allowed to give
+            (select count(*)::int from salary.hr_users where active and reset_requested_at is not null and id <> $1
+                and ($2 = 'admin' or role = 'hr')) as asked
+       from salary.settings`, [user.uid, user.role]);
   const path = (await headers()).get('x-pathname') || '/';
   const open = s?.open_disputes || 0;
 
@@ -26,7 +30,8 @@ export default async function AppLayout({ children }: { children: React.ReactNod
     { href: '/conversations', icon: 'conversations', label: t('nav.conversations') },
     { href: '/identity', icon: 'identity', label: t('nav.identity') }
   ];
-  const settings: NavItem = { href: '/settings', icon: 'settings', label: t('nav.settings') };
+  const asked = s?.asked || 0;
+  const settings: NavItem = { href: asked ? '/settings?tab=team' : '/settings', icon: 'settings', label: asked ? `${t('nav.settings')} · ${t('st.askedShort', { n: asked })}` : t('nav.settings'), dot: asked > 0 };
 
   const langForm = (
     <form action={setLanguage}>
@@ -48,7 +53,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
       <div className="rail-col">
         <Link href="/" className="rail-mark" aria-label={s?.company_name || t('app.name')}><Mark size={48} /></Link>
         <Rail items={items} bottom={settings} signOut={logout} signOutLabel={t('nav.signout')}
-              me={{ initials: initials(user.name || user.email), name: user.name || user.email }} />
+              me={{ initials: initials(user.name || user.login), name: user.name || user.login }} />
       </div>
       <div className="main-wrap">
         <div className="cluster">
