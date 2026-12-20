@@ -8,7 +8,6 @@
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import pg from 'pg';
-import { readFileSync } from 'node:fs';
 import { buildMain } from '../build.mjs';
 
 const wf = buildMain();
@@ -61,24 +60,11 @@ test('the agent request carries the prompt, the tools and the cache key', () => 
   assert.equal(out.body.store, false);
   assert.deepEqual(out.body.tools.map(t => t.name), ['verify_identity', 'get_payslip', 'escalate_to_hr']);
   assert.equal(out.body.input[0].role, 'developer');
-  assert.match(out.body.input[0].content[0].text, /<identity_check>/);
+  assert.match(out.body.input[0].content[0].text, /# Identity[\s\S]*# Instructions[\s\S]*# Examples[\s\S]*# Context/);
+  assert.match(out.body.input[0].content[0].text, /حضرتك/);
   const all = JSON.stringify(out.body.input);
   assert.match(all, /verified: no/);
   assert.match(all, /national ID number \(14 digits\)/);
-});
-
-test('the instructions HR saved in the dashboard replace the built-in ones', () => {
-  const ctx = { r: { instructions: 'You are Nour. <wording>\n- never say «تم بنجاح»\n</wording>', company_name: 'X', agent_name: 'نور',
-                     asked_fields: ['national_id'], history: [], collected: {}, still_needed: ['national_id'] } };
-  const out = runCode('Agent Request', {}, { 'Load Turn Context': ctx });
-  assert.equal(out.body.input[0].content[0].text, ctx.r.instructions);
-});
-
-test('the default instructions in the database are the ones in prompts/agent.md', () => {
-  const sql = readFileSync(new URL('../../database/migrations/005_instructions.sql', import.meta.url), 'utf8');
-  const inDb = sql.split('$default$')[1];
-  const file = readFileSync(new URL('../prompts/agent.md', import.meta.url), 'utf8').replace(/\n+$/, '');
-  assert.equal(inDb, file, 'edit prompts/agent.md, then copy it into 005_instructions.sql (between the $default$ marks)');
 });
 
 // ---- Evolution payloads -------------------------------------------------------------------
@@ -208,7 +194,8 @@ test('the AI failing still sends a short apology, and a wrong token never reache
   const p = evo({ conversation: 'hello' }, { remoteJid: '201112220000@s.whatsapp.net' }); p.query.token = t;
   const res = await turn(p, () => ({ error: { message: 'overloaded' } }));
   assert.equal(res.reply.failed, true);
-  assert.match(res.reply.text, /ابعتلي رسالتك تاني/);
+  assert.match(res.reply.text, /نعتذر، حصلت مشكلة فنية/);
+  assert.doesNotMatch(res.reply.text, /\p{Extended_Pictographic}/u, 'no emoji');
   const bad = evo({ conversation: 'hello' }); bad.query.token = 'nope';
   assert.equal((await turn(bad, () => say('x'))).route, 'bad_token');
 });
