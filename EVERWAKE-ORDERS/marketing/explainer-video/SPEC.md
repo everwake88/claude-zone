@@ -20,7 +20,7 @@ The product is called a "حل" (solution), never "سيستم". The AI agent is *
 | text face | Readex Pro 400–700 (the product's QR face) | UI and labels ≥ 28 px |
 
 Medium: white-chalk line figures on a navy menu board, product screens in their real
-porcelain style. The demo restaurant is the fictional "برجر النيل" (Nile Burger: burgers and fried chicken, orders NB-…), branches الزمالك and المعادي.
+porcelain style. The demo restaurant is the fictional "برجر هاوس" (Burger House: burgers and fried chicken, orders BH-…), branches الزمالك and المعادي.
 
 ## Motion
 

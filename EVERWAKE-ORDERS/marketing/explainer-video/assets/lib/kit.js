@@ -298,7 +298,7 @@
       `<div class="fc"><div class="art">${K.dish('burger')}</div><div class="lb">دبل سماش برجر<small>240 ج</small></div><i class="pl">+</i></div>` +
       `<div class="fc"><div class="art">${K.dish('bucket')}</div><div class="lb">بوكس فرايد تشيكن<small>286 ج</small></div><i class="pl">+</i></div></div>`;
     const secs = K.MENU.map((g) => `<div class="sec">${g.sec}</div>` + g.items.map(K.row).join('')).join('');
-    return `<div class="pan qr-pan"><div class="hd"><div class="nm">برجر النيل</div><div class="sb">الزمالك</div><span class="tb">ترابيزة 7</span></div>` +
+    return `<div class="pan qr-pan"><div class="hd"><div class="nm">برجر هاوس</div><div class="sb">الزمالك</div><span class="tb">ترابيزة 7</span></div>` +
       `<div class="card info"><span class="ic">${K.icon('dine')}</span><div><b>على الترابيزة 7</b><span>جاهز في حوالي 15 دقيقة · كاش أو كارت</span></div></div>` +
       `<div class="tabs"><i class="on">برجر وتشيكن</i><i>ساندوتشات</i><i>سايدز</i><i>مشروبات</i></div>${feat}${secs}<div style="height:160px"></div></div>`;
   };

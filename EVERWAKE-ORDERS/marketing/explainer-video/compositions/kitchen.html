@@ -25,7 +25,7 @@
         <div class="bubble gold" id="k-say" style="left:1330px;top:410px;padding:10px 34px 16px;border-radius:34px"><span class="f-board" style="font-size:64px;color:var(--navy-deep)">«123 جاهز»</span><span class="micb" data-icon="mic"></span></div>
         <div class="kick" id="k-k1" style="right:140px;top:110px">ورا الكواليس</div>
         <div class="txt f-board h-m" id="k-h1" style="top:150px;line-height:1.25">الطلب على<br /><span class="gold">شاشة المطبخ</span></div>
-        <div class="note" id="k-note" style="right:120px;top:120px"><span class="ap">م</span><div><b>برجر النيل<small>دلوقتي</small></b><p>طلبك NB-123 جاهز! استلمه من الكاونتر</p></div></div>
+        <div class="note" id="k-note" style="right:120px;top:120px"><span class="ap">م</span><div><b>برجر هاوس<small>دلوقتي</small></b><p>طلبك BH-123 جاهز! استلمه من الكاونتر</p></div></div>
         <div class="kick" id="k-k2" style="right:140px;top:110px">والكاشير</div>
         <div class="txt f-board h-m" id="k-h2" style="top:150px;line-height:1.3">بضغطة يأكّد الكاش<br /><span class="gold">ويدخّل الطلب المطبخ</span></div>
       </div>
@@ -62,7 +62,7 @@
       $('#k-scr').insertAdjacentHTML('beforeend',
         // ready column: a window whose cards can slide down
         '<div id="k-rc" style="position:absolute;left:' + px(72) + ';top:' + px(604 - OY) + ';width:' + px(524) + ';height:' + px(980) + ';overflow:hidden;background:' + BG + '">' + crop('k-rcards', 72, 604, 524, 960, 72, 604).replace('border-radius:' + px(26), 'border-radius:0') + '</div>' +
-        // new column: NB-1016 first sits on top, NB-1019 drops in later
+        // new column: BH-1016 first sits on top, BH-1019 drops in later
         '<div id="k-nc" style="position:absolute;left:' + px(1202) + ';top:' + px(604 - OY) + ';width:' + px(516) + ';height:' + px(980) + ';overflow:hidden;background:' + BG + '">' +
           '<div id="k-nstack" style="position:absolute;left:0;top:0;width:100%;height:100%">' + crop('k-n1016', 1218, 1110, 484, 466, 1202, 604) + crop('k-n1019', 1218, 620, 484, 466, 1202, 604) + '</div></div>' +
         box('k-pc', 648, 1100, 506, 488) + box('k-cc', 1772, 612, 504, 372) +
@@ -79,7 +79,7 @@
       $('#k-tscr').insertAdjacentHTML('beforeend',
         '<div id="k-tcover" style="position:absolute;left:' + tpx(1866) + ';top:' + tpx(418) + ';width:' + tpx(440) + ';height:' + tpx(192) + ';background:#071822"></div>' +
         '<div id="k-tmove" style="position:absolute;left:' + tpx(1872) + ';top:' + tpx(424) + ';width:' + tpx(428) + ';height:' + tpx(180) + ';border-radius:' + tpx(26) + ';background:url(assets/shots/tv.webp) no-repeat;background-size:1040px 650px;background-position:-' + tpx(1872) + ' -' + tpx(424) + '"></div>' +
-        '<div class="tvtile" id="k-tnew" style="left:' + tpx(800) + ';top:' + tpx(688) + ';width:' + tpx(616) + ';height:' + tpx(232) + ';font-size:' + tpx(150) + ';border-radius:' + tpx(30) + '">NB-123</div>');
+        '<div class="tvtile" id="k-tnew" style="left:' + tpx(800) + ';top:' + tpx(688) + ';width:' + tpx(616) + ';height:' + tpx(232) + ';font-size:' + tpx(150) + ';border-radius:' + tpx(30) + '">BH-123</div>');
 
       const CH = $('#k-chef'), FA = $('#k-fa'), FB = $('#k-fb');
       Kit.place(tl, CH, { f: -1, x: 120 });
