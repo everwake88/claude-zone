@@ -224,9 +224,9 @@ If a word still comes out wrong, compare it with the Latin line under it and re-
 
 **L26** · starts 3:27.0 · room 8.7 s
 
-<p dir="rtl" lang="ar">عُرُوض عَلَى الأَكْل اللِّي هُوَّ بِيْحِبُّه، مَعْمُولَالُه مَخْصُوص… فَيِحِسّ إِنّ الْمَكَان دَه فَاكْرُه، وِإِنُّه وَاحِد مِن أَهْل الْبِيت.</p>
+<p dir="rtl" lang="ar">عُرُوض عَلَى الأَكْل اللِّي هُوَّ بِيْحِبُّه، مَعْمُولَالُه مَخْصُوص… فَيِحِسّ إِنّ الْمَكَان دَه فَاكْرُه، وِإِنُّه مِش مُجَرَّد زِبُون.</p>
 
-*ʿorūḍ ʿala el-akl elli howwa beyḥebbo, maʿmūlalo makhṣūṣ… fa-yeḥess enn el-makān da fakro, we-enno wāḥed men ahl el-bēt.*
+*ʿorūḍ ʿala el-akl elli howwa beyḥebbo, maʿmūlalo makhṣūṣ… fa-yeḥess enn el-makān da fakro, we-enno mesh mogarrad zebūn.*
 
 **L27** · starts 3:36.0 · room 8.7 s
 
