@@ -7,7 +7,7 @@ import { LayoutGrid, Sheet, MessageSquareWarning, MessagesSquare, Fingerprint, S
 const ICONS = { overview: LayoutGrid, sheets: Sheet, disputes: MessageSquareWarning, conversations: MessagesSquare, identity: Fingerprint, settings: Settings };
 export type NavItem = { href: string; icon: keyof typeof ICONS; label: string; dot?: boolean };
 
-const isActive = (href: string, path: string) => (href === '/' ? path === '/' : path.startsWith(href));
+const isActive = (href: string, path: string) => { const h = href.split('?')[0]; return h === '/' ? path === '/' : path.startsWith(h); };
 
 // The page you chose lights up the moment you click it, not when the server answers:
 // the disc slides there at once, and the page follows.
@@ -44,6 +44,7 @@ export function Rail({ items, bottom, signOut, signOutLabel, me }: {
         <Link href={bottom.href} className="rail-item" data-tip={bottom.label} aria-label={bottom.label}
               aria-current={active === bottom.href ? 'page' : undefined} onClick={() => choose(bottom.href)}>
           <Settings aria-hidden="true" />
+          {bottom.dot && <span className="rail-dot" aria-hidden="true" />}
         </Link>
         <form action={signOut}>
           <button type="submit" className="rail-item" data-tip={signOutLabel} aria-label={signOutLabel}><LogOut aria-hidden="true" className="flip" /></button>

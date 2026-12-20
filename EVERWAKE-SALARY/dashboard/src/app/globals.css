@@ -517,6 +517,27 @@ input[type="checkbox"] { accent-color: var(--sage); }
   animation: rise 520ms var(--ease-out) both; }
 .login-card h1 { font-size: 24px; font-weight: 600; }
 .login-foot { padding: 16px; }
+.label-row { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; }
+.small-link { font-size: 13px; font-weight: 500; color: var(--sage-deep); text-decoration: underline; text-underline-offset: 3px; text-decoration-color: var(--sage-mid); }
+.small-link:hover { text-decoration-color: currentColor; }
+.small-link.as-button { background: none; border: 0; padding: 0; cursor: pointer; justify-self: start; }
+.notice.plain-ok { background: var(--sage-wash, #f0f5f1); color: var(--sage-deep); font-size: 14px; line-height: 1.6; }
+
+/* the HR team: who can sign in, and a one-time password to hand over */
+.team { list-style: none; margin: 0; padding: 0; display: grid; }
+.team li { display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; padding: 14px 0; border-top: 1px solid var(--line); flex-wrap: wrap; }
+.team li:first-child { border-top: 0; }
+.team li.asked { margin: 0 calc(var(--pad) * -1); padding-inline: var(--pad); background: var(--warn-bg); }
+.team .who { display: grid; gap: 3px; min-width: 0; }
+.team .who .pill { justify-self: start; margin-top: 2px; }
+.team .acts { display: flex; align-items: flex-start; gap: 8px; flex-wrap: wrap; }
+.asked-tag { color: var(--warn-ink); font-weight: 500; }
+.reset { display: grid; gap: 8px; justify-items: end; }
+.otp { margin-top: 6px; display: grid; gap: 10px; padding: 16px 18px; border-radius: var(--r-inner); background: var(--sage-wash, #f0f5f1); border: 1.5px solid var(--sage-mid); max-width: 460px; animation: fade 220ms ease both; }
+.otp-head { font-weight: 600; font-size: 14px; }
+.otp-row { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+.otp-code { font: 600 24px/1 var(--font-alex), sans-serif; letter-spacing: .08em; font-variant-numeric: tabular-nums; color: var(--ink); background: var(--surface); padding: 10px 14px; border-radius: 10px; user-select: all; }
+.otp .hint { line-height: 1.6; }
 .brand { display: flex; align-items: center; gap: 12px; }
 .brand-name { font-size: 15px; font-weight: 600; line-height: 1.3; }
 .brand-sub { color: var(--muted); font-size: 12px; }

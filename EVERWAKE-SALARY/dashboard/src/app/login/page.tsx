@@ -7,7 +7,8 @@ import { LoginForm } from '@/components/LoginForm';
 export const dynamic = 'force-dynamic';
 
 export default async function Login() {
-  if (await currentUser()) redirect('/');
+  const me = await currentUser();
+  if (me) redirect(me.mc ? '/set-password' : '/');
   const { t } = await getT();
   const s = await one<{ company_name: string }>('select company_name from salary.settings').catch(() => null);
   return (
@@ -21,7 +22,8 @@ export default async function Login() {
           <h1>{t('login.title')}</h1>
           <p className="muted" style={{ marginTop: 6 }}>{t('login.sub')}</p>
         </div>
-        <LoginForm w={{ email: t('login.email'), password: t('login.password'), submit: t('login.submit') }} />
+        <LoginForm w={{ username: t('login.username'), password: t('login.password'), passwordHint: t('login.passwordHint'), forgot: t('login.forgot'),
+                        submit: t('login.submit'), signingIn: t('login.signingIn') }} />
       </div>
       <p className="powered login-foot">Powered by <b>Everwake</b></p>
     </div>
