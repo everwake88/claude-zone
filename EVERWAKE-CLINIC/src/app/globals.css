@@ -1,0 +1,147 @@
+@import "tailwindcss";
+
+@theme {
+  --color-*: initial;
+  --color-white: #ffffff;
+  --color-navy: #0b222e;
+  --color-navy-deep: #071822;
+  --color-navy-raised: #102c3a;
+  --color-navy-soft: #16384a;
+  --color-navy-line: #2b4a59;
+  --color-on-navy: #9fb3bc;
+  --color-gold: #b8913f;
+  --color-gold-bright: #d4a94b;
+  --color-gold-ink: #8a6b23;
+  --color-gold-line: #e3d4ae;
+  --color-gold-wash: #f6f0e2;
+  --color-paper: #f3f5f6;
+  --color-sunk: #e9edef;
+  --color-line: #dfe5e8;
+  --color-control: #8fa1a9; /* 3:1 on white: the edge of anything you can type in or press */
+  --color-muted: #51666f;
+  --color-tint: #dbe5e9;
+  --color-positive: #2e7d5b;
+  --color-positive-wash: #e8f2ed;
+  --color-caution: #85590f;
+  --color-caution-wash: #fbf2e2;
+  --color-critical: #a33b32;
+  --color-critical-wash: #faecea;
+
+  --font-sans: var(--font-arabic), var(--font-latin), "Noto Sans Arabic", Tahoma, sans-serif;
+  --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
+  --radius-control: 10px;
+  --radius-panel: 16px;
+}
+
+@layer base {
+  html {
+    background: var(--color-paper);
+    color: var(--color-navy);
+    accent-color: var(--color-navy);
+    -webkit-tap-highlight-color: transparent;
+    scrollbar-color: var(--color-control) transparent;
+  }
+  body {
+    font-family: var(--font-sans);
+    line-height: 1.65;
+    text-rendering: optimizeLegibility;
+  }
+  h1, h2, h3 { line-height: 1.35; text-wrap: balance; }
+  p { text-wrap: pretty; }
+  h1, h2, h3, p { overflow-wrap: anywhere; }
+  ::selection { background: var(--color-gold-line); color: var(--color-navy); }
+  :focus-visible { outline: 3px solid var(--color-gold); outline-offset: 2px; }
+  button, summary, label[for], select { cursor: pointer; }
+  button:disabled { cursor: not-allowed; }
+}
+
+@layer components {
+  .btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    min-height: 44px;
+    padding: 8px 18px;
+    border-radius: var(--radius-control);
+    font-weight: 600;
+    line-height: 1.4;
+    text-align: center;
+    transition: transform 140ms var(--ease-out), background-color 140ms ease, border-color 140ms ease;
+  }
+  .btn:active:not(:disabled) { transform: scale(0.97); }
+  .btn:disabled { opacity: 0.6; }
+  .btn-gold { background: var(--color-gold); color: var(--color-navy-deep); }
+  .btn-plain { background: var(--color-white); border: 1px solid var(--color-control); }
+  .btn-quiet { padding-inline: 10px; color: var(--color-muted); }
+  .btn-critical { background: var(--color-critical); color: var(--color-white); }
+  .btn-sm { min-height: 36px; padding: 5px 12px; font-size: 14px; }
+
+  .field {
+    width: 100%;
+    min-height: 52px;
+    padding: 10px 14px;
+    border: 1px solid var(--color-control);
+    border-radius: var(--radius-control);
+    background: var(--color-white);
+    font-size: 17px; /* 16 or more, or iPhones zoom in on focus */
+    caret-color: var(--color-gold-ink);
+    transition: border-color 140ms ease, box-shadow 140ms ease;
+  }
+  select.field {
+    appearance: none;
+    padding-inline-end: 42px;
+    background: #fff url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='18' height='18' fill='none' stroke='%2361757e' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m4.5 6.75 4.5 4.5 4.5-4.5'/%3E%3C/svg%3E") no-repeat left 14px center;
+  }
+  .field::placeholder { color: #61757e; }
+  .field:focus { outline: none; border-color: var(--color-navy); box-shadow: 0 0 0 3px var(--color-gold-line); }
+  .field[aria-invalid="true"] { border-color: var(--color-critical); }
+
+  .link { text-decoration: underline; text-decoration-color: var(--color-gold); text-decoration-thickness: 1.5px; text-underline-offset: 5px; }
+
+  /* The appointment ledger: an open time is a box you can press, a taken one is crossed out. */
+  .slot {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 48px;
+    border-radius: var(--radius-control);
+    font-size: 16px;
+    white-space: nowrap;
+  }
+  .slot-free {
+    border: 1px solid var(--color-control);
+    background: var(--color-white);
+    font-weight: 600;
+    transition: transform 140ms var(--ease-out), background-color 140ms ease, color 140ms ease;
+  }
+  .slot-free:active { transform: scale(0.96); background: var(--color-navy); color: var(--color-white); }
+  .slot-taken, .crossed {
+    color: var(--color-muted);
+    text-decoration: line-through;
+    text-decoration-thickness: max(1.5px, 0.07em);
+    /* See-through, so the digits under the line can still be read. */
+    text-decoration-color: color-mix(in srgb, currentColor 55%, transparent);
+  }
+
+  .skeleton { background: var(--color-sunk); border-radius: var(--radius-control); animation: breathe 1.4s ease-in-out infinite alternate; }
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .btn-gold:hover:not(:disabled) { background: var(--color-gold-bright); }
+  .btn-plain:hover:not(:disabled), .slot-free:hover { background: var(--color-gold-wash); border-color: var(--color-gold); }
+  .btn-quiet:hover:not(:disabled) { background: var(--color-sunk); color: var(--color-navy); }
+  .btn-critical:hover:not(:disabled) { background: #8b2f27; }
+}
+
+@keyframes breathe { to { opacity: 0.55; } }
+
+/* The one authored moment: the clinic card is dealt onto the page when a booking lands. */
+@keyframes deal {
+  from { opacity: 0; transform: translateY(28px) scale(0.97); }
+}
+.deal { animation: deal 520ms var(--ease-out) backwards; }
+
+@media (prefers-reduced-motion: reduce) {
+  *, ::before, ::after { animation: none !important; transition-duration: 0ms !important; scroll-behavior: auto !important; }
+}

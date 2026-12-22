@@ -1,0 +1,19 @@
+# Design
+
+**The idea: an appointment book.** A clinic's day is a page of lines, and a taken line is crossed out.
+Booked times on the patient's page and cancelled lines on the desk are struck through, not greyed into
+pills. Free times are open boxes you can press.
+
+- **Type:** IBM Plex Sans Arabic for everything (Latin from Plex Sans). Sizes 14 to 34, body 16 to 17.
+  Numbers a patient reads are Arabic digits; phone numbers and codes on the desk are Latin.
+- **Colour:** `src/app/globals.css` holds every token. Navy is the ground and the ink. Gold is for the one main
+  action on a screen, and for "now". Green, amber and red only ever mean confirmed, waiting, problem.
+- **Shape:** flat white sheets on a cool grey page. No shadows except under the search box, no gradients,
+  no coloured side stripes, no small caps labels above headings.
+- **Direction:** right to left everywhere, with logical properties (`ps-`, `ms-`, `start`). Phone numbers, emails
+  and codes are `dir="ltr"`.
+- **Touch:** 44px targets on patient pages; 36px is allowed inside desk rows.
+- **Motion:** press feedback and the chevron only. The confirmation card arrives once. All of it respects
+  reduced motion.
+- **Words:** warm Egyptian Arabic, short. Say what happened and what to do next. Never medical advice, and no
+  heavy talk of security or monitoring.

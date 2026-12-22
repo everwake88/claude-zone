@@ -17,7 +17,8 @@ write the code; don't rely on memory.
 ## Repo layout (proposed)
 
 ```
-apps/web/                 Next.js app: booking (public) + desk (authenticated) + /mic (phone pairing)
+src/                      Next.js app: booking (public) + desk (authenticated) + /mic (phone pairing)
+                          (at the folder root, because Vercel builds from EVERWAKE-CLINIC itself)
   app/(booking)/c/[clinic]/...      F2–F4
   app/(desk)/desk/...               inbox, queue, schedule, consultation, lab, dashboard, settings
   app/mic/[code]/                   phone microphone page (F12)

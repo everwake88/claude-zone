@@ -1,0 +1,53 @@
+# Checks for EVERWAKE-CLINIC only. Other projects in this repo don't trigger it.
+name: Everwake Clinic
+
+on:
+  push:
+    paths: ["EVERWAKE-CLINIC/**", ".github/workflows/clinic-ci.yml"]
+  pull_request:
+    paths: ["EVERWAKE-CLINIC/**", ".github/workflows/clinic-ci.yml"]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: clinic-${{ github.ref }}
+  cancel-in-progress: true
+
+defaults:
+  run:
+    working-directory: EVERWAKE-CLINIC
+
+jobs:
+  app:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: EVERWAKE-CLINIC/package-lock.json
+      - run: npm ci
+      - run: npm run typecheck
+      - run: npm run lint
+      - run: npm test
+      # No keys on purpose: the build must not need them.
+      - run: npm run build
+      - name: setup.sql matches the migrations
+        run: npm run db:bundle && git diff --exit-code supabase/setup.sql
+
+  database:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: EVERWAKE-CLINIC/package-lock.json
+      - run: npm ci
+      - run: npx supabase db start
+      - run: npm run db:test
