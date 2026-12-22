@@ -318,3 +318,4 @@ create table if not exists travel.departures (
   created_at    timestamptz not null default now()
 );
 create index if not exists departures_package on travel.departures (package_id, start_date);
+create unique index if not exists departures_ext on travel.departures (agency_id, ext_source, ext_id) where ext_id is not null;

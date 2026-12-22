@@ -83,7 +83,7 @@ create or replace function travel.intake(p jsonb) returns jsonb
 language plpgsql as $$
 declare
   ch travel.channels%rowtype; ag travel.agencies%rowtype; cu uuid; other uuid; c travel.conversations%rowtype; x jsonb; mid bigint; txt text := left(coalesce(p ->> 'text', ''), 8000); route text; v text; nm text := left(btrim(coalesce(p ->> 'name', '')), 120);
-  mine boolean := coalesce((p ->> 'from_me')::boolean, false); pf jsonb; phone text; newc boolean := false;
+  mine boolean := coalesce((p ->> 'from_me')::boolean, false); pf jsonb; tel text; newc boolean := false;
 begin
   if coalesce(p ->> 'token', '') = '' then return '{"route": "bad_token"}'; end if;
   select * into ch from travel.channels where webhook_token = p ->> 'token' and active;
@@ -104,17 +104,17 @@ begin
   for x in select * from jsonb_array_elements(coalesce(p -> 'identities', '[]')) loop
     v := case when x ->> 'kind' = 'phone' then travel.phone(x ->> 'value') when x ->> 'kind' = 'email' then lower(btrim(x ->> 'value')) else x ->> 'value' end;
     continue when coalesce(v, '') = '';
-    if x ->> 'kind' = 'phone' then phone := v; end if;
+    if x ->> 'kind' = 'phone' then tel := v; end if;
     select customer_id into other from travel.customer_identities where agency_id = ag.id and kind = x ->> 'kind' and value = v;
     if other is null and x ->> 'kind' in ('phone', 'email') then select id into other from travel.customers where agency_id = ag.id and merged_into is null and (case x ->> 'kind' when 'phone' then customers.phone when 'email' then email end) = v order by first_seen_at limit 1; end if;
     if other is not null then cu := case when cu is null then other else travel.same_person(ag.id, cu, other, 'the same person wrote with both') end; end if;
     other := null;
   end loop;
   if cu is null then
-    insert into travel.customers (agency_id, name, phone, lang, preferred_channel) values (ag.id, case when mine then '' else nm end, phone, case when coalesce(p ->> 'lang', '') = 'en' or (txt ~ '[a-zA-Z]{3}' and txt !~ '[\u0621-\u064A]') then 'en' else 'ar' end, ch.kind) returning id into cu;
+    insert into travel.customers (agency_id, name, phone, lang, preferred_channel) values (ag.id, case when mine then '' else nm end, tel, case when coalesce(p ->> 'lang', '') = 'en' or (txt ~ '[a-zA-Z]{3}' and txt !~ '[\u0621-\u064A]') then 'en' else 'ar' end, ch.kind) returning id into cu;
     newc := true;
   else
-    update travel.customers set last_seen_at = case when mine then last_seen_at else now() end, name = case when name = '' and not mine then nm else name end, phone = coalesce(customers.phone, intake.phone) where id = cu;
+    update travel.customers set last_seen_at = case when mine then last_seen_at else now() end, name = case when name = '' and not mine then nm else name end, phone = coalesce(phone, tel) where id = cu;
   end if;
   for x in select * from jsonb_array_elements(coalesce(p -> 'identities', '[]')) loop
     v := case when x ->> 'kind' = 'phone' then travel.phone(x ->> 'value') when x ->> 'kind' = 'email' then lower(btrim(x ->> 'value')) else x ->> 'value' end;
@@ -144,15 +144,15 @@ begin
   update travel.conversations set last_inbound_at = now(), status = 'open', follow_ups_sent = 0, signals = array_remove(signals, 'gone_quiet') where id = c.id;
   update travel.campaign_recipients set replied_at = now() where customer_id = cu and replied_at is null and campaign_id in (select id from travel.campaigns where sent_at > now() - interval '14 days');
   if newc or not exists (select 1 from travel.messages where conversation_id = c.id and id < mid and created_at > now() - interval '12 hours') then
-    perform travel.log_event(ag.id, 'message_in', 'customer', coalesce(nullif(nm, ''), phone, 'New customer') || ' · ' || left(txt, 140), jsonb_build_object('customer_id', cu, 'conversation_id', c.id, 'channel', ch.kind, 'new', newc));
+    perform travel.log_event(ag.id, 'message_in', 'customer', coalesce(nullif(nm, ''), tel, 'New customer') || ' · ' || left(txt, 140), jsonb_build_object('customer_id', cu, 'conversation_id', c.id, 'channel', ch.kind, 'new', newc));
   end if;
   -- "stop": no more follow-ups or campaigns
   if travel.norm(txt) in ('stop', 'unsubscribe', 'الغاء الاشتراك', 'ايقاف الرسايل', 'ايقاف الرسائل') then update travel.customers set opted_out = true where id = cu; end if;
 
   route := case when (select kind from travel.customers where id = cu) = 'blocked' then 'blocked'
                 when ag.status = 'closed' then 'closed' when c.mode = 'human' then 'human' when not ag.agent_enabled or ag.status = 'paused' then 'agent_off'
-                when ag.status = 'onboarding' and ch.kind <> 'web' and not coalesce(phone, p ->> 'thread_key') = any (array(select travel.phone(t) from unnest(ch.test_numbers) t)) then 'not_live' else 'agent' end;
-  if route in ('human', 'agent_off') then perform travel.notify_team(ag.id, 'message', coalesce(nullif(nm, ''), phone, '') || ': ' || left(txt, 120), '/inbox/' || c.id, case when route = 'human' then coalesce(c.human_user_id, c.assigned_to) end); end if;
+                when ag.status = 'onboarding' and ch.kind <> 'web' and not coalesce(tel, p ->> 'thread_key') = any (array(select travel.phone(t) from unnest(ch.test_numbers) t)) then 'not_live' else 'agent' end;
+  if route in ('human', 'agent_off') then perform travel.notify_team(ag.id, 'message', coalesce(nullif(nm, ''), tel, '') || ': ' || left(txt, 120), '/inbox/' || c.id, case when route = 'human' then coalesce(c.human_user_id, c.assigned_to) end); end if;
   return jsonb_build_object('route', route, 'agency_id', ag.id, 'conversation_id', c.id, 'customer_id', cu, 'message_id', mid, 'reply_to', c.reply_to, 'channel', jsonb_build_object('id', ch.id, 'kind', ch.kind, 'provider', ch.provider, 'config', ch.config), 'platform', pf);
 end $$;
 

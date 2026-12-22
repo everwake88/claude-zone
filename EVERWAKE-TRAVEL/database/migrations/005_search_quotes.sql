@@ -60,10 +60,19 @@ create or replace function travel.ints(p jsonb) returns int[] language sql immut
   select coalesce(array_agg(x::int), '{}') from jsonb_array_elements_text(case when jsonb_typeof(p) = 'array' then p else '[]' end) x where x ~ '^\d{1,3}$' $$;
 create or replace function travel.texts(p jsonb) returns text[] language sql immutable as $$
   select coalesce(array_agg(x), '{}') from jsonb_array_elements_text(case when jsonb_typeof(p) = 'array' then p else '[]' end) x where btrim(x) <> '' $$;
+-- numbers and dates as people (and their spreadsheets) write them: ٤٠٠٠, 1,650, 05/03/2027 is the 5th of March
+create or replace function travel.latin_digits(p text) returns text language sql immutable as $$ select translate(p, '٠١٢٣٤٥٦٧٨٩۰۱۲۳۴۵۶۷۸۹٫', '01234567890123456789.') $$;
 create or replace function travel.as_date(p text) returns date language plpgsql immutable as $$
-begin return p::date; exception when others then return null; end $$;
+declare t text := btrim(travel.latin_digits(p)); m text[];
+begin
+  m := regexp_match(t, '^(\d{1,2})[/.-](\d{1,2})[/.-](\d{4})');
+  if m is not null then return make_date(m[3]::int, m[2]::int, m[1]::int); end if;
+  -- only a full date: '2027-03-05', with or without a time. "today" or "5" is not one
+  if t !~ '^\d{4}-\d{1,2}-\d{1,2}' then return null; end if;
+  return substring(t from '^\d{4}-\d{1,2}-\d{1,2}')::date;
+exception when others then return null; end $$;
 create or replace function travel.as_num(p text) returns numeric language sql immutable as $$
-  select case when translate(p, ',٬ ', '') ~ '^-?\d+(\.\d+)?$' then translate(p, ',٬ ', '')::numeric end $$;
+  select case when t ~ '^-?\d+(\.\d+)?$' then t::numeric end from (select translate(travel.latin_digits(p), ',٬ ', '') as t) x $$;
 
 -- does a product have what they asked for? (private_beach, pool, wheelchair, near_haram, halal…)
 create or replace function travel.has_feature(p travel.products, p_feature text) returns boolean

@@ -63,8 +63,8 @@ end $$;
 
 create or replace function travel.money(p numeric, p_cur text, p_lang text default 'en') returns text
 language sql immutable as $$
-  select to_char(p, case when p = trunc(p) then 'FM999,999,999,990' else 'FM999,999,999,990.00' end) || ' ' ||
-    case when p_lang <> 'ar' then p_cur else coalesce((jsonb_build_object('EGP', 'جنيه', 'USD', 'دولار', 'SAR', 'ريال', 'EUR', 'يورو', 'AED', 'درهم', 'KWD', 'دينار كويتي', 'GBP', 'جنيه إسترليني', 'QAR', 'ريال قطري')) ->> p_cur, p_cur) end $$;
+  select btrim(to_char(p, case when p = trunc(p) then 'FM999,999,999,990' else 'FM999,999,999,990.00' end) || ' ' ||
+    case when p_lang <> 'ar' then p_cur else coalesce((jsonb_build_object('EGP', 'جنيه', 'USD', 'دولار', 'SAR', 'ريال', 'EUR', 'يورو', 'AED', 'درهم', 'KWD', 'دينار كويتي', 'GBP', 'جنيه إسترليني', 'QAR', 'ريال قطري')) ->> p_cur, p_cur) end) $$;
 create or replace function travel.link(p_path text) returns text language sql stable security definer set search_path = travel, pg_temp as $$
   select rtrim(dashboard_url, '/') || p_path from travel.platform $$;
 
@@ -148,7 +148,7 @@ end $$;
 -- ---- an accepted offer becomes a booking request -----------------------------------------------------------------
 -- p_options: optional lines the customer added. p_travelers: [{"full_name", "kind", "birth_date", "nationality"…}]
 create or replace function travel.book_quote(p_quote uuid, p_actor text default 'customer', p_user uuid default null, p_options uuid[] default '{}', p_travelers jsonb default '[]') returns jsonb
-language plpgsql security definer set search_path = travel, pg_temp as $$
+language plpgsql as $$
 declare q travel.quotes%rowtype; b travel.bookings%rowtype; ag travel.agencies%rowtype; i travel.quote_items%rowtype; t jsonb; pos int := 0; k int; age int; iid uuid; held boolean; extra numeric := 0; extra_cost numeric := 0; ttype text; names text;
 begin
   select * into q from travel.quotes where id = p_quote for update;
@@ -210,6 +210,19 @@ begin
   -- from the web page nobody has told the customer yet; in the chat the agent does it herself
   if p_actor <> 'agent' then perform travel.tell_booking(b.id, 'booking_received'); end if;
   return jsonb_build_object('ok', true, 'booking_id', b.id, 'number', b.number, 'token', b.token, 'status', b.status, 'total', b.total, 'deposit', b.deposit, 'currency', b.currency);
+end $$;
+
+-- /q/<token>: "book this trip", with the link's secret and nothing else
+create or replace function travel.accept_quote(p_token text, p_options uuid[] default '{}', p_travelers jsonb default '[]', p_note text default '') returns jsonb
+language plpgsql security definer set search_path = travel, pg_temp as $$
+declare q travel.quotes%rowtype; r jsonb;
+begin
+  select * into q from travel.quotes where token = p_token; if not found then return '{"ok": false, "reason": "no_such_quote"}'; end if;
+  r := travel.book_quote(q.id, 'customer', null, p_options, p_travelers);
+  if (r ->> 'ok')::boolean and not r ? 'already' and btrim(coalesce(p_note, '')) <> '' then
+    perform travel.add_special(q.agency_id, jsonb_build_object('customer_id', q.customer_id, 'booking_id', r -> 'booking_id', 'request', p_note), 'web');
+  end if;
+  return r - 'booking_id';
 end $$;
 
 -- what goes to the agency's own system (nothing when no connector writes back)
