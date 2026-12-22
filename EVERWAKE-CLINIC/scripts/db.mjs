@@ -16,9 +16,10 @@ const migrations = readdirSync(at("migrations")).filter((f) => f.endsWith(".sql"
 const seed = readFileSync(at("seed.sql"), "utf8");
 
 // The permissions migration starts by revoking everything, which would break another app's
-// database, and there is an older clinic app with its own project. So: empty projects only.
+// database, and there is an older clinic app with its own project (its tables are in the
+// "clinic" schema). So: empty projects only.
 const onlyIfEmpty = `do $$ begin
-  if exists (select from pg_tables where schemaname = 'public') then
+  if exists (select from pg_tables where schemaname in ('public', 'clinic')) then
     raise exception 'This project already has tables. Everwake Clinic needs a new, empty Supabase project. Nothing was changed.';
   end if;
 end $$;`;

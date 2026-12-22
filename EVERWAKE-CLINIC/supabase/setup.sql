@@ -2,7 +2,7 @@
 -- For a new, empty project. All or nothing: if any line fails, nothing is kept.
 begin;
 do $$ begin
-  if exists (select from pg_tables where schemaname = 'public') then
+  if exists (select from pg_tables where schemaname in ('public', 'clinic')) then
     raise exception 'This project already has tables. Everwake Clinic needs a new, empty Supabase project. Nothing was changed.';
   end if;
 end $$;
