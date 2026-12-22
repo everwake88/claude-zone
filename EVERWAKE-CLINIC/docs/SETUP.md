@@ -21,7 +21,12 @@ items 1–3; everything else is mocked until it arrives.
 Supabase and Vercel run in the cloud. n8n runs on the VPS through Coolify; the Postgres next to it is
 n8n's own storage and never holds clinic data.
 
-**1. Supabase** (new project, region Frankfurt)
+There is an **older clinic app** from November 2026: branch `claude/tender-edison-0z17qq`, folder
+`EVERWAKE-CLINIC/dashboard`, live at `everwake-clinic.vercel.app` from the Vercel project
+`everwake-clinic`. It is a separate product with its own database. Leave its Vercel and Supabase
+projects as they are, and don't merge its branch into this folder.
+
+**1. Supabase** (a new, empty project, region Frankfurt; the setup refuses one that has tables)
 
 - Database: open SQL Editor, paste all of `supabase/setup.sql`, press Run. It creates the tables, the
   permissions and the demo clinic, and it is all or nothing. Later changes: `npm run db:push` with a
@@ -33,8 +38,11 @@ n8n's own storage and never holds clinic data.
 - Before a real clinic uses it: add an SMTP sender (Authentication → Emails). The built-in one only
   sends a few messages an hour.
 
-**2. Vercel** (project `everwake-clinic`, root directory `EVERWAKE-CLINIC`)
+**2. Vercel** (a new project, e.g. `everwake-clinic-booking`)
 
+- Add New → Project → import `claude-zone`, and set Root Directory to `EVERWAKE-CLINIC`. The existing
+  `everwake-clinic` project will keep reporting a failed build on this code, most likely because it
+  looks for the older app's folder.
 - Settings → Environment Variables: `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY`,
   `SUPABASE_SERVICE_ROLE_KEY` (Production and Preview), then Redeploy. Until they exist, every page
   says which one is missing.
