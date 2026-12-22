@@ -150,10 +150,26 @@ begin
   if travel.norm(txt) in ('stop', 'unsubscribe', 'الغاء الاشتراك', 'ايقاف الرسايل', 'ايقاف الرسائل') then update travel.customers set opted_out = true where id = cu; end if;
 
   route := case when (select kind from travel.customers where id = cu) = 'blocked' then 'blocked'
+                -- nobody types sixty messages in an hour: a loop, or somebody spending the agency's money
+                when (select count(*) from travel.messages where conversation_id = c.id and direction = 'in' and created_at > now() - interval '1 hour') > 60 then 'too_many'
                 when ag.status = 'closed' then 'closed' when c.mode = 'human' then 'human' when not ag.agent_enabled or ag.status = 'paused' then 'agent_off'
                 when ag.status = 'onboarding' and ch.kind <> 'web' and not coalesce(tel, p ->> 'thread_key') = any (array(select travel.phone(t) from unnest(ch.test_numbers) t)) then 'not_live' else 'agent' end;
   if route in ('human', 'agent_off') then perform travel.notify_team(ag.id, 'message', coalesce(nullif(nm, ''), tel, '') || ': ' || left(txt, 120), '/inbox/' || c.id, case when route = 'human' then coalesce(c.human_user_id, c.assigned_to) end); end if;
   return jsonb_build_object('route', route, 'agency_id', ag.id, 'conversation_id', c.id, 'customer_id', cu, 'message_id', mid, 'reply_to', c.reply_to, 'channel', jsonb_build_object('id', ch.id, 'kind', ch.kind, 'provider', ch.provider, 'config', ch.config), 'platform', pf);
+end $$;
+
+-- one webhook can carry several messages: all are saved, the last one for the agent is answered.
+-- ids: each message's own id here, by the provider's id (a photo is understood by its own row)
+create or replace function travel.intake_all(p jsonb) returns jsonb
+language plpgsql as $$
+declare x jsonb; r jsonb; best jsonb; ids jsonb := '{}';
+begin
+  for x in select * from jsonb_array_elements(case when jsonb_typeof(p) = 'array' then p else jsonb_build_array(p) end) loop
+    r := travel.intake(x);
+    if r ? 'message_id' and x ->> 'external_id' is not null then ids := ids || jsonb_build_object(x ->> 'external_id', r -> 'message_id'); end if;
+    if best is null or r ->> 'route' = 'agent' or best ->> 'route' <> 'agent' then best := r; end if;
+  end loop;
+  return coalesce(best, '{"route": "no_sender"}') || jsonb_build_object('ids', ids);
 end $$;
 
 create or replace function travel.media_understood(p_message bigint, p_text text, p_media jsonb default null) returns void
@@ -192,13 +208,13 @@ begin
   select * into l from travel.leads where id = c.lead_id; tz := ag.timezone;
   return jsonb_build_object(
     'agency', jsonb_build_object('name', ag.name, 'name_ar', ag.name_ar, 'kind', ag.kind, 'agent_name', ag.agent_name, 'agent_name_ar', ag.agent_name_ar, 'languages', to_jsonb(ag.agent_languages), 'currency', ag.quote_currency, 'currencies', (select jsonb_agg(x) from (select ag.base_currency as x union select currency from travel.fx_rates where agency_id = ag.id) y),
-      'about', ag.profile ->> 'about', 'tone', ag.profile ->> 'tone', 'phone', ag.profile ->> 'phone', 'address', ag.profile ->> 'address', 'website', ag.profile ->> 'website', 'hours', ag.profile ->> 'hours', 'license', ag.profile ->> 'license',
+      'about', ag.profile ->> 'about', 'tone', ag.profile ->> 'tone', 'phone', ag.profile ->> 'phone', 'address', ag.profile ->> 'address', 'website', ag.profile ->> 'website', 'hours', ag.profile ->> 'hours', 'emergency_phone', ag.profile ->> 'emergency_phone', 'license', ag.profile ->> 'license',
       'deposit_pct', ag.deposit_pct, 'confirm_requires', ag.confirm_requires, 'quote_valid_hours', ag.quote_valid_hours,
       'places', (select jsonb_agg(d.name || case when d.name_ar <> '' then ' (' || d.name_ar || ')' else '' end order by d.name) from travel.destinations d where d.agency_id = ag.id and d.active and (exists (select 1 from travel.products p where p.destination_id = d.id and p.kind = 'hotel' and p.active) or exists (select 1 from travel.packages k where k.destination_id = d.id and k.status = 'published'))),
       'package_types', (select jsonb_agg(distinct type) from travel.packages where agency_id = ag.id and status = 'published'),
       'services', (select jsonb_agg(distinct kind) from travel.products where agency_id = ag.id and active)),
     'channel', ch.kind, 'now', to_char(now() at time zone tz, 'YYYY-MM-DD HH24:MI'), 'weekday', trim(to_char(now() at time zone tz, 'Day')),
-    'customer', jsonb_strip_nulls(jsonb_build_object('name', nullif(cu.name, ''), 'phone_known', cu.phone is not null, 'email', cu.email, 'nationality', cu.nationality, 'kind', cu.kind,
+    'customer', jsonb_strip_nulls(jsonb_build_object('name', case when cu.name_given then nullif(cu.name, '') end, 'display_name', case when not cu.name_given then nullif(cu.name, '') end, 'phone_known', cu.phone is not null, 'email', cu.email, 'nationality', cu.nationality, 'kind', cu.kind,
       'facts', (select jsonb_agg(f.key || ': ' || f.value || case f.source when 'inferred' then ' (our guess — do not state it as fact)' else '' end order by f.updated_at desc) from (select * from travel.customer_facts where customer_id = cu.id order by updated_at desc limit 15) f),
       'past_trips', (select jsonb_agg(b.title || ' (' || to_char(b.start_date, 'Mon YYYY') || case when b.rating is not null then ', rated ' || b.rating || '/5' else '' end || ')' order by b.start_date desc) from travel.bookings b where b.customer_id = cu.id and b.status = 'completed'))),
     'trip', case when l.id is not null and l.stage not in ('won', 'lost') then jsonb_strip_nulls(jsonb_build_object('type', l.trip_type, 'destination', nullif(l.destination, ''), 'origin', nullif(l.origin, ''), 'start_date', l.start_date, 'date_note', nullif(l.date_note, ''), 'nights', l.nights, 'adults', l.adults, 'child_ages', nullif(to_jsonb(l.child_ages), '[]'),
@@ -280,7 +296,7 @@ language plpgsql as $$
 declare lid uuid; l travel.leads%rowtype; f jsonb; n text; em text; ph text; other uuid; sig text[];
 begin
   n := nullif(btrim(a ->> 'customer_name'), ''); em := lower(nullif(btrim(a ->> 'email'), '')); ph := travel.phone(a ->> 'phone');
-  update travel.customers set name = coalesce(n, name), email = case when em ~ '^[^@\s]+@[^@\s]+\.[a-z]{2,}$' then em else email end, phone = coalesce(phone, ph), nationality = coalesce(nullif(btrim(a ->> 'nationality'), ''), nationality), lang = case when a ->> 'language' in ('ar', 'en') then a ->> 'language' else lang end where id = c.customer_id;
+  update travel.customers set name = coalesce(n, name), name_given = name_given or n is not null, email = case when em ~ '^[^@\s]+@[^@\s]+\.[a-z]{2,}$' then em else email end, phone = coalesce(phone, ph), nationality = coalesce(nullif(btrim(a ->> 'nationality'), ''), nationality), lang = case when a ->> 'language' in ('ar', 'en') then a ->> 'language' else lang end where id = c.customer_id;
   if ph is not null then
     select customer_id into other from travel.customer_identities where agency_id = c.agency_id and kind = 'phone' and value = ph and customer_id <> c.customer_id;
     if other is null then select id into other from travel.customers where agency_id = c.agency_id and phone = ph and id <> c.customer_id and merged_into is null limit 1; end if;
@@ -405,7 +421,7 @@ begin
     if not found then return '{"error": "no such offer: build one first"}'; end if;
     if not coalesce((a ->> 'customer_said_yes')::boolean, false) then return '{"error": "the customer has to agree to the offer and its total first"}'; end if;
     select * into cu from travel.customers where id = c.customer_id;
-    if cu.name = '' then return '{"ok": false, "reason": "need_name", "ask": "the full name of the lead traveler as in the passport (then update_trip)"}'; end if;
+    if cu.name = '' or not cu.name_given and jsonb_array_length(coalesce(a -> 'travelers', '[]')) = 0 then return '{"ok": false, "reason": "need_name", "ask": "the full name of the lead traveler as in the passport (then update_trip)"}'; end if;
     if cu.phone is null and cu.email is null then return '{"ok": false, "reason": "need_contact", "ask": "a phone number (then update_trip)"}'; end if;
     r := travel.book_quote(q.id, 'agent', null, '{}', coalesce(a -> 'travelers', '[]'));
     if not (r ->> 'ok')::boolean then return r; end if;
@@ -450,6 +466,20 @@ exception when invalid_text_representation or datetime_field_overflow or invalid
   return jsonb_build_object('error', 'the arguments do not fit: ' || sqlerrm);
 end $$;
 
+-- the tool calls of one round, in order: [{call_id, name, args}] → [{call_id, name, output, ms}]. One that fails says so and the rest go on
+create or replace function travel.agent_tools(p_conv uuid, p_calls jsonb) returns jsonb
+language plpgsql as $$
+declare x jsonb; r jsonb; out_ jsonb := '[]'; t0 timestamptz; why text;
+begin
+  for x in select * from jsonb_array_elements(case when jsonb_typeof(p_calls) = 'array' then p_calls else '[]' end) loop
+    t0 := clock_timestamp();
+    begin r := travel.agent_tool(p_conv, x ->> 'name', case when jsonb_typeof(x -> 'args') = 'object' then x -> 'args' else '{}' end);
+    exception when others then get stacked diagnostics why = message_text; r := jsonb_build_object('error', 'the tool failed: ' || left(why, 200)); end;
+    out_ := out_ || jsonb_build_array(jsonb_build_object('call_id', x -> 'call_id', 'name', x -> 'name', 'output', jsonb_strip_nulls(coalesce(r, '{"error": "no answer"}')), 'ms', (extract(epoch from clock_timestamp() - t0) * 1000)::int));
+  end loop;
+  return out_;
+end $$;
+
 -- ---- after the reply ----------------------------------------------------------------------------------------------------------
 create or replace function travel.record_ai_usage(p_agency uuid, p_conv uuid, p_calls jsonb) returns numeric
 language plpgsql as $$
@@ -469,15 +499,17 @@ end $$;
 -- {conversation_id, upto_message_id, text, external_id, error, tools, rounds, violations, repaired, ms, ai}
 create or replace function travel.log_reply(p jsonb) returns jsonb
 language plpgsql as $$
-declare c travel.conversations%rowtype; upto bigint := (p ->> 'upto_message_id')::bigint; q uuid; spent numeric; ag travel.agencies%rowtype;
+declare c travel.conversations%rowtype; upto bigint := (p ->> 'upto_message_id')::bigint; q uuid; spent numeric; ag travel.agencies%rowtype; mid bigint; oid bigint;
 begin
   select * into c from travel.conversations where id = (p ->> 'conversation_id')::uuid; if not found then return '{"ok": false}'; end if;
   select * into ag from travel.agencies where id = c.agency_id;
   if coalesce(p ->> 'text', '') <> '' then
     insert into travel.messages (agency_id, conversation_id, direction, author, text, external_id, send_error, answered, meta)
-    values (c.agency_id, c.id, 'out', 'agent', p ->> 'text', nullif(p ->> 'external_id', ''), nullif(p ->> 'error', ''), true, jsonb_build_object('tools', coalesce(p -> 'tools', '[]'), 'violations', coalesce(p -> 'violations', '[]')));
+    values (c.agency_id, c.id, 'out', 'agent', p ->> 'text', nullif(p ->> 'external_id', ''), nullif(p ->> 'error', ''), true, jsonb_build_object('tools', coalesce(p -> 'tools', '[]'), 'violations', coalesce(p -> 'violations', '[]'))) returning id into mid;
     update travel.messages set answered = true where conversation_id = c.id and direction = 'in' and id <= upto and not answered;
     update travel.conversations set last_outbound_at = now(), turn_message_id = null where id = c.id;
+    -- an email is sent by the outbox (SMTP)
+    if (select provider from travel.channels where id = c.channel_id) = 'smtp' then oid := travel.queue_message(c.id, p ->> 'text', 'staff'); update travel.outbox set message_id = mid where id = oid; end if;
     update travel.team_questions set told_customer = true where conversation_id = c.id and answer is not null and not told_customer;
     -- an offer counts as sent when its link went out
     for q in select id from travel.quotes where customer_id = c.customer_id and status = 'draft' and position(token in p ->> 'text') > 0 loop perform travel.quote_sent(q, 'agent'); end loop;
@@ -485,6 +517,8 @@ begin
   insert into travel.agent_turns (agency_id, conversation_id, message_id, tools, rounds, violations, repaired, error, ms)
   values (c.agency_id, c.id, upto, coalesce(p -> 'tools', '[]'), coalesce((p ->> 'rounds')::int, 0), coalesce(p -> 'violations', '[]'), coalesce((p ->> 'repaired')::boolean, false), nullif(p ->> 'error', ''), (p ->> 'ms')::int);
   perform travel.record_ai_usage(c.agency_id, c.id, p -> 'ai');
+  -- it could not answer properly and said "one moment": a person must follow
+  if (p ->> 'fallback')::boolean then perform travel.agent_tool(c.id, 'handoff', '{"reason": "The agent could not give a safe answer: please read the chat", "urgent": true}'); end if;
   if c.lead_id is not null then perform travel.score_lead(c.lead_id); end if;
   if nullif(p ->> 'error', '') is not null then perform travel.notify_team(c.agency_id, 'agent_error', 'The agent had a problem: ' || left(p ->> 'error', 200), '/inbox/' || c.id); end if;
   if ag.ai_budget_usd > 0 then
@@ -536,8 +570,9 @@ declare o travel.outbox%rowtype; ch travel.channels%rowtype; c travel.conversati
 begin
   -- a run that died while sending: tried again after five minutes
   update travel.outbox set status = 'queued', not_before = now() where status = 'sending' and coalesce(sent_at, created_at) < now() - interval '5 minutes';
-  for o in update travel.outbox set status = 'sending', attempts = attempts + 1, sent_at = now() where id in (
-      select id from travel.outbox where status = 'queued' and not_before <= now() order by (source = 'staff') desc, not_before, id limit p_limit for update skip locked) returning * loop
+  for o in with due as (select id from travel.outbox where status = 'queued' and not_before <= now() order by (source = 'staff') desc, not_before, id limit p_limit for update skip locked),
+                claimed as (update travel.outbox x set status = 'sending', attempts = attempts + 1, sent_at = now() from due where x.id = due.id returning x.*)
+           select * from claimed order by (source = 'staff') desc, not_before, id loop
     ch := null; c := null; tp := null;
     select * into ch from travel.channels where id = o.channel_id; select * into c from travel.conversations where id = o.conversation_id;
     -- the official WhatsApp and Meta channels: outside 24 hours only an approved template may go
@@ -548,6 +583,11 @@ begin
     return next jsonb_strip_nulls(jsonb_build_object('id', o.id, 'agency_id', o.agency_id, 'to', o.to_address, 'kind', o.kind, 'subject', o.subject, 'text', o.body, 'media_url', o.media_url, 'file_name', o.file_name, 'source', o.source, 'template', tp,
       'provider', case when o.kind = 'email' then 'smtp' else coalesce(ch.provider, 'none') end, 'config', ch.config, 'from_name', (select name from travel.agencies where id = o.agency_id), 'reply_to', (select profile ->> 'email' from travel.agencies where id = o.agency_id)));
   end loop;
+end $$;
+-- the outbox workflow: from its own schedule, or woken by a ping that knows the engine secret
+create or replace function travel.outbox_due(p_secret text, p_schedule boolean) returns setof jsonb
+language plpgsql as $$ begin
+  if p_schedule or exists (select 1 from travel.platform where engine_secret = p_secret) then return query select * from travel.outbox_claim(20); end if;
 end $$;
 create or replace function travel.outbox_done(p_id bigint, p_ok boolean, p_external text, p_error text, p_final boolean default false) returns void
 language plpgsql as $$

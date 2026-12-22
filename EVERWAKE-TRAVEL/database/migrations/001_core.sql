@@ -153,6 +153,7 @@ create table if not exists travel.customers (
   id                uuid primary key default gen_random_uuid(),
   agency_id         uuid not null references travel.agencies (id) on delete cascade,
   name              text not null default '',
+  name_given        boolean not null default false,    -- they (or staff, or the agency's system) gave it; otherwise it is only a display name
   phone             text,                    -- E.164 digits, e.g. 201001234567
   email             text,
   nationality       text,

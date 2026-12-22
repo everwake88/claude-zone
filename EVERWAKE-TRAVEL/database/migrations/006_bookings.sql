@@ -32,25 +32,25 @@ insert into travel.default_templates values
  ('special_confirmed', 'en', E'Your special request is confirmed: {request}.{answer}'),
  ('special_declined', 'ar', E'للأسف المورد اعتذر عن الطلب: {request}.{answer} ممكن نشوف بديل مناسب.'),
  ('special_declined', 'en', E'Unfortunately the supplier cannot arrange: {request}.{answer} We can look for an alternative.'),
- ('follow_up_1', 'ar', E'أهلاً {name}، حبيت أتابع معاك بخصوص {title}. هل في أي تفاصيل نراجعها، أو نشوف اختيارات تانية تناسب الميزانية؟'),
+ ('follow_up_1', 'ar', E'أهلاً {name}، حبيت أتابع مع حضرتك بخصوص {title}. هل في أي تفاصيل نراجعها، أو نشوف اختيارات تانية تناسب الميزانية؟'),
  ('follow_up_1', 'en', E'Hello {name}, I wanted to follow up on {title}. Is there anything you would like to go over, or shall I look at other options?'),
- ('follow_up_2', 'ar', E'أهلاً {name}، لسه مهتمين برحلة {title}؟ لو التوقيت مش مناسب حالياً، قوللي إمتى الأنسب وأجهز لك اختيارات جديدة.'),
+ ('follow_up_2', 'ar', E'أهلاً {name}، هل لسه في اهتمام برحلة {title}؟ لو التوقيت مش مناسب حالياً، ممكن أعرف الوقت الأنسب وأجهز اختيارات جديدة؟'),
  ('follow_up_2', 'en', E'Hello {name}, are you still interested in {title}? If the timing is not right, tell me what suits you and I will prepare new options.'),
  ('quote_expiring', 'ar', E'للتذكير: عرض {title} رقم {number} بسعر {total} ساري حتى {until}. تفاصيل العرض: {link}'),
  ('quote_expiring', 'en', E'A reminder: offer {number} for {title} at {total} is valid until {until}. The offer: {link}'),
  ('balance_due', 'ar', E'للتذكير: المتبقي للحجز {number} هو {balance}، ومطلوب قبل {due}. طرق الدفع: {link}'),
  ('balance_due', 'en', E'A reminder: {balance} remains for booking {number}, due by {due}. How to pay: {link}'),
- ('trip_soon', 'ar', E'باقي أسبوع على رحلة {title}. راجع معانا البرنامج والمستندات من هنا: {link}\nولو محتاج أي حاجة قبل السفر، ابعتلنا هنا.'),
+ ('trip_soon', 'ar', E'باقي أسبوع على رحلة {title}. البرنامج والمستندات كلها هنا: {link}\nأي طلب أو استفسار قبل السفر، احنا موجودين على المحادثة دي.'),
  ('trip_soon', 'en', E'One week to go until {title}. Your itinerary and documents: {link}\nIf you need anything before you travel, write to us here.'),
- ('flight_tomorrow', 'ar', E'رحلة الطيران بكرة: {flight}. من الأفضل الوصول للمطار قبل الموعد بـ 3 ساعات، ومعاك جواز السفر والتأشيرة.'),
+ ('flight_tomorrow', 'ar', E'رحلة الطيران بكرة: {flight}. من الأفضل الوصول للمطار قبل الموعد بـ 3 ساعات، مع جواز السفر والتأشيرة.'),
  ('flight_tomorrow', 'en', E'Your flight is tomorrow: {flight}. Please be at the airport 3 hours before, with your passport and visa.'),
- ('checkin_today', 'ar', E'حمد لله على السلامة. تسجيل الوصول النهارده في {hotel}{pickup}. لو محتاج أي مساعدة أثناء الرحلة، إحنا معاك هنا.'),
+ ('checkin_today', 'ar', E'حمد لله على السلامة. تسجيل الوصول النهارده في {hotel}{pickup}. لأي مساعدة أثناء الرحلة، فريقنا موجود على المحادثة دي.'),
  ('checkin_today', 'en', E'Welcome! Check-in today is at {hotel}{pickup}. If you need anything during the trip, we are here.'),
  ('welcome_home', 'ar', E'حمد لله على السلامة {name}. يهمنا رأيك في رحلة {title}: {link}'),
  ('welcome_home', 'en', E'Welcome home, {name}. We would love to hear how {title} went: {link}'),
  ('supplier_request', 'ar', E'طلب تأكيد من {agency} · {number}\n{items}\nالضيف: {guest} · {party}\nبرجاء التأكيد أو الاعتذار من الرابط: {link}'),
  ('supplier_request', 'en', E'Confirmation request from {agency} · {number}\n{items}\nGuest: {guest} · {party}\nPlease confirm or decline here: {link}')
-on conflict (key, lang) do nothing;
+on conflict (key, lang) do update set body = excluded.body;   -- an agency's own wording is kept in agencies.templates
 
 create or replace function travel.tpl(p_agency uuid, p_key text, p_lang text, p_vars jsonb) returns text
 language plpgsql stable as $$

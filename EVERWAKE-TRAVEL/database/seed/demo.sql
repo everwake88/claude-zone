@@ -304,3 +304,4 @@ do $$ begin perform travel.score_lead(id) from travel.leads where stage not in (
 insert into travel.special_requests (agency_id, customer_id, booking_id, category, request, status, created_by) select agency_id, customer_id, id, 'anniversary', 'كيكة عيد جواز في الغرفة يوم الوصول', 'new', 'staff' from travel.bookings where status = 'confirmed' and trip_type = 'honeymoon' order by start_date limit 1;
 insert into travel.campaigns (agency_id, name, message, segment, status, recipients, sent_at) values (pg_temp.id('agency'), 'عروض الصيف المبكرة', 'أهلاً {name}، حجوزات صيف أنطاليا فتحت بأسعار الحجز المبكر. تحب أبعت لحضرتك الاختيارات؟', '{"trip_type": "family"}', 'sent', 9, now() - interval '12 days');
 reset search_path;
+update travel.customers set name_given = true where agency_id = md5('sahab:agency')::uuid;
