@@ -123,7 +123,7 @@ begin
              and coalesce(nullif(p.attributes ->> 'stars', '')::numeric, 0) >= coalesce(travel.as_num(a ->> 'min_stars'), 0)
              and (nullif(btrim(a ->> 'name'), '') is null or travel.norm(p.name || ' ' || p.name_ar) like '%' || travel.norm(a ->> 'name') || '%')
              -- an adults-only hotel is never offered to a family with children
-             and not (p.attributes ->> 'adults_only' = 'true' and exists (select 1 from unnest(ages) x where x < 16)) loop
+             and not (coalesce(p.attributes ->> 'adults_only', '') = 'true' and exists (select 1 from unnest(ages) x where x < 16)) loop
     total := total + 1; opts := '[]'; best := null;
     for rt in select * from travel.room_types where product_id = h.id and active loop
       for m in select distinct x.meal_plan from travel.rate_plans x where x.product_id = h.id and (x.room_type_id = rt.id or x.room_type_id is null) and x.active and (meal is null or x.meal_plan = meal) loop

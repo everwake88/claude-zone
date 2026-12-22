@@ -482,7 +482,7 @@ alter table travel.departures add column if not exists bus_seats    int  not nul
 create table if not exists travel.connectors (
   id             uuid primary key default gen_random_uuid(),
   agency_id      uuid not null references travel.agencies (id) on delete cascade,
-  kind           text not null check (kind in ('odoo', 'rest', 'postgres', 'sheet')),
+  kind           text not null check (kind in ('odoo', 'rest', 'postgres', 'sheet', 'paymob')),
   name           text not null,
   -- odoo: url, db, username · rest: base_url, auth header name · postgres: (in the secret) · sheet: csv_url
   config         jsonb not null default '{}',

@@ -20,6 +20,9 @@ begin
   r := travel.search_hotels(pg_temp.ag(), jsonb_build_object('destination', 'مكة', 'check_in', d, 'nights', 3, 'adults', 2)); assert exists (select 1 from jsonb_array_elements(r -> 'hotels') h, jsonb_array_elements(h -> 'options') o2 where h ->> 'hotel' = 'Al Rawasi Towers' and (o2 ->> 'to_confirm')::boolean), 'on request ' || r::text;
   -- adults-only is not offered to a family
   r := travel.search_hotels(pg_temp.ag(), jsonb_build_object('destination', 'المالديف', 'check_in', d, 'nights', 4, 'adults', 2, 'child_ages', '[6]'::jsonb)); assert not exists (select 1 from jsonb_array_elements(r -> 'hotels') h where h ->> 'hotel' = 'Lagoon Thirteen'), 'adults only ' || r::text;
+  -- and the hotels that take children are still there: a hotel that says nothing about age is open to everyone
+  assert exists (select 1 from jsonb_array_elements(r -> 'hotels') h where h ->> 'hotel' = 'Coral Veil Island Resort'), 'families still find hotels ' || r::text;
+  r := travel.search_hotels(pg_temp.ag(), jsonb_build_object('destination', 'Antalya', 'check_in', d, 'nights', 4, 'adults', 2, 'child_ages', '[6, 9]'::jsonb)); assert jsonb_array_length(r -> 'hotels') >= 1, 'a family of four in Antalya ' || r::text;
   r := travel.search_packages(pg_temp.ag(), '{"type": "umrah", "adults": 2}'); assert jsonb_array_length(r -> 'packages') = 2 and r::text !~ '"cost"', 'umrah ' || r::text;
   assert travel.search_knowledge(pg_temp.ag(), 'عندكم تقسيط؟') -> 0 ->> 'title' = 'تقسيط الرحلات', 'knowledge';
   assert travel.search_knowledge(pg_temp.ag(), 'zzzz qqqq') = '[]', 'nothing is nothing';

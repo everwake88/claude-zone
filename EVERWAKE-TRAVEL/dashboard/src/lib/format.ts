@@ -9,8 +9,11 @@ export const num = (n: number | null | undefined) => (n == null ? '—' : nf.for
 export function money(n: number | null | undefined, cur?: string | null): string {
   if (n == null) return '—';
   const v = Math.round(n * 100) / 100;
-  return `${Number.isInteger(v) ? nf.format(v) : nf2.format(v)}${cur ? ` ${cur}` : ''}`;
+  const x = Number.isInteger(v) ? nf.format(v) : nf2.format(v);
+  return cur ? `\u2066${x} ${cur}\u2069` : x;   // isolated: the amount and its currency keep their order inside Arabic
 }
+/** facts on one line. Each is isolated, so an Arabic date beside a Latin code never trades places with it. */
+export const dots = (xs: unknown[]) => xs.filter(Boolean).map((x) => `\u2068${x}\u2069`).join(' · ');
 /** 12.4k: for axes and tight tiles only */
 export function short(n: number): string {
   const a = Math.abs(n);
@@ -96,3 +99,8 @@ export function tint(id: string): { background: string; color: string } {
   return { background: `hsl(${hue} 42% 90%)`, color: `hsl(${hue} 48% 26%)` };
 }
 export const phoneText = (p: string | null | undefined) => (p ? (p.startsWith('+') ? p : /^\d{9,}$/.test(p) ? `+${p}` : p) : '');
+
+/** EG → Egypt · مصر (a name that is already written out stays as it is) */
+export function country(c: string | null | undefined, l: Lang): string { if (!c) return '—'; if (!/^[A-Za-z]{2}$/.test(c)) return c; try { return new Intl.DisplayNames([l], { type: 'region' }).of(c.toUpperCase()) ?? c; } catch { return c; } }
+/** 1 trip, 2 trips · رحلة واحدة، رحلتان */
+export const tripsText = (n: number, l: Lang) => (l === 'ar' ? arCount(n, 'رحلة واحدة', 'رحلتان', 'رحلات', 'رحلة') : n === 1 ? '1 trip' : `${n} trips`);

@@ -1,5 +1,5 @@
 'use client';
-import { createContext, startTransition, useActionState, useContext, useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from 'react';
+import { createContext, useContext, useEffect, useRef, useState, useSyncExternalStore, useTransition, type ReactNode } from 'react';
 import { useRouter } from 'next/navigation';
 import { X } from 'lucide-react';
 import { translator, type Lang, type T } from '@/lib/i18n';
@@ -16,7 +16,7 @@ type Toast = { id: number; text: string; bad?: boolean };
 let toasts: Toast[] = []; let seq = 0; const subs = new Set<() => void>(); const NONE: Toast[] = [];
 const emit = () => subs.forEach((f) => f());
 export function toast(text: string, bad = false) {
-  const id = ++seq; toasts = [...toasts.slice(-2), { id, text, bad }]; emit();
+  const id = ++seq; toasts = [...toasts.filter((x) => x.text !== text).slice(-2), { id, text, bad }]; emit();
   setTimeout(() => { toasts = toasts.filter((x) => x.id !== id); emit(); }, bad ? 7000 : 3600);
 }
 export function Toaster() {
@@ -32,24 +32,21 @@ const Busy = createContext(false);
 export function Form({ action, children, className = 'form', closeTo, reset, confirm: ask, onDone, id }: {
   action: Act; children: ReactNode; className?: string; closeTo?: string; reset?: boolean; confirm?: string; onDone?: (s: FormState) => void; id?: string;
 }) {
-  const [state, run, pending] = useActionState<FormState, FormData>(action, null);
-  const ref = useRef<HTMLFormElement>(null); const router = useRouter(); const seen = useRef<FormState>(null);
-  useEffect(() => {
-    if (!state || seen.current === state) return; seen.current = state;
-    if (state.ok) {
-      if (state.message) toast(state.message);
-      if (reset) ref.current?.reset();
-      onDone?.(state);
-      if (state.go) router.push(state.go); else if (closeTo) router.replace(closeTo, { scroll: false });
-    } else if (state.go) router.push(state.go);
-  }, [state, reset, closeTo, onDone, router]);
+  const [error, setError] = useState<string | null>(null); const [pending, start] = useTransition(); const ref = useRef<HTMLFormElement>(null); const router = useRouter();
+  // what follows runs from the click, not from an effect: a saved form is often gone from the page before its answer is
+  const send = (fd: FormData) => start(async () => {
+    const r = await action(null, fd); setError(r?.error ?? null);
+    if (r?.error) { if (r.go) router.push(r.go); return; }
+    if (r?.message) toast(r.message); if (reset) ref.current?.reset(); onDone?.(r);
+    if (r?.go) router.push(r.go); else if (closeTo) router.replace(closeTo, { scroll: false });
+  });
   return (
     <form ref={ref} id={id} className={className} onSubmit={(e) => {
       e.preventDefault(); if (pending || (ask && !window.confirm(ask))) return;
-      const fd = new FormData(e.currentTarget, (e.nativeEvent as SubmitEvent).submitter); startTransition(() => run(fd));
+      send(new FormData(e.currentTarget, (e.nativeEvent as SubmitEvent).submitter));
     }}>
       <Busy.Provider value={pending}>{children}</Busy.Provider>
-      {state?.error && <p className="note neg" role="alert">{state.error}</p>}
+      {error && <p className="note neg" role="alert">{error}</p>}
     </form>
   );
 }

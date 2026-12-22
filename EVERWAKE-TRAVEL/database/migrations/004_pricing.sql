@@ -368,7 +368,7 @@ begin
      + inf * coalesce(ff.infant_sell, ff.infant_cost * (1 + mk.pct / 100));
   seats := a + ch; free := ff.seats_total - ff.seats_sold;
   return jsonb_build_object('ok', true, 'kind', 'flight',
-    'title', trim(ff.airline || ' ' || ff.flight_no) || ' ' || ff.origin || ' → ' || ff.destination, 'title_ar', trim(ff.airline || ' ' || ff.flight_no) || ' ' || ff.origin || ' ← ' || ff.destination,
+    'title', trim(ff.airline || ' ' || ff.flight_no) || ' ' || ff.origin || ' → ' || ff.destination, 'title_ar', trim(ff.airline || ' ' || ff.flight_no) || ' ' || ff.origin || ' → ' || ff.destination,
     'details', concat_ws(' · ', to_char(ff.depart_at at time zone tz, 'YYYY-MM-DD HH24:MI') || ' → ' || to_char(ff.arrive_at at time zone tz, 'HH24:MI'),
                          case when ff.stops = 0 then 'direct' else ff.stops || ' stop' || case when ff.via <> '' then ' via ' || ff.via else '' end end, nullif(ff.baggage, '')),
     'fare_id', ff.id, 'supplier_id', ff.supplier_id, 'start_date', (ff.depart_at at time zone tz)::date, 'end_date', (ff.arrive_at at time zone tz)::date,

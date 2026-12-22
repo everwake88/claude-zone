@@ -9,7 +9,8 @@ const ICONS = { today: LayoutDashboard, live: Activity, inbox: MessagesSquare, c
 export type NavLink = { href: string; icon: keyof typeof ICONS; label: string; n?: number };
 export type NavGroup = { key: string; label: string; items: NavLink[] };
 
-const here = (path: string, href: string) => (href === '/' ? path === '/' : path === href || path.startsWith(`${href}/`));
+const ALSO: Record<string, string[]> = { '/leads': ['/offers'] };
+const here = (path: string, href: string): boolean => (href === '/' ? path === '/' : path === href || path.startsWith(`${href}/`) || (ALSO[href] ?? []).some((x) => here(path, x)));
 
 export function SideNav({ groups }: { groups: NavGroup[] }) {
   const path = usePathname();

@@ -81,6 +81,7 @@
   .textarea { min-height: 84px; line-height: 1.55; resize: vertical; field-sizing: content; max-height: 60vh; }
   .select { appearance: none; padding-inline-end: 30px; background: #fff url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' fill='none' stroke='%2351666f' stroke-width='1.8'%3E%3Cpath d='m2.5 4.5 3.5 3.5 3.5-3.5'/%3E%3C/svg%3E") no-repeat right 10px center; }
   [dir="rtl"] .select { background-position: left 10px center; }
+  .input[type="date"], .input[type="time"], .input[type="datetime-local"] { min-width: 0; padding-inline-end: 6px; } .input::-webkit-calendar-picker-indicator { margin-inline-start: 0; opacity: .55; }
   .input:focus, .select:focus, .textarea:focus { outline: 2px solid var(--color-lagoon); outline-offset: -1px; border-color: var(--color-lagoon); }
   .input[type="number"]::-webkit-inner-spin-button { display: none; } .input[type="number"] { appearance: textfield; }
   .field { display: grid; gap: 5px; align-content: start; min-width: 0; }
