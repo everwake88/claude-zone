@@ -3,7 +3,7 @@ import { COOKIE, verify } from './lib/session';
 
 // Every page but the sign-in and "forgot my password" needs an HR session. The path rides along (x-pathname)
 // so the language switch can bring the person back to the page they were on.
-export async function middleware(req: NextRequest) {
+export async function proxy(req: NextRequest) {
   const session = await verify(req.cookies.get(COOKIE)?.value);
   if (!session) {
     const url = req.nextUrl.clone();

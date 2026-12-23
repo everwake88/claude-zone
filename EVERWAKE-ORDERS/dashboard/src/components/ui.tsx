@@ -250,16 +250,17 @@ export function ToastProvider({ children }: { children: ReactNode }) {
 }
 export const useToast = () => useContext(ToastCtx);
 
-// run an async action with a busy flag and a toast on failure
+// run an async action with a busy flag and a toast on failure; `done` is the
+// toast on success, or makes it from the result
 export function useAction() {
   const toast = useToast();
   const t = useT();
   const [busy, setBusy] = useState(false);
-  const run = useCallback(async <T,>(fn: () => Promise<T>, done?: string): Promise<T | undefined> => {
+  const run = useCallback(async <T,>(fn: () => Promise<T>, done?: string | ((r: T) => string)): Promise<T | undefined> => {
     setBusy(true);
     try {
       const r = await fn();
-      if (done) toast(done);
+      if (done) toast(typeof done === 'function' ? done(r) : done);
       return r;
     } catch (e) {
       // a known message (ours, or the database's) shows in the dashboard's language

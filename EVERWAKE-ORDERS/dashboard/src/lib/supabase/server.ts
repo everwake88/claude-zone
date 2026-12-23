@@ -13,7 +13,7 @@ export async function serverClient(): Promise<DB> {
     cookies: {
       getAll: () => store.getAll(),
       setAll: (list) => {
-        try { list.forEach(({ name, value, options }) => store.set(name, value, options)); } catch { /* a server component cannot set cookies; the middleware does */ }
+        try { list.forEach(({ name, value, options }) => store.set(name, value, options)); } catch { /* a server component cannot set cookies; the proxy does */ }
       }
     }
   }) as unknown as DB;

@@ -10,6 +10,10 @@ import { useT } from '@/lib/i18n';
 import { sb } from '@/lib/supabase/client';
 import type { Branch, Driver, Order, OrderEvent, OrderStatus, Payment, PaymentStatus } from '@/lib/types';
 
+// what the database answers after a change: whether a message went to the customer. Not every
+// step has one (Preparing), and a QR order's customer may never have asked for WhatsApp
+type Told = { notified?: boolean } | null | undefined;
+
 // paying online: what the card on the board says
 const PAY_BADGE: Record<PaymentStatus, { label: string; tone: 'positive' | 'caution' | 'critical' | 'neutral' } | null> = {
   none: null, pending: { label: 'Waiting for payment', tone: 'caution' }, paid: { label: 'Paid online', tone: 'positive' },
@@ -93,11 +97,13 @@ export default function OrdersBoard() {
 
   const move = async (o: Order, status: OrderStatus, note?: string, etaText?: string) => {
     await run(async () => {
-      const { error } = await sb().rpc('set_order_status', { p_order: o.id, p_status: status, p_note: note || null, p_notify: true, p_eta: etaText || null });
+      const { data, error } = await sb().rpc('set_order_status', { p_order: o.id, p_status: status, p_note: note || null, p_notify: true, p_eta: etaText || null });
       if (error) throw new Error(error.message);
       await fetch('/api/outbox/ping', { method: 'POST' }).catch(() => null);
       await load();
-    }, t('{no}: {status} — the customer was told on WhatsApp', { no: o.order_no, status: statusLabel(status) }));
+      return data as Told;
+    }, r => r?.notified ? t('{no}: {status} — the customer was told on WhatsApp', { no: o.order_no, status: statusLabel(status) })
+      : t('{no}: {status}', { no: o.order_no, status: statusLabel(status) }));
   };
 
   // give the order to one of the restaurant's drivers; they get it on WhatsApp and in their app
@@ -253,11 +259,12 @@ function OrderDrawer({ order, onClose, base, branchName, onCancel, onChanged }:
   }, t('Payment link sent to the customer on WhatsApp'));
   const setPayment = (action: 'cash' | 'mark_paid') => run(async () => {
     if (!order) return;
-    const { error } = await sb().rpc('set_order_payment', { p_order: order.id, p_action: action, p_notify: true });
+    const { data, error } = await sb().rpc('set_order_payment', { p_order: order.id, p_action: action, p_notify: true });
     if (error) throw new Error(error.message);
     if (action === 'cash') await fetch('/api/outbox/ping', { method: 'POST' }).catch(() => null);
     await onChanged(); await loadMore(order.id);
-  }, action === 'cash' ? t('Switched to cash — the customer was told') : t('Marked as paid'));
+    return data as Told;
+  }, r => action !== 'cash' ? t('Marked as paid') : r?.notified ? t('Switched to cash — the customer was told') : t('Switched to cash'));
   if (!order) return null;
   const c = (order.customer || {}) as Record<string, string>;
   const sym = tenant.currency_symbol;

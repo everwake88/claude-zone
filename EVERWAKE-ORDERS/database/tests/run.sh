@@ -7,6 +7,8 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
+tools/build_setup.sh --check                         # the one-file setup holds these same migrations
+
 DB="${TEST_DB:-everwake_test}"
 export PGHOST="${PGHOST:-localhost}" PGUSER="${PGUSER:-tester}"
 PSQL=(psql -X -q -v ON_ERROR_STOP=1 -d "$DB")
