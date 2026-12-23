@@ -70,7 +70,7 @@ function Open({ r, token }: { r: Extract<PatientResult, { state: "open" }>; toke
       </ul>
       {r.checking && <p className="mt-4 px-1">في تحليل المعمل لسه بيراجعه. هنبلغك أول ما يبقى جاهز.</p>}
       {r.pickup && <p className="mt-4 px-1">وليك نتيجة تانية بتتسلم في المعمل نفسه. عدّي استلمها في الوقت اللي يناسبك.</p>}
-      <p className="mt-4 px-1 text-muted">لو عايز تسأل عن النتيجة أو تتابع مع {r.doctor}، احجز ميعاد أو كلم العيادة.</p>
+      <p className="mt-4 px-1 text-muted">لأي سؤال عن النتيجة، أو للمتابعة مع {r.doctor}، احجز ميعاد أو كلم العيادة.</p>
       <div className={`mt-4 grid gap-3 ${clinic.phone ? "grid-cols-2" : ""}`}>
         <Link href={`/c/${clinic.slug}`} className="btn btn-plain min-h-13 px-2"><CalendarPlus aria-hidden size={20} /> احجز ميعاد</Link>
         {clinic.phone && <a href={`tel:${clinic.phone}`} className="btn btn-plain min-h-13 px-2"><Phone aria-hidden size={19} /> كلم العيادة</a>}
@@ -87,7 +87,7 @@ function Line({ v, name, alone }: { v: Value; name: string; alone: boolean }) {
       <dt className={alone ? "sr-only" : "min-w-0"}><bdi>{v.label || name}</bdi></dt>
       <dd className={alone ? "" : "shrink-0 text-end"}>
         <span className={`font-bold ${alone ? "text-[34px] leading-tight" : "text-[19px]"}`}><bdi>{arabicNumber(v.value)}</bdi></span>
-        {v.unit && <bdi dir="ltr" className="ms-1.5 text-[15px] text-muted">{v.unit}</bdi>}
+        {v.unit && <span className="ms-1.5 text-[15px] text-muted"><bdi dir="ltr">{v.unit}</bdi></span>}
         {(v.range || v.flag) && (
           <span className="block text-[15px] text-muted">
             {v.flag && <span className="font-semibold text-navy">{v.flag === "high" ? "أعلى من الطبيعي" : "أقل من الطبيعي"}{v.range && "، "}</span>}
