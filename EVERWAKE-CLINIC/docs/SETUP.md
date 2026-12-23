@@ -58,24 +58,32 @@ replaces only the sample patients' bookings.
 
 ## Retiring the older clinic app
 
-Built in November 2026: branch `claude/tender-edison-0z17qq`, folder `EVERWAKE-CLINIC/dashboard`, with its
-own Supabase project and its own n8n workflows. The website is only one of its parts, so in this order:
+Built in November 2026, with its own Supabase project, n8n workflows and branch
+(`claude/tender-edison-0z17qq`). The founder decided to delete all of it. In this order, because the last
+steps can't be undone:
 
-1. **Look for real patients first.** Sign in and check its calendar for coming appointments. Anyone booked
-   there stops getting reminders, and the links in messages already sent stop working. Move those bookings
-   by hand, and download a backup of the old database if it holds real records.
-2. **Stop its WhatsApp assistant in n8n.** Deactivate "Everwake Clinic — Main (Brain + Agent)" and
-   "Everwake Clinic — Outbox + Housekeeping". Otherwise it keeps answering patients and booking them into a
-   database nobody reads. Then remove the webhook from the clinic's instance in Evolution.
-3. **Delete its visit recordings.** Old Supabase project → Storage → `clinic-recordings`: empty it. They were
-   removed after 30 days by an hourly call that ends with step 2, and this product never stores audio.
-4. **Switch the website**: step 2 above, "Vercel". To go back, open Deployments, pick the last one from the
-   old branch and choose Instant Rollback.
-5. **Pause the old Supabase project** once the new app has run for a while. Pausing also ends its keys' use.
-   Delete it only when you are sure nothing in it is needed.
-6. Revoke the older app's OpenAI key if nothing else uses it.
+1. **Upcoming patients.** Look at its calendar. Anyone booked there gets no more reminders, and the links in
+   messages already sent stop working. Rebook them by hand in the new desk.
+2. **n8n: delete these five workflows**, and no others:
+   - `Everwake Clinic — Main (Brain + Agent)`
+   - `Everwake Clinic — Outbox + Housekeeping`
+   - `Everwake Clinic — Test Runner`
+   - `Everwake Clinic — Tool: manage_booking`
+   - `Everwake Clinic — Tool: staff_action`
 
-Keep the old branch as the archive. Don't merge it: both apps use the folder `EVERWAKE-CLINIC`.
+   Then delete two credentials: `Everwake Clinic DB` and `Everwake Clinic Outbox Secret`.
+3. **Evolution:** delete the clinic's instance only.
+4. **Vercel:** switch the website (step 2 of "Going live") and check that the new app opens.
+5. **Old Supabase project: delete it.** This erases its patients, records and visit recordings for good. If any
+   patient in it is real, download a backup first. Check the project's address before pressing delete.
+6. **GitHub:** delete the old branch.
+
+**Keep these.** The restaurant and salary agents run on them, and the names are close:
+
+- every workflow starting with `Everwake — ` (no "Clinic") or `Everwake Salary — `;
+- the credentials `OpenAi account`, `Everwake DB`, `Everwake Outbox Secret` and `Everwake Salary DB`. `OpenAi account`
+  was shared with the old clinic, so don't revoke its key;
+- the Evolution server itself, and its other instances.
 
 ## Cloud environment notes
 
