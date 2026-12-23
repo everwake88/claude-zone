@@ -73,7 +73,7 @@ export function Switch({ name, label, hint, defaultChecked }: { name: string; la
 }
 /** a figure as type: label above, value below, never a tile with an icon */
 export function Fig({ label, value, sub, big }: { label: ReactNode; value: ReactNode; sub?: ReactNode; big?: boolean }) {
-  return <div className="min-w-0"><div className="text-[13px] text-muted">{label}</div><div className={`${big ? 'text-[30px]' : 'text-[21px]'} font-medium leading-tight mt-0.5`}>{value}</div>{sub && <div className="text-[12.5px] text-muted mt-1">{sub}</div>}</div>;
+  return <div className="min-w-0"><div className="text-[13px] text-muted">{label}</div><div className={`${big ? 'text-[clamp(23px,6.6vw,30px)]' : 'text-[21px]'} font-medium leading-tight mt-0.5`}>{value}</div>{sub && <div className="text-[12.5px] text-muted mt-1">{sub}</div>}</div>;
 }
 export const Mark = ({ size = 30 }: { size?: number }) => (
   <svg width={size} height={size} viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="9" fill="#0b222e" /><path d="M6 21.5C10 13 18 13 26 9.5" fill="none" stroke="#fff" strokeWidth="2.2" strokeLinecap="round" /><circle cx="6.5" cy="21.5" r="2.7" fill="#0b222e" stroke="#fff" strokeWidth="1.8" /><circle cx="25" cy="10" r="3.4" fill="#f5b800" /></svg>

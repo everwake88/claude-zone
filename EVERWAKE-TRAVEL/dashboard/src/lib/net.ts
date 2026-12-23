@@ -1,14 +1,10 @@
 import 'server-only';
 import { lookup } from 'node:dns/promises';
 import { isIP } from 'node:net';
+import { privateIp } from './private-ip';
 
 // Addresses that an agency types in (their Odoo, their API, a picture link) are fetched by our server.
 // None of them may point back inside: private ranges, the machine itself and cloud metadata are refused.
-export function privateIp(ip: string): boolean {
-  if (ip.includes(':')) { const x = ip.toLowerCase(); if (x.startsWith('::ffff:')) return privateIp(x.slice(7)); return x === '::1' || x === '::' || /^(fc|fd|fe8|fe9|fea|feb)/.test(x); }
-  const [a, b] = ip.split('.').map(Number);
-  return a === 0 || a === 10 || a === 127 || (a === 100 && b >= 64 && b <= 127) || (a === 169 && b === 254) || (a === 172 && b >= 16 && b <= 31) || (a === 192 && b === 168) || (a === 198 && (b === 18 || b === 19)) || a >= 224;
-}
 export async function assertPublicHost(host: string): Promise<void> {
   if (process.env.ALLOW_PRIVATE_HOSTS === '1') return;   // a self-hosted install talking to a system on the same network
   const h = host.replace(/^\[|\]$/g, ''); const ips = isIP(h) ? [h] : (await lookup(h, { all: true }).catch(() => { throw new Error(`${host} was not found`); })).map((x) => x.address);

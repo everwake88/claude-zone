@@ -3,11 +3,10 @@ import type { Db } from './db';
 import type { Reading } from './reading';
 import { money } from './format';
 import type { Lang, T } from './i18n';
+import { hideNumbers } from './hide';
 // A file a customer sent, put where the team will look for it: a transfer under "to check", a passport under its traveler.
 type Where = { agency: string; customer: string; conversation: string; file: string };
 const IDENTITY = ['passport', 'national_id', 'visa', 'birth_certificate', 'marriage_certificate', 'vaccination', 'permit', 'ticket', 'insurance'];
-/** no document numbers in the chat: the picture itself is kept encrypted, and so is what was read from it */
-export const hideNumbers = (s: string) => s.replace(/(?<![\p{L}\p{N}])[A-Z]{0,3}\d[\dA-Z]{5,}(?![\p{L}\p{N}])/gu, '…');
 const METHODS = ['instapay', 'bank_transfer', 'wallet'];
 
 /** files it and returns what the agent should know, after the description of the picture */

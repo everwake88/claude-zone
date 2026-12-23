@@ -65,7 +65,7 @@
 @media print {
   @page { margin: 14mm; }
   .pub { font-size: 12px; min-height: 0; display: block; } .pub-bar { display: none !important; } .pub-w { max-width: none; padding: 0; } .pub h1 { font-size: 26px; } .pub h2 { font-size: 17px; } .pub h3 { font-size: 14px; }
-  .pub-hero { grid-template-columns: 1fr 1fr; min-height: 0; } .pub-hero .pic { order: 2; aspect-ratio: 16 / 9; } .pub-hero .say { padding: 14px 16px; gap: 6px; } .pub-sec { padding-block: 14px; } .way .what { padding-bottom: 14px; gap: 3px; } .way .photo { max-height: 120px; width: 220px; } .way > li, .keep { break-inside: avoid; }
+  .pub-hero { grid-template-columns: 1fr 1fr; min-height: 0; } .pub-hero .pic { order: 2; aspect-ratio: 16 / 9; } .pub-hero .say { padding: 14px 16px; gap: 6px; } .pub-sec { padding-block: 14px; } .way .what { padding-bottom: 14px; gap: 3px; } .way .photo { max-height: 120px; width: 220px; } .way > li, .keep { break-inside: avoid; } .pub h2, .pub h3 { break-after: avoid; }
   .pub { print-color-adjust: exact; -webkit-print-color-adjust: exact; } .pub-two { grid-template-columns: 1fr; gap: 14px; } .pub-foot { padding-block: 10px; background: none; }
 }
 

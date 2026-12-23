@@ -1,7 +1,8 @@
 // The sign-in: a signed cookie (HS256) holding who signed in and for which agency. Edge-safe (used by middleware).
 //   pwv  the account's password version when they signed in: a later change or reset ends this sign-in
 //   mc   signed in with a one-time password: they must choose their own before anything else
-import { SignJWT, jwtVerify } from 'jose';
+import { SignJWT } from 'jose/jwt/sign';
+import { jwtVerify } from 'jose/jwt/verify';
 
 export const COOKIE = 'ew_travel_session';
 export const MAX_AGE = 60 * 60 * 14;      // a long working day
