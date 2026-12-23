@@ -91,6 +91,6 @@ export async function transcribe(agency: string, conv: string | null, data: Buff
 /** what to tell the person when an AI button could not do its job */
 export function aiWords(e: unknown, t: (en: string, ar: string) => string): string {
   if (e instanceof AiError && e.kind === 'off') return t('AI is not connected on this server yet. Everwake adds the key once; everything else works without it.', 'الذكاء الاصطناعي غير موصول بهذا الخادم بعد. تضيف Everwake المفتاح مرة واحدة، وكل شيء آخر يعمل بدونه.');
-  if (e instanceof AiError && e.kind === 'budget') return t('This month’s AI budget is used up. Raise it in Settings.', 'انتهت ميزانية الذكاء الاصطناعي لهذا الشهر. يمكن زيادتها من الإعدادات.');
+  if (e instanceof AiError && e.kind === 'budget') return t('This month’s AI budget is used up. Raise it on the AI agent page.', 'انتهت ميزانية الذكاء الاصطناعي لهذا الشهر. يمكن زيادتها من صفحة المساعد الذكي.');
   return t('The AI could not finish this. Try again in a moment, or do it by hand.', 'لم يكتمل الأمر. حاول بعد لحظة أو نفّذه يدوياً.');
 }

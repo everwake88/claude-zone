@@ -57,11 +57,12 @@ export const discountOffer = action('sales', async (d, f, m) => {
   return m.t(`New price: ${r.new_total} ${r.currency}`, `السعر الجديد: ${r.new_total} ${r.currency}`);
 });
 export const sendOffer = action('sales', async (d, f, m) => {
-  const q = await d.one<{ id: string; conv: string | null; lang: string; url: string; title: string; status: string; name: string }>(`select q.id, coalesce(q.conversation_id, travel.latest_conversation(q.customer_id)) as conv, q.lang, travel.link('/q/' || q.token) as url, q.title, q.status, (select name from travel.customers where id = q.customer_id) as name from travel.quotes q where q.id = $1`, [f.uuid('id')]);
+  const q = await d.one<{ id: string; conv: string | null; customer_id: string; reach: boolean; lang: string; url: string; title: string; status: string; name: string }>(`select q.id, coalesce(q.conversation_id, travel.latest_conversation(q.customer_id)) as conv, q.customer_id, travel.can_write(q.customer_id) as reach, q.lang, travel.link('/q/' || q.token) as url, q.title, q.status, (select name from travel.customers where id = q.customer_id) as name from travel.quotes q where q.id = $1`, [f.uuid('id')]);
   if (!q) return say(m.t('That offer is not here.', 'هذا العرض غير موجود.')); if (!['draft', 'sent', 'viewed'].includes(q.status)) say(reason({ reason: 'quote_is_closed' }, m.t));
-  if (f.bool('mark') || !q.conv) { await d.val('select travel.quote_sent($1, $2, $3)', [q.id, 'staff', m.uid]); return m.t('Marked as sent', 'سُجّل كمُرسل'); }
+  if (f.bool('mark') || !q.reach) { await d.val('select travel.quote_sent($1, $2, $3)', [q.id, 'staff', m.uid]); return m.t('Marked as sent', 'سُجّل كمُرسل'); }
   const text = f.str('text'); if (!text) say(m.t('Write a message first.', 'اكتب الرسالة أولاً.'));
-  await d.val('select travel.staff_send($1, $2, $3)', [q.conv, text.includes(q.url) ? text : `${text}\n${q.url}`, m.uid]); after(() => pingOutbox());
+  const conv = q.conv ?? (await d.val<string>('select travel.open_chat($1)', [q.customer_id]));
+  await d.val('select travel.staff_send($1, $2, $3)', [conv, text.includes(q.url) ? text : `${text}\n${q.url}`, m.uid]); after(() => pingOutbox());
   return m.t('Sent in the chat', 'أُرسل في المحادثة');
 });
 export const bookOffer = action('sales', async (d, f, m) => {

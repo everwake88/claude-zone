@@ -210,6 +210,9 @@
   .sheet:has(> .flush) { padding: 0; overflow: hidden; }
   .tabbar { display: none; }
 }
+/* the copilot's box stays in reach at the bottom, above the phone's tab bar */
+.ask-bar { position: sticky; bottom: calc(58px + env(safe-area-inset-bottom)); z-index: 5; background: var(--color-sheet); padding: 10px 0 12px; }
+@media (min-width: 1024px) { .ask-bar { bottom: -40px; padding-bottom: 22px; } }
 @media (max-width: 1023px) { .sheet:has(> .flush) { padding: 0; } .sheet { border-radius: 14px 14px 0 0; } }
 @media (pointer: coarse) {
   .btn { min-height: 42px; } .btn.sm { min-height: 38px; } .icon-btn { width: 42px; height: 42px; } .icon-btn.sm { width: 38px; height: 38px; }

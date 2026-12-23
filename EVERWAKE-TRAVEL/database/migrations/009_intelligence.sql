@@ -150,7 +150,9 @@ begin
   when 'send_messages' then
     for x in select jsonb_array_elements_text(a -> 'customer_ids') loop
       exit when n >= 50;
-      select travel.latest_conversation(c.id) into conv from travel.customers c where c.agency_id = g and c.id::text = x and not c.opted_out;
+      conv := null;
+      -- somebody who never wrote to the agency is only written to about a booking they have
+      select case when exists (select 1 from travel.bookings b where b.customer_id = c.id) then travel.open_chat(c.id) else travel.latest_conversation(c.id) end into conv from travel.customers c where c.agency_id = g and c.id::text = x and not c.opted_out;
       if conv is not null then perform travel.queue_message(conv, replace(a ->> 'message', '{name}', (select split_part(name, ' ', 1) from travel.customers where id::text = x)), 'staff', '{}', p_user, now() + n * interval '6 seconds'); n := n + 1; end if;
     end loop; r := jsonb_build_object('ok', n > 0, 'sent', n);
   when 'move_lead' then

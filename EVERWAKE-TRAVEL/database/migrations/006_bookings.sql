@@ -83,6 +83,24 @@ begin
 end $$;
 create or replace function travel.latest_conversation(p_customer uuid) returns uuid
 language sql stable as $$ select id from travel.conversations where customer_id = p_customer order by last_inbound_at desc nulls last, created_at desc limit 1 $$;
+-- Where to write to a customer: the chat they already have, or a new one on the agency's WhatsApp when only their number is known
+-- (they booked by phone, or came in with an import). For messages about their own booking, never for campaigns.
+create or replace function travel.open_chat(p_customer uuid) returns uuid
+language plpgsql as $$
+declare conv uuid := travel.latest_conversation(p_customer); cu travel.customers%rowtype; ch uuid; k text;
+begin
+  if conv is not null then return conv; end if;
+  select * into cu from travel.customers where id = p_customer; k := regexp_replace(coalesce(cu.phone, ''), '\D', '', 'g');
+  if k = '' or cu.kind = 'blocked' then return null; end if;
+  select id into ch from travel.channels where agency_id = cu.agency_id and kind = 'whatsapp' and active order by created_at limit 1;
+  if ch is null then return null; end if;
+  insert into travel.conversations (agency_id, customer_id, channel_id, thread_key, reply_to) values (cu.agency_id, cu.id, ch, k, k)
+  on conflict (channel_id, thread_key) do update set customer_id = excluded.customer_id returning id into conv;
+  return conv;
+end $$;
+create or replace function travel.can_write(p_customer uuid) returns boolean
+language sql stable as $$
+  select travel.latest_conversation(c.id) is not null or (c.phone ~ '\d' and c.kind <> 'blocked' and exists (select 1 from travel.channels h where h.agency_id = c.agency_id and h.kind = 'whatsapp' and h.active)) from travel.customers c where c.id = p_customer $$;
 
 -- an automatic message about a booking, in the customer's language
 create or replace function travel.tell_booking(p_booking uuid, p_key text, p_vars jsonb default '{}', p_source text default 'status', p_not_before timestamptz default now()) returns bigint
@@ -91,7 +109,7 @@ declare b travel.bookings%rowtype; cu travel.customers%rowtype;
 begin
   select * into b from travel.bookings where id = p_booking;
   select * into cu from travel.customers where id = b.customer_id;
-  return travel.queue_message(coalesce(b.conversation_id, travel.latest_conversation(b.customer_id)),
+  return travel.queue_message(coalesce(b.conversation_id, travel.open_chat(b.customer_id)),
     travel.tpl(b.agency_id, p_key, cu.lang, jsonb_build_object('number', b.number, 'title', b.title, 'name', split_part(cu.name, ' ', 1), 'link', travel.link('/t/' || b.token)) || p_vars),
     p_source, jsonb_build_object('booking_id', b.id, 'key', p_key), null, p_not_before);
 end $$;
@@ -456,7 +474,7 @@ begin
   if not found then return '{"ok": false}'; end if;
   select * into cu from travel.customers where id = s.customer_id;
   if p_status in ('confirmed', 'declined') then
-    perform travel.queue_message(coalesce((select conversation_id from travel.bookings where id = s.booking_id), travel.latest_conversation(s.customer_id)),
+    perform travel.queue_message(coalesce((select conversation_id from travel.bookings where id = s.booking_id), travel.open_chat(s.customer_id)),
       travel.tpl(s.agency_id, 'special_' || p_status, cu.lang, jsonb_build_object('request', s.request, 'answer', case when p_actor = 'staff' and btrim(coalesce(p_answer, '')) <> '' then ' ' || btrim(p_answer) || '.' else '' end)), 'status', jsonb_build_object('booking_id', s.booking_id, 'special_id', s.id), p_user);
     update travel.tasks set status = 'done', done_at = now(), done_by = p_user where agency_id = s.agency_id and kind = 'special_request' and status = 'open' and ref ->> 'special_id' = s.id::text;
   end if;
@@ -605,7 +623,7 @@ begin
   if p_ok and d.kind = 'passport' and d.traveler_id is not null then update travel.booking_travelers set verified_at = now(), verified_by = p_user where id = d.traveler_id; end if;
   if not p_ok and d.customer_id is not null then
     select c.lang into lang from travel.customers c where c.id = d.customer_id;
-    perform travel.queue_message(coalesce(d.conversation_id, travel.latest_conversation(d.customer_id)), travel.tpl(d.agency_id, 'document_rejected', lang, jsonb_build_object('document', travel.doc_name(d.kind, lang), 'reason', coalesce(nullif(p_reason, ''), '—'))), 'status', jsonb_build_object('booking_id', d.booking_id), p_user);
+    perform travel.queue_message(coalesce(d.conversation_id, travel.open_chat(d.customer_id)), travel.tpl(d.agency_id, 'document_rejected', lang, jsonb_build_object('document', travel.doc_name(d.kind, lang), 'reason', coalesce(nullif(p_reason, ''), '—'))), 'status', jsonb_build_object('booking_id', d.booking_id), p_user);
   end if;
   perform travel.log_event(d.agency_id, case when p_ok then 'document_verified' else 'document_rejected' end, 'staff', travel.doc_name(d.kind, 'en'), jsonb_build_object('customer_id', d.customer_id, 'booking_id', d.booking_id, 'kind', d.kind), p_user);
   return '{"ok": true}';

@@ -650,7 +650,7 @@ begin
   for q in select x.* from travel.quotes x join travel.customers cu on cu.id = x.customer_id where x.status in ('sent', 'viewed') and not cu.opted_out and x.valid_until between now() + interval '2 hours' and now() + interval '24 hours' and x.sent_at < now() - interval '12 hours' loop
     continue when not travel.once('quote-expiring:' || q.id);
     select cu.lang into lang from travel.customers cu where cu.id = q.customer_id;
-    perform travel.queue_message(coalesce(q.conversation_id, travel.latest_conversation(q.customer_id)), travel.tpl(q.agency_id, 'quote_expiring', lang, jsonb_build_object('title', q.title, 'number', q.number, 'total', travel.money(q.total, q.currency, lang), 'until', to_char(q.valid_until at time zone (select timezone from travel.agencies where id = q.agency_id), 'DD/MM HH24:MI'), 'link', travel.link('/q/' || q.token))), 'reminder', jsonb_build_object('quote_id', q.id, 'key', 'quote_expiring'), null, travel.polite_time(q.agency_id));
+    perform travel.queue_message(coalesce(q.conversation_id, travel.open_chat(q.customer_id)), travel.tpl(q.agency_id, 'quote_expiring', lang, jsonb_build_object('title', q.title, 'number', q.number, 'total', travel.money(q.total, q.currency, lang), 'until', to_char(q.valid_until at time zone (select timezone from travel.agencies where id = q.agency_id), 'DD/MM HH24:MI'), 'link', travel.link('/q/' || q.token))), 'reminder', jsonb_build_object('quote_id', q.id, 'key', 'quote_expiring'), null, travel.polite_time(q.agency_id));
     -- the reminder is this turn's follow-up
     update travel.conversations set follow_ups_sent = follow_ups_sent + 1 where id = q.conversation_id; k := k + 1;
   end loop; n := n || jsonb_build_object('expiring', k); k := 0;
