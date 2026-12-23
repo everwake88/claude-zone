@@ -11,7 +11,7 @@ const OPEN = ['/login', '/auth', '/api/health', '/p/', '/api/pay/', '/q/', '/api
 
 // Keeps the Supabase session fresh and sends anyone who is not signed in to
 // /login. Drivers' pages have their own sign-in.
-export async function middleware(request: NextRequest) {
+export async function proxy(request: NextRequest) {
   const path = request.nextUrl.pathname;
   // drivers: their own sign-in (a cookie from a WhatsApp link), Arabic unless they chose otherwise
   if (path.startsWith('/driver') || path.startsWith('/d/') || path.startsWith('/api/driver')) {

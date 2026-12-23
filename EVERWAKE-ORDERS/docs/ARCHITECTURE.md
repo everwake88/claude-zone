@@ -250,7 +250,7 @@ the percent is on, the fee, their share) and a summary sheet.
 
 ## Speed
 
-- The middleware checks the session's token against the project's public
+- The proxy (`src/proxy.ts`) checks the session's token against the project's public
   signing key (`getClaims`), without a call to Supabase on every click; what a
   user may see is still decided by the database on every query.
 - The restaurant's layout loads its brand with its restaurants, so the logo and
