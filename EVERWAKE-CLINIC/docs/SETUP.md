@@ -59,12 +59,10 @@ replaces only the sample patients' bookings.
 ## Retiring the older clinic app
 
 Built in November 2026, with its own Supabase project, n8n workflows and branch
-(`claude/tender-edison-0z17qq`). The founder decided to delete all of it. In this order, because the last
-steps can't be undone:
+(`claude/tender-edison-0z17qq`). It only ever held made-up data, and the founder decided to delete all of it.
+In this order, because the last steps can't be undone:
 
-1. **Upcoming patients.** Look at its calendar. Anyone booked there gets no more reminders, and the links in
-   messages already sent stop working. Rebook them by hand in the new desk.
-2. **n8n: delete these five workflows**, and no others:
+1. **n8n: delete these five workflows**, and no others:
    - `Everwake Clinic — Main (Brain + Agent)`
    - `Everwake Clinic — Outbox + Housekeeping`
    - `Everwake Clinic — Test Runner`
@@ -72,11 +70,11 @@ steps can't be undone:
    - `Everwake Clinic — Tool: staff_action`
 
    Then delete two credentials: `Everwake Clinic DB` and `Everwake Clinic Outbox Secret`.
-3. **Evolution:** delete the clinic's instance only.
-4. **Vercel:** switch the website (step 2 of "Going live") and check that the new app opens.
-5. **Old Supabase project: delete it.** This erases its patients, records and visit recordings for good. If any
-   patient in it is real, download a backup first. Check the project's address before pressing delete.
-6. **GitHub:** delete the old branch.
+2. **Evolution:** delete the clinic's instance only.
+3. **Vercel:** switch the website (step 2 of "Going live") and check that the new app opens.
+4. **Old Supabase project: delete it**, with its records and recordings. Check the project's address before
+   pressing delete: the restaurant and salary systems have databases of their own.
+5. **GitHub:** delete the old branch from the repo's Branches page. Cloud sessions are not allowed to.
 
 **Keep these.** The restaurant and salary agents run on them, and the names are close:
 
