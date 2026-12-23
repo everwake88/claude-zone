@@ -1,10 +1,11 @@
 // A gentle brake on the pages anyone can open. Each server keeps its own count: enough to stop a loop, not a substitute for a firewall.
-const seen = new Map<string, number[]>();
+// Whole neighbourhoods share one address on a mobile network, so a limit by address is always a high one.
+const seen = new Map<string, { n: number; until: number }>();
 export function allow(key: string, max: number, seconds: number, now = Date.now()): boolean {
-  const from = now - seconds * 1000; const t = (seen.get(key) ?? []).filter((x) => x > from);
-  if (t.length >= max) { seen.set(key, t); return false; }
-  t.push(now); seen.set(key, t); if (seen.size > 5000) for (const [k, v] of seen) if (!v.length || v[v.length - 1] < now - 3_600_000) seen.delete(k);
-  return true;
+  const x = seen.get(key);
+  if (!x || x.until <= now) { if (seen.size > 5000) for (const [k, v] of seen) if (v.until <= now) seen.delete(k); seen.set(key, { n: 1, until: now + seconds * 1000 }); return max > 0; }
+  if (x.n >= max) return false;
+  x.n++; return true;
 }
 /** the visitor's address as the last proxy in front of us wrote it: the first entries can be made up by the visitor */
 export const ipOf = (h: Headers) => h.get('x-real-ip') ?? h.get('x-forwarded-for')?.split(',').at(-1)?.trim() ?? 'local';

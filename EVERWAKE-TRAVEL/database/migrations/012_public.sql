@@ -51,6 +51,27 @@ end $$;
 revoke all on function travel.landing_view(text, text), travel.landing_lead(text, text, jsonb) from public;
 grant execute on function travel.landing_view(text, text), travel.landing_lead(text, text, jsonb) to travel_app;
 
+-- ---- the website chat ----------------------------------------------------------------------------------------------------------
+-- p_visitor is a long random number their browser made and keeps: whoever has it sees that one chat, nothing else
+create or replace function travel.chat_view(p_token text, p_visitor text default '', p_after bigint default 0) returns jsonb
+language sql stable security definer set search_path = travel, pg_temp as $$
+  select jsonb_build_object('channel', ch.id, 'agency_id', a.id, 'agency', jsonb_build_object('name', a.name, 'name_ar', a.name_ar, 'profile', a.profile - array['bank', 'instapay', 'permissions', 'quick_replies', 'tone', 'about']),
+      'agent', a.agent_name, 'agent_ar', a.agent_name_ar, 'origins', coalesce(ch.config -> 'allowed_origins', '[]'), 'agent_on', a.agent_enabled and a.status in ('live', 'onboarding'), 'timezone', a.timezone,
+      'sells', (select coalesce(jsonb_agg(distinct k.type), '[]') from travel.packages k where k.agency_id = a.id and k.status = 'published'),
+      'mode', c.mode, 'person', (select split_part(u.name, ' ', 1) from travel.users u where u.id = c.human_user_id),
+      -- the agent is reading or writing: she takes seconds, so two quiet minutes mean something went wrong and the dots stop
+      'busy', coalesce(c.mode = 'ai' and (select m.direction = 'in' and not m.answered and m.created_at > now() - interval '2 minutes' from travel.messages m where m.conversation_id = c.id order by m.id desc limit 1), false),
+      'messages', (select coalesce(jsonb_agg(jsonb_build_object('id', x.id, 'by', case when x.direction = 'in' then 'me' else x.author end, 'kind', x.kind, 'text', x.text, 'ext', case when x.direction = 'in' then x.external_id end, 'at', x.created_at,
+                                                   'file', case when x.direction = 'out' then x.media ->> 'url' end, 'file_name', x.media ->> 'name') order by x.id), '[]')
+                     from (select m.* from travel.messages m where m.conversation_id = c.id and m.id > p_after and m.kind <> 'wake' and m.send_error is null order by m.id desc limit 80) x))
+    from travel.channels ch join travel.agencies a on a.id = ch.agency_id and a.status <> 'closed'
+    left join travel.conversations c on c.channel_id = ch.id and c.thread_key = p_visitor and length(p_visitor) >= 24
+   where ch.webhook_token = p_token and ch.kind = 'web' and ch.active
+$$;
+comment on function travel.chat_view(text, text, bigint) is 'public: /chat/<token>';
+revoke all on function travel.chat_view(text, text, bigint) from public;
+grant execute on function travel.chat_view(text, text, bigint) to travel_app;
+
 -- ---- a new agency on the platform -------------------------------------------------------------------------------------------
 -- opened ready to work: a website chat, the usual passport rule, and the places most agencies in the region sell
 create or replace function travel.open_agency(p jsonb) returns uuid

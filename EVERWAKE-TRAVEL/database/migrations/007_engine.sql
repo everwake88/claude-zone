@@ -82,12 +82,14 @@ create or replace function travel.phone(p text) returns text language sql immuta
 create or replace function travel.intake(p jsonb) returns jsonb
 language plpgsql as $$
 declare
-  ch travel.channels%rowtype; ag travel.agencies%rowtype; cu uuid; other uuid; c travel.conversations%rowtype; x jsonb; mid bigint; txt text := left(coalesce(p ->> 'text', ''), 8000); route text; v text; nm text := left(btrim(coalesce(p ->> 'name', '')), 120);
-  mine boolean := coalesce((p ->> 'from_me')::boolean, false); pf jsonb; tel text; newc boolean := false;
+  ch travel.channels%rowtype; ag travel.agencies%rowtype; cu uuid; other uuid; typed uuid; c travel.conversations%rowtype; x jsonb; mid bigint; txt text := left(coalesce(p ->> 'text', ''), 8000); route text; v text; nm text := left(btrim(coalesce(p ->> 'name', '')), 120);
+  mine boolean := coalesce((p ->> 'from_me')::boolean, false); pf jsonb; tel text; newc boolean := false; typed_elsewhere boolean := false;
 begin
   if coalesce(p ->> 'token', '') = '' then return '{"route": "bad_token"}'; end if;
   select * into ch from travel.channels where webhook_token = p ->> 'token' and active;
   if not found or (ch.external_key <> '' and coalesce(p ->> 'external_key', '') <> '' and ch.external_key <> p ->> 'external_key') then return '{"route": "bad_token"}'; end if;
+  -- the website chat's token is on the agency's own page for anyone to read: it must not pass for a WhatsApp message
+  if p ->> 'provider' <> 'wake' and p ->> 'provider' <> (case ch.provider when 'smtp' then 'email' else ch.provider end) then return '{"route": "bad_token"}'; end if;
   select * into ag from travel.agencies where id = ch.agency_id;
   select jsonb_build_object('dashboard_url', dashboard_url, 'n8n_url', n8n_url, 'engine_secret', engine_secret) into pf from travel.platform;
 
@@ -106,7 +108,12 @@ begin
     continue when coalesce(v, '') = '';
     if x ->> 'kind' = 'phone' then tel := v; end if;
     select customer_id into other from travel.customer_identities where agency_id = ag.id and kind = x ->> 'kind' and value = v;
-    if other is null and x ->> 'kind' in ('phone', 'email') then select id into other from travel.customers where agency_id = ag.id and merged_into is null and (case x ->> 'kind' when 'phone' then customers.phone when 'email' then email end) = v order by first_seen_at limit 1; end if;
+    if other is null and x ->> 'kind' in ('phone', 'email') then
+      -- on file from an import, a form or staff: theirs. Typed by somebody in another chat: only a hint, so staff decide
+      select k.id, exists (select 1 from travel.conversations z join travel.channels h on h.id = z.channel_id where z.customer_id = k.id and h.kind <> case x ->> 'kind' when 'phone' then 'whatsapp' else 'email' end) into other, typed_elsewhere
+        from travel.customers k where k.agency_id = ag.id and k.merged_into is null and (case x ->> 'kind' when 'phone' then k.phone when 'email' then k.email end) = v order by 2, k.first_seen_at limit 1;
+      if typed_elsewhere then typed := other; other := null; end if;
+    end if;
     if other is not null then cu := case when cu is null then other else travel.same_person(ag.id, cu, other, 'the same person wrote with both') end; end if;
     other := null;
   end loop;
@@ -120,6 +127,8 @@ begin
     v := case when x ->> 'kind' = 'phone' then travel.phone(x ->> 'value') when x ->> 'kind' = 'email' then lower(btrim(x ->> 'value')) else x ->> 'value' end;
     if coalesce(v, '') <> '' then insert into travel.customer_identities (agency_id, customer_id, kind, value) values (ag.id, cu, x ->> 'kind', v) on conflict do nothing; end if;
   end loop;
+
+  if typed is not null and typed <> cu then insert into travel.merge_suggestions (agency_id, keep_id, merge_id, reason) values (ag.id, typed, cu, 'gave the same phone number') on conflict do nothing; end if;
 
   insert into travel.conversations (agency_id, customer_id, channel_id, thread_key, reply_to) values (ag.id, cu, ch.id, p ->> 'thread_key', coalesce(p ->> 'reply_to', p ->> 'thread_key'))
   on conflict (channel_id, thread_key) do update set reply_to = coalesce(nullif(excluded.reply_to, ''), conversations.reply_to), customer_id = excluded.customer_id returning * into c;
@@ -302,7 +311,8 @@ begin
     if other is null then select id into other from travel.customers where agency_id = c.agency_id and phone = ph and id <> c.customer_id and merged_into is null limit 1; end if;
     -- a number somebody typed is a hint, not proof: always left to staff
     if other is not null then insert into travel.merge_suggestions (agency_id, keep_id, merge_id, reason) values (c.agency_id, other, c.customer_id, 'gave the same phone number') on conflict do nothing;
-    else insert into travel.customer_identities (agency_id, customer_id, kind, value) values (c.agency_id, c.customer_id, 'phone', ph) on conflict do nothing; end if;
+    -- and it never becomes an identity here: whoever writes from that number later must not be joined to this chat unseen
+    end if;
   end if;
   for f in select * from jsonb_array_elements(case when jsonb_typeof(a -> 'about_customer') = 'array' then a -> 'about_customer' else '[]' end) loop
     continue when coalesce(btrim(f ->> 'key'), '') = '' or coalesce(btrim(f ->> 'value'), '') = '';

@@ -494,6 +494,7 @@ create table if not exists travel.connectors (
   every_minutes  int not null default 60 check (every_minutes between 5 and 10080),
   active         boolean not null default false,
   last_run_at    timestamptz,
+  last_push_at   timestamptz,                    -- bookings written back between two full rounds
   last_ok_at     timestamptz,
   last_error     text,
   created_at     timestamptz not null default now()

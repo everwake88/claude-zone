@@ -15,3 +15,8 @@ export async function lineCode(c: Line): Promise<{ qr: string | null; code: stri
   if (r?.qrcode) r = { ...r, ...r.qrcode }; const qr = typeof r?.base64 === 'string' && /^data:image\/png;base64,[A-Za-z0-9+/=]+$/.test(r.base64) ? r.base64 : null; return { qr, code: r?.pairingCode ?? null, state: r?.instance?.state ?? null };
 }
 export const setWebhook = (c: Line, url: string) => call(c, 'POST', `/webhook/set/${name(c)}`, { webhook: { enabled: true, url, byEvents: false, base64: false, events: ['MESSAGES_UPSERT', 'SEND_MESSAGE', 'CONNECTION_UPDATE'] } });
+/** a voice note, picture or file somebody sent: WhatsApp keeps it encrypted, so the server hands over the opened copy */
+export async function fetchMedia(c: Line, id: string): Promise<{ data: Buffer; mime: string }> {
+  const r = await call(c, 'POST', `/chat/getBase64FromMediaMessage/${name(c)}`, { message: { key: { id } }, convertToMp4: false }); const b = typeof r?.base64 === 'string' ? Buffer.from(r.base64.replace(/^data:[^,]*,/, ''), 'base64') : null;
+  if (!b?.length) throw new Error('the server sent no file'); if (b.length > 16 * 1024 * 1024) throw new Error('That file is too large'); return { data: b, mime: String(r.mimetype ?? '') };
+}

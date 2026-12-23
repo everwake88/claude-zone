@@ -13,8 +13,8 @@ export function sniff(b: Buffer): string | null {
 }
 export type Stored = { id: string; name: string; mime: string; size: number };
 /** keeps one file: a public picture as it is (hotel photos), anything about a person encrypted */
-export async function store(d: Db, agency: string, f: { name: string; data: Buffer; public?: boolean }): Promise<Stored | { error: 'type' | 'size' }> {
-  if (f.data.length > MAX_FILE) return { error: 'size' };
+export async function store(d: Db, agency: string, f: { name: string; data: Buffer; public?: boolean; max?: number }): Promise<Stored | { error: 'type' | 'size' }> {
+  if (f.data.length > (f.max ?? MAX_FILE)) return { error: 'size' };
   const mime = sniff(f.data); if (!mime) return { error: 'type' };
   const name = f.name.replace(/[^\p{L}\p{N}._ -]/gu, '').slice(0, 120) || 'file';
   const x = f.public ? { bytes: f.data, iv: null, tag: null } : seal(f.data);

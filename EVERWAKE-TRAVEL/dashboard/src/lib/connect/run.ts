@@ -28,12 +28,12 @@ async function reach(d: Db, agency: string, rows: Row[]) { const want = new Set(
 
 type Con = { id: string; kind: string; name: string; config: Record<string, any>; secret: string; mapping: Mapping[]; direction: string };
 /** One round with their system: read everything that is mapped, then send back what is waiting. Each kind of data stands alone, so one broken table does not stop the rest. */
-export async function runConnector(agency: string, id: string, until = Date.now() + 50_000): Promise<{ ok: boolean; error?: string; out: number }> {
-  const c = await forAgency(agency, (d) => d.one<Con>(`update travel.connectors set last_run_at = now() where id = $1 and kind <> 'paymob' returning id, kind, name, config, secret, mapping, direction`, [id])); if (!c) return { ok: false, error: 'This connection does not exist', out: 0 };
+export async function runConnector(agency: string, id: string, until = Date.now() + 50_000, what: 'both' | 'out' = 'both'): Promise<{ ok: boolean; error?: string; out: number }> {
+  const c = await forAgency(agency, (d) => d.one<Con>(`update travel.connectors set last_run_at = case when $2 then now() else last_run_at end where id = $1 and kind <> 'paymob' returning id, kind, name, config, secret, mapping, direction`, [id, what === 'both'])); if (!c) return { ok: false, error: 'This connection does not exist', out: 0 };
   let bad = '', out = 0; let s: ReturnType<typeof open> | null = null;
   try {
     s = open(c.kind, c.id, c.config, unsealText(c.secret)); const src = s;
-    if (c.direction !== 'out') for (const m of [...c.mapping].sort((a, b) => ORDER.indexOf(a.entity) - ORDER.indexOf(b.entity))) {
+    if (c.direction !== 'out' && what === 'both') for (const m of [...c.mapping].sort((a, b) => ORDER.indexOf(a.entity) - ORDER.indexOf(b.entity))) {
       if (Date.now() > until - 4000) { bad = 'There was not enough time for everything: the rest follows on the next round'; break; }
       const run = await forAgency(agency, (d) => d.val<number>(`insert into travel.sync_runs (agency_id, connector_id, direction, entity) values ($1, $2, 'in', $3) returning id`, [agency, c.id, m.entity])); let r = none();
       try { const rows = mapRows(await src.read(m, 20_000), m, c.kind === 'sheet'); r = await forAgency(agency, async (d) => { if (m.entity === 'hotels') await adopt(d, agency, c.id, rows, []); if (m.entity === 'rooms') await adopt(d, agency, c.id, [], rows); return upsert(d, agency, c.id, m.entity, rows); }); if (r.read && r.skipped === r.read) bad ||= `${m.entity}: ${r.errors[0]?.why ?? 'no row fitted'}`; } catch (e) { const why = human(e); r.errors = [{ why }]; bad ||= `${m.entity}: ${why}`; }

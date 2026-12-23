@@ -47,6 +47,11 @@ begin
   -- a name that is nobody's: left for staff
   update travel.booking_travelers set full_name = 'AHMED SALEM OMAR' where booking_id = bk and position = 0; update travel.booking_travelers set full_name = 'LINA AHMED SALEM' where booking_id = bk and position = 2;
   r := travel.file_document(pg_temp.ag(), jsonb_build_object('booking_id', bk, 'kind', 'passport', 'extracted', '{"full_name": "John Smith"}'::jsonb)); assert not (r ->> 'filed_under_traveler')::boolean, 'never guessed ' || r::text;
+  -- sent under a traveler, but with somebody else's name on it: kept, flagged, and nothing copied until a person has looked
+  r := travel.file_document(pg_temp.ag(), jsonb_build_object('booking_id', bk, 'traveler_id', (select id from travel.booking_travelers where booking_id = bk and position = 2), 'kind', 'passport', 'extracted', '{"full_name": "John Smith", "number": "x99", "expiry_date": "2039-01-01"}'::jsonb));
+  assert r -> 'warnings' ? 'name_differs' and (select passport_no is null from travel.booking_travelers where booking_id = bk and position = 2), 'a wrong name ' || r::text;
+  perform travel.check_document((r ->> 'document_id')::uuid, true, '', pg_temp.id('u4')); assert (select passport_no = 'X99' from travel.booking_travelers where booking_id = bk and position = 2), 'copied once a person says it is right';
+  update travel.booking_travelers set passport_no = null, passport_expiry = null, verified_at = null where booking_id = bk and position = 2; delete from travel.documents where id = (r ->> 'document_id')::uuid;
 
   -- the customer's page shows no cost and no profit
   v := travel.trip_view(b.token); assert v -> 'money' ? 'balance' and v::text !~* '"(cost|profit|supplier_owed|net)"', 'trip page';

@@ -609,10 +609,13 @@ begin
     end if;
   end if;
   ex := travel.as_date(x ->> 'expiry_date');
+  -- somebody else's passport under this traveler: both names in Latin letters, and not one word in common
+  if tr is not null and k in ('passport', 'visa', 'national_id') and nm ~ '[a-z]{2}' and exists (select 1 from travel.booking_travelers t where t.id = tr and travel.norm(t.full_name) ~ '[a-z]{2}'
+       and not exists (select 1 from regexp_split_to_table(travel.norm(t.full_name), ' ') w where length(w) > 1 and ' ' || nm || ' ' like '% ' || w || ' %')) then warn := warn || 'name_differs'::text; end if;
   if k = 'passport' and ex is not null and b.id is not null and ex < b.end_date + interval '6 months' then warn := warn || 'expires_within_6_months_of_return'::text; end if;
   if k = 'passport' and ex is not null and ex < current_date then warn := warn || 'expired'::text; end if;
   insert into travel.documents (agency_id, customer_id, booking_id, traveler_id, conversation_id, kind, file_id, extracted, warnings) values (p_agency, coalesce(cu, b.customer_id), b.id, tr, (p ->> 'conversation_id')::uuid, k, (p ->> 'file_id')::uuid, x, warn) returning id into did;
-  if tr is not null and k = 'passport' then
+  if tr is not null and k = 'passport' and not 'name_differs' = any (warn) then
     -- filled in from the document, waiting for a person to compare them (verified_at stays empty)
     update travel.booking_travelers set full_name = coalesce(nullif(full_name, ''), x ->> 'full_name'), passport_no = coalesce(upper(nullif(x ->> 'number', '')), passport_no), passport_expiry = coalesce(ex, passport_expiry), birth_date = coalesce(birth_date, travel.as_date(x ->> 'birth_date')),
            nationality = coalesce(nullif(nationality, ''), x ->> 'nationality'), gender = coalesce(gender, case lower(left(x ->> 'sex', 1)) when 'm' then 'm' when 'f' then 'f' end), visa_status = case when visa_status = 'not_started' then 'collecting' else visa_status end, verified_at = null where id = tr;
@@ -629,7 +632,10 @@ begin
   update travel.documents set status = case when p_ok then 'verified' else 'rejected' end, reject_reason = case when p_ok then null else left(p_reason, 300) end, checked_by = p_user, checked_at = now() where id = p_doc returning * into d;
   if not found then return '{"ok": false}'; end if;
   update travel.tasks set status = 'done', done_at = now(), done_by = p_user where agency_id = d.agency_id and kind = 'documents' and status = 'open' and ref ->> 'document_id' = d.id::text;
-  if p_ok and d.kind = 'passport' and d.traveler_id is not null then update travel.booking_travelers set verified_at = now(), verified_by = p_user where id = d.traveler_id; end if;
+  -- a person compared them: what the passport says is now what the trip says (it may have been held back when the name looked wrong)
+  if p_ok and d.kind = 'passport' and d.traveler_id is not null then
+    update travel.booking_travelers set verified_at = now(), verified_by = p_user, passport_no = coalesce(upper(nullif(d.extracted ->> 'number', '')), passport_no), passport_expiry = coalesce(travel.as_date(d.extracted ->> 'expiry_date'), passport_expiry) where id = d.traveler_id;
+  end if;
   if not p_ok and d.customer_id is not null then
     select c.lang into lang from travel.customers c where c.id = d.customer_id;
     perform travel.queue_message(coalesce(d.conversation_id, travel.open_chat(d.customer_id)), travel.tpl(d.agency_id, 'document_rejected', lang, jsonb_build_object('document', travel.doc_name(d.kind, lang), 'reason', coalesce(nullif(p_reason, ''), '—'))), 'status', jsonb_build_object('booking_id', d.booking_id), p_user);

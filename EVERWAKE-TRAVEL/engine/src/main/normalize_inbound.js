@@ -85,8 +85,10 @@ function meta(entry, object) {
 if (body.provider === 'wake') {
   if (body.conversation_id) out.push({ token, provider: 'wake', conversation_id: str(body.conversation_id), external_id: 'wake' });
 } else if (body.provider === 'web') {
-  const v = str(body.visitor);
-  add({ provider: 'web', thread_key: v, reply_to: v, identities: [{ kind: 'web', value: v }], name: str(body.name) || null, lang: str(body.lang) || null, text: str(body.text), kind: str(body.kind) || 'text', external_id: str(body.message_id), from_me: false });
+  // a picture or a PDF was already received (and encrypted) by the dashboard: only its number travels
+  const v = str(body.visitor), kind = str(body.kind) || 'text';
+  add({ provider: 'web', thread_key: v, reply_to: v, identities: [{ kind: 'web', value: v }], name: str(body.name) || null, lang: str(body.lang) || null, text: str(body.text) || MARK[kind] || '', kind, external_id: str(body.message_id), from_me: false },
+      body.file_id ? { id: body.file_id, name: body.file_name, mime: body.mime, caption: body.text } : null);
 } else if (body.provider === 'email') {
   const from = str(body.from).toLowerCase();
   // only what they wrote now: the quoted thread below it is already in the chat

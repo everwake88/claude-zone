@@ -29,15 +29,15 @@ type Act = (s: FormState, fd: FormData) => Promise<FormState>;
 const Busy = createContext(false);
 /** A form for a server action. What was typed stays when the action answers with an error; on success it says so,
     then closes the drawer it is in (closeTo), goes where the action says, or clears itself. */
-export function Form({ action, children, className = 'form', closeTo, reset, confirm: ask, onDone, id }: {
-  action: Act; children: ReactNode; className?: string; closeTo?: string; reset?: boolean; confirm?: string; onDone?: (s: FormState) => void; id?: string;
+export function Form({ action, children, className = 'form', closeTo, reset, confirm: ask, onDone, id, quiet }: {
+  action: Act; children: ReactNode; className?: string; closeTo?: string; reset?: boolean; confirm?: string; onDone?: (s: FormState) => void; id?: string; /** the answer is written on the page itself: no toast as well */ quiet?: boolean;
 }) {
   const [error, setError] = useState<string | null>(null); const [pending, start] = useTransition(); const ref = useRef<HTMLFormElement>(null); const router = useRouter();
   // what follows runs from the click, not from an effect: a saved form is often gone from the page before its answer is
   const send = (fd: FormData) => start(async () => {
     const r = await action(null, fd); setError(r?.error ?? null);
     if (r?.error) { if (r.go) router.push(r.go); return; }
-    if (r?.message) toast(r.message); if (reset) ref.current?.reset(); onDone?.(r);
+    if (r?.message && !quiet) toast(r.message); if (reset) ref.current?.reset(); onDone?.(r);
     if (r?.go) router.push(r.go); else if (closeTo) router.replace(closeTo, { scroll: false });
   });
   return (

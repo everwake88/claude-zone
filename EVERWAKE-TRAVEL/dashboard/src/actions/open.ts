@@ -13,7 +13,7 @@ export const acceptOffer = openAction('accept', async (f, { t }) => {
   const names = f.all('traveler').map((x) => x.trim().slice(0, 120)); const kinds = f.all('kind'); const people = names.map((full_name, i) => ({ full_name, kind: ['adult', 'child', 'infant'].includes(kinds[i]) ? kinds[i] : 'adult' })).filter((x) => x.full_name);
   const opts = f.all('option').filter((x) => /^[0-9a-f-]{36}$/i.test(x));
   const r = await forPublic((d) => d.val<R>('select travel.accept_quote($1, $2, $3, $4)', [f.str('token'), opts, JSON.stringify(people), f.str('note').slice(0, 1500)]));
-  if (!r.ok) return say(r.reason && WORDS[r.reason] ? t(...WORDS[r.reason]) : reason(r, t)); after(() => pingOutbox()); revalidatePath(`/q/${f.str('token')}`); return { ok: true, data: { token: r.token, number: r.number } };
+  if (!r.ok) return say(r.reason && WORDS[r.reason] ? t(...WORDS[r.reason]) : reason(r, t)); after(() => pingOutbox()); revalidatePath(`/q/${f.str('token')}`); return { ok: true, go: `/t/${r.token}` };
 });
 export const refuseOffer = openAction('refuse', async (f, { t }) => {
   const r = await forPublic((d) => d.val<R>('select travel.decline_quote($1, $2)', [f.str('token'), [f.str('why'), f.str('more')].filter(Boolean).join(': ').slice(0, 500)])); if (!r.ok) say(t('This offer is already closed.', 'هذا العرض مغلق بالفعل.')); return t('Thank you. The agency will see your answer.', 'شكراً لك. ستصل إجابتك إلى الشركة.');
@@ -38,4 +38,4 @@ export const leaveNumber = openAction('lead', async (f, { t, lang }) => {
   if (f.str('website')) return t('Thank you.', 'شكراً لك.');   // a field people never see: only robots fill it
   const r = await forPublic((d) => d.val<R>('select travel.landing_lead($1, $2, $3)', [f.str('agency'), f.str('package'), JSON.stringify({ name: f.str('name').slice(0, 120), phone: f.str('phone'), adults: f.num('adults') ?? undefined, departure_id: f.uuid('departure') ?? undefined, when: f.str('when').slice(0, 120), note: f.str('note').slice(0, 1000), lang })]));
   if (!r.ok) return say(r.reason && WORDS[r.reason] ? t(...WORDS[r.reason]) : t('This page is closed now.', 'هذه الصفحة مغلقة الآن.')); return { ok: true, data: { again: !!r.again } };
-}, 8);
+}, 60);

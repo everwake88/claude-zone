@@ -8,7 +8,7 @@ import { allow, ipOf } from './limit';
 import type { Lang, T } from './i18n';
 export { say };
 /** a form on a page opened by its link: no account; the link's own token is what gives the right to do it */
-export const openAction = (name: string, fn: (f: Fields, x: { t: T; lang: Lang; ip: string }) => Promise<FormState | string>, max = 20) => async (_: FormState, fd: FormData): Promise<FormState> => {
+export const openAction = (name: string, fn: (f: Fields, x: { t: T; lang: Lang; ip: string }) => Promise<FormState | string>, max = 60) => async (_: FormState, fd: FormData): Promise<FormState> => {
   const { t, lang } = await getT(); const ip = ipOf(await headers());
   if (!allow(`${name}:${ip}`, max, 600)) return { error: t('Too many tries. Wait a few minutes.', 'محاولات كثيرة. انتظر بضع دقائق.') };
   try { const r = await fn(new Fields(fd), { t, lang, ip }); return typeof r === 'string' ? { ok: true, message: r } : r; }
