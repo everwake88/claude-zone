@@ -111,3 +111,11 @@ export function table(grid: unknown[][]): { headers: string[]; rows: Row[] } {
   const headers = (grid[i] ?? []).map((c, n) => { const h = String(c ?? '').trim().replace(/\s+/g, ' ') || `Column ${n + 1}`; const k = seen.get(h) ?? 0; seen.set(h, k + 1); return k ? `${h} (${k + 1})` : h; });
   return { headers, rows: grid.map((r, n) => ({ r, n: (r as { line?: number }).line ?? n + 1 })).slice(i + 1).filter((x) => full(x.r)).map((x) => Object.defineProperty(Object.fromEntries(headers.map((h, n) => [h, x.r[n] ?? null])), 'line', { value: x.n, enumerable: false }) as Row) };
 }
+
+/** a booking's parts as the lines of a sales order. A part's price is for all of it (four seats, two rooms), while an order wants the
+ *  price of one: where that does not come out to the cent, the line is written once with the count in its name. The last line makes the total agree. */
+export function orderLines(parts: Row[], total: unknown): { name: string; qty: number; unit: number }[] {
+  const cents = (n: unknown) => Math.round(Number(n ?? 0) * 100); let sum = 0;
+  const out = parts.map((l) => { const qty = Math.max(1, Math.round(Number(l.qty ?? 1)) || 1), price = cents(l.price), name = [l.title, l.start_date].filter(Boolean).join(' · '); sum += price; return price % qty === 0 ? { name, qty, unit: price / qty / 100 } : { name: `${name} × ${qty}`, qty: 1, unit: price / 100 }; });
+  const gap = cents(total) - sum; if (gap) out.push({ name: gap < 0 ? 'Discount' : 'Other services', qty: 1, unit: gap / 100 }); return out;
+}

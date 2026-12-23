@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { at, expandPriceList, guess, isoDate, key, mapRows, norm, number, parseCsv, table } from '../src/lib/connect/shape.ts';
+import { at, expandPriceList, guess, isoDate, key, mapRows, norm, number, orderLines, parseCsv, table } from '../src/lib/connect/shape.ts';
 
 test('dates: day before month, Excel day numbers, Arabic digits, and nothing invented', () => {
   assert.equal(isoDate('2027-01-15'), '2027-01-15'); assert.equal(isoDate('15/01/2027'), '2027-01-15'); assert.equal(isoDate('5-1-27'), '2027-01-05'); assert.equal(isoDate('15 Jan 2027'), '2027-01-15'); assert.equal(isoDate('١٥/٠١/٢٠٢٧'), '2027-01-15');
@@ -28,4 +28,10 @@ test('one price list becomes hotels, rooms and prices, with merged hotel cells f
 });
 test('the same row gets the same code on every import, and refers to its hotel by name', () => {
   const m = { entity: 'rates' as const, fields: { hotel_id: 'H', room_id: 'R', valid_from: 'F', valid_to: 'T', cost: 'N' } }; const row = { H: 'Palm Bay ', R: 'Double', F: '1/1/2027', T: '31/1/2027', N: 80 }; const [a] = mapRows([row], m, true), [b] = mapRows([{ ...row, H: 'palm-bay', N: 90 }], m, true); assert.equal(a.id, b.id); assert.equal(a.hotel_id, 'palm-bay'); assert.equal(a.room_id, key('palm-bay', 'Double')); assert.equal(norm('Hôtel  الأقصى'), 'hotel الاقصي');
+});
+test('a sales order: a part priced for all of it becomes a price for one, and the order always adds up to the booking', () => {
+  const sum = (x: { qty: number; unit: number }[]) => Math.round(x.reduce((a, l) => a + l.qty * l.unit, 0) * 100) / 100;
+  assert.deepEqual(orderLines([{ title: 'Umrah', start_date: '2027-01-15', qty: 4, price: 4280 }], 4280), [{ name: 'Umrah · 2027-01-15', qty: 4, unit: 1070 }]);
+  const odd = orderLines([{ title: 'Flights', qty: 3, price: 1000 }, { title: 'Hotel', qty: 1, price: 250.5 }], 1200); assert.deepEqual(odd[0], { name: 'Flights × 3', qty: 1, unit: 1000 }); assert.deepEqual(odd[2], { name: 'Discount', qty: 1, unit: -50.5 }); assert.equal(sum(odd), 1200);
+  assert.equal(sum(orderLines([], 90)), 90); assert.equal(orderLines([{ title: 'Tour', qty: 2, price: 80 }], 80).length, 1);
 });

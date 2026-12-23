@@ -1,10 +1,14 @@
 'use server';
 import { action, say, audit } from '@/lib/action';
+import { fromForm, sniff, store } from '@/lib/files';
 type R = Record<string, any>;
 const clamp = (n: number | null, a: number, b: number, or: number) => Math.min(b, Math.max(a, n ?? or));
 export const saveAgency = action('settings', async (d, f, m) => {
   if (!f.str('name')) say(m.t('Write the agency’s name.', 'اكتب اسم الشركة.')); const tz = f.str('timezone') || m.agency.timezone; if (!(await d.one('select 1 from pg_timezone_names where name = $1', [tz]))) say(m.t('This time zone is not known.', 'المنطقة الزمنية غير معروفة.')); const color = /^#[0-9a-f]{6}$/i.test(f.str('color')) ? f.str('color') : '#0f7285';
   const p: R = { color }; for (const k of ['phone', 'whatsapp', 'email', 'address', 'website', 'license', 'hours', 'emergency_phone', 'tax_number']) p[k] = f.str(k).slice(0, 300); p.instapay = f.str('instapay').slice(0, 200); const bank = Object.fromEntries((['bank', 'name', 'account', 'iban', 'swift'] as const).map((k) => [k, f.str(`bank_${k}`).slice(0, 120)]).filter(([, v]) => v)); p.bank = Object.keys(bank).length ? bank : null; if (p.bank && !bank.account && !bank.iban) say(m.t('Write the account number or the IBAN too.', 'اكتب رقم الحساب أو الآيبان أيضاً.')); p.keep_documents_days = clamp(f.num('keep_documents_days'), 7, 3650, 90); if (p.website && !/^https?:\/\//.test(p.website)) p.website = `https://${p.website}`;
+  const pic = f.file('logo'), old = String(m.agency.profile.logo ?? '').match(/^\/api\/img\/([0-9a-f-]{36})$/)?.[1];
+  if (pic) { const g = await fromForm(pic); if (!sniff(g.data)?.startsWith('image/')) say(m.t('The logo must be a picture: PNG, JPG or WebP.', 'الشعار يجب أن يكون صورة: PNG أو JPG أو WebP.')); const s = await store(d, m.agency.id, { ...g, public: true, max: 1_500_000 }); if ('error' in s) say(m.t('The logo is larger than 1.5 MB. Send a smaller copy.', 'الشعار أكبر من 1.5 ميجابايت. أرسل نسخة أصغر.')); else p.logo = `/api/img/${s.id}`; } else if (f.bool('no_logo')) p.logo = null;
+  if (old && 'logo' in p) await d.q('delete from travel.files where id = $1 and agency_id = $2 and public', [old, m.agency.id]);
   await d.q('update travel.agencies set name = $2, name_ar = $3, timezone = $4, kind = $5, profile = profile || $6::jsonb, updated_at = now() where id = $1', [m.agency.id, f.str('name').slice(0, 120), f.str('name_ar').slice(0, 120), tz, f.str('kind') || m.agency.kind, JSON.stringify(p)]); await audit(d, m, 'edit', 'agency', m.agency.id); return m.t('Saved', 'تم الحفظ');
 });
 export const savePricing = action('settings', async (d, f, m) => {

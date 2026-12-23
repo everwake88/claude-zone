@@ -18,6 +18,8 @@
 [dir="rtl"] .pub h1 { letter-spacing: 0; line-height: 1.28; } [dir="rtl"] .pub h2 { letter-spacing: 0; line-height: 1.4; }
 .pub-top { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 60px; }
 .pub-top .name { font-weight: 600; font-size: 17.5px; color: var(--brand-ink); }
+.pub-top .logo { height: 44px; max-width: min(200px, 50vw); object-fit: contain; object-position: left center; margin-block: 10px; }
+[dir="rtl"] .pub-top .logo { object-position: right center; }
 .pub-sec { padding-block: clamp(40px, 6vw, 72px); }
 .pub-foot { background: var(--color-well); border-top: 1px solid var(--color-line); padding-block: 32px 40px; font-size: 14.5px; color: var(--color-ink-2); }
 

@@ -6,7 +6,7 @@ const config: NextConfig = {
   agentRules: false,   // this repository keeps its own CLAUDE.md
   // passports, contracts and price lists come up through server actions; Vercel accepts bodies up to 4.5 MB
   experimental: { serverActions: { bodySizeLimit: '4.4mb' }, agentUpgrade: false },
-  serverExternalPackages: ['pg', 'exceljs'],
+  serverExternalPackages: ['pg', 'exceljs', 'bcryptjs'],
   poweredByHeader: false,
   async headers() {
     return [

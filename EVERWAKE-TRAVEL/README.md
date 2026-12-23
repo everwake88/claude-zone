@@ -84,6 +84,6 @@ test database.
 ## Demo data
 
 `database/seed/demo.sql` builds *Sahab Travel*, a fictional agency with hotels, prices,
-36 bookings, two Umrah groups and a month of conversations. Its hotels, airlines and
+35 bookings, five group departures and conversations in every state. Its hotels, airlines and
 people are invented. Load it only in a demo database: every account in it has the same
 password.

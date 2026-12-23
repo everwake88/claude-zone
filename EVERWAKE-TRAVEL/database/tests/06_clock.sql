@@ -5,7 +5,7 @@ declare m jsonb; c uuid; d date := current_date + 60; s jsonb; q jsonb; n jsonb;
 begin
   update travel.agencies set quiet_from = '00:00', quiet_to = '00:00' where id = pg_temp.ag(); update travel.conversations set last_inbound_at = now(), last_outbound_at = now() - interval '1 minute';
   m := pg_temp.say('201009990002', 'عايز شرم'); c := (m ->> 'conversation_id')::uuid; perform travel.agent_tool(c, 'update_trip', '{"destination": "شرم", "customer_name": "سيد حسن"}'); perform travel.log_reply(jsonb_build_object('conversation_id', c, 'upto_message_id', m -> 'message_id', 'text', 'إمتى؟'));
-  perform travel.clock(); assert not exists (select 1 from travel.outbox where conversation_id = c), 'too early';
+  perform travel.clock(); assert not exists (select 1 from travel.outbox where conversation_id = c), 'too early'; assert (select clock_at from travel.platform) = now(), 'the clock leaves its mark, so a stopped engine is noticed';
   update travel.conversations set last_inbound_at = now() - interval '26 hours', last_outbound_at = now() - interval '25 hours' where id = c; perform travel.clock(); perform travel.clock();
   assert (select count(*) from travel.outbox where conversation_id = c and source = 'follow_up') = 1 and (select 'gone_quiet' = any (signals) from travel.conversations where id = c), 'one follow-up';
   assert (select body from travel.outbox where conversation_id = c) ~ 'سيد' , 'by name';

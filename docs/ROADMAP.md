@@ -144,6 +144,34 @@ dashboard each restaurant runs. Everything is in `EVERWAKE-ORDERS/`.
 
 ---
 
+## Everwake Travel — the operating system for travel agencies
+
+One product for many agencies, as their system or on top of the one they have.
+Everything is in `EVERWAKE-TRAVEL/`.
+
+### Built ✅
+
+| Item | Where |
+|---|---|
+| Database: customers, conversations, catalog, seasons and allotments, exact pricing, frozen offers, bookings confirmed part by part, papers, payments, Umrah and Hajj groups, suppliers, campaigns, forecast; one agency never sees another | `database/` |
+| The agent: 13 tools over the agency's own data, voice notes, pictures and passports, a check on every amount, link and promise before sending | `engine/` |
+| The outbox and the clock: replies, reminders, follow-ups that respect opt-out, quiet hours and WhatsApp's 24-hour window | `engine/` |
+| Dashboard: every module above, analytics, permissions, a copilot that asks before it writes, an AI contract reader | `dashboard/` |
+| Pages by link: offer, trip, papers, supplier answer and portal, invoice, landing pages, website chat; the agency's own logo and colour | `dashboard/` |
+| Connections: Odoo, Google Sheets, REST, PostgreSQL, Excel; Paymob | `dashboard/src/lib/connect/` |
+| Tests: 12 SQL files, 11 whole-conversation engine tests, 23 unit tests; the workflows run in n8n 2.49 | `database/tests/`, `engine/test/`, `dashboard/test/` |
+
+### Next
+
+- **First live run:** real OpenAI key, a test WhatsApp number, twenty real questions in Arabic
+- **First pilot agency:** import their price list, agree five prices to the pound, one week beside their team
+- **WhatsApp Cloud API** and approved templates for every paying agency
+- **Plans and billing** per agency
+- **Nusuk, flight systems, hotel banks,** once an agency brings a contract
+- **Voice agent** on the phone
+
+---
+
 ## Working agreements
 
 - `brand/tokens/everwake.css` is the **only** place colour and type are defined.

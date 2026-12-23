@@ -16,20 +16,22 @@ again.
 
 After the connection test passes, choose what to bring in: destinations, suppliers, hotels,
 rooms, services, prices, availability, flights, packages, departures, customers, bookings.
-For each, point at their table and match their columns. **Suggest** fills in what it can
-from the names, and the AI proposes the rest; nothing runs until you save.
+For each, point at their table and press *Read its columns*. What can be recognised from the
+names is filled in, *Match the rest* asks the AI for the others, and nothing runs until you
+save.
 
 - They are read in that order, because a room needs its hotel and a price needs its room.
 - A hotel already typed in here is recognised by name and adopted, so the first import does
   not make a twin.
 - Each row keeps the other system's code. The next round updates it.
-- A fixed value starts with `=`: `=USD` in Currency means every row is in dollars.
+- *The same value for all…* sets a fixed one, for example USD when their table has no currency
+  column.
 - A row that does not fit is skipped and listed with the reason. The rest goes in.
 
 ## How fresh is fresh
 
 Every connection has an interval, from 5 minutes. Availability carries the time it was
-read. Once it is older than the limit in **Settings → Prices and rules**, the agent offers
+read. Once it is older than the limit in **Settings → Prices and money**, the agent offers
 it as "to be confirmed" and the supplier is asked, instead of promising a room that may be
 gone.
 
@@ -49,13 +51,14 @@ gone.
 For reading, give the path of each list; when the list sits inside the answer, name the
 field that holds it. For writing back, give one path for each of customer, lead, booking and
 payment. Everwake sends JSON by `POST` with an `Idempotency-Key`, so a repeated call is
-recognisable. If the answer has an `id`, it is kept.
+recognisable. If the answer has an `id`, it is kept. In a booking's `lines`, `price` and `cost`
+are for the whole line, not for one of `qty`.
 
 ## When a connection fails
 
 The connection shows the last error in words, and **Integrations** carries a mark. Reading
 goes on with whatever still works. A write-back is tried six times, then marked as failed;
-fix the cause and press **Run now**.
+fix the cause and press *Try again*.
 
 ## Later
 
