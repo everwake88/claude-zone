@@ -1,0 +1,52 @@
+-- =====================================================================
+-- Everwake Travel · 012 · pages anyone may open
+--
+--   landing_view   a package's web page: words, pictures, the starting price and the dates with seats left
+--   landing_lead   somebody left their number there: one customer, one lead, one call to make
+--
+-- Both take names that are public anyway (the agency's and the package's address) and give back only what
+-- the agency chose to show: never a cost, a supplier, another customer or the bank details.
+-- =====================================================================
+alter table travel.leads add column if not exists package_id uuid references travel.packages on delete set null;
+create index if not exists leads_package on travel.leads (package_id) where package_id is not null;
+comment on column travel.leads.package_id is 'The package whose web page brought them.';
+
+create or replace function travel.landing_view(p_agency text, p_package text) returns jsonb language sql stable security definer set search_path = travel, public, pg_temp as $$
+  select jsonb_build_object('name', k.name, 'name_ar', coalesce(nullif(k.name_ar, ''), k.name), 'type', k.type, 'nights', k.nights, 'summary', k.summary, 'summary_ar', coalesce(nullif(k.summary_ar, ''), k.summary),
+      'images', to_jsonb(k.images), 'highlights', to_jsonb(k.highlights), 'inclusions', to_jsonb(k.inclusions), 'exclusions', to_jsonb(k.exclusions), 'itinerary', k.itinerary, 'religious', k.religious, 'landing', k.landing,
+      'destination', (select jsonb_build_object('name', d.name, 'name_ar', d.name_ar, 'country', d.country) from travel.destinations d where d.id = k.destination_id),
+      -- the lowest price a person pays; only when the agency shows prices on this page
+      'from', case when coalesce((k.landing ->> 'show_price')::boolean, true) and k.pricing_mode = 'per_person' then (select min(v::numeric) from jsonb_each_text(k.person_prices) e(s, v) where s in ('quad', 'triple', 'double', 'single')) end,
+      'prices', case when coalesce((k.landing ->> 'show_price')::boolean, true) and k.pricing_mode = 'per_person' then k.person_prices end, 'currency', k.currency,
+      'departures', (select coalesce(jsonb_agg(jsonb_build_object('id', x.id, 'start', x.start_date, 'end', coalesce(x.end_date, x.start_date + k.nights), 'left', greatest(0, x.seats_total - x.seats_sold)) order by x.start_date), '[]') from travel.departures x where x.package_id = k.id and x.status = 'open' and x.start_date > travel.today(a.id) and x.seats_sold < x.seats_total),
+      'agency', jsonb_build_object('name', a.name, 'name_ar', a.name_ar, 'slug', a.slug, 'profile', a.profile - array['bank', 'instapay', 'quick_replies', 'permissions', 'tone']))
+    from travel.packages k join travel.agencies a on a.id = k.agency_id
+   where a.slug = lower(p_agency) and k.slug = lower(p_package) and k.status = 'published' and coalesce((k.landing ->> 'on')::boolean, false) and a.status in ('live', 'onboarding')
+$$;
+
+create or replace function travel.landing_lead(p_agency text, p_package text, p jsonb) returns jsonb language plpgsql security definer set search_path = travel, public, pg_temp as $$
+declare a travel.agencies%rowtype; k travel.packages%rowtype; tel text := travel.phone(p ->> 'phone'); nm text := left(btrim(coalesce(p ->> 'name', '')), 120); cu uuid; lid uuid; dep travel.departures%rowtype; people int := least(200, greatest(1, coalesce(travel.as_num(p ->> 'adults')::int, 2)));
+begin
+  select x.* into a from travel.agencies x where x.slug = lower(p_agency) and x.status in ('live', 'onboarding'); if not found then return '{"ok": false, "reason": "no_such_page"}'; end if;
+  select x.* into k from travel.packages x where x.agency_id = a.id and x.slug = lower(p_package) and x.status = 'published' and coalesce((x.landing ->> 'on')::boolean, false); if not found then return '{"ok": false, "reason": "no_such_page"}'; end if;
+  if nm = '' then return '{"ok": false, "reason": "name_missing"}'; end if; if tel is null then return '{"ok": false, "reason": "bad_phone"}'; end if;
+  select * into dep from travel.departures where id = (nullif(p ->> 'departure_id', ''))::uuid and package_id = k.id;
+  select id into cu from travel.customers where agency_id = a.id and phone = tel and merged_into is null order by created_at limit 1;
+  if cu is null then select i.customer_id into cu from travel.customer_identities i where i.agency_id = a.id and i.kind = 'phone' and i.value = tel limit 1; end if;
+  -- a known customer keeps the name the agency has for them: anyone can type a number here
+  if cu is null then
+    insert into travel.customers (agency_id, name, phone, lang) values (a.id, nm, tel, case when p ->> 'lang' = 'en' then 'en' else 'ar' end) returning id into cu;
+    insert into travel.customer_identities (agency_id, customer_id, kind, value) values (a.id, cu, 'phone', tel) on conflict do nothing;
+  end if;
+  -- pressing the button twice is still one request
+  select id into lid from travel.leads where customer_id = cu and package_id = k.id and created_at > now() - interval '1 day' limit 1;
+  if lid is not null then return '{"ok": true, "again": true}'; end if;
+  insert into travel.leads (agency_id, customer_id, source, title, trip_type, destination_id, start_date, date_note, nights, adults, notes, created_by, package_id)
+  values (a.id, cu, 'landing', k.name, k.type, k.destination_id, dep.start_date, left(coalesce(p ->> 'when', ''), 120), greatest(1, k.nights), people, left(btrim(coalesce(p ->> 'note', '')), 600), 'system', k.id) returning id into lid;
+  perform travel.log_event(a.id, 'lead_created', 'customer', k.name, jsonb_build_object('customer_id', cu, 'lead_id', lid, 'source', 'landing'));
+  perform travel.add_task(a.id, 'follow_up', 'Contact ' || nm || ' about ' || k.name, 'They left their number on the package page.' || case when btrim(coalesce(p ->> 'note', '')) <> '' then ' ' || left(p ->> 'note', 400) else '' end, jsonb_build_object('customer_id', cu, 'lead_id', lid), now() + interval '2 hours', 'high');
+  perform travel.queue_sync(a.id, 'lead', lid);
+  return '{"ok": true}';
+end $$;
+revoke all on function travel.landing_view(text, text), travel.landing_lead(text, text, jsonb) from public;
+grant execute on function travel.landing_view(text, text), travel.landing_lead(text, text, jsonb) to travel_app;
