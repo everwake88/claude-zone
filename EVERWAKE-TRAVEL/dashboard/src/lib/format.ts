@@ -27,12 +27,12 @@ export const pct = (part: number, whole: number) => (whole > 0 ? `${Math.round((
 const asDate = (d: string | Date) => (typeof d === 'string' ? new Date(d.length === 10 ? `${d}T12:00:00Z` : d) : d);
 const thisYear = () => new Date().getUTCFullYear();
 /** 12 Jan · 12 يناير (with the year when it is not this one) */
-export function day(d: string | Date | null | undefined, l: Lang, o: { week?: boolean; year?: boolean } = {}): string {
+export function day(d: string | Date | null | undefined, l: Lang, o: { week?: boolean; year?: boolean; tz?: string } = {}): string {
   if (!d) return '—';
   const x = asDate(d);
   return new Intl.DateTimeFormat(loc(l), {
     day: 'numeric', month: 'short', weekday: o.week ? 'short' : undefined,
-    year: o.year || x.getUTCFullYear() !== thisYear() ? 'numeric' : undefined, timeZone: typeof d === 'string' && d.length === 10 ? 'UTC' : 'Africa/Cairo'
+    year: o.year ?? x.getUTCFullYear() !== thisYear() ? 'numeric' : undefined, timeZone: typeof d === 'string' && d.length === 10 ? 'UTC' : o.tz ?? 'Africa/Cairo'
   }).format(x);
 }
 export function range(a: string | null, b: string | null, l: Lang): string {
@@ -46,7 +46,7 @@ export function clock(d: string | Date, l: Lang, tz = 'Africa/Cairo'): string {
   return new Intl.DateTimeFormat(loc(l), { hour: 'numeric', minute: '2-digit', timeZone: tz }).format(asDate(d));
 }
 export function dateTime(d: string | Date | null | undefined, l: Lang, tz = 'Africa/Cairo'): string {
-  return d ? `${day(d, l)}${l === 'ar' ? '، ' : ', '}${clock(d, l, tz)}` : '—';
+  return d ? `${day(d, l, { tz })}${l === 'ar' ? '، ' : ', '}${clock(d, l, tz)}` : '—';
 }
 export function month(ym: string, l: Lang, long = false): string {
   return new Intl.DateTimeFormat(loc(l), { month: long ? 'long' : 'short', year: long ? 'numeric' : undefined, timeZone: 'UTC' }).format(new Date(`${ym}-15T12:00:00Z`));

@@ -91,12 +91,12 @@ export function RowLink({ href, children, className = '' }: { href: string; chil
 export function AutoSelect(p: React.SelectHTMLAttributes<HTMLSelectElement>) { return <select {...p} className={`select ${p.className ?? ''}`} onChange={(e) => e.currentTarget.form?.requestSubmit()} />; }
 export function Copy({ text, children, className = 'btn sm' }: { text: string; children: ReactNode; className?: string }) {
   const t = useT();
-  return <button type="button" className={className} onClick={async () => { try { await navigator.clipboard.writeText(text); toast(t('Copied', 'اتنسخ')); } catch { toast(text); } }}>{children}</button>;
+  return <button type="button" className={className} onClick={async () => { try { await navigator.clipboard.writeText(text); toast(t('Copied', 'تم النسخ')); } catch { toast(text); } }}>{children}</button>;
 }
 export function PrintButton({ children, className = 'btn' }: { children: ReactNode; className?: string }) { return <button type="button" className={`${className} no-print`} onClick={() => window.print()}>{children}</button>; }
 /** shows the picked file's name; the input keeps its own keyboard and screen-reader behaviour */
 /** phone photos are 3 to 8 MB: a large picture is made smaller here, before it leaves the device. PDFs go as they are. */
-async function lighter(f: File): Promise<File> {
+export async function lighter(f: File): Promise<File> {
   if (!/^image\/(jpeg|png|webp)$/.test(f.type) || f.size < 1_400_000) return f;
   try {
     const b = await createImageBitmap(f); const k = Math.min(1, 2200 / Math.max(b.width, b.height)); const c = document.createElement('canvas'); c.width = Math.round(b.width * k); c.height = Math.round(b.height * k); c.getContext('2d')!.drawImage(b, 0, 0, c.width, c.height);

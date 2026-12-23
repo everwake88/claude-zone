@@ -308,6 +308,13 @@ begin
 end $$;
 
 -- ---- suppliers confirm ----------------------------------------------------------------------------------------------------
+-- who hears about a special request: only the suppliers it is for. A van driver is not told about an allergy.
+create or replace function travel.special_fits(p_category text, p_request text, p_kinds text[]) returns boolean
+language sql immutable as $$
+  select p_kinds && case p_category when 'accessibility' then '{hotel,package,flight,transfer,activity}'::text[] when 'medical' then '{hotel,package,flight,meal}' when 'dietary' then '{hotel,package,flight,meal,activity}'
+                    when 'family' then '{hotel,package}' when 'religious' then '{hotel,package,meal}' when 'business' then '{hotel,package}' else '{hotel,package,meal,extra}' end::text[]
+      or ('transfer' = any (p_kinds) and p_request ~* '(child|baby|booster|car) ?seat|كرسي (أطفال|طفل)|مقعد')
+$$;
 -- one message per supplier with everything they provide, and a link that needs no account
 create or replace function travel.ask_suppliers(p_booking uuid, p_user uuid default null, p_items uuid[] default null) returns jsonb
 language plpgsql as $$
@@ -320,7 +327,7 @@ begin
   for s in select distinct x.* from travel.suppliers x join travel.booking_items i on i.supplier_id = x.id where i.booking_id = p_booking and i.status in ('pending', 'declined') and (p_items is null or i.id = any (p_items)) loop
     select array_agg(i.id order by i.position), string_agg('• ' || i.title || coalesce(' · ' || to_char(i.start_date, 'DD Mon YYYY') || case when i.end_date > i.start_date then ' → ' || to_char(i.end_date, 'DD Mon YYYY') else '' end, '') || case when i.qty > 1 then ' × ' || i.qty else '' end || case when i.meal_plan is not null then ' · ' || i.meal_plan else '' end, E'\n' order by i.position)
       into ids, txt from travel.booking_items i where i.booking_id = p_booking and i.supplier_id = s.id and i.status in ('pending', 'declined') and (p_items is null or i.id = any (p_items));
-    txt := txt || coalesce((select E'\n' || string_agg('★ ' || r.request, E'\n') from travel.special_requests r where r.booking_id = p_booking and r.status = 'new'), '');
+    txt := txt || coalesce((select E'\n' || string_agg('★ ' || r.request, E'\n') from travel.special_requests r where r.booking_id = p_booking and r.status in ('new', 'asked') and travel.special_fits(r.category, r.request, (select array_agg(kind) from travel.booking_items where id = any (ids)))), '');
     via := case when s.whatsapp <> '' and ch is not null then 'whatsapp' when s.email <> '' then 'email' else 'link' end;
     lang := case when s.country in ('EG', 'SA', 'AE', 'KW', 'QA', 'BH', 'OM', 'JO', 'LB', 'MA', 'TN') then 'ar' else 'en' end;
     tok := replace(gen_random_uuid()::text, '-', '');
@@ -334,7 +341,8 @@ begin
     update travel.booking_items set status = 'requested' where id = any (ids);
     asked := asked + 1;
   end loop;
-  update travel.special_requests set status = 'asked', updated_at = now() where booking_id = p_booking and status = 'new' and asked > 0;
+  update travel.special_requests r set status = 'asked', updated_at = now() where r.booking_id = p_booking and r.status = 'new' and exists (select 1 from travel.supplier_requests q where q.booking_id = p_booking and q.status in ('sent', 'viewed')
+     and travel.special_fits(r.category, r.request, (select array_agg(kind) from travel.booking_items where id = any (q.item_ids))));
   select count(*) into own from travel.booking_items where booking_id = p_booking and status = 'pending' and supplier_id is null;
   if asked > 0 then
     perform travel.log_event(b.agency_id, 'suppliers_asked', 'staff', b.number || ' · ' || asked, jsonb_build_object('customer_id', b.customer_id, 'booking_id', b.id, 'number', b.number, 'count', asked), p_user);
@@ -376,7 +384,7 @@ begin
     'guests', (select jsonb_agg(full_name order by position) from travel.booking_travelers where booking_id = b.id and full_name <> ''),
     -- their own price only: what the agency pays them, never what the customer pays
     'items', (select jsonb_agg(jsonb_build_object('id', i.id, 'kind', i.kind, 'title', i.title, 'details', i.details, 'start_date', i.start_date, 'end_date', i.end_date, 'nights', i.nights, 'qty', i.qty, 'meal_plan', i.meal_plan, 'status', i.status, 'net', i.source_cost, 'currency', i.source_currency) order by i.position) from travel.booking_items i where i.id = any (r.item_ids)),
-    'special', (select jsonb_agg(jsonb_build_object('id', s.id, 'request', s.request, 'category', s.category, 'status', s.status)) from travel.special_requests s where s.booking_id = b.id and s.status in ('new', 'asked', 'confirmed', 'declined')));
+    'special', (select jsonb_agg(jsonb_build_object('id', s.id, 'request', s.request, 'category', s.category, 'status', s.status)) from travel.special_requests s where s.booking_id = b.id and s.status in ('new', 'asked', 'confirmed', 'declined') and travel.special_fits(s.category, s.request, (select array_agg(kind) from travel.booking_items where id = any (r.item_ids)))));
 end $$;
 -- p_answers: {"items": {"<id>": "confirmed" | "declined"}, "special": {"<id>": "confirmed" | "declined"}}
 create or replace function travel.supplier_answer(p_token text, p_answers jsonb, p_ref text, p_note text, p_by text) returns jsonb
@@ -393,7 +401,8 @@ begin
   update travel.supplier_requests set status = case when no = 0 then 'confirmed' else 'declined' end, answered_at = now(), reply_ref = left(coalesce(p_ref, ''), 80), reply_note = left(coalesce(p_note, ''), 1000), answered_by = left(coalesce(p_by, ''), 80) where id = r.id;
   for k, v in select * from jsonb_each_text(coalesce(p_answers -> 'special', '{}')) loop
     continue when v not in ('confirmed', 'declined');
-    perform travel.answer_special(s.id, v, coalesce(p_note, ''), null, 'supplier') from travel.special_requests s where s.id = k::uuid and s.booking_id = r.booking_id;
+    perform travel.answer_special(s.id, v, coalesce(p_note, ''), null, 'supplier') from travel.special_requests s where s.id = k::uuid and s.booking_id = r.booking_id and travel.special_fits(s.category, s.request, (select array_agg(kind) from travel.booking_items where id = any (r.item_ids)))
+       and not (v = 'confirmed' and s.status = 'declined');   -- two suppliers may be asked: one "no" is a no
   end loop;
   for k, v in select * from jsonb_each_text(p_answers -> 'items') loop
     if k::uuid = any (r.item_ids) then perform travel.set_item(k::uuid, v, p_ref, null, 'supplier'); end if;
@@ -408,7 +417,7 @@ language sql stable security definer set search_path = travel, pg_temp as $$
     'requests', (select coalesce(jsonb_agg(jsonb_build_object('token', r.token, 'status', r.status, 'number', b.number, 'sent_at', r.sent_at, 'start_date', b.start_date, 'items', (select string_agg(i.title, ' · ' order by i.position) from travel.booking_items i where i.id = any (r.item_ids))) order by r.sent_at desc), '[]')
                    from (select * from travel.supplier_requests x where x.supplier_id = s.id and x.status <> 'cancelled' order by x.sent_at desc limit 40) r join travel.bookings b on b.id = r.booking_id),
     'products', (select coalesce(jsonb_agg(jsonb_build_object('id', p.id, 'name', p.name, 'kind', p.kind, 'rooms', (select jsonb_agg(jsonb_build_object('id', t.id, 'name', t.name) order by t.name) from travel.room_types t where t.product_id = p.id and t.active),
-                   'days', (select jsonb_agg(jsonb_build_object('room', a.room_type_id, 'day', a.day, 'total', a.total, 'sold', a.sold, 'stop', a.stop_sale) order by a.day) from travel.allotments a where a.product_id = p.id and a.day between current_date and current_date + 41))), '[]')
+                   'days', (select jsonb_agg(jsonb_build_object('room', a.room_type_id, 'day', a.day, 'total', a.total, 'sold', a.sold, 'stop', a.stop_sale) order by a.day) from travel.allotments a where a.product_id = p.id and a.day between current_date and current_date + 41)) order by (p.kind = 'hotel') desc, p.name), '[]')
                    from travel.products p where p.supplier_id = s.id and p.active))
     from travel.suppliers s where s.portal_token = p_token and s.active
 $$;
@@ -634,7 +643,10 @@ create or replace function travel.trip_view(p_token text) returns jsonb
 language sql stable security definer set search_path = travel, pg_temp as $$
   select jsonb_build_object('id', b.id, 'agency_id', b.agency_id, 'number', b.number, 'title', b.title, 'status', b.status, 'trip_type', b.trip_type, 'start_date', b.start_date, 'end_date', b.end_date, 'adults', b.adults, 'child_ages', to_jsonb(b.child_ages), 'itinerary', b.itinerary, 'rating', b.rating,
     'emergency_contact', b.emergency_contact, 'customer', c.name, 'lang', c.lang, 'money', travel.booking_money(b.id) - array['cost', 'profit', 'supplier_paid', 'supplier_owed'],
+    -- a card link the agency made and nobody has paid yet
+    'pay', (select jsonb_build_object('url', y.pay_url, 'amount', y.amount, 'currency', y.currency) from travel.payments y where y.booking_id = b.id and y.status = 'link_sent' and y.pay_url is not null and y.created_at > now() - interval '3 days' order by y.created_at desc limit 1),
     'agency', jsonb_build_object('name', ag.name, 'name_ar', ag.name_ar, 'profile', ag.profile), 'timezone', ag.timezone,
+    'image', (select images[1] from travel.packages where id = b.package_id), 'hotels', (select religious -> 'hotels' from travel.packages where id = b.package_id),
     'items', (select jsonb_agg(jsonb_strip_nulls(jsonb_build_object('kind', i.kind, 'title', i.title, 'title_ar', nullif(i.title_ar, ''), 'details', nullif(i.details, ''), 'start_date', i.start_date, 'end_date', i.end_date, 'nights', i.nights, 'qty', i.qty, 'meal_plan', i.meal_plan, 'status', i.status, 'ref', case when i.status = 'confirmed' then nullif(i.confirmation_ref, '') end,
                 'driver', nullif(i.driver, ''), 'pickup', nullif(i.pickup, ''), 'address', p.attributes ->> 'address', 'image', p.images[1], 'depart_at', f.depart_at, 'arrive_at', f.arrive_at, 'baggage', nullif(f.baggage, ''))) order by i.start_date, i.position)
                 from travel.booking_items i left join travel.products p on p.id = i.product_id left join travel.flight_fares f on f.id = i.fare_id where i.booking_id = b.id and i.status <> 'cancelled'),

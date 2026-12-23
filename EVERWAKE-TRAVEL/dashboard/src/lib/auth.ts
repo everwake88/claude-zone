@@ -1,9 +1,9 @@
 import 'server-only';
 import { cache } from 'react';
-import { cookies } from 'next/headers';
+import { cookies, headers } from 'next/headers';
 import { redirect } from 'next/navigation';
 import { COOKIE, verify, type Session } from './session';
-import { asSystem, forAgency, type Db } from './db';
+import { asSystem, forAgency, forPublic, type Db } from './db';
 import { translator, dirOf, type Lang, type T } from './i18n';
 import { allowed, type Overrides, type Perm, type Role } from './perms';
 
@@ -19,7 +19,13 @@ export type Me = {
   db: <R>(fn: (d: Db) => Promise<R>) => Promise<R>;
 };
 
-export const getLang = cache(async (): Promise<Lang> => ((await cookies()).get('lang')?.value === 'en' ? 'en' : 'ar'));
+export const getLang = cache(async (): Promise<Lang> => {
+  const h = await headers(); const open = h.get('x-public')?.match(/^\/(q|t|c|sp|i|p|u|chat)\/(.+?)\/?$/);
+  if (!open) return (await cookies()).get('lang')?.value === 'en' ? 'en' : 'ar';
+  const asked = h.get('x-lang'); if (asked === 'en' || asked === 'ar') return asked;
+  const own = open[1] === 'chat' ? null : await forPublic((d) => d.val<string | null>('select travel.public_lang($1, $2)', [open[1], decodeURIComponent(open[2])])).catch(() => null);
+  return own === 'en' ? 'en' : own === 'ar' ? 'ar' : /^\s*en/i.test(h.get('accept-language') ?? '') ? 'en' : 'ar';
+});
 export async function getT() { const lang = await getLang(); return { lang, t: translator(lang), dir: dirOf(lang) }; }
 
 export type Account = { session: Session; id: string; name: string; username: string; mustChange: boolean };

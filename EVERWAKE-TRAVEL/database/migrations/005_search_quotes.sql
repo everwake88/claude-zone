@@ -453,7 +453,7 @@ begin
     'currency', q.currency, 'list_price', q.list_price, 'discount', q.discount, 'total', q.total, 'deposit', q.deposit, 'to_confirm', q.to_confirm, 'itinerary', q.itinerary, 'inclusions', to_jsonb(q.inclusions), 'exclusions', to_jsonb(q.exclusions),
     'note', q.note, 'valid_until', q.valid_until, 'customer', (select name from travel.customers where id = q.customer_id), 'booking', case when bk.number is not null then jsonb_build_object('number', bk.number, 'token', bk.token, 'status', bk.status) end,
     'newer', (select x.token from travel.quotes x where x.agency_id = q.agency_id and x.number = q.number and x.version > q.version and x.status in ('sent', 'viewed') order by x.version desc limit 1),
-    'agency', jsonb_build_object('name', ag.name, 'name_ar', ag.name_ar, 'profile', ag.profile - array['bank', 'instapay']),
+    'timezone', ag.timezone, 'agency', jsonb_build_object('name', ag.name, 'name_ar', ag.name_ar, 'profile', ag.profile - array['bank', 'instapay']),
     'items', (select coalesce(jsonb_agg(jsonb_strip_nulls(jsonb_build_object('id', i.id, 'kind', i.kind, 'title', i.title, 'title_ar', nullif(i.title_ar, ''), 'details', nullif(i.details, ''), 'start_date', i.start_date, 'end_date', i.end_date, 'nights', i.nights, 'qty', i.qty, 'meal_plan', i.meal_plan,
                 'price', i.price, 'optional', i.optional, 'to_confirm', i.availability <> 'available', 'cancellation', nullif(i.priced -> 'cancellation', '[]'),
                 'images', (select to_jsonb(coalesce(nullif(rt.images, '{}'), p.images)) from travel.products p left join travel.room_types rt on rt.id = i.room_type_id where p.id = i.product_id),

@@ -67,3 +67,28 @@ begin
 end $$;
 revoke execute on function travel.open_agency(jsonb) from public;
 do $$ begin if exists (select 1 from pg_roles where rolname = 'travel_app') then revoke execute on function travel.open_agency(jsonb) from travel_app; end if; end $$;
+
+-- the language a page opened by a link is written in: the customer's own, unless they switch it on the page
+create or replace function travel.public_lang(p_kind text, p_token text) returns text
+language sql stable security definer set search_path = travel, pg_temp as $$
+  select case p_kind
+    when 'q' then (select q.lang from travel.quotes q where q.token = p_token)
+    when 't' then (select c.lang from travel.bookings b join travel.customers c on c.id = b.customer_id where b.token = p_token)
+    when 'u' then (select c.lang from travel.bookings b join travel.customers c on c.id = b.customer_id where b.token = p_token)
+    when 'i' then (select c.lang from travel.invoices i join travel.bookings b on b.id = i.booking_id join travel.customers c on c.id = b.customer_id where i.token = p_token)
+    when 'p' then (select nullif(k.landing ->> 'lang', '') from travel.packages k join travel.agencies a on a.id = k.agency_id where a.slug = split_part(lower(p_token), '/', 1) and k.slug = split_part(lower(p_token), '/', 2))
+    -- a supplier abroad reads English; one in an Arab country reads Arabic
+    when 'c' then (select case when s.country ~* '^(eg|sa|ae|jo|kw|qa|bh|om|lb|ma|tn|dz|iq|egypt|saudi|uae|united arab|jordan|kuwait|qatar|bahrain|oman|lebanon|morocco|tunisia)' then 'ar' else 'en' end from travel.supplier_requests r join travel.suppliers s on s.id = r.supplier_id where r.token = p_token)
+    when 'sp' then (select case when s.country ~* '^(eg|sa|ae|jo|kw|qa|bh|om|lb|ma|tn|dz|iq|egypt|saudi|uae|united arab|jordan|kuwait|qatar|bahrain|oman|lebanon|morocco|tunisia)' then 'ar' else 'en' end from travel.suppliers s where s.portal_token = p_token) end
+$$;
+comment on function travel.public_lang(text, text) is 'public: the language of a page opened by its link';
+
+create or replace function travel.invoice_view(p_token text) returns jsonb
+language sql stable security definer set search_path = travel, pg_temp as $$
+  select jsonb_build_object('number', i.number, 'issued_on', i.issued_on, 'due_on', i.due_on, 'currency', i.currency, 'total', i.total, 'lines', i.lines, 'bill_to', i.bill_to, 'status', i.status, 'booking', b.number, 'title', b.title, 'start_date', b.start_date, 'end_date', b.end_date,
+      'money', travel.booking_money(b.id) - array['cost', 'profit', 'supplier_paid', 'supplier_owed'],
+      'paid', (select coalesce(jsonb_agg(jsonb_build_object('on', y.paid_at::date, 'method', y.method, 'amount', y.amount_booking, 'refund', y.direction = 'refund') order by y.paid_at), '[]') from travel.payments y where y.booking_id = b.id and y.status = 'received' and y.direction in ('in', 'refund')),
+      'agency', jsonb_build_object('name', a.name, 'name_ar', a.name_ar, 'profile', a.profile - array['permissions', 'quick_replies', 'tone', 'about']))
+    from travel.invoices i join travel.bookings b on b.id = i.booking_id join travel.agencies a on a.id = i.agency_id where i.token = p_token
+$$;
+comment on function travel.invoice_view(text) is 'public: /i/<token>';
