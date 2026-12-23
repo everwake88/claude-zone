@@ -17,7 +17,7 @@ export async function Shell({ m, children }: { m: Me; children: React.ReactNode 
             (select count(*)::int from travel.bookings where status = 'requested') as requested,
             (select count(*)::int from travel.payments where status = 'to_check') as pay,
             (select count(*)::int from travel.documents where status = 'received' and direction = 'in') as docs,
-            (select count(*)::int from travel.special_requests where status = 'new' and booking_id is not null) as special,
+            (select count(*)::int from travel.special_requests s join travel.bookings b on b.id = s.booking_id where s.status = 'new' and b.status not in ('cancelled', 'completed')) as special,
             (select count(*)::int from travel.tasks where status = 'open' and (assignee_id = $1 or assignee_id is null) and due_at < now() + interval '1 day') as tasks,
             (select count(*)::int from travel.notifications where read_at is null and (user_id is null or user_id = $1)) as bell, 0 as resets`, [m.uid]));
   const n = c ?? { inbox: 0, requested: 0, pay: 0, docs: 0, special: 0, tasks: 0, bell: 0, resets: 0 };

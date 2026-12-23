@@ -1,7 +1,7 @@
 import Link from 'next/link';
 import { me } from '@/lib/auth';
 import { ago, arCount, clock, day, daysTo, money, num, people, pct } from '@/lib/format';
-import { toneFor, tripTitle, w } from '@/lib/words';
+import { toneFor, tripTitle, w, titleText } from '@/lib/words';
 import { Avatar, Card, Empty, Fig, PageHead, Pill, type Tone } from '@/components/ui';
 import { Columns } from '@/components/charts';
 import { TripLegend, TripLine, type Stop } from '@/components/Trip';
@@ -52,7 +52,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ n
         {needs.length ? <ul>{needs.map((n) => { const [tag, act, tone] = label[n.kind]; return (
           <li key={n.kind + n.id} className="border-t border-line"><Link href={n.href} className="row-link flex items-center gap-3 px-4 py-[9px]">
             <span className="w-[86px] flex-none"><Pill tone={tone}>{tag}</Pill></span>
-            <span className="min-w-0 flex-1"><span className="block truncate font-medium"><bdi>{n.title}</bdi></span><span className="sub truncate"><bdi>{detail(n)}</bdi></span></span>
+            <span className="min-w-0 flex-1"><span className="block truncate font-medium"><bdi>{titleText(n.title, lang)}</bdi></span><span className="sub truncate"><bdi>{detail(n)}</bdi></span></span>
             <span className="text-[12.5px] text-muted flex-none hidden sm:block">{ago(n.at, lang)}</span><span className="btn sm flex-none">{act}</span></Link></li>); })}</ul>
           : <Empty title={t('All clear', 'لا شيء معلق')}>{t('New chats that need a person, transfers and documents to check appear here first.', 'المحادثات التي تحتاج موظفاً والتحويلات والمستندات تظهر هنا أولاً.')}</Empty>}
       </Card>
