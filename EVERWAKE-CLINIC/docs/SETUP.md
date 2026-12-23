@@ -72,8 +72,9 @@ In this order, because the last steps can't be undone:
    Then delete two credentials: `Everwake Clinic DB` and `Everwake Clinic Outbox Secret`.
 2. **Evolution:** delete the clinic's instance only.
 3. **Vercel:** switch the website (step 2 of "Going live") and check that the new app opens.
-4. **Old Supabase project: delete it**, with its records and recordings. Check the project's address before
-   pressing delete: the restaurant and salary systems have databases of their own.
+4. **Old Supabase project: delete it**, with its records and recordings. First open its Table Editor and look at
+   the schema list. `clinic` should be the only one with tables of yours. If `salary` or anything else you know
+   is there, another system uses this project: stop, and delete only the `clinic` schema.
 5. **GitHub:** delete the old branch from the repo's Branches page. Cloud sessions are not allowed to.
 
 **Keep these.** The restaurant and salary agents run on them, and the names are close:
