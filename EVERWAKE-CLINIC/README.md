@@ -5,7 +5,7 @@ Egyptian clinics with labs. Next.js + Supabase + Vercel + n8n.
 
 Start with `CLAUDE.md`, then `docs/SPEC.md`. Accounts and keys: `docs/SETUP.md`.
 
-## What works now (phases 0 to 4)
+## What works now (phases 0 to 5)
 
 | Try | Where |
 |---|---|
@@ -20,6 +20,10 @@ Start with `CLAUDE.md`, then `docs/SPEC.md`. Accounts and keys: `docs/SETUP.md`.
 | What the assistant knows | `/desk/settings/answers` as the owner: add «بتاخدوا تأمين؟» and its answer, then ask it. Switch the assistant off in `/desk/settings`, and every conversation goes to the secretary |
 | Today's line | `/desk/queue` as the secretary, or as `ahmed@…` on a phone beside it. Press «دخّل»: both screens move. «عدّيه» passes someone who isn't in the room, «رجّع» takes back a wrong tap, «وصل» marks who came |
 | Their place, live | In `/desk/queue`, tap a name → «اللي المريض شايفه»: «قدامك اتنين، حوالي ١٥ دقيقة». Leave it open and let someone in: it follows by itself. The same line shows the WhatsApp message they got |
+| The consultation | `/desk/queue` as `ahmed@…`: press «ابدأ» beside عبد العزيز منصور. His last visit in three lines, every visit and lab result under it |
+| Typing while they talk | On that page, «مايك الجهاز ده»: each question and answer appears as it is said, grey and then solid. Without a key a sample patient plays a written conversation. «وصّل موبايلك» shows the code for the doctor's own phone |
+| The report | «خلّص الكشف»: the talk comes back as a report. «من الكلام» beside a line shows the words it came from. Correct it, set the follow-up day, «احفظ في ملف المريض», and the lines at the top of the file are rewritten |
+| A report still waiting | `/desk/appointments` as `ahmed@…`: شريف حمدي's report was never saved. It is not in the file until it is |
 | Reminders | `/desk/messages`: press «اكتب الرسايل اللي جه وقتها», then tap a reminder's own buttons as if you were the patient: confirm, cancel, change |
 | A freed time | Cancel one of tomorrow's bookings with د. أحمد سامي (his day is full, and four people are waiting). The first three get an offer on `/desk/messages`. Tap «احجزهولي» on one: it is booked, and the others hear it is taken |
 | The waitlist | `/desk/waitlist`: who is waiting, who has an offer, and adding someone who calls |
@@ -28,13 +32,15 @@ Start with `CLAUDE.md`, then `docs/SPEC.md`. Accounts and keys: `docs/SETUP.md`.
 | Accounts | `/desk/staff` as the owner: one-time passwords, stop and start |
 
 Mocked until the keys arrive: WhatsApp, Instagram, Messenger and n8n (every message is written on the messages page,
-marked «تجربة، متبعتتش») and speech-to-text. Until then the assistant is a small script that knows certain words, enough
+marked «تجربة، متبعتتش»), speech-to-text and the consultation report. A written conversation is only ever shown for a sample
+patient: for a real one the screen says that typing isn't connected, and the doctor writes the report. Until the keys arrive the assistant is a small script that knows certain words, enough
 to see the whole path; the real one is Claude, inside n8n. The n8n workflows are ready to import: `n8n/README.md`.
 
 Two rules worth knowing when you try it. Waitlist offers go out between 9 in the morning and 10 at night, so
 nobody is woken up. A reminder is skipped when the booking was made too close to it.
 
-The sample line on `/desk/queue` is built around the moment `npm run demo` runs. `npm run demo -- --bookings` brings it back to now.
+The sample line on `/desk/queue` is built around the moment `npm run demo` runs. `npm run demo -- --bookings` brings it back to now,
+and takes back whatever was done in the sample patients' visits.
 
 ## On your own machine
 

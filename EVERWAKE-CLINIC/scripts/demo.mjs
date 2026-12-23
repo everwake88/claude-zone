@@ -5,7 +5,7 @@
 //
 // Reads NEXT_PUBLIC_SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY. Passwords are made up here,
 // printed once, and never saved: this repo is public. It only ever deletes sample patients'
-// bookings and trial conversations (is_demo).
+// bookings, visits and trial conversations (is_demo).
 import { randomBytes, randomInt, randomUUID } from "node:crypto";
 import { createClient } from "@supabase/supabase-js";
 
@@ -57,7 +57,7 @@ const demoPatients = must(await db.from("patients").select("id").eq("clinic_id",
 for (let i = 0; i < demoPatients.length; i += 100) {
   const some = demoPatients.slice(i, i + 100);
   must(await db.from("waitlist_entries").delete().in("patient_id", some));
-  must(await db.from("appointments").delete().in("patient_id", some));
+  for (const table of ["lab_orders", "patient_doctor_summaries", "visits", "appointments"]) must(await db.from(table).delete().in("patient_id", some));
 }
 
 const NAMES = [
@@ -75,6 +75,7 @@ const MINUTE = 60_000;
 const clock = Math.round(Date.now() / (5 * MINUTE)) * 5 * MINUTE;
 const time = (minutes) => new Date(clock + minutes * MINUTE).toISOString();
 let inLine = 0;
+const inside = new Map(); // name -> the patient and today's appointment
 /** @param people [name, booked at, status, arrived, went in, came out], in minutes from now */
 async function line(doctor, people) {
   for (const [name, at, status, arrived = null, called = null, finished = null] of people) {
@@ -88,6 +89,7 @@ async function line(doctor, people) {
       arrived_at: arrived === null ? null : time(arrived), called_at: called === null ? null : time(called), finished_at: finished === null ? null : time(finished),
     }).select("id").single());
     must(await db.from("appointment_tokens").insert({ appointment_id: id, clinic_id: clinic.id, token: randomBytes(18).toString("base64url") }));
+    inside.set(name, { doctor, patient: patient.id, appointment: id });
   }
 }
 const named = (name) => doctors.find((d) => d.name === name);
@@ -101,6 +103,97 @@ if (named("د. أحمد سامي")) {
 }
 if (named("د. منى خليل")) {
   await line(named("د. منى خليل"), [["آدم حسام", 10, "arrived", -5], ["جنى وائل", 25, "confirmed"], ["زين الدين عمر", 40, "confirmed"]]);
+}
+
+// ---------------------------------------------------------------- what the doctors already know
+const tests = new Map(must(await db.from("lab_tests").select("id, code").eq("clinic_id", clinic.id)).map((t) => [t.code, t.id]));
+const approver = must(await db.from("profiles").select("id").eq("clinic_id", clinic.id).eq("role", "lab_doctor").limit(1))[0]?.id ?? null;
+const DAY = 24 * 60 * MINUTE;
+const dateIn = (days) => new Date(Date.now() + days * DAY).toISOString().slice(0, 10);
+/** "*" first: important. */
+const lines = (all = []) => all.map((t) => ({ text: t.replace(/^\*/, ""), turns: [], ...(t.startsWith("*") && { bold: true }) }));
+
+/** @param labs {code: [[label, value, unit, range, flag?], ...] or null while the lab still has it} */
+async function visited(name, daysAgo, { answers = [], back = null, labs = null, ...report }) {
+  const who = inside.get(name);
+  if (!who) return;
+  const at = new Date(clock - daysAgo * DAY);
+  const { id: appointment } = must(await db.from("appointments").insert({
+    clinic_id: clinic.id, doctor_id: who.doctor.id, patient_id: who.patient, starts_at: at.toISOString(), ends_at: new Date(+at + 15 * MINUTE).toISOString(),
+    status: "done", fee: who.doctor.fee, source: "qr", created_at: new Date(+at - 2 * DAY).toISOString(), confirmed_at: new Date(+at - DAY).toISOString(),
+  }).select("id").single());
+  const { id: visit } = must(await db.from("visits").insert({
+    clinic_id: clinic.id, appointment_id: appointment, doctor_id: who.doctor.id, patient_id: who.patient, started_at: at.toISOString(),
+    ended_at: new Date(+at + 12 * MINUTE).toISOString(), saved_at: new Date(+at + 14 * MINUTE).toISOString(), report_status: "saved",
+    follow_up_date: back === null ? null : dateIn(back - daysAgo),
+    report: {
+      ...Object.fromEntries(["complaint", "history", "findings", "diagnosis", "plan", "tests"].map((k) => [k, lines(report[k])])),
+      answers: answers.map(([question, text]) => ({ question, ...lines([text])[0] })), follow_up: null,
+    },
+  }).select("id").single());
+  if (!labs) return;
+  const waiting = Object.values(labs).some((v) => v === null);
+  const { id: order } = must(await db.from("lab_orders").insert({
+    clinic_id: clinic.id, visit_id: visit, patient_id: who.patient, ordering_doctor_id: who.doctor.id, status: waiting ? "in_progress" : "ready", created_at: at.toISOString(),
+  }).select("id").single());
+  for (const [code, values] of Object.entries(labs)) {
+    if (!tests.has(code)) continue;
+    const { id: item } = must(await db.from("lab_order_items").insert({
+      clinic_id: clinic.id, order_id: order, test_id: tests.get(code), status: values ? "ready" : "processing", collected_at: new Date(+at + DAY).toISOString(),
+    }).select("id").single());
+    if (values && approver) must(await db.from("lab_results").insert({
+      item_id: item, clinic_id: clinic.id, approved_by: approver, approved_at: new Date(+at + 2 * DAY).toISOString(),
+      values: { items: values.map(([label, value, unit, range, flag]) => ({ label, value, unit, range, ...(flag && { flag }) })) },
+    }));
+  }
+}
+async function remembered(name, summary) {
+  const who = inside.get(name);
+  if (who) must(await db.from("patient_doctor_summaries").insert({ clinic_id: clinic.id, patient_id: who.patient, doctor_id: who.doctor.id, summary }));
+}
+
+// Inside with د. أحمد right now: the sample conversation picks up from these.
+await visited("عبد العزيز منصور", 158, {
+  complaint: ["صداع من ورا بقاله شهر"], answers: [["بتقيس الضغط في البيت؟", "*قاسه في الصيدلية طلع 160 على 100"], ["بتدخن؟", "بطّل من 3 سنين"]],
+  history: ["والده عمل قسطرة وهو عنده خمسين سنة"], findings: ["*الضغط 165 على 100", "القلب منتظم، والصدر نضيف"],
+  diagnosis: ["ضغط عالي، أول مرة يتشخص"], plan: ["*Concor 5 كل يوم الصبح", "يقلل الملح"], tests: ["وظايف كلى", "دهون", "رسم قلب"], back: 30,
+  labs: { CREAT: [["", "0.9", "mg/dL", "0.7-1.3"]], LIPID: [["LDL", "148", "mg/dL", "<130", "high"], ["HDL", "42", "mg/dL", ">40"]] },
+});
+await visited("عبد العزيز منصور", 47, {
+  complaint: ["متابعة ضغط"], answers: [["الصداع راح؟", "آه، من تاني أسبوع"], ["بتاخد العلاج كل يوم؟", "*أغلب الأيام، وساعات بينساه"]],
+  findings: ["*الضغط 140 على 85", "النبض 68 ومنتظم"], diagnosis: ["ضغط بيتحسن على العلاج"],
+  plan: ["يكمّل Concor 5 كل يوم الصبح", "مشي نص ساعة 5 أيام في الأسبوع"], tests: ["دهون", "سكر صايم"], back: 45,
+  labs: { LIPID: [["LDL", "139", "mg/dL", "<130", "high"], ["HDL", "44", "mg/dL", ">40"]], FBS: [["", "104", "mg/dL", "70-99", "high"]] },
+});
+await remembered("عبد العزيز منصور", "كان بيتابع ضغط، ونزل من 165 على 100 لـ 140 على 85 على Concor 5 كل يوم، بس ساعات بينسى الجرعة. الصداع راح. طلبت دهون وسكر صايم. والده عمل قسطرة وهو عنده خمسين سنة.");
+await visited("كوثر إبراهيم", 21, {
+  complaint: ["خفقان بيجي بالليل"], answers: [["بتشربي قهوة كام مرة؟", "*أربع فناجين، آخرهم بالليل"], ["بيحصل دوخة معاه؟", "لا"]], history: ["*حساسية من السلفا"],
+  findings: ["النبض 92 ومنتظم", "الضغط 125 على 80"], plan: ["فنجان واحد الصبح بس", "تكتب مواعيد الخفقان"], tests: ["TSH", "صورة دم"], back: 21,
+  labs: { TSH: [["", "2.1", "mIU/L", "0.4-4.0"]], CBC: null },
+});
+await remembered("كوثر إبراهيم", "جت بخفقان بالليل من غير دوخة، وكانت بتشرب أربع فناجين قهوة. الضغط 125 على 80 والنبض 92 ومنتظم. قلّلنا القهوة لفنجان الصبح، وطلبت TSH وصورة دم. عندها حساسية من السلفا.");
+await visited("آدم حسام", 64, {
+  complaint: ["نهجان مع المجهود"], findings: ["الضغط 130 على 80"], diagnosis: ["محتاج رسم قلب بالمجهود قبل ما نحكم"], plan: ["يبعد عن المجهود لحد الرسم"], tests: ["رسم قلب بالمجهود"], back: 14,
+});
+await remembered("آدم حسام", "جه بنهجان مع المجهود، والضغط 130 على 80. طلبت رسم قلب بالمجهود، ويبعد عن المجهود لحد ما يتعمل.");
+
+// Seen today, and the report still waits for its doctor.
+const unread = inside.get("شريف حمدي");
+if (unread) {
+  const talk = [
+    [1, "أهلًا يا شريف، عامل إيه؟"], [2, "الحمد لله يا دكتور، بس بقالي أسبوع بحس بنغزة في صدري."], [1, "بتيجي مع المجهود ولا وإنت قاعد؟"],
+    [2, "وأنا قاعد، وبتروح لوحدها في ثواني."], [1, "الضغط 120 على 80 والقلب منتظم. دي غالبًا من العضل."], [1, "نعمل رسم قلب نطمن، وتعالى لي بعد أسبوع."],
+  ];
+  const row = (text, at, more = {}) => ({ text, turns: at.map((n) => `demo-${n}`), ...more });
+  must(await db.from("visits").insert({
+    clinic_id: clinic.id, appointment_id: unread.appointment, doctor_id: unread.doctor.id, patient_id: unread.patient, started_at: time(-36), ended_at: time(-24),
+    transcript: talk.map(([v, text], i) => ({ id: `demo-${i + 1}`, voice: `demo:${v}`, text })),
+    report: {
+      complaint: [row("نغزة في الصدر بقالها أسبوع", [2], { bold: true })], answers: [{ question: "بتيجي مع المجهود ولا وهو قاعد؟", ...row("وهو قاعد، وبتروح لوحدها في ثواني", [3, 4], { bold: true }) }],
+      history: [], findings: [row("الضغط 120 على 80 والقلب منتظم", [5])], diagnosis: [row("غالبًا من العضل", [5])], plan: [], tests: [row("رسم قلب", [6])],
+      follow_up: { said: "تعالى لي بعد أسبوع", turns: ["demo-6"] }, date: dateIn(7),
+    },
+  }));
 }
 
 const home = must(await db.rpc("booking_clinic", { p_slug: clinic.slug }));
@@ -240,6 +333,7 @@ if (at) {
     p_conversation: id, p_doctor: heart.id, p_at: at, p_name: "لطفي عبد الحميد", p_phone: booker.phone, p_age: 68, p_complaint: null, p_consent: true, p_request: randomUUID(),
   }));
 }
+if (inside.size) console.log("\nSign in as ahmed@… and press «ابدأ» beside عبد العزيز منصور: two past visits, lab results, and a sample conversation to listen to.");
 if (inLine) console.log("\nA line that is moving right now in «الدور». Press «دخّل», then see what each patient was told in «المتبعت».");
 console.log("\n6 sample conversations in المحادثات. Open one and write as the patient, or press «جرّب المساعد».");
 console.log(`\n${made} sample bookings in ${clinic.name}. Booking page: /c/${clinic.slug}`);

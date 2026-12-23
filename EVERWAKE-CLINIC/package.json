@@ -21,6 +21,7 @@
     "db:push": "node --env-file-if-exists=.env.local scripts/db.mjs push"
   },
   "dependencies": {
+    "@anthropic-ai/sdk": "^1.25.0",
     "@supabase/ssr": "^0.12.7",
     "@supabase/supabase-js": "^2.121.0",
     "lucide-react": "^1.95.0",

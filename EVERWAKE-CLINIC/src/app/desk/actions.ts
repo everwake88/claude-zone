@@ -1,6 +1,7 @@
 "use server";
 
 import { redirect } from "next/navigation";
+import { safeNext } from "@/lib/next-page";
 import { siteUrl } from "@/lib/site";
 import { serviceClient, staffClient } from "@/lib/supabase/server";
 
@@ -19,7 +20,7 @@ export async function signIn(_: FormState, data: FormData): Promise<FormState> {
         : error.status === 400 ? "الإيميل أو كلمة السر غلط." : "الدخول متمش. اتأكد من النت وجرب تاني.",
     };
   }
-  redirect("/desk");
+  redirect(safeNext(data.get("next")));
 }
 
 export async function signOut() {

@@ -20,4 +20,4 @@ export async function proxy(request: NextRequest) {
   return response;
 }
 
-export const config = { matcher: ["/desk/:path*", "/c/:clinic/book"] };
+export const config = { matcher: ["/desk/:path*", "/mic/:path*", "/api/stt/:path*", "/api/visits/:path*", "/c/:clinic/book"] };

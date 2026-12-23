@@ -4,6 +4,7 @@ import { ChevronDown, Phone, Undo2 } from "lucide-react";
 import { useState, useTransition, type ReactNode } from "react";
 import { setStatus, type DeskStatus } from "@/app/desk/(app)/appointments/actions";
 import { goBack, letIn, skip } from "@/app/desk/(app)/queue/actions";
+import { startVisit } from "@/app/desk/(app)/visit/actions";
 import { count, toArabicDigits } from "@/lib/arabic";
 import type { Lane, Person } from "@/lib/desk-queue";
 import { formatPhone } from "@/lib/phone";
@@ -24,7 +25,11 @@ function summary({ line, late, inside, over, minutes }: Lane): string {
 }
 
 /** One doctor's line today: who is inside, who goes in next, and everyone after them. */
-export function QueueLane({ lane, frontDesk }: { lane: Lane; frontDesk: boolean }) {
+export function QueueLane({ lane, frontDesk, started = false }: {
+  lane: Lane; frontDesk: boolean;
+  /** The doctor already opened the consultation of whoever is inside. */
+  started?: boolean;
+}) {
   const { doctor, inside, line, late, over } = lane;
   const [problem, setProblem] = useState<string | null>(null);
   const [pending, start] = useTransition();
@@ -45,7 +50,9 @@ export function QueueLane({ lane, frontDesk }: { lane: Lane; frontDesk: boolean 
           ? p === next && hereAfter && pass
           : frontDesk && <button type="button" disabled={pending} onClick={() => mark(p.id, "arrived")} aria-label={`${p.patient}: وصل`} className="btn btn-plain btn-sm">وصل</button>}>
         {p.here && p !== next && (
-          <button type="button" disabled={pending} onClick={() => run(() => letIn(doctor.id, inside?.id ?? null, p.id))} className="btn btn-plain btn-sm">دخّله دلوقتي</button>
+          frontDesk
+            ? <button type="button" disabled={pending} onClick={() => run(() => letIn(doctor.id, inside?.id ?? null, p.id))} className="btn btn-plain btn-sm">دخّله دلوقتي</button>
+            : <button type="button" disabled={pending} onClick={() => run(() => startVisit(p.id))} className="btn btn-plain btn-sm">ابدأ معاه دلوقتي</button>
         )}
         {p.here && p !== next && hereAfter && pass}
         {frontDesk && p.here && <button type="button" disabled={pending} onClick={() => mark(p.id, "confirmed")} className="btn btn-plain btn-sm">رجّعه: لسه موصلش</button>}
@@ -81,11 +88,16 @@ export function QueueLane({ lane, frontDesk }: { lane: Lane; frontDesk: boolean 
             </p>
           )}
           <div className="mt-3 flex flex-wrap items-center gap-2">
-            {next && (
-              <button type="button" disabled={pending} onClick={() => run(() => letIn(doctor.id, inside?.id ?? null, next.id))}
-                className="btn btn-gold min-w-0 flex-1 basis-40"><span className="truncate">دخّل <bdi>{next.patient}</bdi></span></button>
+            {!frontDesk && inside && (
+              <button type="button" disabled={pending} onClick={() => run(() => startVisit(inside.id))} className="btn btn-gold flex-1 basis-40">{started ? "ارجع للكشف" : "ابدأ"}</button>
             )}
-            {inside && (
+            {next && (
+              <button type="button" disabled={pending} onClick={() => run(() => (frontDesk ? letIn(doctor.id, inside?.id ?? null, next.id) : startVisit(next.id)))}
+                className={`btn min-w-0 flex-1 basis-40 ${!frontDesk && inside ? "border border-navy-line text-white" : "btn-gold"}`}>
+                <span className="truncate">{frontDesk ? "دخّل" : "ابدأ مع"} <bdi>{next.patient}</bdi></span>
+              </button>
+            )}
+            {inside && (frontDesk || !next) && (
               <button type="button" disabled={pending} onClick={() => run(() => letIn(doctor.id, inside.id, null))}
                 className={`btn border border-navy-line text-white ${next ? "" : "flex-1"}`}>الكشف خلص</button>
             )}

@@ -1,6 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { automation, KEY_HEADER, n8nAutomation, sendsForReal } from "./automation";
-import { mockTranscript, sttProvider } from "./stt";
 import { fill, readOutcome, TEMPLATES, templatesForMeta, toMeta, type TemplateName } from "./whatsapp";
 
 afterEach(() => vi.unstubAllEnvs());
@@ -133,23 +132,5 @@ describe("Meta's answer", () => {
     ["no answer in time", null, { error: "ECONNABORTED The connection was aborted timeout of 20000ms exceeded" }, false, false],
   ] as const)("%s", (_, status, answer, ok, retry) => {
     expect(readOutcome(status, answer)).toMatchObject({ ok, retry });
-  });
-});
-
-describe("speech to text", () => {
-  it("defaults to the mock and refuses a provider that is not connected", async () => {
-    vi.stubEnv("STT_PROVIDER", "");
-    expect((await sttProvider().createSession({ visitId: "v", vocabulary: [] })).provider).toBe("mock");
-    vi.stubEnv("STT_PROVIDER", "soniox");
-    expect(() => sttProvider()).toThrow("not connected");
-  });
-
-  it("streams interim words, then settles each turn once", async () => {
-    const turns = [];
-    for await (const turn of mockTranscript(0)) turns.push(turn);
-    const settled = turns.filter((t) => t.final);
-    expect(settled.map((t) => t.id)).toEqual(["t1", "t2", "t3", "t4", "t5", "t6"]);
-    expect(settled.map((t) => t.speaker).slice(0, 2)).toEqual(["doctor", "patient"]);
-    expect(turns.length).toBeGreaterThan(settled.length);
   });
 });

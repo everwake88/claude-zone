@@ -31,7 +31,8 @@ export function DeskNav({ role, waiting }: { role: Role; waiting: number }) {
     <nav aria-label="أقسام الديسك" className="mt-2 overflow-x-auto [scrollbar-width:none] lg:mt-5 lg:overflow-visible">
       <ul className="flex px-2 pb-2 sm:gap-1 sm:px-3 lg:flex-col lg:p-0">
         {ITEMS.filter((i) => !i.roles || i.roles.includes(role)).map(({ href, label, icon: Icon }) => {
-          const on = path.startsWith(href);
+          // A consultation belongs to the line it was started from.
+          const on = path.startsWith(href) || (href === "/desk/queue" && path.startsWith("/desk/visit/"));
           return (
             <li key={href} ref={on ? current : undefined}>
               <Link href={href} aria-current={on ? "page" : undefined}

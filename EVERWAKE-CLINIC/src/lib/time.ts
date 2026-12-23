@@ -74,6 +74,20 @@ export function relativeDay(date: IsoDate, today: IsoDate): string {
   return longDate(date);
 }
 
+const SPANS: [days: number, words: readonly [string, string, string, string]][] = [
+  [365, ["سنة", "سنتين", "سنين", "سنة"]], [30, ["شهر", "شهرين", "شهور", "شهر"]], [7, ["أسبوع", "أسبوعين", "أسابيع", "أسبوع"]], [1, ["يوم", "يومين", "أيام", "يوم"]],
+];
+/** Below two of a unit the smaller one says more: "٦ أسابيع", not "شهر". */
+const FROM: Record<number, number> = { 365: 365, 30: 60, 7: 14, 1: 0 };
+/** "٣ أسابيع", "شهرين", "يوم": how long a stretch of days is, the way people say it. */
+export function spanText(from: IsoDate, to: IsoDate): string {
+  const days = Math.max(0, Math.round((utc(to).getTime() - utc(from).getTime()) / 86_400_000));
+  if (days === 7) return "أسبوع";
+  const [size, [one, two, few, many]] = SPANS.find(([d]) => days >= FROM[d]!)!;
+  const n = Math.round(days / size);
+  return n <= 1 ? one : n === 2 ? two : `${toArabicDigits(n)} ${n <= 10 ? few : many}`;
+}
+
 /** The instant a clinic's local wall-clock day starts, as an ISO string for queries. */
 export function startOfDay(date: IsoDate, timezone = CAIRO): string {
   // Try each whole-hour offset near the zone's and keep the one that lands on midnight;

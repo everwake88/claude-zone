@@ -18,6 +18,11 @@ pills. Free times are open boxes you can press.
 - **The line:** a doctor's day as a page of the same book. Who is inside is on the navy band with the one gold button, named after the patient it
   calls. Bold means here, grey means not yet. The time beside a name is when they will probably go in, and the booked one is under it only if it
   differs. On the patient's page the card turns from a ticket into the line itself: one dot per person ahead, and them in gold.
+- **The consultation:** the file on one side, the talk on the other, like the folder and the notepad on a doctor's desk. The talk is set as a play:
+  who speaks in a narrow column, the patient's lines in full ink because they are what the doctor is listening for. Grey words are not settled
+  yet. Gold is on one button at a time: the microphone until it is on, then ending the visit, then saving. The report is read as text and becomes a
+  field where it is touched; «من الكلام» lights up the lines it came from. The doctor's name lies across the page, faint enough to read through.
+- **The phone as microphone:** a dark page that can lie on a desk between two people without shining at them, with one state in large words and one button.
 - **Shape:** flat white sheets on a cool grey page. No shadows except under the search box, no gradients,
   no coloured side stripes, no small caps labels above headings.
 - **Direction:** right to left everywhere, with logical properties (`ps-`, `ms-`, `start`). Phone numbers, emails

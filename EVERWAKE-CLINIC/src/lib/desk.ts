@@ -5,6 +5,7 @@ import type { Staff } from "./session";
 import { siteUrl } from "./site";
 import { serviceClient, staffClient } from "./supabase/server";
 import { addDays, dateOf, formatTime, startOfDay, type IsoDate } from "./time";
+import { visitsOf } from "./visit/load";
 
 export type Status = "booked" | "confirmed" | "cancelled" | "arrived" | "in_consultation" | "done" | "no_show";
 
@@ -29,6 +30,8 @@ export type DeskRow = {
   messages: { id: string; body: string; status: string; error: string | null }[];
   /** Opens the secretary's own WhatsApp with the confirmation written. Null for sample patients. */
   confirmLink: string | null;
+  /** The consultation, for its own doctor. */
+  visit: { id: string; saved: boolean } | null;
   /** Opens the booking app with this booking in hand, to move it. */
   changeLink: string | null;
 };
@@ -49,7 +52,11 @@ async function toRows(staff: Staff, rows: Row[]): Promise<DeskRow[]> {
   const tz = staff.clinic.timezone;
   const now = Date.now();
   const year = Number(dateOf(new Date(), tz).slice(0, 4));
-  const links = staff.role === "doctor" ? new Map<string, Links>() : await bookingLinks(staff, rows);
+  const mine = staff.role === "doctor";
+  const [links, visits] = await Promise.all([
+    mine ? new Map<string, Links>() : bookingLinks(staff, rows),
+    mine ? visitsOf(rows.map((r) => r.id)) : null,
+  ]);
   return rows.map((r) => ({
     id: r.id,
     startsAt: r.starts_at,
@@ -70,6 +77,7 @@ async function toRows(staff: Staff, rows: Row[]): Promise<DeskRow[]> {
     messages: r.notifications.sort((a, b) => a.created_at.localeCompare(b.created_at)).map(({ id, body, status, error }) => ({ id, body, status, error })),
     confirmLink: links.get(r.id)?.confirm ?? null,
     changeLink: links.get(r.id)?.change ?? null,
+    visit: visits?.get(r.id) ?? null,
   }));
 }
 

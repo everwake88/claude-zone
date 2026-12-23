@@ -4,6 +4,7 @@ import { ChevronDown, Phone } from "lucide-react";
 import Link from "next/link";
 import { Fragment, useState, useTransition } from "react";
 import { setStatus, type DeskStatus } from "@/app/desk/(app)/appointments/actions";
+import { startVisit } from "@/app/desk/(app)/visit/actions";
 import { toArabicDigits } from "@/lib/arabic";
 import type { DeskRow } from "@/lib/desk";
 import { formatPhone } from "@/lib/phone";
@@ -25,6 +26,8 @@ export function Ledger({ rows, frontDesk, showDoctor, isToday, isFuture }: {
   }
   // Today only: where the clock is between the last appointment that started and the next.
   const now = isToday ? rows.findIndex((r) => !r.past) : -1;
+  // The doctor's next step: whoever is inside, or the first one waiting outside.
+  const lead = !frontDesk && isToday ? (rows.find((r) => r.status === "in_consultation") ?? rows.find((r) => r.status === "arrived"))?.id : undefined;
   return (
     <ul className="overflow-hidden rounded-panel bg-white">
       {rows.map((r, i) => (
@@ -32,15 +35,15 @@ export function Ledger({ rows, frontDesk, showDoctor, isToday, isFuture }: {
           {i === now && i > 0 && (
             <li className="flex items-center gap-3 bg-gold-wash px-4 py-1 text-[14px] font-semibold text-gold-ink">دلوقتي</li>
           )}
-          <Line r={r} first={i === 0 || i === now} frontDesk={frontDesk} showDoctor={showDoctor} isFuture={isFuture} />
+          <Line r={r} first={i === 0 || i === now} frontDesk={frontDesk} showDoctor={showDoctor} isToday={isToday} isFuture={isFuture} lead={r.id === lead} />
         </Fragment>
       ))}
     </ul>
   );
 }
 
-function Line({ r, first, frontDesk, showDoctor, isFuture }: {
-  r: DeskRow; first: boolean; frontDesk: boolean; showDoctor: boolean; isFuture: boolean;
+function Line({ r, first, frontDesk, showDoctor, isToday, isFuture, lead }: {
+  r: DeskRow; first: boolean; frontDesk: boolean; showDoctor: boolean; isToday: boolean; isFuture: boolean; lead: boolean;
 }) {
   const [open, setOpen] = useState(false);
   const [asking, setAsking] = useState(false);
@@ -56,6 +59,10 @@ function Line({ r, first, frontDesk, showDoctor, isFuture }: {
   // Worth a call: they are still expected, and the last thing sent to them never arrived.
   const unreached = frontDesk && waiting && !r.past && r.messages.at(-1)?.status === "failed";
   const details = `d-${r.id}`;
+  const begin = () => start(async () => setProblem(await startVisit(r.id)));
+  const canStart = !frontDesk && isToday && (waiting || r.status === "arrived" || r.status === "in_consultation");
+  const startHere = canStart && (!waiting || r.past); // the rest of the day keeps it inside the line
+  const written = !frontDesk && r.status === "done" && r.visit;
 
   return (
     <li className={first ? "" : "border-t border-line"}>
@@ -73,7 +80,15 @@ function Line({ r, first, frontDesk, showDoctor, isFuture }: {
           </p>
         </div>
         <div className="relative flex items-center gap-2">
-          <span className={`rounded-md px-2 py-0.5 text-[14px] whitespace-nowrap ${STATUS[r.status].look}`}>{STATUS[r.status].label}</span>
+          <span className={`rounded-md px-2 py-0.5 text-[14px] whitespace-nowrap ${STATUS[r.status].look} ${(startHere && waiting) || written ? "max-sm:hidden" : ""}`}>{STATUS[r.status].label}</span>
+          {startHere && (
+            <button type="button" disabled={pending} onClick={begin} aria-label={`${r.patient}: ${r.visit ? "ارجع للكشف" : "ابدأ"}`} className={`btn btn-sm ${lead ? "btn-gold" : "btn-plain"}`}>
+              {pending ? "بنفتح…" : r.visit && r.status === "in_consultation" ? "ارجع للكشف" : "ابدأ"}
+            </button>
+          )}
+          {written && (
+            <Link href={`/desk/visit/${written.id}`} aria-label={`تقرير ${r.patient}`} className={`btn btn-sm ${written.saved ? "btn-quiet" : "btn-plain"}`}>{written.saved ? "التقرير" : "راجع التقرير"}</Link>
+          )}
           {frontDesk && r.status === "confirmed" && !isFuture && (
             <button type="button" disabled={pending} onClick={() => move("arrived")} className="btn btn-plain btn-sm">وصل</button>
           )}
@@ -81,6 +96,7 @@ function Line({ r, first, frontDesk, showDoctor, isFuture }: {
         <ChevronDown aria-hidden size={18} className={`hidden text-control transition-transform duration-150 sm:block ${open ? "rotate-180" : ""}`} />
       </div>
 
+      {problem && !open && <p role="alert" className="px-4 pb-3 font-semibold text-critical">{problem}</p>}
       {open && (
         <div id={details} className="space-y-4 bg-paper px-4 py-4 sm:ps-[112px]">
           {r.complaint && (
@@ -132,6 +148,10 @@ function Line({ r, first, frontDesk, showDoctor, isFuture }: {
               )}
             </div>
           )}
+          {canStart && !startHere && <button type="button" disabled={pending} onClick={begin} className="btn btn-plain btn-sm">ابدأ الكشف</button>}
+          {!frontDesk && !written && (r.status === "done" && isToday ? (
+            <button type="button" disabled={pending} onClick={begin} className="btn btn-plain btn-sm">اكتب التقرير</button>
+          ) : r.visit && !canStart && <Link href={`/desk/visit/${r.visit.id}`} className="btn btn-plain btn-sm">افتح الزيارة</Link>)}
           {problem && <p role="alert" className="font-semibold text-critical">{problem}</p>}
         </div>
       )}

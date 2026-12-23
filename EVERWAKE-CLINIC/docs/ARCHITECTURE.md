@@ -21,7 +21,7 @@ src/                      Next.js app: booking (public) + desk (authenticated) +
                           (at the folder root, because Vercel builds from EVERWAKE-CLINIC itself)
   app/(booking)/c/[clinic]/...      F2–F4
   app/(desk)/desk/...               inbox, queue, schedule, consultation, lab, dashboard, settings
-  app/mic/[code]/                   phone microphone page (F12)
+  app/mic/                          phone microphone page (F12); app/mic/[code] pairs it
   app/api/...                       server routes: STT token, report organizer, n8n callbacks
 supabase/migrations/      SQL schema, RLS policies, views, seed
 supabase/seed.sql         demo clinic "مركز النور الطبي" with the doctors seen in the video
@@ -66,33 +66,6 @@ One Next.js app keeps auth, types and deploys simple. Split later only if needed
 - Conversations/messages: secretary, owner. Doctors don't need the inbox.
 - Dashboard views expose aggregates only.
 - n8n never holds a database key. It reaches the app with a shared key, and only the app's server uses the service-role key.
-
-## Live speech-to-text (F12)
-
-Vercel functions can't hold long-lived WebSockets, so audio must not stream through Vercel:
-
-1. Desk asks `/api/stt/token` (server) for a **short-lived provider token** (all three candidates support
-   temporary keys/JWTs). Server checks the user is the doctor on an active visit.
-2. The mic device (doctor's phone via `/mic/[pairing-code]`, or the desk computer) opens the provider's
-   WebSocket directly and streams 16 kHz PCM. Nothing is written to disk anywhere.
-3. Transcript tokens go to the desk over a private Supabase Realtime broadcast channel for that visit
-   (phone → desk). Interim text grey, final solid; speaker labels mapped to الدكتور/المريض (provider
-   diarization, then Claude relabels by content in the report step).
-4. Phone page: Screen Wake Lock, auto-reconnect after a call or network drop with a "paused" banner on the
-   desk, echo-cancel/noise-suppression on and off configurable (test both on real phones).
-5. Provider zero-retention / no-logging setting enabled. Provider code behind `SttProvider` interface.
-
-Pairing: the desk shows a QR containing a one-time code (expires in 2 minutes, single use) bound to the
-visit and doctor; the phone must also be logged in as that doctor.
-
-## Report organizer (F13)
-
-Server route `/api/visits/[id]/organize` → Claude with:
-- the labeled transcript (turn ids), the doctor's specialty, previous summary for context;
-- system rules: organize only what was said; no diagnosis, advice or inference; keep Egyptian wording for
-  patient answers; mark important answers `bold: true`; every item cites `turn_ids`; follow-up date only if spoken;
-- structured JSON output (schema in code). Result saved as `report_status = draft`; doctor edits; "save"
-  flips to `saved`, regenerates the patient–doctor summary, and writes `follow_up_date` (→ F16).
 
 ## Messaging, as built in phase 2
 
@@ -141,6 +114,51 @@ a row lock and the no-overlap rule on `appointments`. Someone who already has a 
   minutes, by us and by WhatsApp (`message_send_ttl_seconds`), and one still waiting when the patient goes in is never sent.
 - **The day ends at 4 in the morning**, for clinics that work past midnight.
 - The desk and the doctor see the same line. The doctor sees only their own, and can call, pass and finish, but not mark arrivals.
+
+## The consultation, as built in phase 5
+
+**The visit.** `start_visit()` is the doctor's «ابدأ»: it lets the patient in, in the same step as the queue, and opens one `visits` row per
+appointment. `end_visit()` and `resume_visit()` close it and take that back. Only the treating doctor can read or write the row
+(RLS). Opening a visit writes to `access_log`.
+
+**Listening (F12).** Vercel functions can't hold a long connection, so sound never passes through the app:
+
+1. The device with the microphone asks `/api/stt/token` for a key: doctor only, own visit, still open. The key opens one stream, within a minute.
+2. The browser turns the microphone into 16 kHz pieces of 120 ms (`public/mic-worklet.js`) and sends them straight to Soniox. There is no
+   recorder and no file. Pieces stay in memory until their words are final, 20 seconds at most, so a dropped connection resends
+   them and loses nothing.
+3. Settled lines are written into the visit every two seconds by the device that heard them (`put_turns()`), so a closed laptop or a dead
+   phone loses a line at most. Grey words only pass through the live channel.
+4. The states a room can produce (silence, a phone call, no network, no permission, a refused key) each have a sentence on both screens,
+   and the listener goes on by itself when it can (`src/lib/listen/listener.ts`).
+5. If the desk moves the line on, listening pauses and says so: the next patient's words must not land in this one's visit.
+
+**Whose words.** Soniox numbers the voices, afresh on each connection. In each stretch the voice that asks is the doctor (`whoSaid()`); Claude
+corrects single lines from the content, and the doctor can tap a name to swap it.
+
+**The phone.** The desk shows a code: two minutes, one use, bound to the visit and the doctor. The phone must be signed in as that doctor, and one
+that isn't comes back to the code after signing in. After one tap it stays ready, and the desk starts and stops it for each patient. The two screens talk on
+a private Realtime channel, `doctor:<id>`. It is one per doctor, not one per visit, so the phone doesn't pair again for every
+patient. Policies on `realtime.messages` let only that doctor join, and nothing said on it is stored. A public
+channel with the same name is a different channel and hears nothing.
+
+**The report (F13).** `/api/visits/[id]/organize` sends Claude the numbered turns, the specialty and the last summary, never a name or a phone
+number, and takes back fixed fields. The answer is then held against the talk in code (`heldToTheTalk()`): a line that cites no turn is dropped, so
+is a diagnosis, finding, plan or test that cites none of the doctor's own words, and a number or Latin name that isn't in the cited turns is marked for
+the doctor to check. A date is kept only if the doctor said when to come back. If the model refuses, stops halfway or is down, the doctor gets an empty report
+and the talk beside it, never half a report.
+
+**Draft and saved.** The talk and the draft wait in the `visits` row, where only the treating doctor can see them, so closing the page
+loses nothing. They are not in the patient's file, and a waiting one is listed on the doctor's own pages, until the doctor presses save. «امسح الكلام»
+deletes both. On save the summary is written at once from the report's own words, then replaced by a better one read from every saved report, if
+every number and name in it is in those reports.
+
+**Screens.** No copy, export or print, and the doctor's name faintly across the page. A browser can't block screenshots; the Android app will.
+
+**Lab results in the file** are read from `lab_results.values`: `{"items": [{"label", "value", "unit", "range", "flag": "high" | "low"}]}`, and only
+once approved. Phase 6 writes the same shape.
+
+**Without keys** a written conversation and its report (`demo-talk.ts`) play for sample patients only. A real patient never gets either.
 
 ## n8n workflows
 
