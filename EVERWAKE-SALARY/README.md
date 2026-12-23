@@ -24,7 +24,7 @@ payroll sheet HR uploaded. HR runs it from a dashboard.
 |---|---|
 | `database/` | The schema and every function the agent and the dashboard call, a demo company, and the SQL tests. `migrate.sh` builds or updates your database. |
 | `engine/` | The n8n workflow. Code lives in `src/` (one file per Code node) and the agent's instructions in `prompts/agent.md`; `npm run build` writes the importable workflow to `dist/`. |
-| `dashboard/` | The HR dashboard (Next.js 15), deployed on Vercel. |
+| `dashboard/` | The HR dashboard (Next.js 16), deployed on Vercel. |
 | `docs/SETUP.md` | From zero to the first WhatsApp answer. |
 
 ## How the agent keeps salaries private

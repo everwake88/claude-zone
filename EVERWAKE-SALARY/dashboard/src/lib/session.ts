@@ -1,4 +1,4 @@
-// The HR sign-in: a signed cookie (HS256) holding who signed in. Edge-safe (used by middleware).
+// The HR sign-in: a signed cookie (HS256) holding who signed in. Edge-safe (used by the proxy).
 //   pwv  the account's password version when they signed in: a later change or reset ends this sign-in
 //   mc   signed in with a one-time password: they must choose their own before anything else
 import { SignJWT, jwtVerify } from 'jose';
