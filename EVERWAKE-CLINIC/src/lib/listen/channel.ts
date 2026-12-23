@@ -20,24 +20,30 @@ export function useDoctorChannel(doctorId: string, on: (word: Word) => void): { 
   useEffect(() => { latest.current = on; });
   const say = useRef<Say>(() => {});
   const [joined, setJoined] = useState(false);
+  const [me] = useState(() => crypto.randomUUID());
 
   useEffect(() => {
     const db = browserClient();
     let stopped = false;
     const channel = db.channel(`doctor:${doctorId}`, { config: { private: true, broadcast: { self: false } } });
-    channel.on("broadcast", { event: "word" }, ({ payload }) => latest.current(payload as Word));
+    channel.on("broadcast", { event: "word" }, ({ payload }) => {
+      // Said before the channel has joined, a word goes over plain HTTP, where `self: false` means nothing: it
+      // comes back here, and "a device is starting" would switch off this very microphone.
+      const { from, ...word } = payload as Word & { from?: string };
+      if (from !== me) latest.current(word as Word);
+    });
     // The token goes first, or the database turns the channel away as a stranger's.
     void db.auth.getSession().then(async ({ data }) => {
       if (!data.session || stopped) return;
       await db.realtime.setAuth(data.session.access_token);
       if (!stopped) channel.subscribe((status) => { if (!stopped) setJoined(status === "SUBSCRIBED"); });
     });
-    say.current = (word) => { if (!stopped) void channel.send({ type: "broadcast", event: "word", payload: word }); };
+    say.current = (word) => { if (!stopped) void channel.send({ type: "broadcast", event: "word", payload: { ...word, from: me } }); };
     return () => {
       stopped = true;
       void db.removeChannel(channel);
     };
-  }, [doctorId]);
+  }, [doctorId, me]);
 
   return { say: (word) => say.current(word), joined };
 }
