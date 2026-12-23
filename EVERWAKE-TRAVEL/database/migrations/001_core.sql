@@ -455,6 +455,8 @@ create table if not exists travel.platform (
   one           boolean primary key default true check (one),
   dashboard_url text not null default '',    -- https://travel.everwake.tech — the links customers and suppliers get
   n8n_url       text not null default '',    -- https://n8n.example.com — the outbox is pinged there
-  engine_secret text not null default replace(gen_random_uuid()::text || gen_random_uuid()::text, '-', '')
+  engine_secret text not null default replace(gen_random_uuid()::text || gen_random_uuid()::text, '-', ''),
+  clock_at      timestamptz                  -- the last round of n8n's clock: it runs every minute, so an old one means the engine stopped
 );
+alter table travel.platform add column if not exists clock_at timestamptz;
 insert into travel.platform default values on conflict do nothing;

@@ -22,4 +22,9 @@ begin
   assert (select count(*) from travel.outbox where status = 'queued') = 0, 'an import writes to nobody';
   -- and back to them
   insert into travel.connectors (agency_id, kind, name, active, direction) values (a, 'odoo', 'Odoo', true, 'both'); perform travel.queue_sync(a, 'customer', pg_temp.id('c:3')); perform travel.queue_sync(a, 'customer', pg_temp.id('c:3')); assert (select count(*) from travel.sync_queue) = 1 and travel.sync_payload('customer', pg_temp.id('c:3')) ->> 'name' = 'Youssef Halim', 'write back once';
+  -- a payment brings its booking along, unless the booking is already theirs
+  declare bk uuid; con uuid; begin select id into con from travel.connectors where agency_id = a and kind = 'odoo'; delete from travel.sync_queue; select id into bk from travel.bookings where ext_id = '90';
+    perform travel.record_payment(a, jsonb_build_object('booking_id', bk, 'amount', 10, 'currency', 'USD', 'method', 'cash', 'status', 'received')); assert (select string_agg(entity, ',' order by entity) from travel.sync_queue) = 'booking,payment', 'its booking first';
+    delete from travel.sync_queue; update travel.bookings set ext_source = con::text where id = bk; perform travel.record_payment(a, jsonb_build_object('booking_id', bk, 'amount', 11, 'currency', 'USD', 'method', 'cash', 'status', 'received')); assert (select string_agg(entity, ',') from travel.sync_queue) = 'payment', 'already theirs';
+  end;
 end $$; rollback;

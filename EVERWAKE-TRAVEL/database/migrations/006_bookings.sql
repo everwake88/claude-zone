@@ -246,6 +246,11 @@ end $$;
 -- what goes to the agency's own system (nothing when no connector writes back)
 create or replace function travel.queue_sync(p_agency uuid, p_entity text, p_id uuid) returns void
 language sql as $$
+  -- a payment never travels alone: a booking older than the connection, or that came from another system, goes with it
+  insert into travel.sync_queue (agency_id, connector_id, entity, entity_id)
+  select p_agency, c.id, 'booking', b.id from travel.payments p join travel.bookings b on b.id = p.booking_id cross join travel.connectors c
+   where p_entity = 'payment' and p.id = p_id and c.agency_id = p_agency and c.active and c.direction in ('out', 'both') and c.kind in ('odoo', 'rest') and (b.ext_id is null or b.ext_source is distinct from c.id::text)
+  on conflict do nothing;
   insert into travel.sync_queue (agency_id, connector_id, entity, entity_id)
   select p_agency, c.id, p_entity, p_id from travel.connectors c where c.agency_id = p_agency and c.active and c.direction in ('out', 'both') and c.kind in ('odoo', 'rest')
   on conflict do nothing

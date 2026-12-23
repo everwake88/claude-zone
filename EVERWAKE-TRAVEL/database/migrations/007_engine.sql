@@ -655,6 +655,7 @@ language plpgsql as $$
 declare q travel.quotes%rowtype; b travel.bookings%rowtype; c record; r record; lang text; n jsonb := '{}'; k int; today date; tid uuid;
 begin
   if not pg_try_advisory_xact_lock(724601) then return '{"busy": true}'; end if;
+  update travel.platform set clock_at = now();
   -- offers: expired, or about to be
   update travel.quotes set status = 'expired' where status in ('draft', 'sent', 'viewed') and valid_until < now(); get diagnostics k = row_count; n := n || jsonb_build_object('expired', k); k := 0;
   for q in select x.* from travel.quotes x join travel.customers cu on cu.id = x.customer_id where x.status in ('sent', 'viewed') and not cu.opted_out and x.valid_until between now() + interval '2 hours' and now() + interval '24 hours' and x.sent_at < now() - interval '12 hours' loop

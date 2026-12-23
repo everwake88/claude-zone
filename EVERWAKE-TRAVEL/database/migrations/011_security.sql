@@ -11,7 +11,13 @@
 do $$ begin
   if not exists (select 1 from pg_roles where rolname = 'travel_app') then create role travel_app nologin; end if;
   execute format('grant travel_app to %I', current_user);
-exception when insufficient_privilege then raise notice 'create role travel_app and grant it to the dashboard user by hand';
+exception when insufficient_privilege then null;   -- somebody else made the role on this server; the next step says whether we may use it
+end $$;
+-- without it no page of the dashboard opens, so stop here and say what to do rather than fail later
+do $$ begin
+  set local role travel_app; reset role;
+exception when insufficient_privilege or invalid_parameter_value or undefined_object then
+  raise exception 'this database user may not use the role travel_app' using hint = format('As the server''s administrator, run:  create role travel_app nologin;  (when it does not exist yet)  grant travel_app to %I;  then run the migrations again.', current_user);
 end $$;
 
 create or replace function travel.me_agency() returns uuid language sql stable as $$ select nullif(current_setting('travel.agency_id', true), '')::uuid $$;

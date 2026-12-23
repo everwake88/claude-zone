@@ -24,4 +24,4 @@ export async function proxy(req: NextRequest) {
   headers.set('x-pathname', path + req.nextUrl.search);
   return NextResponse.next({ request: { headers } });
 }
-export const config = { matcher: ['/((?!login|forgot|_next|favicon|icon|demo/|widget\\.js|api/(?:engine|cron|chat|pay|img|files)|.*\\.(?:svg|png|jpg|webp|ico|woff2?)$).*)'] };
+export const config = { matcher: ['/((?!login|forgot|_next|favicon|icon|demo/|widget\\.js|api/(?:engine|cron|chat|pay|img|files|health)|.*\\.(?:svg|png|jpg|webp|ico|woff2?)$).*)'] };
