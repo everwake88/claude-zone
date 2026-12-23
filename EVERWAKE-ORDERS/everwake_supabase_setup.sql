@@ -6142,6 +6142,7 @@ returns jsonb language plpgsql security definer set search_path = everwake, pg_t
 declare
   o everwake.orders%rowtype;
   t everwake.tenants%rowtype;
+  v_q jsonb;
   v_sent boolean := false;
 begin
   select * into o from everwake.orders where id = p_order for update;
@@ -6157,10 +6158,11 @@ begin
     update everwake.payments set status = 'cancelled', updated_at = now() where order_id = o.id and status in ('creating', 'pending');
     update everwake.orders set payment_method = 'cash', payment_status = 'none', updated_at = now() where id = o.id;
     if coalesce(p_notify, true) then
-      perform everwake.queue_customer_message(o.tenant_id, o.wa_id, 'order_status',
+      v_q := everwake.queue_customer_message(o.tenant_id, o.wa_id, 'order_status',
         everwake.payment_message(o.tenant_id, o.wa_id, 'payment_cash', jsonb_build_object('order_no', o.order_no)),
         p_user => everwake.current_user_id());
-      v_sent := true;
+      -- a QR order whose customer never asked for WhatsApp (016): nothing went out
+      v_sent := not coalesce((v_q ->> 'skipped')::boolean, false);
     end if;
     insert into everwake.order_events (tenant_id, order_id, status, by_role, by_user, notified)
     values (o.tenant_id, o.id, 'payment_cash', 'staff', everwake.current_user_id(), v_sent);

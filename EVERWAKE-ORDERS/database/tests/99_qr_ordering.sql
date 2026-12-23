@@ -93,6 +93,17 @@ begin
   assert (select payment_method from everwake.orders where checkout_id = c.id) = 'online';
   assert (select status from everwake.qr_checkouts where id = c.id) = 'paid';
 
+  -- the card money given back while the order is open, then cash instead: this
+  -- customer never asked for WhatsApp, so nobody may read "the customer was told"
+  r := everwake.payment_callback(t, jsonb_build_object('merchant_order_id', 'qrref' || c.id, 'success', true, 'is_refunded', true,
+                                                        'amount_cents', 24000, 'transaction_id', '992'));
+  assert r ->> 'status' = 'refunded', r::text;
+  select * into o from everwake.orders where checkout_id = c.id;
+  assert o.payment_status = 'refunded' and o.conversation_id is null, row_to_json(o)::text;
+  r := everwake.set_order_payment(o.id, 'cash');
+  assert not (r ->> 'notified')::boolean, 'nothing to send it on: ' || r::text;
+  assert (select not notified from everwake.order_events where order_id = o.id and status = 'payment_cash'), 'the order''s history says so too';
+
   -- an unpaid cart expires; the cashier can't take money for it after
   r := everwake.qr_checkout_create(jsonb_build_object('code', q, 'cart', cart, 'payment_method', 'cash',
          'totals', jsonb_build_object('subtotal', 240, 'total', 240)));
