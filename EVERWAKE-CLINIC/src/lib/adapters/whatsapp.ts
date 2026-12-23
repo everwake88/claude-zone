@@ -6,7 +6,8 @@
  */
 export type ReplyAction = "confirm" | "cancel" | "move" | "take" | "skip" | "talk";
 type TemplateButton = { text: string; reply: ReplyAction } | { text: string; link: string };
-type Template = { body: string; example: string[]; buttons: TemplateButton[] };
+/** `ttl`: seconds after which WhatsApp gives up on a phone that is off, for words that go stale. */
+type Template = { body: string; example: string[]; buttons: TemplateButton[]; ttl?: number };
 
 export const TEMPLATE_LANGUAGE = "ar_EG";
 
@@ -55,6 +56,18 @@ export const TEMPLATES = {
     body: "أهلًا {{1}}، الميعاد اللي فضي مع {{2}} يوم {{3}} حد سبقك وحجزه. مكانك لسه محفوظ في قايمة الانتظار، وهنبلغك أول ما يفضى غيره.",
     example: ["محمد", "د. أحمد سامي", "السبت ٢٦ ديسمبر الساعة ٦:٣٠ م"],
     buttons: [],
+  },
+  queue_update: {
+    body: "أهلًا {{1}}، بخصوص دورك مع {{2}}: {{3}}. هنبلغك لما الدور الجاي يبقى دورك، وتقدر تتابعه أول بأول من هنا.",
+    example: ["محمد", "د. أحمد سامي", "قدامك اتنين، حوالي ٢٠ دقيقة، يعني على ٦:٤٠ م"],
+    buttons: [{ text: "تابع دورك", link: BOOKING_LINK }],
+    ttl: 600,
+  },
+  your_turn_next: {
+    body: "أهلًا {{1}}، الدور الجاي دورك مع {{2}}: {{3}}. خليك قريب، ولو لسه في الطريق إحنا مستنيينك في العيادة.",
+    example: ["محمد", "د. أحمد سامي", "حوالي ١٠ دقايق، يعني على ٦:٤٠ م"],
+    buttons: [{ text: "تابع دورك", link: BOOKING_LINK }],
+    ttl: 600,
   },
   doctor_day_schedule: {
     body: "صباح الخير {{1}}، جدولك النهارده: {{2}}. القايمة بتتحدث أول بأول على الديسك لو حد حجز أو لغى.",
@@ -132,6 +145,7 @@ export function templatesForMeta(siteUrl: string) {
     name,
     language: TEMPLATE_LANGUAGE,
     category: "UTILITY",
+    ...(t.ttl && { message_send_ttl_seconds: t.ttl }),
     components: [
       { type: "BODY", text: t.body, example: { body_text: [t.example] } },
       ...(t.buttons.length

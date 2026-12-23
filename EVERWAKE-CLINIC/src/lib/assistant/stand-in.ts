@@ -3,6 +3,7 @@ import { count, firstName, foldArabic, matchesQuery, toArabicDigits, toWesternDi
 import { whenText } from "../messages";
 import { formatPhone, parseEgyptianMobile } from "../phone";
 import { dateOf, relativeDay } from "../time";
+import { placeText } from "../turn";
 import { CONSENT, siteLinks } from "./brief";
 import { openings, runTool, type Context } from "./tools";
 import type { HandoverReason } from "./types";
@@ -90,9 +91,13 @@ export async function standIn(c: Context): Promise<string | null> {
   }
 
   // ------------------------------------------------ a new question
+  const inLine = bookings.filter((b) => b.turn);
+  const turns = () => inLine.map((b) => `${inLine.length > 1 ? `${b.patient}، ` : ""}${b.doctor}: ${placeText(b.turn!, tz)}.\nتابع الدور من هنا: ${siteLinks(k.clinic, site).manage(b.token)}`).join("\n");
+  if (inLine.length && has(said, "دوري", "الدور", "قدامي", "قدامنا", "هستنى", "استنى قد ايه", "اتاخر", "متاخر", "فاضل", "اجي امتى")) return turns();
   if (has(said, "الغي", "إلغاء", "اغير", "تغيير", "أجل", "اعتذر") && !has(said, "احجز")) {
     if (!bookings.length) return handOver("unknown", `عايز يغيّر حجز مش باين من الرقم ده. كتب: ${said.slice(0, 200)}`);
-    const b = bookings[0]!;
+    const b = bookings.find((x) => x.open);
+    if (!b) return turns();
     return `ميعادك مع ${b.doctor}، ${whenText(b.starts_at, tz)}. من هنا تقدر تغيّره أو تلغيه:\n${siteLinks(k.clinic, site).manage(b.token)}`;
   }
   if (bookings.length && has(said, "ميعادي", "حجزي")) {

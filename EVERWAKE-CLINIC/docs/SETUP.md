@@ -16,7 +16,7 @@ items 1–3; everything else is mocked until it arrives.
 | 9 | DNS access for everwake.tech (e.g. `book.` and `desk.` subdomains) | Clean URLs | Vercel domains | any |
 | 10 | **Pilot clinic data**: doctors, specialties, weekly schedules, fees, procedures + prices, lab tests with prices, prep instructions, turnaround times and which are sensitive, FAQs, clinic logo | Real content for booking, agent and lab | Spreadsheet → seed/import | 1–6 |
 
-## Going live with phases 0 to 3
+## Going live with phases 0 to 4
 
 Supabase and Vercel run in the cloud. n8n runs on the VPS through Coolify; the Postgres next to it is
 n8n's own storage and never holds clinic data.
@@ -31,8 +31,10 @@ This app takes over the address of an older clinic app, which is being retired. 
   `SUPABASE_ACCESS_TOKEN` set in the environment, never in a file.
 - If you already ran an earlier version of `setup.sql`, don't run it again. Paste the files from `supabase/migrations/`
   that came after it, one at a time and in this order:
-  - after phase 1: `20261223000100_messages.sql`, `20261223000200_waitlist.sql`, `20261224000100_inbox.sql`;
-  - after phase 2: only `20261224000100_inbox.sql`.
+  - after phase 1: `20261223000100_messages.sql`, `20261223000200_waitlist.sql`, `20261224000100_inbox.sql`,
+    `20261225000100_queue.sql`;
+  - after phase 2: `20261224000100_inbox.sql`, `20261225000100_queue.sql`;
+  - after phase 3: only `20261225000100_queue.sql`.
 - Authentication → Sign In / Providers: turn **off** "Allow new users to sign up". Accounts are made
   by the clinic owner from the desk.
 - Authentication → URL Configuration: Site URL = the Vercel address, and add
@@ -64,12 +66,18 @@ replaces only the sample patients' bookings.
   `whatsapp_business_management`.
 - Vercel: set `N8N_BASE_URL` (the https address Coolify gives n8n) and `N8N_WEBHOOK_SECRET` (any long random
   text), then redeploy.
-- n8n: credentials, three files to import, the templates, and the clinic's number, step by step in `n8n/README.md`.
+- n8n: credentials, six files to import, the templates, and the clinic's number, step by step in `n8n/README.md`.
 - Desk → الإعدادات: each doctor's own WhatsApp number, for the morning list.
 
 Submit the templates only when the app has its final address: the address is part of the buttons Meta approves.
 Meta may file the waitlist offer under *marketing* instead of *utility*. It still works, but costs more per message
 and people can opt out of it.
+
+**What WhatsApp costs.** Meta charges the clinic, not this app. Since 1 October 2026 it also charges for utility templates sent while
+the patient's 24-hour window is open, and for ordinary replies after the first 1,000 a month on a number
+([Meta's pricing page](https://developers.facebook.com/documentation/business-messaging/whatsapp/pricing)). So add a payment method to
+the WhatsApp Business Account before going live: without one, messages past the free part are not delivered. On the day of the visit a patient gets at
+most four messages about their place, plus «الدور الجاي دورك». Desk → الإعدادات turns them off; the live page keeps working.
 
 **5. The assistant.** Works on the desk without any key, as a script («جرّب المساعد»). For the real one:
 

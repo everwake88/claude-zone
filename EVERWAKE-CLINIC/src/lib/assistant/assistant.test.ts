@@ -221,9 +221,20 @@ describe("the stand-in, until the real one is connected", () => {
     expect(r[1]).toBeNull();
     expect(handed[0]![0]).toBe("confused");
   });
+  const mine: Turn["bookings"] = [{ starts_at: TIMES[0]!, doctor: "د. أحمد سامي", patient: "محمد علي", status: "booked", token: "T".repeat(24), open: true, turn: null }];
   it("gives the link of a booking it may talk about, and hands over one it can't see", async () => {
-    const mine = [{ starts_at: TIMES[0]!, doctor: "د. أحمد سامي", patient: "محمد علي", status: "booked", token: "T".repeat(24) }];
     expect((await chat(["عايز الغي الميعاد"], {}, mine))[0]).toContain(`/b/${"T".repeat(24)}`);
     expect(await chat(["عايز الغي الميعاد"])).toEqual([null]);
+  });
+  it("tells them their place on the day, also once the time has passed", async () => {
+    const waiting = [{ ...mine[0]!, open: false, turn: { ahead: 2, at: new Date(Date.now() + 20 * 60_000).toISOString(), next: false, running: true } }];
+    for (const line of ["قدامي كام واحد؟", "هو دوري امتى", "الدكتور متاخر؟", "عايز الغي الميعاد"]) {
+      expect((await chat([line], {}, waiting))[0]).toMatch(/قدامك اتنين، حوالي ٢٠ دقيقة[^]*\/b\/T{24}/);
+    }
+    expect((await chat(["قدامي كام واحد؟"], {}, mine))[0]).not.toContain("قدامك");
+    const text = turnText({ conversation, history: [], bookings: waiting }, SITE);
+    expect(text).toContain('Their turn right now: "قدامك اتنين');
+    expect(text).toContain("can no longer be changed");
+    expect(turnText({ conversation, history: [], bookings: mine }, SITE)).not.toContain("Their turn right now");
   });
 });

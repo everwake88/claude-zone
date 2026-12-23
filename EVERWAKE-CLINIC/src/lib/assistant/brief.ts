@@ -1,6 +1,7 @@
 import { toArabicDigits } from "../arabic";
 import { formatPhone } from "../phone";
 import { addDays, dateOf, formatTime, longDate, weekday } from "../time";
+import { placeText } from "../turn";
 import type { Knowledge } from "./knowledge";
 import type { HandoverReason, Said, Turn } from "./types";
 
@@ -93,6 +94,9 @@ If the time was just taken, say so and offer the nearest ones.
 
 To change or cancel a booking listed below, give them its link: both are done from that page. If they ask about a booking that isn't listed, hand over.
 
+# Their turn today
+On the day, a booking below also says how many patients are before them and about when they go in. When they ask how long is left, whether the doctor is late or when to come, tell them exactly that and give them the booking's page: it shows their turn as it moves. Never work out a time yourself.
+
 # Handing over to the secretary
 Call handover_to_secretary, without answering first, when:
 - they complain or are upset with the clinic (reason: complaint)
@@ -129,8 +133,10 @@ export function turnText(turn: Turn, site: string, now = new Date()): string {
     const day = dateOf(s.at, tz);
     return `[${SPEAKERS[s.from]}, ${day === today ? "" : `${longDate(day)} `}${formatTime(s.at, tz)}] ${spoken(s)}`;
   }).join("\n");
+  const state = (b: Turn["bookings"][number]) => b.status === "arrived" ? "they are at the clinic now"
+    : `${b.status === "confirmed" ? "confirmed" : "waiting for the clinic to confirm"}${b.open ? "" : ", its time has passed and it can no longer be changed"}`;
   const booked = bookings.map((b) =>
-    `- ${b.patient}, ${b.doctor}, ${longDate(dateOf(b.starts_at, tz))} الساعة ${formatTime(b.starts_at, tz)} (${b.status === "confirmed" ? "confirmed" : "waiting for the clinic to confirm"}). Page to change or cancel: ${siteLinks(v.clinic, site).manage(b.token)}`);
+    `- ${b.patient}, ${b.doctor}, ${longDate(dateOf(b.starts_at, tz))} الساعة ${formatTime(b.starts_at, tz)} (${state(b)}). ${b.open ? "Page to change or cancel" : "Page"}: ${siteLinks(v.clinic, site).manage(b.token)}${b.turn ? `\n  Their turn right now: "${placeText(b.turn, tz, now)}"` : ""}`);
 
   return `Now: ${longDate(today)} (${today}), ${formatTime(now, tz)}. Tomorrow is ${longDate(addDays(today, 1))} (${addDays(today, 1)}).
 Writing on: ${CHANNEL_NAMES[v.channel]}${v.name ? `, under the name "${v.name.replace(/[<>"\n]/g, " ")}"` : ""}.

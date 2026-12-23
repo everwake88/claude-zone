@@ -4,6 +4,7 @@ import { automation, sendsForReal } from "./adapters/automation";
 import type { OutMessage, TemplateName } from "./adapters/whatsapp";
 import { replies, write, writeDoctorDay, writeReplyWaiting, type BookingTemplate, type DoctorDay, type Facts, type MessageClinic } from "./messages";
 import { serviceClient } from "./supabase/server";
+import type { Place } from "./turn";
 
 /**
  * Every message leaves through `notifications`. Here one is written and queued; n8n collects
@@ -22,6 +23,8 @@ type Draft = {
   expiresAt?: string;
   appointmentId?: string;
   entryId?: string;
+  /** What it says about their turn: the line is not to run ahead of what they were told. */
+  about?: { ahead: number; turn_at: string };
 };
 
 export async function rpc<T>(fn: string, args: Record<string, unknown> = {}): Promise<T> {
@@ -38,7 +41,7 @@ async function queue(drafts: Draft[]): Promise<boolean> {
     return [{
       clinic_id: d.clinic.id, type: d.type, template: d.message.template ?? null, dedupe_key: d.key,
       recipient: d.to ?? "", recipient_name: d.name, body: d.body, message: d.message,
-      status: live ? "queued" : "mock", appointment_id: d.appointmentId ?? null, waitlist_entry_id: d.entryId ?? null,
+      status: live ? "queued" : "mock", appointment_id: d.appointmentId ?? null, waitlist_entry_id: d.entryId ?? null, about: d.about ?? null,
       expires_at: d.expiresAt ?? new Date(Date.now() + 86_400_000).toISOString(),
     }];
   });
@@ -53,6 +56,7 @@ function draft(type: Parameters<typeof write>[0], f: Facts, key: string, expires
   return {
     ...write(type, f), clinic: f.clinic, type, key, to: f.phone, name: f.patient, sample: f.is_demo,
     appointmentId: f.appointment_id, entryId: f.entry_id, expiresAt,
+    ...(f.turn_at && { about: { ahead: f.ahead!, turn_at: f.turn_at } }),
   };
 }
 
@@ -61,8 +65,9 @@ type Due = { key: string; expires_at: string } & (
   | ({ type: "doctor_day_schedule" } & DoctorDay));
 
 /**
- * Whatever is due now: reminders, the doctors' morning lists, waitlist offers. n8n asks every
- * five minutes, and it also runs right after a cancellation so the freed time is offered at once.
+ * Whatever is due now: reminders, the doctors' morning lists, waitlist offers, places in today's
+ * line. n8n asks every five minutes, and it also runs right after a cancellation, so the freed time
+ * is offered at once, and after every step of a line.
  */
 export async function queueDue(): Promise<boolean> {
   const due = await rpc<Due[]>("due_messages");
@@ -91,7 +96,7 @@ export async function announce(news: BookingNews, appointmentId: string): Promis
   }
 }
 
-/** The same, for changes that have no message of their own but may free a time. */
+/** The same, for changes that have no message of their own but may free a time or move a line. */
 export async function passItOn(): Promise<void> {
   try {
     if (await queueDue()) await automation().wake();
@@ -130,11 +135,17 @@ async function act(code: string, site: string): Promise<{ facts: Facts; body: st
   if (before.status === "cancelled") return { facts: before, body: replies.wasCancelled(before, site) };
   if (action === "move") {
     const open = ["booked", "confirmed"].includes(before.status!) && Date.parse(before.starts_at) > Date.now();
-    return { facts: before, body: (open ? replies.change : replies.over)(before, site) };
+    return { facts: before, body: open ? replies.change(before, site) : await lateAnswer(before, token, site) };
   }
   const done = await rpc<Result>(action === "confirm" ? "confirm_booking_by_token" : "cancel_booking_by_token", { p_token: token });
-  const say = !done.ok ? replies.over : action === "confirm" ? replies.confirmed : replies.cancelled;
-  return { facts: before, body: say(before, site) };
+  if (!done.ok) return { facts: before, body: await lateAnswer(before, token, site) };
+  return { facts: before, body: (action === "confirm" ? replies.confirmed : replies.cancelled)(before, site) };
+}
+
+/** Too late to change it. But on the day they may still be waiting for their turn. */
+async function lateAnswer(f: Facts, token: string, site: string): Promise<string> {
+  const booking = await rpc<{ turn: Place | null } | null>("booking_by_token", { p_token: token });
+  return booking?.turn ? replies.inLine(f, booking.turn, site) : replies.over(f, site);
 }
 
 /** A waiting patient has no booking to read the facts from. */

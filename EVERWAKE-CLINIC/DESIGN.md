@@ -15,6 +15,9 @@ pills. Free times are open boxes you can press.
   them. The list says how long someone has been waiting before it says anything else; amber turns red with time or a complaint.
   Why the assistant stopped is a band at the top of the conversation, not a badge. Channels are one-colour line icons, never
   the brands' colours. Test mode shows «كأني المريض» and «رد من العيادة», so nobody mistakes one for the other.
+- **The line:** a doctor's day as a page of the same book. Who is inside is on the navy band with the one gold button, named after the patient it
+  calls. Bold means here, grey means not yet. The time beside a name is when they will probably go in, and the booked one is under it only if it
+  differs. On the patient's page the card turns from a ticket into the line itself: one dot per person ahead, and them in gold.
 - **Shape:** flat white sheets on a cool grey page. No shadows except under the search box, no gradients,
   no coloured side stripes, no small caps labels above headings.
 - **Direction:** right to left everywhere, with logical properties (`ps-`, `ms-`, `start`). Phone numbers, emails

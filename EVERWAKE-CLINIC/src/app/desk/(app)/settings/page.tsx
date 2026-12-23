@@ -21,7 +21,7 @@ export default async function SettingsPage() {
   const db = await staffClient();
   const [{ data: clinic, error }, { data: doctors }] = await Promise.all([
     db.from("clinics").select("settings").eq("id", owner.clinic.id)
-      .single<{ settings: { reminder_hours?: number[]; doctor_schedule_time?: string; assistant?: boolean } }>(),
+      .single<{ settings: { reminder_hours?: number[]; doctor_schedule_time?: string; queue_messages?: boolean; assistant?: boolean } }>(),
     db.from("doctors").select("id, name, profiles(id, phone, active)").eq("active", true).order("sort").returns<Doctor[]>(),
   ]);
   if (error) throw new Error(`clinics: ${error.message}`);
@@ -74,7 +74,7 @@ export default async function SettingsPage() {
 
         <section aria-labelledby="times" className="rounded-panel bg-white p-5">
           <h2 id="times" className="mb-4 text-[18px] font-bold">الرسايل بتتبعت إمتى</h2>
-          <ReminderSettings first={hours.find((h) => h >= 12) ?? 0} second={hours.find((h) => h < 12) ?? 0} morning={morning}
+          <ReminderSettings first={hours.find((h) => h >= 12) ?? 0} second={hours.find((h) => h < 12) ?? 0} queue={clinic.settings.queue_messages !== false} morning={morning}
             mornings={MORNINGS.some((m) => m.value === morning) ? MORNINGS : [...MORNINGS, { value: morning, label: `${toArabicDigits(morning)} ص` }].sort((a, b) => a.value.localeCompare(b.value))} />
         </section>
 

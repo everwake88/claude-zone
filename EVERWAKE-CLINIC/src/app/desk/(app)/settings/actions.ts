@@ -11,7 +11,7 @@ export async function saveMessageSettings(_: Saved, data: FormData): Promise<Sav
   await requireStaff("owner");
   const hours = (name: string) => Number(data.get(name)) || null;
   const { data: result, error } = await (await staffClient()).rpc("save_message_settings", {
-    p_first: hours("first"), p_second: hours("second"), p_morning: String(data.get("morning") ?? ""),
+    p_first: hours("first"), p_second: hours("second"), p_morning: String(data.get("morning") ?? ""), p_queue: data.get("queue") === "on",
   });
   revalidatePath("/desk/settings");
   return !error && result.ok ? { ok: true } : { problem: "التغيير متسجلش. جرب تاني." };

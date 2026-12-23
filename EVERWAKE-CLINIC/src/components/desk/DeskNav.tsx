@@ -1,6 +1,6 @@
 "use client";
 
-import { CalendarDays, FlaskConical, Hourglass, MessagesSquare, QrCode, Send, Settings2, UsersRound } from "lucide-react";
+import { CalendarDays, FlaskConical, Hourglass, ListOrdered, MessagesSquare, QrCode, Send, Settings2, UsersRound } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useRef } from "react";
@@ -9,6 +9,7 @@ import type { Role } from "@/lib/session";
 
 const ITEMS: { href: string; label: string; icon: typeof QrCode; roles?: Role[] }[] = [
   { href: "/desk/appointments", label: "المواعيد", icon: CalendarDays, roles: ["owner", "secretary", "doctor"] },
+  { href: "/desk/queue", label: "الدور", icon: ListOrdered, roles: ["owner", "secretary", "doctor"] },
   { href: "/desk/inbox", label: "المحادثات", icon: MessagesSquare, roles: ["owner", "secretary"] },
   { href: "/desk/waitlist", label: "الانتظار", icon: Hourglass, roles: ["owner", "secretary"] },
   { href: "/desk/messages", label: "المتبعت", icon: Send, roles: ["owner", "secretary"] },

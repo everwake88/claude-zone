@@ -1,11 +1,12 @@
 import { describe, expect, it } from "vitest";
 import { TEMPLATES, type TemplateName } from "./adapters/whatsapp";
-import { bookingText, soonText, write, writeDoctorDay, writeReplyWaiting, type BookingTemplate, type Facts } from "./messages";
+import { bookingText, replies, soonText, write, writeDoctorDay, writeReplyWaiting, type BookingTemplate, type Facts } from "./messages";
 
 const clinic = { id: "c", slug: "alnoor", name: "مركز النور الطبي", timezone: "Africa/Cairo", phone: "+20221234567", wa_phone_id: null };
 const facts: Facts = {
   clinic, starts_at: "2026-12-26T16:30:00Z", doctor: "د. أحمد سامي", patient: "محمد عبد الرحمن", phone: "+201012345678",
   is_demo: false, token: "AbCdEfGhIjKlMnOpQrStUvWx", opening_id: "0b7d1c1e-0000-4000-8000-000000000001",
+  ahead: 2, turn_at: "2026-12-26T16:48:00Z",
 };
 const now = new Date("2026-12-25T16:00:00Z");
 
@@ -21,6 +22,16 @@ describe("the words", () => {
     expect(soonText(facts.starts_at, clinic.timezone, now)).toBe("بكرة السبت الساعة ٦:٣٠ م");
     expect(soonText(facts.starts_at, clinic.timezone, new Date("2026-12-26T10:00:00Z"))).toBe("النهارده الساعة ٦:٣٠ م");
     expect(soonText(facts.starts_at, clinic.timezone, new Date("2026-12-20T10:00:00Z"))).toBe("السبت ٢٦ ديسمبر الساعة ٦:٣٠ م");
+  });
+  it("tells them their place the way the secretary would", () => {
+    const at = new Date("2026-12-26T16:28:00Z");
+    expect(write("queue_update", facts, at).body).toContain("قدامك اتنين، حوالي ٢٠ دقيقة، يعني على ٦:٥٠ م");
+    expect(write("your_turn_next", { ...facts, turn_at: "2026-12-26T16:29:00Z" }, at).body).toContain("الدور الجاي دورك مع د. أحمد سامي: خلال دقايق.");
+  });
+  it("answers a late tap on the day with their place, not with a closed door", () => {
+    const body = replies.inLine(facts, { ahead: 1, at: facts.turn_at!, next: false, running: true }, "https://x.test");
+    expect(body).toContain("قدامك واحد");
+    expect(body).toContain(`https://x.test/c/alnoor/b/${facts.token}\n`);
   });
   it("ties an offer's buttons to that patient and that time", () => {
     expect(write("waitlist_slot_offer", facts, now).message.buttons.map((b) => b.reply))

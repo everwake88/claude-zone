@@ -5,7 +5,7 @@ Egyptian clinics with labs. Next.js + Supabase + Vercel + n8n.
 
 Start with `CLAUDE.md`, then `docs/SPEC.md`. Accounts and keys: `docs/SETUP.md`.
 
-## What works now (phases 0 to 3)
+## What works now (phases 0 to 4)
 
 | Try | Where |
 |---|---|
@@ -18,10 +18,12 @@ Start with `CLAUDE.md`, then `docs/SPEC.md`. Accounts and keys: `docs/SETUP.md`.
 | The assistant | `/desk/inbox` → «جرّب المساعد»: write as a patient would. Ask «بكام صورة الدم؟», then «عايز احجز كشف قلب» and go through to a booking. Then «أوقف دوا الضغط؟»: it stops, says a person will answer, and the desk shows why |
 | The inbox | `/desk/inbox` as the secretary: WhatsApp, Instagram and Messenger together, longest waiting first. Answer one, give it back with «رجّعها للمساعد», close it with «خلصت». New bookings are at the top with «أكّد» |
 | What the assistant knows | `/desk/settings/answers` as the owner: add «بتاخدوا تأمين؟» and its answer, then ask it. Switch the assistant off in `/desk/settings`, and every conversation goes to the secretary |
+| Today's line | `/desk/queue` as the secretary, or as `ahmed@…` on a phone beside it. Press «دخّل»: both screens move. «عدّيه» passes someone who isn't in the room, «رجّع» takes back a wrong tap, «وصل» marks who came |
+| Their place, live | In `/desk/queue`, tap a name → «اللي المريض شايفه»: «قدامك اتنين، حوالي ١٥ دقيقة». Leave it open and let someone in: it follows by itself. The same line shows the WhatsApp message they got |
 | Reminders | `/desk/messages`: press «اكتب الرسايل اللي جه وقتها», then tap a reminder's own buttons as if you were the patient: confirm, cancel, change |
 | A freed time | Cancel one of tomorrow's bookings with د. أحمد سامي (his day is full, and four people are waiting). The first three get an offer on `/desk/messages`. Tap «احجزهولي» on one: it is booked, and the others hear it is taken |
 | The waitlist | `/desk/waitlist`: who is waiting, who has an offer, and adding someone who calls |
-| Message times | `/desk/settings` as the owner: when reminders and the doctors' morning lists go out, and each doctor's WhatsApp |
+| Message times | `/desk/settings` as the owner: when reminders and the doctors' morning lists go out, whether patients hear about their turn, and each doctor's WhatsApp |
 | Booking cards | `/desk/qr`: one code per place, and a sheet of ten cards to print |
 | Accounts | `/desk/staff` as the owner: one-time passwords, stop and start |
 
@@ -31,6 +33,8 @@ to see the whole path; the real one is Claude, inside n8n. The n8n workflows are
 
 Two rules worth knowing when you try it. Waitlist offers go out between 9 in the morning and 10 at night, so
 nobody is woken up. A reminder is skipped when the booking was made too close to it.
+
+The sample line on `/desk/queue` is built around the moment `npm run demo` runs. `npm run demo -- --bookings` brings it back to now.
 
 ## On your own machine
 

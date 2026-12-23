@@ -35,12 +35,12 @@ One Next.js app keeps auth, types and deploys simple. Split later only if needed
 
 - `clinics` (name, slug, timezone `Africa/Cairo`, settings jsonb: reminder times, morning schedule time)
 - `profiles` (auth user → clinic, role: owner|secretary|doctor|lab_staff|lab_doctor, name, phone)
-- `specialties`; `doctors` (profile_id, specialty_id, title, bio, photo_url, fee, avg_consult_minutes)
+- `specialties`; `doctors` (profile_id, specialty_id, title, bio, photo_url, fee)
 - `doctor_schedules` (doctor, weekday, start, end, slot_minutes); `schedule_exceptions` (doctor, date, closed | custom hours)
 - `patients` (name, phone E.164 unique per clinic, age or birth year, consent_at, channels: wa_id, ig_id, fb_psid)
 - `appointments` (doctor, patient, starts_at, ends_at, status: booked|confirmed|cancelled|arrived|in_consultation|done|no_show,
   type: new|follow_up, source: qr|instagram|facebook|whatsapp|messenger|agent|desk|follow_up, complaint,
-  reminder_24h_at, reminder_2h_at, queue_position, called_at). Exclusion constraint prevents overlapping
+  reminder_24h_at, reminder_2h_at, arrived_at, called_at, finished_at, turn_at). Exclusion constraint prevents overlapping
   active appointments per doctor.
 - `waitlist_entries` (doctor, patient, preference text + date range, status)
 - `visits` (appointment, doctor, patient, started_at, ended_at, transcript jsonb, report jsonb, report_status: draft|saved,
@@ -123,9 +123,28 @@ a row lock and the no-overlap rule on `appointments`. Someone who already has a 
 - **Files** are opened through n8n when somebody looks at them. The app stores Meta's id or link, never the file.
 - **Test mode.** Without n8n a scripted stand-in (`stand-in.ts`) uses the same tools, guard and handover.
 
+## The line, as built in phase 4
+
+- **Nothing is stored as a position.** `private.queue_line(doctor)` works the line out from who is here, who is inside and the booked
+  times, so it can't go stale. `turn_at` holds a place only when it isn't the booked one: the patient came late, or was passed.
+- **Order.** By booked time. Someone who came early can go in before a person who isn't here yet, until ten minutes before that person's own time. Someone more than 15 minutes late and not here leaves the line; when they arrive they go in after those whose time has come.
+  Someone passed with «عدّيه» goes right after the next patient who is here.
+- **The estimate** is the people ahead times the doctor's own pace: the average of their last 20 consultations between 2 and 90 minutes,
+  once there are five, and the slot length until then. Someone still on the way is never told to come before the time they booked.
+- **It says a time only while the line moves.** If nobody has gone in or out for three consultations' time (45 minutes at least), patients see their place without a time, get no
+  messages, and the desk says the line has stopped.
+- **Two people can press at once.** Every step names who is inside now and who goes in next. If the line moved meanwhile, nothing
+  happens and the second person is told. The last step can be taken back for half an hour.
+- **Messages** (`private.due_turns()`), through the same outbox: `queue_update` about an hour before (or on arrival), when only two are left, and when the
+  expected time moves by 15 minutes or more; at most four per visit, never within ten minutes of another message. `your_turn_next` once, and again
+  only if they were passed and are next again. They are useless late, so an unsent one is dropped after ten
+  minutes, by us and by WhatsApp (`message_send_ttl_seconds`), and one still waiting when the patient goes in is never sent.
+- **The day ends at 4 in the morning**, for clinics that work past midnight.
+- The desk and the doctor see the same line. The doctor sees only their own, and can call, pass and finish, but not mark arrivals.
+
 ## n8n workflows
 
-Rows 1 to 7 and 9 are built, as the six files in `n8n/workflows/`. The database webhooks and cron queries the table names
+Rows 1 to 9 are built, as the six files in `n8n/workflows/`. The database webhooks and cron queries the table names
 were replaced by the outbox above.
 
 | # | Workflow | Trigger |

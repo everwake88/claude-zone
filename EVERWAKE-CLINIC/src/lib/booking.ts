@@ -2,6 +2,7 @@ import "server-only";
 import { cache } from "react";
 import { publicClient, serviceClient } from "./supabase/server";
 import type { IsoDate } from "./time";
+import type { Place } from "./turn";
 
 export type Clinic = {
   slug: string; name: string; about: string | null; address: string | null; map_url: string | null;
@@ -37,6 +38,8 @@ export type Booking = {
   id: string;
   status: "booked" | "confirmed" | "cancelled" | "arrived" | "in_consultation" | "done" | "no_show";
   starts_at: string; ends_at: string; fee: number; upcoming: boolean;
+  /** On the day itself, until they have been in. */
+  turn: Place | null;
   today: IsoDate;
   clinic: Clinic;
   specialty: { slug: string; name: string };

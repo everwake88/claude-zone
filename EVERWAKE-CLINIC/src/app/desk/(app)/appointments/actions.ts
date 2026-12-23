@@ -2,7 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { after } from "next/server";
-import { announce } from "@/lib/outbox";
+import { announce, passItOn } from "@/lib/outbox";
 import { requireStaff } from "@/lib/session";
 import { staffClient } from "@/lib/supabase/server";
 
@@ -18,9 +18,11 @@ export async function setStatus(id: string, status: DeskStatus): Promise<string 
   await requireStaff("owner", "secretary");
   const { data, error } = await (await staffClient()).rpc("set_appointment_status", { p_id: id, p_status: status });
   if (error) return "التغيير متسجلش. اتأكد من النت وجرب تاني.";
-  if (data.ok && data.changed && (status === "confirmed" || status === "cancelled")) {
-    after(() => announce(`booking_${status}`, id));
+  if (data.ok && data.changed) {
+    // Someone who came, or who won't, moves today's line for the others.
+    after(() => (status === "confirmed" || status === "cancelled" ? announce(`booking_${status}`, id) : passItOn()));
   }
   revalidatePath("/desk/appointments");
+  revalidatePath("/desk/queue");
   return data.ok ? null : (PROBLEMS[data.code] ?? "التغيير متسجلش. جرب تاني.");
 }

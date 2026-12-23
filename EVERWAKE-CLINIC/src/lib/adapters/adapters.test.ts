@@ -86,6 +86,10 @@ describe("templates", () => {
     expect(JSON.stringify(received.components)).toContain('"url":"https://clinic.example.test/{{1}}"');
     expect(all.find((t) => t.name === "waitlist_slot_taken")!.components).toHaveLength(1);
   });
+  it("drop a place in the line that couldn't be delivered while it was true", () => {
+    const limits = templatesForMeta("https://x.test").map((t) => [t.name, "message_send_ttl_seconds" in t ? t.message_send_ttl_seconds : null]);
+    expect(limits.filter(([, ttl]) => ttl)).toEqual([["queue_update", 600], ["your_turn_next", 600]]);
+  });
 });
 
 describe("one message to Meta", () => {

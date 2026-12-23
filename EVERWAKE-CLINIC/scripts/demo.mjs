@@ -6,7 +6,7 @@
 // Reads NEXT_PUBLIC_SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY. Passwords are made up here,
 // printed once, and never saved: this repo is public. It only ever deletes sample patients'
 // bookings and trial conversations (is_demo).
-import { randomInt, randomUUID } from "node:crypto";
+import { randomBytes, randomInt, randomUUID } from "node:crypto";
 import { createClient } from "@supabase/supabase-js";
 
 const { NEXT_PUBLIC_SUPABASE_URL: url, SUPABASE_SERVICE_ROLE_KEY: key } = process.env;
@@ -67,6 +67,41 @@ const NAMES = [
   ["كمال الدين محمود", 71, "ورم بسيط في الرجلين."], ["رضوى أشرف", 27], ["ماجد نبيل", 41, "وجع في الركبة مع السلم."], ["أمينة رزق", 55],
 ];
 const SOURCES = ["qr", "qr", "instagram", "whatsapp", "facebook", "desk", "qr", "instagram"];
+
+// ---------------------------------------------------------------- the line, right now
+// Written straight in rather than booked: it has to be moving whatever the hour, also when the
+// clinic is closed. Run again with --bookings to bring it back to now.
+const MINUTE = 60_000;
+const clock = Math.round(Date.now() / (5 * MINUTE)) * 5 * MINUTE;
+const time = (minutes) => new Date(clock + minutes * MINUTE).toISOString();
+let inLine = 0;
+/** @param people [name, booked at, status, arrived, went in, came out], in minutes from now */
+async function line(doctor, people) {
+  for (const [name, at, status, arrived = null, called = null, finished = null] of people) {
+    inLine++;
+    const patient = must(await db.from("patients").upsert({
+      clinic_id: clinic.id, name, name_key: name, phone: `+20100000980${String(inLine).padStart(2, "0")}`, birth_year: 1950 + inLine * 3, consent_at: time(-4000), is_demo: true,
+    }, { onConflict: "clinic_id,phone,name_key" }).select("id").single());
+    const { id } = must(await db.from("appointments").insert({
+      clinic_id: clinic.id, doctor_id: doctor.id, patient_id: patient.id, starts_at: time(at), ends_at: time(at + 15), status, fee: doctor.fee,
+      source: ["qr", "desk", "whatsapp", "instagram"][inLine % 4], created_at: time(-3000), confirmed_at: status === "booked" ? null : time(-2900),
+      arrived_at: arrived === null ? null : time(arrived), called_at: called === null ? null : time(called), finished_at: finished === null ? null : time(finished),
+    }).select("id").single());
+    must(await db.from("appointment_tokens").insert({ appointment_id: id, clinic_id: clinic.id, token: randomBytes(18).toString("base64url") }));
+  }
+}
+const named = (name) => doctors.find((d) => d.name === name);
+if (named("د. أحمد سامي")) {
+  await line(named("د. أحمد سامي"), [
+    ["عزت فهمي", -130, "done", -140, -128, -115], ["سامية عوض", -115, "done", -120, -115, -104], ["رمضان بدوي", -100, "done", -110, -104, -90],
+    ["هدى المصري", -85, "done", -90, -90, -77], ["جورج عزيز", -70, "done", -80, -77, -64], ["نجلاء فؤاد", -55, "confirmed"],
+    ["شريف حمدي", -40, "done", -50, -36, -24], ["عبد العزيز منصور", -25, "in_consultation", -45, -7], ["كوثر إبراهيم", -10, "arrived", -28],
+    ["أشرف زكي", 5, "arrived", -12], ["إيمان صبري", 20, "confirmed"], ["مدحت الجندي", 35, "confirmed"], ["وفاء عبد الحليم", 50, "booked"],
+  ]);
+}
+if (named("د. منى خليل")) {
+  await line(named("د. منى خليل"), [["آدم حسام", 10, "arrived", -5], ["جنى وائل", 25, "confirmed"], ["زين الدين عمر", 40, "confirmed"]]);
+}
 
 const home = must(await db.rpc("booking_clinic", { p_slug: clinic.slug }));
 let made = 0, turn = 0, full = null;
@@ -205,5 +240,6 @@ if (at) {
     p_conversation: id, p_doctor: heart.id, p_at: at, p_name: "لطفي عبد الحميد", p_phone: booker.phone, p_age: 68, p_complaint: null, p_consent: true, p_request: randomUUID(),
   }));
 }
+if (inLine) console.log("\nA line that is moving right now in «الدور». Press «دخّل», then see what each patient was told in «المتبعت».");
 console.log("\n6 sample conversations in المحادثات. Open one and write as the patient, or press «جرّب المساعد».");
 console.log(`\n${made} sample bookings in ${clinic.name}. Booking page: /c/${clinic.slug}`);

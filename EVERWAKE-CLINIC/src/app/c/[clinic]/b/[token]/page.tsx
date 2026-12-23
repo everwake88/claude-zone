@@ -1,20 +1,37 @@
 import type { Metadata } from "next";
-import { BellRing, CalendarClock, CalendarPlus, MapPin } from "lucide-react";
+import { BellRing, CalendarClock, CalendarPlus, MapPin, Phone } from "lucide-react";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { waitWithBooking } from "@/app/c/[clinic]/actions";
 import { ActionButton } from "@/components/booking/ActionButton";
 import { CancelBooking } from "@/components/booking/CancelBooking";
+import { LivePlace } from "@/components/booking/LivePlace";
 import { KeepFresh } from "@/components/KeepFresh";
 import { sendsForReal } from "@/lib/adapters/automation";
 import { firstName, toArabicDigits } from "@/lib/arabic";
 import { getBooking, isOpen, type Booking } from "@/lib/booking";
 import { dateOf, dayMonth, formatTime, weekday } from "@/lib/time";
+import type { Place } from "@/lib/turn";
 
 export const metadata: Metadata = { title: "حجزك", robots: { index: false } };
 
-function headline(b: Booking, moved: boolean): { title: string; detail: string } {
+/** On the day, from two hours before, or from when they arrive: their place instead of a ticket. */
+function livePlace({ turn, status, starts_at, upcoming }: Booking): (Place & { ahead: number }) | null {
+  if (!turn || turn.ahead === null) return null;
+  const soon = turn.running && Math.min(Date.parse(turn.at ?? starts_at), Date.parse(starts_at)) - Date.now() < 2 * 3_600_000;
+  return soon || !upcoming || status === "arrived" ? { ...turn, ahead: turn.ahead } : null;
+}
+
+function headline(b: Booking, moved: boolean, live: boolean): { title: string; detail: string } {
   const name = firstName(b.patient.name);
+  if (live) {
+    return b.status === "arrived"
+      ? { title: `نورت العيادة يا ${name}`, detail: "دورك قدامك هنا، والصفحة بتتحدث لوحدها." }
+      : { title: `دورك النهارده يا ${name}`, detail: "الصفحة بتتحدث لوحدها، والوقت متوقع: لو الدور مشي أسرع هتشوفه هنا." };
+  }
+  if (b.turn && b.turn.ahead === null) {
+    return { title: `ميعادك عدى يا ${name}`, detail: "لو جاي، بلّغ الاستقبال أول ما توصل وهندخلك في أقرب دور." };
+  }
   if (moved && isOpen(b)) return { title: `تمام يا ${name}، ميعادك اتنقل`, detail: "ده ميعادك الجديد، والقديم اتلغى." };
   switch (b.status) {
     case "booked":
@@ -47,7 +64,8 @@ export default async function BookingPage({ params, searchParams }: PageProps<"/
   const { clinic, doctor, specialty, starts_at, status } = booking;
   const date = dateOf(starts_at, clinic.timezone);
   const query = await searchParams;
-  const { title, detail } = headline(booking, query.moved === "1");
+  const live = livePlace(booking);
+  const { title, detail } = headline(booking, query.moved === "1", live !== null);
   const active = isOpen(booking);
   const crossed = status === "cancelled" ? "crossed !text-on-navy" : "";
   const isNew = query.new === "1" || query.moved === "1";
@@ -55,7 +73,7 @@ export default async function BookingPage({ params, searchParams }: PageProps<"/
 
   return (
     <main className="mx-auto w-full max-w-lg px-5 pt-10">
-      <KeepFresh seconds={60} />
+      <KeepFresh seconds={live ? 20 : 60} />
       <h1 className="text-[30px] font-bold">{title}</h1>
       <p className="mt-1.5 text-muted">{detail}</p>
 
@@ -68,12 +86,16 @@ export default async function BookingPage({ params, searchParams }: PageProps<"/
             </p>
           )}
         </div>
-        <p className={`mt-7 text-[22px] leading-snug ${crossed}`}>{weekday(date)} {dayMonth(date)}</p>
-        <p className={`text-[60px] leading-[1.25] font-bold ${crossed}`}>{formatTime(starts_at, clinic.timezone)}</p>
+        {live ? <LivePlace place={live} timezone={clinic.timezone} /> : (
+          <>
+            <p className={`mt-7 text-[22px] leading-snug ${crossed}`}>{weekday(date)} {dayMonth(date)}</p>
+            <p className={`text-[60px] leading-[1.25] font-bold ${crossed}`}>{formatTime(starts_at, clinic.timezone)}</p>
+          </>
+        )}
         <div className="mt-6 flex items-end justify-between gap-4 border-t border-navy-line pt-4">
           <div className="min-w-0">
             <p className="text-[19px] font-semibold">{doctor.name}</p>
-            <p className="text-[15px] text-on-navy">{doctor.title}</p>
+            <p className="text-[15px] text-on-navy">{live ? `ميعادك ${formatTime(starts_at, clinic.timezone)}` : doctor.title}</p>
           </div>
           <p className="shrink-0 text-[15px] text-on-navy">الكشف {toArabicDigits(booking.fee)} جنيه</p>
         </div>
@@ -105,6 +127,11 @@ export default async function BookingPage({ params, searchParams }: PageProps<"/
             </ActionButton>
           )}
           <CancelBooking clinic={slug} token={token} />
+        </div>
+      ) : booking.turn || status === "in_consultation" ? (
+        <div className="mt-5 space-y-3">
+          {clinic.phone && <a href={`tel:${clinic.phone}`} className="btn btn-plain min-h-13 w-full"><Phone aria-hidden size={19} /> كلم العيادة</a>}
+          {booking.turn && !live && <Link href={`/c/${slug}/${specialty.slug}`} className="btn btn-plain min-h-13 w-full">مش هقدر آجي، عايز ميعاد تاني</Link>}
         </div>
       ) : (
         <Link href={`/c/${slug}/${specialty.slug}`} className="btn btn-gold mt-5 min-h-13 w-full">احجز ميعاد جديد</Link>

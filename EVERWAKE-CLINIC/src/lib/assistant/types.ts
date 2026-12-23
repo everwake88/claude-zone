@@ -1,5 +1,6 @@
 import type { Channel } from "../adapters/automation";
 import type { MessageClinic } from "../messages";
+import type { Place } from "../turn";
 
 export type HandoverReason = "complaint" | "medical" | "emergency" | "asked_for_person" | "unknown" | "confused" | "no_answer" | "other";
 
@@ -16,5 +17,11 @@ export type Said = { at: string; from: "patient" | "assistant" | "secretary" | "
 export type Turn = {
   conversation: Conversation;
   history: Said[];
-  bookings: { starts_at: string; doctor: string; patient: string; status: string; token: string }[];
+  bookings: {
+    starts_at: string; doctor: string; patient: string; status: string; token: string;
+    /** Can still be changed or cancelled. */
+    open: boolean;
+    /** On the day itself, until they have been in. */
+    turn: Place | null;
+  }[];
 };

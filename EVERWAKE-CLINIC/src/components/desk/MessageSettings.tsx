@@ -11,12 +11,13 @@ function Outcome({ state }: { state: Saved }) {
     : <p role="alert" className="text-[15px] font-semibold text-critical">{state.problem}</p>;
 }
 
-export function ReminderSettings({ first, second, morning, mornings }: {
-  first: number; second: number; morning: string; mornings: { value: string; label: string }[];
+export function ReminderSettings({ first, second, queue, morning, mornings }: {
+  first: number; second: number; queue: boolean; morning: string; mornings: { value: string; label: string }[];
 }) {
-  const [values, setValues] = useState({ first: String(first), second: String(second), morning });
+  const current = { first: String(first), second: String(second), queue: queue ? "on" : "off", morning };
+  const [values, setValues] = useState(current);
   const [state, save, pending] = useActionState(saveMessageSettings, null);
-  const saved = values.first === String(first) && values.second === String(second) && values.morning === morning;
+  const saved = (Object.keys(current) as (keyof typeof current)[]).every((k) => values[k] === current[k]);
   const select = (name: keyof typeof values, label: string, options: { value: string; label: string }[]) => (
     <label className="block">
       <span className="font-semibold">{label}</span>
@@ -37,6 +38,8 @@ export function ReminderSettings({ first, second, morning, mornings }: {
       {select("second", "التذكير الأخير", [
         { value: "1", label: "قبل الميعاد بساعة" }, { value: "2", label: "قبل الميعاد بساعتين" },
         { value: "3", label: "قبل الميعاد بـ٣ ساعات" }, { value: "0", label: "من غير" }])}
+      {select("queue", "يوم الكشف، قدامه كام واحد", [
+        { value: "on", label: "يوصله كل ما دوره يقرب" }, { value: "off", label: "من غير" }])}
       {select("morning", "جدول اليوم يوصل للدكاترة الساعة", mornings)}
       <div className="flex min-h-11 flex-wrap items-center gap-3">
         <button type="submit" disabled={pending || saved} className="btn btn-gold">{pending ? "بنحفظ…" : "احفظ"}</button>

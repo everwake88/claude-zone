@@ -1,6 +1,7 @@
 import { fill, type OutMessage, type TemplateName } from "./adapters/whatsapp";
 import { count, firstName, toArabicDigits } from "./arabic";
 import { addDays, dateOf, formatTime, longDate, weekday } from "./time";
+import { aheadText, estimateText, placeText, type Place } from "./turn";
 
 export type MessageClinic = { id: string; slug: string; name: string; timezone: string; phone: string | null; wa_phone_id: string | null; fb_page_id?: string | null; ig_account_id?: string | null };
 
@@ -9,6 +10,8 @@ export type Facts = {
   clinic: MessageClinic;
   starts_at: string; doctor: string; patient: string; phone: string; is_demo: boolean; token: string;
   appointment_id?: string; status?: string; entry_id?: string; opening_id?: string;
+  /** Their place in today's line, for the queue's messages. */
+  ahead?: number; turn_at?: string;
 };
 export type DoctorDay = { clinic: MessageClinic; doctor: string; phone: string | null; list: { at: string; patient: string }[] };
 
@@ -52,6 +55,9 @@ export function write(type: BookingTemplate, f: Facts, now?: Date): Written {
     case "reminder_2h": return fill(type, [patient, doctor, soon, clinic.name], [f.token, f.token, f.token]);
     case "waitlist_slot_offer": return fill(type, [patient, doctor, soon], [offer, offer]);
     case "waitlist_slot_taken": return fill(type, [patient, doctor, when], []);
+    case "queue_update":
+      return fill(type, [patient, doctor, `${aheadText(f.ahead!)}، ${estimateText(f.turn_at!, clinic.timezone, now)}`], [pagePath.booking(f)]);
+    case "your_turn_next": return fill(type, [patient, doctor, estimateText(f.turn_at!, clinic.timezone, now)], [pagePath.booking(f)]);
   }
 }
 
@@ -90,6 +96,9 @@ export const replies = {
     `حجزك مع ${f.doctor} يوم ${whenText(f.starts_at, f.clinic.timezone)} اتلغى. ألف سلامة عليك، ولو احتجت ميعاد تاني: ${site}/${pagePath.home(f)}`,
   change: (f: Facts, site: string) => `اختار الميعاد الجديد من هنا، بياناتك موجودة: ${site}/${pagePath.change(f)}`,
   wasCancelled: (f: Facts, site: string) => `الحجز ده اتلغى قبل كده. لو حابب تحجز ميعاد جديد: ${site}/${pagePath.home(f)}`,
+  // On the day itself, after the booked time: the doctor is running late, not they.
+  inLine: (f: Facts, place: Place, site: string) =>
+    `${placeText(place, f.clinic.timezone)}. الدكتور: ${f.doctor}. تابع دورك من هنا: ${site}/${pagePath.booking(f)}\nولو مش هتقدر تيجي اكتبلنا هنا.`,
   over: (f: Facts, site: string) => `الميعاد ده عدى. لو لسه محتاج الكشف، احجز ميعاد جديد: ${site}/${pagePath.home(f)}`,
   taken: (f: Facts, site: string) =>
     `تمام يا ${firstName(f.patient)}، الميعاد بقى بتاعك ومتأكد: ${f.doctor}، ${soonText(f.starts_at, f.clinic.timezone)}. التفاصيل: ${site}/${pagePath.booking(f)}`,
