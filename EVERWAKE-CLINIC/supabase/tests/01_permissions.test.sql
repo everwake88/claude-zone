@@ -1,7 +1,7 @@
 -- "وكل واحد شايف اللي يخصه بس": checked against the database, role by role.
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(51);
+select plan(67);
 
 -- ------------------------------------------------ two clinics, one account per role
 create schema t;
@@ -64,6 +64,16 @@ insert into public.lab_orders (id, clinic_id, visit_id, patient_id, ordering_doc
 insert into public.lab_order_items (id, clinic_id, order_id, test_id)
   values (t.id('item'), t.id('c1'), t.id('order'), t.id('test'));
 
+insert into t.ids (k) values ('e1'), ('ex'), ('n1'), ('nx');
+insert into public.waitlist_entries (id, clinic_id, doctor_id, patient_id, from_date, to_date, token) values
+  (t.id('e1'), t.id('c1'), t.id('d_a'), t.id('p2'), current_date + 1, current_date + 3, 'wait-token'),
+  (t.id('ex'), t.id('c2'), t.id('d_other'), t.id('px'), current_date + 1, current_date + 3, 'wait-token-x');
+insert into public.slot_openings (clinic_id, doctor_id, starts_at) values (t.id('c1'), t.id('d_a'), now() + interval '1 day');
+insert into public.waitlist_offers (clinic_id, opening_id, entry_id) select clinic_id, id, t.id('e1') from public.slot_openings where clinic_id = t.id('c1');
+insert into public.notifications (id, clinic_id, type, recipient, body, dedupe_key, message) values
+  (t.id('n1'), t.id('c1'), 'reminder_24h', '+201000000001', 'x', 'k', '{"buttons": [{"reply": "confirm:secret-token"}]}'),
+  (t.id('nx'), t.id('c2'), 'reminder_24h', '+201000000003', 'x', 'k', null);
+
 -- ------------------------------------------------ every table is covered
 select is((select count(*)::int from pg_class where relnamespace = 'public'::regnamespace
            and relkind = 'r' and not relrowsecurity), 0, 'row level security is on for every table');
@@ -93,6 +103,15 @@ select is(public.set_appointment_status(t.id('a1'), 'confirmed') ->> 'ok', 'true
 select is(public.set_appointment_status(t.id('ax'), 'confirmed') ->> 'code', 'not_found', 'not another clinic''s booking');
 select is(public.set_appointment_status(t.id('a1'), 'no_show') ->> 'code', 'too_early', 'no-show is refused before the time');
 select is(public.set_staff_active(t.id('doc_a'), false) ->> 'code', 'not_allowed', 'secretary cannot stop accounts');
+select is((select count(id)::int from public.notifications), 1, 'secretary reads the clinic''s messages only');
+select throws_ok('select message from public.notifications', '42501', null, 'but not the codes behind their buttons');
+select is((select count(id)::int from public.waitlist_entries), 1, 'secretary sees the clinic''s waitlist only');
+select throws_ok('select token from public.waitlist_entries', '42501', null, 'but not the patients'' private links');
+select is((select count(*)::int from public.waitlist_offers), 1, 'secretary sees who was offered what');
+select is(public.remove_from_waitlist(t.id('ex')) ->> 'code', 'not_allowed', 'another clinic''s waitlist is out of reach');
+select is(public.save_message_settings(24, 2, '08:00') ->> 'code', 'not_allowed', 'secretary cannot change the settings');
+select is(public.set_staff_phone(t.id('doc_a'), '+201000000009') ->> 'code', 'not_allowed', 'nor where a doctor''s list goes');
+select throws_ok('select public.claim_messages(1)', '42501', null, 'nor take messages out of the queue');
 
 -- ------------------------------------------------ owner
 select t.be('owner');
@@ -105,6 +124,10 @@ select throws_ok($$update public.doctors set profile_id = t.id('owner') where id
 select throws_ok($$update public.profiles set role = 'doctor'$$, '42501', null, 'owner cannot rewrite roles');
 select lives_ok($$update public.doctors set fee = 250 where id = t.id('d_a')$$, 'owner changes a fee');
 select is(public.set_staff_active(t.id('owner'), false) ->> 'code', 'own_account', 'owner cannot lock themselves out');
+select is(public.save_message_settings(48, null, '07:30') ->> 'ok', 'true', 'owner sets the reminder times');
+select is(public.set_staff_phone(t.id('other_owner'), '+201000000009') ->> 'ok', 'false', 'not another clinic''s staff');
+select throws_ok($$update public.clinics set settings = '{}'$$, '42501', null, 'settings are only saved through the check');
+select throws_ok($$update public.clinics set wa_phone_id = '123456'$$, '42501', null, 'owner cannot point the clinic at another number');
 
 -- ------------------------------------------------ doctors
 select t.be('doc_a');
@@ -113,6 +136,8 @@ select is((select count(*)::int from public.patients), 1, 'doctor sees own patie
 select is((select complaint from public.appointment_complaints), 'وجع في الصدر', 'treating doctor reads the complaint');
 select is((select count(*)::int from public.visits), 1, 'treating doctor reads the visit');
 select is((select count(*)::int from public.lab_order_items), 1, 'doctor follows own lab order');
+select is((select count(id)::int from public.waitlist_entries), 0, 'doctor does not see the waitlist');
+select is((select count(id)::int from public.notifications), 0, 'nor what was sent to patients');
 select is((select fee from public.doctors where id = t.id('d_a')), 250, 'doctor reads the clinic''s doctors');
 select throws_ok($$update public.visits set doctor_id = t.id('d_b')$$, '42501', null, 'a visit cannot be handed to another doctor');
 
@@ -127,6 +152,7 @@ select throws_ok($$insert into public.visits (clinic_id, appointment_id, doctor_
 select t.be('lab_staff');
 select is((select count(*)::int from public.visits), 0, 'lab does not see consultation reports');
 select is((select count(*)::int from public.patients), 0, 'lab does not see patient files');
+select is((select count(id)::int from public.waitlist_entries) + (select count(id)::int from public.notifications), 0, 'nor the waitlist or messages');
 select is((select patient_name from public.lab_order_patients()), 'P1', 'lab gets the name for the label');
 insert into public.lab_results (item_id, clinic_id, values) values (t.id('item'), t.id('c1'), '{"glucose": 104}');
 select is(public.approve_lab_item(t.id('item')) ->> 'code', 'not_allowed', 'lab staff cannot approve a result');

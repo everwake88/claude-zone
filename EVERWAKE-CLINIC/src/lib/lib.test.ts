@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { count, foldArabic, initial, matchesQuery, toArabicDigits, toWesternDigits } from "./arabic";
+import { count, firstName, foldArabic, initial, matchesQuery, toArabicDigits, toWesternDigits } from "./arabic";
 import { formatPhone, parseEgyptianMobile, whatsappLink } from "./phone";
 import { addDays, dateOf, formatTime, isIsoDate, longDate, partOfDay, relativeDay, startOfDay } from "./time";
 
@@ -75,4 +75,11 @@ describe("time", () => {
     expect(["2026-12-23T09:00:00Z", "2026-12-23T10:00:00Z", "2026-12-23T15:00:00Z"].map((t) => partOfDay(t)))
       .toEqual(["الصبح", "بعد الضهر", "بالليل"]);
   });
+});
+
+describe("greeting someone by name", () => {
+  it.each([
+    ["منى خليل", "منى"], ["عبد الرحمن محمد", "عبد الرحمن"], ["عبدالرحمن محمد", "عبدالرحمن"], ["نور الدين علي", "نور الدين"],
+    ["أبو بكر حسن", "أبو بكر"], ["فاطمة الزهراء علي", "فاطمة الزهراء"], ["هبة  الله سمير", "هبة الله"], ["محمد عبد الله", "محمد"], ["سعاد", "سعاد"],
+  ])("%s", (name, first) => expect(firstName(name)).toBe(first));
 });

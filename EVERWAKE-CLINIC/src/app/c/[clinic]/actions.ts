@@ -6,14 +6,13 @@ import { redirect } from "next/navigation";
 import { after } from "next/server";
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
-import { emitSafely } from "@/lib/adapters/automation";
 import { toWesternDigits } from "@/lib/arabic";
-import { getSlot, readSource } from "@/lib/booking";
+import { getSlot, PREFERENCES, readSource } from "@/lib/booking";
+import { announce, passItOn } from "@/lib/outbox";
 import { parseEgyptianMobile } from "@/lib/phone";
 import { getStaff } from "@/lib/session";
-import { siteUrl } from "@/lib/site";
 import { serviceClient } from "@/lib/supabase/server";
-import { dateOf, formatTime } from "@/lib/time";
+import { dateOf, formatTime, isIsoDate } from "@/lib/time";
 
 export type FieldName = "name" | "phone" | "age" | "complaint" | "consent";
 export type BookState = {
@@ -23,7 +22,7 @@ export type BookState = {
   others?: { at: string; label: string }[];
 } | null;
 
-const form = z.object({
+const person = {
   name: z.string().trim().min(3, "اكتب الاسم بالكامل.").max(80, "الاسم طويل زيادة. اكتبه في ٨٠ حرف أو أقل."),
   phone: z.string().transform((value, ctx) => {
     const phone = parseEgyptianMobile(value);
@@ -36,9 +35,10 @@ const form = z.object({
     if (!(age <= 120)) ctx.addIssue({ code: "custom", message: "اكتب السن بالسنين، رقم بس. لو أقل من سنة اكتب ٠." });
     return age;
   }),
-  complaint: z.string().trim().max(1000, "اختصر شوية: لحد ١٠٠٠ حرف."),
-  consent: z.literal("on", "محتاجين موافقتك عشان نكمل الحجز."),
-});
+  consent: z.literal("on", "محتاجين موافقتك عشان نكمل."),
+};
+const form = z.object({ ...person, complaint: z.string().trim().max(1000, "اختصر شوية: لحد ١٠٠٠ حرف.") });
+const waitForm = z.object({ ...person, preference: z.enum(PREFERENCES) });
 
 const target = z.object({
   clinic: z.string().regex(/^[a-z0-9-]+$/),
@@ -65,35 +65,25 @@ export async function book(_previous: BookState, data: FormData): Promise<BookSt
   }
 
   const { clinic, doctor, at, request } = where.data;
-  const person = parsed.data;
-  // Only a signed-in front desk may book as the desk; anyone else with that tag is a web visitor.
-  const claimed = readSource(data.get("src"));
-  const staff = claimed === "desk" ? await getStaff() : null;
-  const forDesk = staff?.role === "owner" || staff?.role === "secretary";
-  const source = claimed === "desk" ? (forDesk ? "desk" : "web") : (claimed ?? "web");
+  const patient = parsed.data;
+  const { forDesk, source } = await whoBooks(data.get("src"));
 
   const { data: result, error } = await serviceClient().rpc("book_appointment", {
     p_slug: clinic, p_doctor: doctor, p_at: at,
-    p_name: person.name, p_phone: person.phone, p_age: person.age,
-    p_complaint: person.complaint, p_consent: true,
-    p_source: source, p_request: requestId(request, doctor, at, person.phone, person.name), p_ip_hash: forDesk ? null : await visitorHash(),
+    p_name: patient.name, p_phone: patient.phone, p_age: patient.age,
+    p_complaint: patient.complaint, p_consent: true,
+    p_source: source, p_request: requestId(request, doctor, at, patient.phone, patient.name), p_ip_hash: forDesk ? null : await visitorHash(),
   });
   if (error) {
     console.error("book_appointment", error.message);
     return { problem: "الحجز متسجلش. اتأكد من النت ودوس احجز تاني." };
   }
   if (!result.ok) {
-    if (result.code === "slot_taken" || result.code === "slot_unavailable") {
-      const slot = await getSlot(clinic, doctor, at);
-      return {
-        others: (slot?.slots ?? []).filter((s) => s.free)
-          .map((s) => ({ at: s.at, label: formatTime(s.at, slot!.clinic.timezone) })),
-      };
-    }
+    if (result.code === "slot_taken" || result.code === "slot_unavailable") return { others: await freeThatDay(clinic, doctor, at) };
     return { problem: PROBLEMS[result.code] ?? "الحجز متسجلش. ارجع واختار الميعاد تاني." };
   }
 
-  if (!result.repeat) await announce("booking.received", clinic, result.id);
+  if (!result.repeat) after(() => announce("booking_received", result.id));
   redirect(forDesk ? `/desk/appointments?day=${dateOf(at)}` : `/c/${clinic}/b/${result.token}?new=1`);
 }
 
@@ -101,18 +91,126 @@ export async function cancelBooking(clinic: string, token: string): Promise<{ pr
   const { data, error } = await serviceClient().rpc("cancel_booking_by_token", { p_token: token });
   if (error) return { problem: "الإلغاء متمش. اتأكد من النت وجرب تاني." };
   if (!data.ok) return { problem: "الحجز ده مينفعش يتلغي من هنا. كلم العيادة." };
-  await announce("booking.cancelled", clinic, data.id);
+  after(() => announce("booking_cancelled", data.id));
   revalidatePath(`/c/${clinic}/b/${token}`);
   return null;
 }
 
-/** Tells the automation, after the patient already has their answer. */
-async function announce(type: "booking.received" | "booking.cancelled", slug: string, appointmentId: string) {
-  const site = await siteUrl();
-  after(async () => {
-    const { data } = await serviceClient().from("clinics").select("id").eq("slug", slug).single();
-    if (data) await emitSafely({ type, clinicId: data.id, appointmentId, siteUrl: site });
+export type MoveState = { problem?: string; others?: { at: string; label: string }[] } | null;
+
+export async function moveBooking(clinic: string, token: string, doctor: string, at: string, source: string | null): Promise<MoveState> {
+  const { data, error } = await serviceClient().rpc("move_booking", { p_token: token, p_doctor: doctor, p_at: at });
+  if (error) return { problem: "الميعاد متغيرش. اتأكد من النت وجرب تاني." };
+  if (!data.ok) {
+    if (data.code === "slot_taken" || data.code === "slot_unavailable") return { others: await freeThatDay(clinic, doctor, at) };
+    return { problem: "الحجز ده مينفعش يتغير من هنا. كلم العيادة." };
+  }
+  if (data.changed) after(() => announce("booking_moved", data.id));
+  const { forDesk } = await whoBooks(source);
+  redirect(forDesk ? `/desk/appointments?day=${dateOf(at)}` : `/c/${clinic}/b/${token}?moved=1`);
+}
+
+// ------------------------------------------------------------------ the waitlist
+
+export type WaitState = { errors?: Partial<Record<FieldName, string>>; problem?: string; free?: boolean } | null;
+
+const waitTarget = z.object({
+  clinic: z.string().regex(/^[a-z0-9-]+$/),
+  doctor: z.uuid(),
+  from: z.string().refine(isIsoDate),
+  to: z.string().refine(isIsoDate),
+});
+
+const WAIT_PROBLEMS: Record<string, string> = {
+  too_many: "الرقم ده مستني ٥ مواعيد بالفعل. اخرج من قايمة منهم الأول.",
+  too_many_attempts: PROBLEMS.too_many_attempts!,
+};
+
+export async function joinWaitlist(_previous: WaitState, data: FormData): Promise<WaitState> {
+  // One radio carries both ends of the range the patient chose.
+  const [from, to] = String(data.get("days") ?? "").split("/");
+  const where = waitTarget.safeParse({ clinic: data.get("clinic"), doctor: data.get("doctor"), from, to });
+  if (!where.success) return { problem: "اليوم مش واضح. ارجع واختاره تاني." };
+  const parsed = waitForm.safeParse({
+    name: data.get("name") ?? "", phone: data.get("phone") ?? "", age: data.get("age") ?? "",
+    preference: data.get("preference") ?? "any", consent: data.get("consent") ?? "",
   });
+  if (!parsed.success) {
+    const fields = z.flattenError(parsed.error).fieldErrors;
+    return { errors: Object.fromEntries(Object.entries(fields).map(([k, v]) => [k, v?.[0]])) };
+  }
+  const { clinic, doctor } = where.data;
+  const patient = parsed.data;
+  const { forDesk, source } = await whoBooks(data.get("src"));
+  const { data: result, error } = await serviceClient().rpc("join_waitlist", {
+    p_slug: clinic, p_doctor: doctor, p_from: from, p_to: to, p_preference: patient.preference,
+    p_name: patient.name, p_phone: patient.phone, p_age: patient.age, p_consent: true,
+    p_source: source, p_ip_hash: forDesk ? null : await visitorHash(),
+  });
+  if (error) {
+    console.error("join_waitlist", error.message);
+    return { problem: "اسمك متسجلش. اتأكد من النت وجرب تاني." };
+  }
+  if (!result.ok) {
+    if (result.code === "free_now") return { free: true };
+    return { problem: WAIT_PROBLEMS[result.code] ?? "اسمك متسجلش. ارجع واختار اليوم تاني." };
+  }
+  redirect(forDesk ? "/desk/waitlist" : `/c/${clinic}/w/${result.token}`);
+}
+
+/** For someone who already has a booking. With no choices: anything earlier with the same doctor. */
+export async function waitWithBooking(clinic: string, token: string, choice?: {
+  doctor: string; days: string; preference: string;
+}): Promise<{ problem: string } | null> {
+  const [from, to] = choice?.days.split("/") ?? [];
+  const { data, error } = await serviceClient().rpc("join_waitlist_for_booking", {
+    p_token: token, ...(choice && { p_doctor: choice.doctor, p_from: from, p_to: to, p_preference: choice.preference }),
+  });
+  if (error || !data.ok) return { problem: "اسمك متسجلش. جرب تاني، أو كلم العيادة." };
+  redirect(`/c/${clinic}/w/${data.token}`);
+}
+
+export async function acceptOffer(clinic: string, token: string, opening: string): Promise<{ problem?: string; taken?: boolean } | null> {
+  const { data, error } = await serviceClient().rpc("accept_offer", { p_token: token, p_opening: opening });
+  if (error) return { problem: "الحجز متمش. اتأكد من النت وجرب تاني." };
+  if (!data.ok) {
+    after(passItOn);
+    revalidatePath(`/c/${clinic}/w/${token}`);
+    return { taken: true };
+  }
+  if (!data.repeat) after(() => announce("booking_confirmed", data.id));
+  const { data: link } = await serviceClient().from("appointment_tokens").select("token").eq("appointment_id", data.id).single();
+  redirect(`/c/${clinic}/b/${link!.token}?new=1`);
+}
+
+export async function declineOffer(clinic: string, token: string, opening: string): Promise<null> {
+  await serviceClient().rpc("decline_offer", { p_token: token, p_opening: opening });
+  after(passItOn);
+  revalidatePath(`/c/${clinic}/w/${token}`);
+  return null;
+}
+
+export async function leaveWaitlist(clinic: string, token: string): Promise<null> {
+  await serviceClient().rpc("leave_waitlist", { p_token: token });
+  after(passItOn);
+  revalidatePath(`/c/${clinic}/w/${token}`);
+  return null;
+}
+
+// ------------------------------------------------------------------ shared
+
+/** Only a signed-in front desk may book as the desk; anyone else with that tag is a web visitor. */
+async function whoBooks(src: unknown) {
+  const claimed = readSource(src);
+  const staff = claimed === "desk" ? await getStaff() : null;
+  const forDesk = staff?.role === "owner" || staff?.role === "secretary";
+  return { forDesk, source: claimed === "desk" ? (forDesk ? "desk" : "web") : (claimed ?? "web") };
+}
+
+/** The slot went to someone else: the same doctor's other free times that day. */
+async function freeThatDay(clinic: string, doctor: string, at: string) {
+  const slot = await getSlot(clinic, doctor, at);
+  return (slot?.slots ?? []).filter((s) => s.free).map((s) => ({ at: s.at, label: formatTime(s.at, slot!.clinic.timezone) }));
 }
 
 /**

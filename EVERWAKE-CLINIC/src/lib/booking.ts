@@ -6,6 +6,8 @@ import type { IsoDate } from "./time";
 export type Clinic = {
   slug: string; name: string; about: string | null; address: string | null; map_url: string | null;
   phone: string | null; logo_url: string | null; timezone: string;
+  /** Has its own WhatsApp number connected. */
+  whatsapp: boolean;
 };
 export type Slot = { at: string; free: boolean };
 type DoctorCard = { id: string; name: string; title: string; photo_url: string | null };
@@ -35,10 +37,29 @@ export type Booking = {
   id: string;
   status: "booked" | "confirmed" | "cancelled" | "arrived" | "in_consultation" | "done" | "no_show";
   starts_at: string; ends_at: string; fee: number; upcoming: boolean;
+  today: IsoDate;
   clinic: Clinic;
   specialty: { slug: string; name: string };
   doctor: DoctorCard;
   patient: { name: string };
+  /** Their waitlist link, if they asked to hear about an earlier time. */
+  waitlist: string | null;
+};
+/** Still theirs to confirm, move or cancel. */
+export const isOpen = (b: Booking) => b.upcoming && (b.status === "booked" || b.status === "confirmed");
+
+export const PREFERENCES = ["any", "morning", "afternoon", "evening"] as const;
+export type Preference = (typeof PREFERENCES)[number];
+export type WaitlistEntry = {
+  status: "waiting" | "booked" | "cancelled" | "missed";
+  from: IsoDate; to: IsoDate; preference: Preference;
+  today: IsoDate;
+  clinic: Clinic;
+  specialty: { slug: string; name: string };
+  doctor: DoctorCard & { fee: number };
+  patient: { name: string };
+  booking: { token: string; starts_at: string } | null;
+  offers: { opening: string; starts_at: string }[];
 };
 
 async function call<T>(client: ReturnType<typeof publicClient>, fn: string, args: Record<string, unknown>) {
@@ -55,8 +76,29 @@ export const getDay = cache((slug: string, specialty: string, date: IsoDate | nu
 export const getSlot = cache((slug: string, doctor: string, at: string) =>
   call<ClinicSlot>(publicClient(), "booking_slot", { p_slug: slug, p_doctor: doctor, p_at: at }));
 
+/** One doctor and one bookable day, for the waitlist form. Null for a day outside the clinic's calendar. */
+export async function getDoctorDay(slug: string, doctor: string, day: IsoDate) {
+  if (!isUuid(doctor)) return null;
+  const slot = await getSlot(slug, doctor, `${day}T12:00:00Z`);
+  const all = slot && (await getDay(slug, slot.specialty.slug, day));
+  return all && { ...slot, last: all.days.at(-1)!.date };
+}
+
+export const isUuid = (value: unknown): value is string =>
+  typeof value === "string" && /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(value);
+const isToken = (value: string) => /^[\w-]{24}$/.test(value);
+
 export const getBooking = cache(async (token: string) =>
-  /^[\w-]{24}$/.test(token) ? call<Booking>(serviceClient(), "booking_by_token", { p_token: token }) : null);
+  isToken(token) ? call<Booking>(serviceClient(), "booking_by_token", { p_token: token }) : null);
+
+export const getWaitlistEntry = cache(async (token: string) =>
+  isToken(token) ? call<WaitlistEntry>(serviceClient(), "waitlist_by_token", { p_token: token }) : null);
+
+/** The booking being moved, when the address carries one that still can be. */
+export async function getBookingToMove(token: unknown, clinic: string): Promise<Booking | null> {
+  const booking = typeof token === "string" ? await getBooking(token) : null;
+  return booking && booking.clinic.slug === clinic && isOpen(booking) ? booking : null;
+}
 
 // ------------------------------------------------------------------ where a booking came from
 

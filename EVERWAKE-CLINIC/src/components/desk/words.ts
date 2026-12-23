@@ -1,5 +1,33 @@
 import type { Status } from "@/lib/desk";
 
+export const MESSAGES: Record<string, string> = {
+  booking_received: "الحجز وصل", booking_confirmed: "تأكيد الحجز", booking_moved: "تغيير الميعاد", booking_cancelled: "إلغاء الحجز",
+  reminder_24h: "التذكير الأول", reminder_2h: "التذكير الأخير", waitlist_slot_offer: "ميعاد فضي", waitlist_slot_taken: "الميعاد اتاخد",
+  doctor_day_schedule: "جدول الدكتور", reply: "رد على المريض",
+};
+
+/** What became of a message, and why when it didn't arrive. */
+export function messageFate(status: string, error: string | null): { text: string; look: string } {
+  switch (status) {
+    case "mock": return { text: "تجربة، متبعتتش", look: "text-muted" };
+    case "queued": return { text: "مستنية تتبعت", look: "text-caution" };
+    case "sending": return { text: "بتتبعت", look: "text-caution" };
+    case "sent": return { text: "اتبعتت", look: "text-muted" };
+    case "delivered": return { text: "وصلت", look: "text-positive" };
+    case "read": return { text: "اتقرت", look: "text-positive" };
+    case "skipped": return { text: SKIPPED[error ?? ""] ?? "اتلغت قبل ما تتبعت", look: "text-muted" };
+    default: return { text: `موصلتش: ${FAILED[error?.split(":")[0] ?? ""] ?? "واتساب رفضها"}`, look: "font-semibold text-critical" };
+  }
+}
+const SKIPPED: Record<string, string> = {
+  booking_changed: "متبعتتش، الميعاد اتغير", slot_taken: "متبعتتش، الميعاد اتاخد", too_late: "متبعتتش، فات وقتها",
+};
+/** Meta's error numbers that a secretary can do something about. */
+const FAILED: Record<string, string> = {
+  no_report: "مش واضح وصلت ولا لأ", 131026: "الرقم مش على واتساب", 131047: "المريض مبعتش حاجة من يوم",
+  132001: "نص الرسالة لسه مستني موافقة ميتا", 131042: "الدفع في حساب ميتا محتاج مراجعة",
+};
+
 export const SOURCES: Record<string, string> = {
   web: "لينك الحجز", qr: "كارت العيادة", instagram: "إنستجرام", facebook: "فيسبوك", whatsapp: "واتساب",
   messenger: "ماسنجر", agent: "المساعد", desk: "الديسك", follow_up: "متابعة",

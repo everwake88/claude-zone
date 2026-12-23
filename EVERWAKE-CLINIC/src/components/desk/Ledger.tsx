@@ -1,13 +1,14 @@
 "use client";
 
 import { ChevronDown, Phone } from "lucide-react";
+import Link from "next/link";
 import { Fragment, useState, useTransition } from "react";
 import { setStatus, type DeskStatus } from "@/app/desk/(app)/appointments/actions";
 import { toArabicDigits } from "@/lib/arabic";
 import type { DeskRow } from "@/lib/desk";
 import { formatPhone } from "@/lib/phone";
 import { dayMonth } from "@/lib/time";
-import { SOURCES, STATUS } from "./words";
+import { messageFate, SOURCES, STATUS } from "./words";
 
 const COLUMNS = "grid grid-cols-[74px_1fr_auto] items-center gap-x-3 sm:grid-cols-[84px_1fr_auto_28px]";
 
@@ -52,6 +53,8 @@ function Line({ r, first, frontDesk, showDoctor, isFuture }: {
 
   const cancelled = r.status === "cancelled";
   const waiting = r.status === "booked" || r.status === "confirmed";
+  // Worth a call: they are still expected, and the last thing sent to them never arrived.
+  const unreached = frontDesk && waiting && !r.past && r.messages.at(-1)?.status === "failed";
   const details = `d-${r.id}`;
 
   return (
@@ -65,6 +68,7 @@ function Line({ r, first, frontDesk, showDoctor, isFuture }: {
             {r.patient}
           </button>
           <p className="truncate text-[15px] text-muted">
+            {unreached && <span className="font-semibold text-critical">واتساب موصلش، كلمه. </span>}
             {showDoctor ? r.doctor : r.age === null ? SOURCES[r.source] : r.age < 1 ? "أقل من سنة" : `${toArabicDigits(r.age)} سنة`}
           </p>
         </div>
@@ -99,7 +103,7 @@ function Line({ r, first, frontDesk, showDoctor, isFuture }: {
                 {r.messages.map((m) => (
                   <li key={m.id} className="max-w-md rounded-control bg-white px-3 py-2 text-[15px]">
                     <p className="break-words whitespace-pre-wrap">{m.body}</p>
-                    <p className="mt-1 text-[14px] text-muted">{m.status === "mock" ? "تجريبي: الرسالة دي متبعتتش" : m.status === "failed" ? "متبعتتش" : "اتبعتت"}</p>
+                    <p className={`mt-1 text-[14px] ${messageFate(m.status, m.error).look}`}>{messageFate(m.status, m.error).text}</p>
                   </li>
                 ))}
               </ul>
@@ -122,6 +126,7 @@ function Line({ r, first, frontDesk, showDoctor, isFuture }: {
                   {r.past && r.status !== "no_show" && <button type="button" disabled={pending} onClick={() => move("no_show")} className="btn btn-plain btn-sm">مجاش</button>}
                   {!r.demo && <a href={`tel:${r.phone}`} className="btn btn-plain btn-sm"><Phone aria-hidden size={16} /> اتصل</a>}
                   {r.confirmLink && <a href={r.confirmLink} target="_blank" rel="noreferrer" className="btn btn-plain btn-sm">افتح واتساب</a>}
+                  {r.changeLink && <Link href={r.changeLink} prefetch={false} className="btn btn-plain btn-sm">غيّر الميعاد</Link>}
                   {waiting && <button type="button" onClick={() => setAsking(true)} className="btn btn-quiet btn-sm text-critical">إلغاء الحجز</button>}
                 </>
               )}

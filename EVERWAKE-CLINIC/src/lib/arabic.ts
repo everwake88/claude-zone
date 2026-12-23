@@ -50,3 +50,13 @@ export function count(n: number, [one, two, few]: readonly [string, string, stri
 export function initial(name: string): string {
   return name.replace(/^د\s*[./]\s*/, "").trim()[0] ?? "";
 }
+
+// Names of two words. Half of "عبد الرحمن" is "slave", which is no way to greet anyone.
+const STARTS = ["عبد", "أبو", "ابو", "أم", "ام"];
+const ENDS = ["الدين", "الله", "الزهراء", "الإسلام", "الاسلام", "النبي", "الحق", "الهدى"];
+
+/** "عبد الرحمن محمد" → "عبد الرحمن", "نور الدين علي" → "نور الدين", "منى خليل" → "منى" */
+export function firstName(name: string): string {
+  const [first = "", second] = name.trim().split(/\s+/);
+  return second && (STARTS.includes(first) || ENDS.includes(second)) ? `${first} ${second}` : first;
+}

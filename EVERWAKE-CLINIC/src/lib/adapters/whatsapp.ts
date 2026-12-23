@@ -1,45 +1,159 @@
 /**
- * WhatsApp sender. The live one is n8n: Meta's keys stay in n8n and never reach this app,
- * so here there is only the message shape and the mock that stands in for it.
+ * WhatsApp messages the way Meta wants them. A message the clinic starts must be a template
+ * Meta has approved: fixed words, with {{1}}, {{2}}… filled in per patient, and fixed buttons.
+ * This file is the only place those words live: the app fills them, and n8n submits them for
+ * approval from here. Changing a body means submitting it again under a new name.
  */
-export type WhatsAppMessage = {
-  to: string; // E.164
-  template: TemplateName;
-  text: string; // the approved template with its values filled in
-  buttons?: string[];
-};
+export type ReplyAction = "confirm" | "cancel" | "move" | "take" | "skip";
+type TemplateButton = { text: string; reply: ReplyAction } | { text: string; link: string };
+type Template = { body: string; example: string[]; buttons: TemplateButton[] };
 
-export type SendResult = { status: "sent" | "mock" | "failed"; externalId?: string; error?: string };
+export const TEMPLATE_LANGUAGE = "ar_EG";
 
-export interface WhatsAppSender {
-  readonly live: boolean;
-  send(message: WhatsAppMessage): Promise<SendResult>;
+const REMINDER_BUTTONS: TemplateButton[] = [
+  { text: "تأكيد", reply: "confirm" }, { text: "إلغاء", reply: "cancel" }, { text: "تغيير الميعاد", reply: "move" },
+];
+const BOOKING_LINK = "c/alnoor/b/AbCdEfGhIjKlMnOpQrStUvWx";
+
+export const TEMPLATES = {
+  booking_received: {
+    body: "أهلًا {{1}}، حجزك في {{2}} وصل: {{3}}، {{4}}. هنأكد معاك قريب. لو حبيت تغيّر الميعاد أو تلغيه، كله من صفحة الحجز.",
+    example: ["محمد", "مركز النور الطبي", "د. أحمد سامي", "السبت ٢٦ ديسمبر الساعة ٦:٣٠ م"],
+    buttons: [{ text: "صفحة الحجز", link: BOOKING_LINK }],
+  },
+  booking_confirmed: {
+    body: "أهلًا {{1}}، ميعادك في {{2}} اتأكد: {{3}}، {{4}}. مستنيينك. العنوان وكل التفاصيل في صفحة الحجز.",
+    example: ["محمد", "مركز النور الطبي", "د. أحمد سامي", "السبت ٢٦ ديسمبر الساعة ٦:٣٠ م"],
+    buttons: [{ text: "صفحة الحجز", link: BOOKING_LINK }],
+  },
+  booking_moved: {
+    body: "أهلًا {{1}}، ميعادك اتغيّر. الميعاد الجديد مع {{2}}: {{3}}. مستنيينك فيه، والميعاد القديم اتلغى.",
+    example: ["محمد", "د. أحمد سامي", "الأحد ٢٧ ديسمبر الساعة ٧:٠٠ م"],
+    buttons: [{ text: "صفحة الحجز", link: BOOKING_LINK }],
+  },
+  booking_cancelled: {
+    body: "أهلًا {{1}}، حجزك مع {{2}} يوم {{3}} اتلغى. لو حابب تحجز ميعاد تاني، اختار اللي يناسبك من هنا.",
+    example: ["محمد", "د. أحمد سامي", "السبت ٢٦ ديسمبر الساعة ٦:٣٠ م"],
+    buttons: [{ text: "احجز ميعاد تاني", link: "c/alnoor" }],
+  },
+  reminder_24h: {
+    body: "أهلًا {{1}}، بنفكرك بميعادك في {{2}} مع {{3}}: {{4}}. أكّد إنك جاي، ولو الميعاد مش مناسب غيّره أو الغيه من الأزرار دي.",
+    example: ["محمد", "مركز النور الطبي", "د. أحمد سامي", "بكرة السبت الساعة ٦:٣٠ م"],
+    buttons: REMINDER_BUTTONS,
+  },
+  reminder_2h: {
+    body: "أهلًا {{1}}، ميعادك مع {{2}} قرّب: {{3}}. مستنيينك في {{4}}، ولو ظروفك اتغيرت بلّغنا من الأزرار دي.",
+    example: ["محمد", "د. أحمد سامي", "النهارده الساعة ٦:٣٠ م", "مركز النور الطبي"],
+    buttons: REMINDER_BUTTONS,
+  },
+  waitlist_slot_offer: {
+    body: "أهلًا {{1}}، فضي ميعاد مع {{2}}: {{3}}. لو يناسبك دوس احجزهولي دلوقتي، لأن أول واحد يرد بياخده.",
+    example: ["محمد", "د. أحمد سامي", "السبت ٢٦ ديسمبر الساعة ٦:٣٠ م"],
+    buttons: [{ text: "احجزهولي", reply: "take" }, { text: "مش مناسب", reply: "skip" }],
+  },
+  waitlist_slot_taken: {
+    body: "أهلًا {{1}}، الميعاد اللي فضي مع {{2}} يوم {{3}} حد سبقك وحجزه. مكانك لسه محفوظ في قايمة الانتظار، وهنبلغك أول ما يفضى غيره.",
+    example: ["محمد", "د. أحمد سامي", "السبت ٢٦ ديسمبر الساعة ٦:٣٠ م"],
+    buttons: [],
+  },
+  doctor_day_schedule: {
+    body: "صباح الخير {{1}}، جدولك النهارده: {{2}}. القايمة بتتحدث أول بأول على الديسك لو حد حجز أو لغى.",
+    example: ["د. أحمد سامي", "٣ كشوفات. ٥:٠٠ م محمد علي، ٥:٢٠ م سعاد حسين، ٦:٠٠ م ليلى محمد"],
+    buttons: [{ text: "افتح الديسك", link: "desk/appointments" }],
+  },
+} satisfies Record<string, Template>;
+
+export type TemplateName = keyof typeof TEMPLATES;
+
+/** One button on one sent message: a reply carries a code back, a link opens a page of the app. */
+export type MessageButton = { text: string; reply?: string; link?: string };
+/** Without a template: a plain reply, allowed for a day after the patient last wrote or tapped. */
+export type OutMessage = { template?: TemplateName; values?: string[]; buttons: MessageButton[] };
+
+/** Meta refuses a value with a line break, a tab or a run of spaces. */
+const clean = (value: string) => value.replace(/\s+/g, " ").trim();
+
+/** @param target what each button acts on, in order: a reply's code, or a link's path. */
+export function fill(name: TemplateName, values: string[], target: string[]): { body: string; message: OutMessage } {
+  const template: Template = TEMPLATES[name];
+  const cleaned = values.map(clean);
+  return {
+    body: template.body.replace(/\{\{(\d+)\}\}/g, (_, n) => cleaned[Number(n) - 1]!),
+    message: {
+      template: name,
+      values: cleaned,
+      buttons: template.buttons.map((b, i) =>
+        "reply" in b ? { text: b.text, reply: `${b.reply}:${target[i]}` } : { text: b.text, link: target[i]! }),
+    },
+  };
 }
 
-export const mockWhatsApp: WhatsAppSender = {
-  live: false,
-  async send() {
-    return { status: "mock" };
-  },
-};
+/** The body of `POST /{phone number id}/messages`. */
+export function toMeta(m: { id: string; to: string; body: string; message: OutMessage }) {
+  const { template, values = [], buttons } = m.message;
+  return {
+    messaging_product: "whatsapp",
+    recipient_type: "individual",
+    // Someone who hides their number behind a username is reached by the id Meta gives them.
+    ...(m.to.startsWith("+") ? { to: m.to } : { recipient: m.to }),
+    // Comes back with every receipt, so a receipt finds its message without a lookup.
+    biz_opaque_callback_data: m.id,
+    ...(template
+      ? {
+          type: "template",
+          template: {
+            name: template,
+            language: { code: TEMPLATE_LANGUAGE },
+            components: [
+              { type: "body", parameters: values.map((text) => ({ type: "text", text })) },
+              ...buttons.map((b, i) => ({
+                type: "button",
+                sub_type: b.reply ? "quick_reply" : "url",
+                index: String(i),
+                parameters: [b.reply ? { type: "payload", payload: b.reply } : { type: "text", text: b.link }],
+              })),
+            ],
+          },
+        }
+      : { type: "text", text: { body: m.body, preview_url: false } }),
+  };
+}
 
-export type BookingMessage = {
-  patient: string;
-  clinic: string;
-  doctor: string;
-  when: string; // "السبت ٢٦ ديسمبر الساعة ٦:٣٠ م"
-  address: string | null;
-  link: string;
-};
+/** The bodies of `POST /{business account id}/message_templates`, for the workflow that submits them. */
+export function templatesForMeta(siteUrl: string) {
+  return (Object.entries(TEMPLATES) as [TemplateName, Template][]).map(([name, t]) => ({
+    name,
+    language: TEMPLATE_LANGUAGE,
+    category: "UTILITY",
+    components: [
+      { type: "BODY", text: t.body, example: { body_text: [t.example] } },
+      ...(t.buttons.length
+        ? [{
+            type: "BUTTONS",
+            buttons: t.buttons.map((b) =>
+              "reply" in b
+                ? { type: "QUICK_REPLY", text: b.text }
+                : { type: "URL", text: b.text, url: `${siteUrl}/{{1}}`, example: [`${siteUrl}/${b.link}`] }),
+          }]
+        : []),
+    ],
+  }));
+}
 
-/** The texts to submit to Meta for approval in phase 2. Keep the names in step with n8n. */
-export const templates = {
-  booking_received: (m: BookingMessage) =>
-    `أهلًا ${m.patient}، حجزك في ${m.clinic} وصل.\n${m.doctor}، ${m.when}.\nهنأكد معاك قريب. لو عايز تلغي أو تشوف التفاصيل: ${m.link}`,
-  booking_confirmed: (m: BookingMessage) =>
-    `أهلًا ${m.patient}، ميعادك في ${m.clinic} اتأكد.\n${m.doctor}، ${m.when}.${m.address ? `\nالعنوان: ${m.address}` : ""}\nتفاصيل الحجز: ${m.link}`,
-  booking_cancelled: (m: BookingMessage) =>
-    `أهلًا ${m.patient}، حجزك مع ${m.doctor} ${m.when} اتلغى.\nلو حابب تحجز ميعاد تاني: ${m.link}`,
-} satisfies Record<string, (m: BookingMessage) => string>;
+export type SendOutcome = { ok: boolean; externalId: string | null; error: string | null; retry: boolean };
 
-export type TemplateName = keyof typeof templates;
+/** Reads Meta's answer. Retry only what Meta surely did not send: it was busy, or never reached. */
+export function readOutcome(status: number | null, answer: unknown): SendOutcome {
+  const a = (answer ?? {}) as {
+    messages?: { id?: string }[];
+    error?: { code?: number; message?: string; error_data?: { details?: string } } | string;
+    message?: string;
+  };
+  const externalId = a.messages?.[0]?.id ?? null;
+  if (externalId) return { ok: true, externalId, error: null, retry: false };
+  const problem = typeof a.error === "object" ? a.error : undefined;
+  const text = problem?.error_data?.details ?? problem?.message ?? (typeof a.error === "string" ? a.error : a.message) ?? "no answer";
+  const busy = [4, 80007, 130429, 131016, 131056].includes(problem?.code ?? 0) || status === 429 || (status ?? 0) >= 500;
+  const neverReached = !status && /ENOTFOUND|ECONNREFUSED|EAI_AGAIN/.test(text);
+  return { ok: false, externalId: null, error: `${problem?.code ?? status ?? "-"}: ${text}`, retry: busy || neverReached };
+}

@@ -6,7 +6,7 @@ import { BookingBar } from "@/components/booking/BookingBar";
 import { DayStrip } from "@/components/booking/DayStrip";
 import { KeepFresh } from "@/components/KeepFresh";
 import { count, toArabicDigits } from "@/lib/arabic";
-import { bookingHref, getDay, readSource, type ClinicDay, type LinkSource } from "@/lib/booking";
+import { bookingHref, getBookingToMove, getDay, readSource, type ClinicDay } from "@/lib/booking";
 import { dateOf, dayMonth, formatTime, isIsoDate, longDate, partOfDay, relativeDay, weekday } from "@/lib/time";
 
 type Props = PageProps<"/c/[clinic]/[specialty]">;
@@ -25,24 +25,42 @@ export default async function DayPage(props: Props) {
   const data = await load(props);
   if (!data) notFound();
   const { clinic, specialty, today, date, days, doctors } = data;
-  const source = readSource((await props.searchParams).src);
+  const query = await props.searchParams;
+  const source = readSource(query.src);
+  // Changing a time: the same page, with the booking they already have in hand.
+  const held = await getBookingToMove(query.change, clinic.slug);
+  const moving = held?.specialty.slug === specialty.slug ? held : null;
+  const change = String(query.change);
+  const link: Linker = (path, extra) => bookingHref(clinic.slug, path, source, moving ? { ...extra, change } : extra);
   const free = days.find((d) => d.date === date)?.free ?? 0;
 
-  // Doctors who are in on this day first; the clinic's own order otherwise.
-  const ordered = [...doctors].sort((a, b) => Number(b.slots.length > 0) - Number(a.slots.length > 0));
+  // Their own doctor first, then whoever is in on this day; the clinic's own order otherwise.
+  const rank = (d: ClinicDay["doctors"][number]) => (d.id === moving?.doctor.id ? 2 : d.slots.length > 0 ? 1 : 0);
+  const ordered = [...doctors].sort((a, b) => rank(b) - rank(a));
 
   return (
     <>
       <KeepFresh seconds={45} />
-      <BookingBar back={bookingHref(clinic.slug, "", source)} backLabel="كل التخصصات" clinic={clinic.name}>
-        <h1 className="text-[28px] font-bold sm:text-[34px]">{specialty.name}</h1>
-      </BookingBar>
+      {moving ? (
+        <BookingBar back={source === "desk" ? `/desk/appointments?day=${dateOf(moving.starts_at, clinic.timezone)}` : `/c/${clinic.slug}/b/${change}`}
+          backLabel={source === "desk" ? "سيب الميعاد زي ما هو" : "سيب ميعادي زي ما هو"} clinic={clinic.name}>
+          <h1 className="text-[28px] font-bold sm:text-[34px]">اختار الميعاد الجديد</h1>
+          <p className="mt-1 text-[16px]">
+            {source === "desk" ? `${moving.patient.name}: ` : "ميعادك دلوقتي "}
+            {longDate(dateOf(moving.starts_at, clinic.timezone))}، {formatTime(moving.starts_at, clinic.timezone)} مع {moving.doctor.name}.
+          </p>
+        </BookingBar>
+      ) : (
+        <BookingBar back={bookingHref(clinic.slug, "", source)} backLabel="كل التخصصات" clinic={clinic.name}>
+          <h1 className="text-[28px] font-bold sm:text-[34px]">{specialty.name}</h1>
+        </BookingBar>
+      )}
 
       <DayStrip
         selected={date}
         days={days.map((d) => ({
           date: d.date,
-          href: bookingHref(clinic.slug, `/${specialty.slug}`, source, { day: d.date }),
+          href: link(`/${specialty.slug}`, { day: d.date }),
           name: d.date === today ? "النهارده" : weekday(d.date),
           number: dayMonth(d.date),
           note: d.total === 0 ? "إجازة" : d.free === 0 ? "كامل" : `${toArabicDigits(d.free)} فاضي`,
@@ -57,17 +75,19 @@ export default async function DayPage(props: Props) {
         <p className="mt-1 text-[16px] text-muted">
           {free > 0
             ? <>دوس على الميعاد اللي يناسبك. <span className="crossed">المشطوب</span> محجوز.</>
-            : "مفيش مواعيد فاضية في اليوم ده. اختار يوم تاني من فوق."}
+            : "مفيش مواعيد فاضية في اليوم ده. اختار يوم تاني من فوق، أو ادخل قايمة الانتظار."}
         </p>
         <div className="mt-5 space-y-4">
-          {ordered.map((d) => <Doctor key={d.id} data={data} doctor={d} source={source} />)}
+          {ordered.map((d) => <Doctor key={d.id} data={data} doctor={d} link={link} />)}
         </div>
       </main>
     </>
   );
 }
 
-function Doctor({ data, doctor, source }: { data: ClinicDay; doctor: ClinicDay["doctors"][number]; source: LinkSource | null }) {
+type Linker = (path: string, query: Record<string, string>) => string;
+
+function Doctor({ data, doctor, link }: { data: ClinicDay; doctor: ClinicDay["doctors"][number]; link: Linker }) {
   const { clinic, specialty, today, date } = data;
   const tz = clinic.timezone;
   const parts = Map.groupBy(doctor.slots, (s) => partOfDay(s.at, tz));
@@ -98,7 +118,7 @@ function Doctor({ data, doctor, source }: { data: ClinicDay; doctor: ClinicDay["
                 {s.free ? (
                   <Link prefetch={false} className="slot slot-free"
                     aria-label={`احجز ${formatTime(s.at, tz)} مع ${doctor.name}`}
-                    href={bookingHref(clinic.slug, "/book", source, { doctor: doctor.id, at: s.at })}>
+                    href={link("/book", { doctor: doctor.id, at: s.at })}>
                     {formatTime(s.at, tz)}
                   </Link>
                 ) : (
@@ -119,11 +139,16 @@ function Doctor({ data, doctor, source }: { data: ClinicDay; doctor: ClinicDay["
             : `${doctor.name} مش موجود ${date === today ? "في باقي النهارده" : `يوم ${weekday(date)}`}. `}
           {doctor.next_free && nextDay && nextDay !== date ? (
             <Link className="link font-semibold"
-              href={`${bookingHref(clinic.slug, `/${specialty.slug}`, source, { day: nextDay })}#${doctor.id}`}>
+              href={`${link(`/${specialty.slug}`, { day: nextDay })}#${doctor.id}`}>
               أقرب ميعاد {relativeDay(nextDay, today)} {formatTime(doctor.next_free, tz)}
             </Link>
           ) : "مفيش مواعيد فاضية قريب."}
         </p>
+      )}
+      {free === 0 && doctor.slots.length > 0 && (
+        <Link className="btn btn-plain mt-4 w-full sm:w-auto" href={link("/waitlist", { doctor: doctor.id, day: date })}>
+          ادخل قايمة الانتظار
+        </Link>
       )}
     </section>
   );

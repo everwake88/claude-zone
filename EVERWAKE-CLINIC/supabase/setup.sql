@@ -1156,6 +1156,760 @@ grant execute on function public.set_appointment_status(uuid, public.appointment
 
 insert into supabase_migrations.schema_migrations (version, name) values ('20261222000300', 'booking');
 
+-- ===== 20261223000100_messages
+-- WhatsApp messages: reminders, the doctor's morning list, and one outbox for all of them.
+--
+-- The database decides who is due a message, the app writes the words, n8n does the sending.
+-- Every message is a row in `notifications` first. Its dedupe_key is unique per clinic, so
+-- the same reminder can be found due twice and still go out once.
+
+-- ---------------------------------------------------------------- settings
+
+-- The clinic's number on Meta ("Phone number ID", not a secret). Empty: messages are only
+-- written down, never sent. Set by Everwake, not from the desk.
+alter table public.clinics add column wa_phone_id text unique check (wa_phone_id ~ '^[0-9]{5,20}$');
+
+-- One run reads every clinic's settings, so they are only ever saved after being checked.
+revoke update (settings) on public.clinics from authenticated;
+
+create function public.save_message_settings(p_first int, p_second int, p_morning text) returns jsonb
+language plpgsql security definer set search_path = '' as $$
+begin
+  if not private.is_owner() then return jsonb_build_object('ok', false, 'code', 'not_allowed'); end if;
+  if p_first not in (24, 48) or p_second not in (1, 2, 3) or p_morning is null
+     or p_morning !~ '^(0[5-9]|1[01]):[0-5][0-9]$' then
+    return jsonb_build_object('ok', false, 'code', 'invalid');
+  end if;
+  update public.clinics set settings = settings || jsonb_build_object(
+      'reminder_hours', to_jsonb(array_remove(array[p_first, p_second], null)),
+      'doctor_schedule_time', p_morning)
+    where id = private.clinic_id();
+  return jsonb_build_object('ok', true);
+end $$;
+grant execute on function public.save_message_settings(int, int, text) to authenticated;
+
+-- Where a doctor's morning list goes.
+create function public.set_staff_phone(p_profile uuid, p_phone text) returns jsonb
+language plpgsql security definer set search_path = '' as $$
+begin
+  if not private.is_owner() then return jsonb_build_object('ok', false, 'code', 'not_allowed'); end if;
+  if p_phone !~ '^\+201[0125][0-9]{8}$' then return jsonb_build_object('ok', false, 'code', 'invalid'); end if;
+  update public.profiles set phone = p_phone where id = p_profile and clinic_id = private.clinic_id();
+  return jsonb_build_object('ok', found);
+end $$;
+grant execute on function public.set_staff_phone(uuid, text) to authenticated;
+
+-- The patient's pages say "we sent it on WhatsApp" only when that is true.
+create or replace function private.public_clinic(c public.clinics) returns jsonb
+language sql stable set search_path = '' as $$
+  select jsonb_build_object('slug', c.slug, 'name', c.name, 'about', c.about, 'address', c.address,
+    'map_url', c.map_url, 'phone', c.phone, 'logo_url', c.logo_url, 'timezone', c.timezone,
+    'whatsapp', c.wa_phone_id is not null)
+$$;
+
+-- ---------------------------------------------------------------- the outbox
+
+-- What was sent is in `notifications`; these two never described more than two fixed times.
+alter table public.appointments
+  drop column reminder_24h_at,
+  drop column reminder_2h_at,
+  add column moved_at timestamptz;
+
+alter table public.notifications
+  alter column template drop not null, -- a plain reply to something the patient sent has none
+  add column recipient_name text,
+  add column message jsonb,            -- the template's values and the buttons
+  add column expires_at timestamptz not null default now() + interval '1 day',
+  add column attempts smallint not null default 0,
+  add column claimed_at timestamptz,
+  drop constraint notifications_status_check,
+  add constraint notifications_status_check check
+    (status in ('queued', 'sending', 'sent', 'delivered', 'read', 'failed', 'skipped', 'mock'));
+create index on public.notifications (created_at) where status in ('queued', 'sending');
+create index on public.notifications (clinic_id, created_at desc);
+-- The desk reads what was said. The codes behind the buttons stay on the server: whoever has
+-- one can answer for the patient.
+revoke select on public.notifications from authenticated;
+grant select (id, clinic_id, type, recipient, recipient_name, body, status, error, appointment_id, created_at, sent_at)
+  on public.notifications to authenticated;
+
+create function private.message_clinic(c public.clinics) returns jsonb
+language sql stable set search_path = '' as $$
+  select jsonb_build_object('id', c.id, 'slug', c.slug, 'name', c.name, 'timezone', c.timezone,
+    'phone', c.phone, 'wa_phone_id', c.wa_phone_id)
+$$;
+
+-- Everything a message about one booking can mention. Never the complaint.
+create function public.appointment_facts(p_id uuid default null, p_token text default null) returns jsonb
+language sql stable security definer set search_path = '' as $$
+  select jsonb_build_object('clinic', private.message_clinic(c), 'appointment_id', a.id, 'status', a.status,
+    'starts_at', a.starts_at, 'doctor', d.name, 'patient', p.name, 'phone', p.phone, 'is_demo', p.is_demo,
+    'token', t.token)
+  from public.appointments a
+  join public.appointment_tokens t on t.appointment_id = a.id
+  join public.clinics c on c.id = a.clinic_id
+  join public.doctors d on d.id = a.doctor_id
+  join public.patients p on p.id = a.patient_id
+  where a.id = p_id or t.token = p_token
+$$;
+grant execute on function public.appointment_facts(uuid, text) to service_role;
+
+-- Reminders that should go out now. A late one still goes until half its time is left, so a
+-- short outage loses nothing and nobody is told "tomorrow" on the way to the clinic.
+-- Someone who booked or moved less than an hour before it was due has just had a message.
+create function private.due_reminders() returns setof jsonb
+language sql stable security definer set search_path = '' as $$
+  select public.appointment_facts(a.id) || jsonb_build_object('type', k.type, 'key', k.key, 'expires_at', a.starts_at)
+  from public.clinics c
+  cross join lateral (
+    select value::int as hours
+    from jsonb_array_elements_text(coalesce(c.settings -> 'reminder_hours', '[24, 2]'::jsonb))) h
+  join public.appointments a on a.clinic_id = c.id
+  cross join lateral (select case when h.hours >= 12 then 'reminder_24h' else 'reminder_2h' end as type) y
+  -- The time is in the key: a moved booking gets reminders for its new time.
+  cross join lateral (select y.type, y.type || ':' || a.id || ':' || extract(epoch from a.starts_at)::bigint as key) k
+  where c.active and a.status in ('booked', 'confirmed')
+    and a.starts_at > now() and a.starts_at <= now() + make_interval(hours => h.hours)
+    and a.starts_at > now() + make_interval(mins => h.hours * 30)
+    and coalesce(a.moved_at, a.created_at) < a.starts_at - make_interval(hours => h.hours + 1)
+    and not exists (select 1 from public.notifications n where n.clinic_id = c.id and n.dedupe_key = k.key)
+$$;
+
+-- Each doctor who is in today, from the clinic's chosen time until three hours after it.
+create function private.due_doctor_days() returns setof jsonb
+language sql stable security definer set search_path = '' as $$
+  select jsonb_build_object('type', 'doctor_day_schedule', 'key', k.key, 'clinic', private.message_clinic(c),
+    'doctor', d.name, 'phone', p.phone, 'expires_at', now() + interval '3 hours', 'list', day.list)
+  from public.clinics c
+  cross join lateral (
+    select private.today(c) as today, (now() at time zone c.timezone)::time as clock,
+           coalesce(c.settings ->> 'doctor_schedule_time', '08:00')::time as due) t
+  join public.doctors d on d.clinic_id = c.id and d.active
+  left join public.profiles p on p.id = d.profile_id and p.active
+  cross join lateral (select 'doctor_day_schedule:' || d.id || ':' || t.today as key) k
+  cross join lateral (
+    select coalesce(jsonb_agg(jsonb_build_object('at', a.starts_at, 'patient', pt.name) order by a.starts_at), '[]'::jsonb) as list
+    from public.appointments a join public.patients pt on pt.id = a.patient_id
+    where a.doctor_id = d.id and a.status in ('booked', 'confirmed', 'arrived')
+      and (a.starts_at at time zone c.timezone)::date = t.today) day
+  where c.active and t.clock >= t.due and t.clock < t.due + interval '3 hours'
+    and not exists (select 1 from public.notifications n where n.clinic_id = c.id and n.dedupe_key = k.key)
+    and (day.list <> '[]'::jsonb or exists (select 1 from private.doctor_slots(d.id, t.today, t.today)))
+$$;
+
+-- Hands waiting messages to the sender, each to one caller only.
+create function public.claim_messages(p_limit int default 20) returns jsonb
+language plpgsql security definer set search_path = '' as $$
+declare v_list jsonb;
+begin
+  -- Handed over and never reported back: it may have arrived, so it is not sent again.
+  update public.notifications set status = 'failed', error = 'no_report'
+    where status = 'sending' and claimed_at < now() - interval '15 minutes';
+  update public.notifications set status = 'skipped', error = 'too_late'
+    where status = 'queued' and expires_at <= now();
+
+  with picked as (
+    select n.id from public.notifications n join public.clinics c on c.id = n.clinic_id
+    where n.status = 'queued' and c.wa_phone_id is not null
+      and (n.claimed_at is null or n.claimed_at < now() - interval '4 minutes')
+    order by n.created_at limit least(greatest(p_limit, 1), 50)
+    for update of n skip locked
+  ), taken as (
+    update public.notifications n set status = 'sending', claimed_at = now(), attempts = attempts + 1
+    from picked where n.id = picked.id returning n.*
+  )
+  select jsonb_agg(jsonb_build_object('id', t.id, 'to', t.recipient, 'body', t.body, 'message', t.message,
+           'wa_phone_id', c.wa_phone_id) order by t.created_at)
+    into v_list
+  from taken t join public.clinics c on c.id = t.clinic_id;
+  return coalesce(v_list, '[]'::jsonb);
+end $$;
+grant execute on function public.claim_messages(int) to service_role;
+
+-- What Meta said to the sender. p_retry: Meta refused it for now (busy), so it surely didn't go.
+create function public.message_result(p_id uuid, p_ok boolean, p_external_id text, p_error text, p_retry boolean)
+returns void language sql security definer set search_path = '' as $$
+  update public.notifications set
+      status = case when status <> 'sending' then status -- the receipt got here first
+                    when p_ok then 'sent'
+                    when p_retry and attempts < 3 then 'queued'
+                    else 'failed' end,
+      external_id = coalesce(p_external_id, external_id),
+      error = left(p_error, 500),
+      sent_at = case when p_ok then coalesce(sent_at, now()) else sent_at end
+    where id = p_id
+$$;
+grant execute on function public.message_result(uuid, boolean, text, text, boolean) to service_role;
+
+-- Delivered, read, or refused later. They can arrive in any order, so it only moves forward.
+create function public.message_receipt(p_id uuid, p_status text, p_error text) returns void
+language sql security definer set search_path = '' as $$
+  update public.notifications set status = p_status, error = coalesce(left(p_error, 500), error),
+      sent_at = coalesce(sent_at, now())
+    where id = p_id and status = any (case p_status
+      when 'delivered' then array['sending', 'sent']
+      when 'read' then array['sending', 'sent', 'delivered']
+      when 'failed' then array['sending', 'sent'] end)
+$$;
+grant execute on function public.message_receipt(uuid, text, text) to service_role;
+
+-- Keeps what patients write, for the inbox. {new: false} when Meta delivers the same one again.
+create function public.receive_message(p_phone_id text, p_thread text, p_phone text, p_external_id text,
+  p_kind text, p_body text, p_needs_staff boolean) returns jsonb
+language plpgsql security definer set search_path = '' as $$
+declare
+  c public.clinics;
+  v_conversation uuid;
+  v_patients uuid[];
+begin
+  select * into c from public.clinics where wa_phone_id = p_phone_id and active;
+  if not found then return null; end if;
+
+  insert into public.conversations (clinic_id, channel, external_thread_id) values (c.id, 'whatsapp', p_thread)
+    on conflict (clinic_id, channel, external_thread_id) do nothing;
+  select id into v_conversation from public.conversations
+    where clinic_id = c.id and channel = 'whatsapp' and external_thread_id = p_thread;
+
+  insert into public.messages (clinic_id, conversation_id, direction, author, body, media, external_id, status)
+    values (c.id, v_conversation, 'in', 'patient', left(p_body, 4000),
+            case when p_kind <> 'text' then jsonb_build_object('type', p_kind) end, p_external_id, 'received')
+    on conflict (clinic_id, external_id) do nothing;
+  if not found then return jsonb_build_object('new', false, 'clinic', private.message_clinic(c)); end if;
+
+  -- One mobile can belong to a whole family; then nobody is guessed.
+  select array_agg(id) into v_patients from public.patients where clinic_id = c.id and phone = p_phone;
+  update public.conversations set last_message_at = now(),
+      unread_count = unread_count + case when p_needs_staff then 1 else 0 end,
+      patient_id = coalesce(patient_id, case when cardinality(v_patients) = 1 then v_patients[1] end)
+    where id = v_conversation;
+  return jsonb_build_object('new', true, 'clinic', private.message_clinic(c));
+end $$;
+grant execute on function public.receive_message(text, text, text, text, text, text, boolean) to service_role;
+
+-- ---------------------------------------------------------------- the patient answers
+
+create function public.confirm_booking_by_token(p_token text) returns jsonb
+language plpgsql security definer set search_path = '' as $$
+declare v_id uuid;
+begin
+  update public.appointments a set status = 'confirmed', confirmed_at = coalesce(a.confirmed_at, now())
+    from public.appointment_tokens t
+    where t.appointment_id = a.id and t.token = p_token
+      and a.status in ('booked', 'confirmed') and a.starts_at > now()
+    returning a.id into v_id;
+  if v_id is null then return jsonb_build_object('ok', false, 'code', 'cannot_confirm'); end if;
+  return jsonb_build_object('ok', true, 'id', v_id);
+end $$;
+grant execute on function public.confirm_booking_by_token(text) to service_role;
+
+-- A new time on the same booking: the new slot is taken and the old one freed in one step,
+-- and the patient's link stays the same.
+create function public.move_booking(p_token text, p_doctor uuid, p_at timestamptz) returns jsonb
+language plpgsql security definer set search_path = '' as $$
+declare
+  a public.appointments;
+  c public.clinics;
+  d public.doctors;
+  v_slot record;
+begin
+  select x.* into a from public.appointments x join public.appointment_tokens t on t.appointment_id = x.id
+    where t.token = p_token for update of x;
+  if not found then return jsonb_build_object('ok', false, 'code', 'not_found'); end if;
+  if a.status not in ('booked', 'confirmed') or a.starts_at <= now() then
+    return jsonb_build_object('ok', false, 'code', 'cannot_move');
+  end if;
+  select * into c from public.clinics where id = a.clinic_id;
+  select * into d from public.doctors where id = p_doctor and clinic_id = a.clinic_id and active
+    and specialty_id = (select specialty_id from public.doctors where id = a.doctor_id);
+  if not found then return jsonb_build_object('ok', false, 'code', 'not_found'); end if;
+  if a.doctor_id = d.id and a.starts_at = p_at then
+    return jsonb_build_object('ok', true, 'id', a.id, 'changed', false);
+  end if;
+  if (p_at at time zone c.timezone)::date > private.last_day(c) then
+    return jsonb_build_object('ok', false, 'code', 'slot_unavailable');
+  end if;
+
+  select x.* into v_slot
+    from private.doctor_slots(d.id, (p_at at time zone c.timezone)::date, (p_at at time zone c.timezone)::date) x
+    where x.starts_at = p_at;
+  if not found then return jsonb_build_object('ok', false, 'code', 'slot_unavailable'); end if;
+  if not v_slot.free then return jsonb_build_object('ok', false, 'code', 'slot_taken'); end if;
+
+  update public.appointments set doctor_id = d.id, starts_at = v_slot.starts_at, ends_at = v_slot.ends_at,
+      fee = case when a.doctor_id = d.id then a.fee else d.fee end, moved_at = now()
+    where id = a.id;
+  return jsonb_build_object('ok', true, 'id', a.id, 'changed', true);
+exception when exclusion_violation then
+  return jsonb_build_object('ok', false, 'code', 'slot_taken');
+end $$;
+grant execute on function public.move_booking(text, uuid, timestamptz) to service_role;
+
+insert into supabase_migrations.schema_migrations (version, name) values ('20261223000100', 'messages');
+
+-- ===== 20261223000200_waitlist
+-- The waitlist. When a booked time frees up, the first three people waiting for it are
+-- offered it; the first to accept gets it. No answer in half an hour, and the next three
+-- are offered it too. The time stays open in the booking app the whole while.
+
+alter table public.waitlist_entries
+  drop column offered_at,
+  add column token text not null unique,
+  add column source public.booking_source not null default 'web',
+  -- The booking this person already holds with the doctor: accepting an offer moves it.
+  add column appointment_id uuid references public.appointments (id) on delete set null,
+  alter column from_date set not null,
+  alter column to_date set not null,
+  alter column preference set default 'any',
+  alter column preference set not null,
+  add check (preference in ('any', 'morning', 'afternoon', 'evening')),
+  add check (to_date >= from_date),
+  add unique (clinic_id, id),
+  drop constraint waitlist_entries_status_check,
+  add constraint waitlist_entries_status_check check (status in ('waiting', 'booked', 'cancelled', 'missed'));
+create unique index waitlist_one_place on public.waitlist_entries (doctor_id, patient_id) where status = 'waiting';
+
+-- A booked time that became free while someone was waiting for it.
+create table public.slot_openings (
+  id uuid primary key default gen_random_uuid(),
+  clinic_id uuid not null,
+  doctor_id uuid not null,
+  starts_at timestamptz not null,
+  created_at timestamptz not null default now(),
+  offered_at timestamptz, -- last round of offers
+  closed_at timestamptz,
+  unique (clinic_id, id),
+  foreign key (clinic_id, doctor_id) references public.doctors (clinic_id, id) on delete cascade
+);
+create index on public.slot_openings (starts_at) where closed_at is null;
+
+create table public.waitlist_offers (
+  id uuid primary key default gen_random_uuid(),
+  clinic_id uuid not null,
+  opening_id uuid not null,
+  entry_id uuid not null,
+  status text not null default 'open' check (status in ('open', 'accepted', 'declined', 'taken')),
+  created_at timestamptz not null default now(),
+  answered_at timestamptz,
+  unique (opening_id, entry_id),
+  foreign key (clinic_id, opening_id) references public.slot_openings (clinic_id, id) on delete cascade,
+  foreign key (clinic_id, entry_id) references public.waitlist_entries (clinic_id, id) on delete cascade
+);
+create index on public.waitlist_offers (entry_id);
+
+alter table public.notifications add column waitlist_entry_id uuid,
+  add foreign key (clinic_id, waitlist_entry_id) references public.waitlist_entries (clinic_id, id) on delete cascade;
+
+alter table public.slot_openings enable row level security;
+alter table public.waitlist_offers enable row level security;
+grant all on public.slot_openings, public.waitlist_offers to service_role;
+grant select on public.slot_openings, public.waitlist_offers to authenticated;
+create policy "front desk reads" on public.slot_openings for select to authenticated
+  using (clinic_id = (select private.clinic_id()) and (select private.is_front_desk()));
+create policy "front desk reads" on public.waitlist_offers for select to authenticated
+  using (clinic_id = (select private.clinic_id()) and (select private.is_front_desk()));
+-- The desk shows who is waiting, not the patient's private link.
+revoke select on public.waitlist_entries from authenticated;
+grant select (id, clinic_id, doctor_id, patient_id, preference, from_date, to_date, status, source, appointment_id, created_at)
+  on public.waitlist_entries to authenticated;
+
+create function private.new_token() returns text
+language sql volatile set search_path = '' as $$
+  select translate(encode(extensions.gen_random_bytes(18), 'base64'), '+/', '-_')
+$$;
+
+-- The same three parts the booking app groups the day into.
+create function private.part_of_day(p timestamp) returns text
+language sql immutable set search_path = '' as $$
+  select case when extract(hour from p) < 12 then 'morning' when extract(hour from p) < 17 then 'afternoon' else 'evening' end
+$$;
+
+-- ---------------------------------------------------------------- when a booking changes
+
+-- However it changed (the patient, the desk, a WhatsApp button), this is where the freed
+-- time is noticed.
+create function private.after_appointment() returns trigger
+language plpgsql security definer set search_path = '' as $$
+declare v_day date;
+begin
+  select (new.starts_at at time zone c.timezone)::date into v_day from public.clinics c where c.id = new.clinic_id;
+
+  -- Someone waiting booked for themselves: on a day they asked for, they are done waiting;
+  -- on another, they still want the earlier one and this booking is the one to move.
+  if tg_op = 'INSERT' then
+    update public.waitlist_entries e set appointment_id = new.id,
+        status = case when v_day between e.from_date and e.to_date then 'booked' else e.status end
+      where e.doctor_id = new.doctor_id and e.patient_id = new.patient_id
+        and e.status = 'waiting' and e.appointment_id is null;
+    return null;
+  end if;
+
+  if new.status in ('booked', 'confirmed') and new.starts_at <> old.starts_at then
+    update public.waitlist_entries e set status = 'booked'
+      where e.appointment_id = new.id and e.doctor_id = new.doctor_id and e.status = 'waiting'
+        and v_day between e.from_date and e.to_date;
+  end if;
+
+  if old.status in ('booked', 'confirmed') and old.starts_at > now()
+     and (new.status = 'cancelled' or (new.doctor_id, new.starts_at) is distinct from (old.doctor_id, old.starts_at)) then
+    update public.notifications set status = 'skipped', error = 'booking_changed'
+      where appointment_id = new.id and status = 'queued' and type in ('reminder_24h', 'reminder_2h');
+    insert into public.slot_openings (clinic_id, doctor_id, starts_at)
+      select old.clinic_id, old.doctor_id, old.starts_at
+      where exists (
+        select 1 from public.waitlist_entries e join public.clinics c on c.id = e.clinic_id
+        where e.doctor_id = old.doctor_id and e.status = 'waiting'
+          and (old.starts_at at time zone c.timezone)::date between e.from_date and e.to_date);
+  end if;
+  return null;
+end $$;
+create trigger after_insert after insert on public.appointments
+  for each row execute function private.after_appointment();
+create trigger after_change after update of status, starts_at, doctor_id on public.appointments
+  for each row execute function private.after_appointment();
+
+-- ---------------------------------------------------------------- offering a freed time
+
+create function private.close_opening(p_id uuid) returns void
+language sql security definer set search_path = '' as $$
+  update public.slot_openings set closed_at = now() where id = p_id and closed_at is null;
+  update public.notifications n set status = 'skipped', error = 'slot_taken'
+    from public.waitlist_offers o
+    where o.opening_id = p_id and o.status = 'open' and n.clinic_id = o.clinic_id
+      and n.dedupe_key = 'waitlist_slot_offer:' || o.id and n.status = 'queued';
+  update public.waitlist_offers set status = 'taken' where opening_id = p_id and status = 'open';
+$$;
+
+-- Offers are not worth waking anyone for. The patient's own reminders are not held back.
+create function private.awake(c public.clinics) returns boolean
+language sql stable set search_path = '' as $$
+  select extract(hour from now() at time zone c.timezone) between private.setting(c.settings, 'offers_from_hour', 9)
+    and private.setting(c.settings, 'offers_to_hour', 22) - 1
+$$;
+
+create function private.offer_openings() returns void
+language plpgsql security definer set search_path = '' as $$
+declare
+  r record;
+  v_day date;
+begin
+  update public.waitlist_entries e set status = 'missed' from public.clinics c
+    where c.id = e.clinic_id and e.status = 'waiting' and e.to_date < private.today(c);
+
+  for r in
+    select o.*, c.timezone, private.awake(c) as awake
+    from public.slot_openings o join public.clinics c on c.id = o.clinic_id
+    where o.closed_at is null order by o.starts_at
+    for update of o skip locked
+  loop
+    v_day := (r.starts_at at time zone r.timezone)::date;
+    if not exists (select 1 from private.doctor_slots(r.doctor_id, v_day, v_day) s
+                   where s.starts_at = r.starts_at and s.free) then
+      perform private.close_opening(r.id);
+      continue;
+    end if;
+    continue when not r.awake or r.offered_at > now() - interval '30 minutes';
+
+    insert into public.waitlist_offers (clinic_id, opening_id, entry_id)
+      select e.clinic_id, r.id, e.id
+      from public.waitlist_entries e
+      left join public.appointments a on a.id = e.appointment_id and a.status in ('booked', 'confirmed') and a.starts_at > now()
+      where e.doctor_id = r.doctor_id and e.status = 'waiting'
+        -- Anyone who joined later saw this time free in the booking app.
+        and e.created_at <= r.created_at
+        and v_day between e.from_date and e.to_date
+        and e.preference in ('any', private.part_of_day(r.starts_at at time zone r.timezone))
+        -- On the day of the booking they already hold, only something earlier.
+        and (a.id is null or a.starts_at > r.starts_at or (a.starts_at at time zone r.timezone)::date <> v_day)
+        and not exists (select 1 from public.waitlist_offers o where o.entry_id = e.id
+          and (o.opening_id = r.id or o.status = 'open' and o.created_at > now() - interval '30 minutes'))
+      order by e.created_at limit 3;
+    if found then update public.slot_openings set offered_at = now() where id = r.id; end if;
+  end loop;
+end $$;
+
+create function private.offer_facts(p_offer uuid) returns jsonb
+language sql stable security definer set search_path = '' as $$
+  select jsonb_build_object('clinic', private.message_clinic(c), 'starts_at', op.starts_at, 'doctor', d.name,
+    'patient', p.name, 'phone', p.phone, 'is_demo', p.is_demo, 'token', e.token, 'entry_id', e.id,
+    'opening_id', op.id, 'expires_at', op.starts_at)
+  from public.waitlist_offers o
+  join public.slot_openings op on op.id = o.opening_id
+  join public.waitlist_entries e on e.id = o.entry_id
+  join public.clinics c on c.id = o.clinic_id
+  join public.doctors d on d.id = op.doctor_id
+  join public.patients p on p.id = e.patient_id
+  where o.id = p_offer
+$$;
+
+create function private.due_offers() returns setof jsonb
+language sql stable security definer set search_path = '' as $$
+  select private.offer_facts(o.id) || jsonb_build_object('type', k.type, 'key', k.type || ':' || o.id)
+  from public.waitlist_offers o
+  join public.slot_openings op on op.id = o.opening_id
+  join public.clinics c on c.id = o.clinic_id
+  cross join lateral (select case o.status when 'open' then 'waitlist_slot_offer' else 'waitlist_slot_taken' end as type) k
+  where c.active and op.starts_at > now() and private.awake(c)
+    -- "It's taken" only makes sense to someone who got the offer and hasn't answered it.
+    and (o.status = 'open' or o.status = 'taken' and exists (
+      select 1 from public.notifications n where n.clinic_id = c.id and n.dedupe_key = 'waitlist_slot_offer:' || o.id
+        and n.status in ('sending', 'sent', 'delivered', 'read', 'mock')))
+    and not exists (select 1 from public.notifications n where n.clinic_id = c.id and n.dedupe_key = k.type || ':' || o.id)
+$$;
+
+-- Everything to send now, as facts for the app to write from. Safe to call as often as you like.
+create function public.due_messages() returns jsonb
+language plpgsql security definer set search_path = '' as $$
+begin
+  perform private.offer_openings();
+  return coalesce((select jsonb_agg(m) from (
+    select m from private.due_reminders() m
+    union all select m from private.due_doctor_days() m
+    union all select m from private.due_offers() m) x), '[]'::jsonb);
+end $$;
+grant execute on function public.due_messages() to service_role;
+
+-- ---------------------------------------------------------------- joining, answering, leaving
+
+create function public.join_waitlist(p_slug text, p_doctor uuid, p_from date, p_to date, p_preference text,
+  p_name text, p_phone text, p_age int, p_consent boolean, p_source public.booking_source, p_ip_hash text,
+  p_demo boolean default false) returns jsonb
+language plpgsql security definer set search_path = '' as $$
+declare
+  c public.clinics;
+  v_patient uuid;
+  v_token text;
+  v_name text := btrim(regexp_replace(coalesce(p_name, ''), '\s+', ' ', 'g'));
+begin
+  select * into c from public.clinics where slug = p_slug and active;
+  if not found or not exists (select 1 from public.doctors where id = p_doctor and clinic_id = c.id and active) then
+    return jsonb_build_object('ok', false, 'code', 'not_found');
+  end if;
+  if p_ip_hash is not null then
+    if (select count(*) from public.booking_attempts b
+        where b.ip_hash = p_ip_hash and b.created_at > now() - interval '1 hour') >= 40 then
+      return jsonb_build_object('ok', false, 'code', 'too_many_attempts');
+    end if;
+    insert into public.booking_attempts (clinic_id, ip_hash) values (c.id, p_ip_hash);
+  end if;
+  if char_length(v_name) not between 3 and 80
+     or p_phone is null or p_phone !~ '^\+201[0125][0-9]{8}$'
+     or p_age is null or p_age not between 0 and 120
+     or p_consent is not true
+     or p_preference is null or p_preference not in ('any', 'morning', 'afternoon', 'evening')
+     or p_from is null or p_to is null or p_to < p_from
+     or p_from < private.today(c) or p_to > private.last_day(c) then
+    return jsonb_build_object('ok', false, 'code', 'invalid');
+  end if;
+  -- A time came free on the one day they want while they were typing.
+  if p_from = p_to and exists (select 1 from private.doctor_slots(p_doctor, p_from, p_to) s where s.free
+      and p_preference in ('any', private.part_of_day(s.starts_at at time zone c.timezone))) then
+    return jsonb_build_object('ok', false, 'code', 'free_now');
+  end if;
+  if (select count(*) from public.waitlist_entries e join public.patients p on p.id = e.patient_id
+      where p.clinic_id = c.id and p.phone = p_phone and e.status = 'waiting') >= 5 then
+    return jsonb_build_object('ok', false, 'code', 'too_many');
+  end if;
+
+  insert into public.patients as p (clinic_id, name, name_key, phone, birth_year, consent_at, is_demo)
+    values (c.id, v_name, private.name_key(v_name), p_phone, extract(year from private.today(c))::int - p_age, now(), p_demo)
+    on conflict (clinic_id, phone, name_key) do update
+      set birth_year = coalesce(p.birth_year, excluded.birth_year), consent_at = now()
+    returning p.id into v_patient;
+  insert into public.waitlist_entries
+      (clinic_id, doctor_id, patient_id, preference, from_date, to_date, token, source, appointment_id)
+    values (c.id, p_doctor, v_patient, p_preference, p_from, p_to, private.new_token(), p_source, (
+      -- Already booked with this doctor on another day: accepting moves that one, so nobody
+      -- ends up holding two times and turning up for one.
+      select a.id from public.appointments a
+      where a.patient_id = v_patient and a.doctor_id = p_doctor and a.type = 'new'
+        and a.status in ('booked', 'confirmed') and a.starts_at > now() order by a.starts_at limit 1))
+    on conflict (doctor_id, patient_id) where status = 'waiting' do update
+      set preference = excluded.preference, from_date = excluded.from_date, to_date = excluded.to_date,
+          appointment_id = excluded.appointment_id
+    returning token into v_token;
+  return jsonb_build_object('ok', true, 'token', v_token);
+end $$;
+grant execute on function public.join_waitlist(text, uuid, date, date, text, text, text, int, boolean,
+  public.booking_source, text, boolean) to service_role;
+
+-- For someone who already has a booking, so there is nothing to fill in. With only the
+-- token: "tell me if something earlier comes up" with the same doctor.
+create function public.join_waitlist_for_booking(p_token text, p_doctor uuid default null,
+  p_from date default null, p_to date default null, p_preference text default 'any') returns jsonb
+language plpgsql security definer set search_path = '' as $$
+declare
+  a public.appointments;
+  c public.clinics;
+  v_doctor uuid;
+  v_from date;
+  v_to date;
+  v_token text;
+begin
+  select x.* into a from public.appointments x join public.appointment_tokens t on t.appointment_id = x.id
+    where t.token = p_token and x.status in ('booked', 'confirmed') and x.starts_at > now();
+  if not found then return jsonb_build_object('ok', false, 'code', 'not_found'); end if;
+  select * into c from public.clinics where id = a.clinic_id;
+  select d.id into v_doctor from public.doctors d
+    where d.id = coalesce(p_doctor, a.doctor_id) and d.clinic_id = a.clinic_id and d.active
+      and d.specialty_id = (select specialty_id from public.doctors where id = a.doctor_id);
+  v_from := coalesce(p_from, private.today(c));
+  v_to := coalesce(p_to, (a.starts_at at time zone c.timezone)::date);
+  if v_doctor is null or v_to < v_from or v_from < private.today(c) or v_to > private.last_day(c)
+     or p_preference is null or p_preference not in ('any', 'morning', 'afternoon', 'evening') then
+    return jsonb_build_object('ok', false, 'code', 'invalid');
+  end if;
+  insert into public.waitlist_entries
+      (clinic_id, doctor_id, patient_id, preference, from_date, to_date, token, source, appointment_id)
+    values (a.clinic_id, v_doctor, a.patient_id, p_preference, v_from, v_to, private.new_token(), a.source, a.id)
+    on conflict (doctor_id, patient_id) where status = 'waiting' do update
+      set preference = excluded.preference, from_date = excluded.from_date, to_date = excluded.to_date,
+          appointment_id = excluded.appointment_id
+    returning token into v_token;
+  return jsonb_build_object('ok', true, 'token', v_token);
+end $$;
+grant execute on function public.join_waitlist_for_booking(text, uuid, date, date, text) to service_role;
+
+create function public.waitlist_by_token(p_token text) returns jsonb
+language sql stable security definer set search_path = '' as $$
+  select jsonb_build_object(
+    'status', e.status, 'from', e.from_date, 'to', e.to_date, 'preference', e.preference,
+    'clinic', private.public_clinic(c),
+    'today', private.today(c),
+    'specialty', jsonb_build_object('slug', s.slug, 'name', s.name),
+    'doctor', jsonb_build_object('id', d.id, 'name', d.name, 'title', d.title, 'photo_url', d.photo_url, 'fee', d.fee),
+    'patient', jsonb_build_object('name', p.name),
+    'booking', (select jsonb_build_object('token', t.token, 'starts_at', a.starts_at)
+                from public.appointments a join public.appointment_tokens t on t.appointment_id = a.id
+                where a.id = e.appointment_id and a.status in ('booked', 'confirmed') and a.starts_at > now()),
+    'offers', coalesce((
+      select jsonb_agg(jsonb_build_object('opening', op.id, 'starts_at', op.starts_at) order by op.starts_at)
+      from public.waitlist_offers o join public.slot_openings op on op.id = o.opening_id
+      where o.entry_id = e.id and o.status = 'open' and op.closed_at is null and op.starts_at > now()), '[]'::jsonb))
+  from public.waitlist_entries e
+  join public.clinics c on c.id = e.clinic_id
+  join public.doctors d on d.id = e.doctor_id
+  join public.specialties s on s.id = d.specialty_id
+  join public.patients p on p.id = e.patient_id
+  where e.token = p_token
+$$;
+grant execute on function public.waitlist_by_token(text) to service_role;
+
+-- First to accept gets it. Both locks and the no-overlap rule stand behind that.
+create function public.accept_offer(p_token text, p_opening uuid) returns jsonb
+language plpgsql security definer set search_path = '' as $$
+declare
+  e public.waitlist_entries;
+  op public.slot_openings;
+  d public.doctors;
+  v_offer text;
+  v_slot record;
+  v_day date;
+  v_appointment uuid;
+begin
+  select * into e from public.waitlist_entries where token = p_token for update;
+  if not found then return jsonb_build_object('ok', false, 'code', 'not_found'); end if;
+  select status into v_offer from public.waitlist_offers where entry_id = e.id and opening_id = p_opening;
+  if not found then return jsonb_build_object('ok', false, 'code', 'not_found'); end if;
+  if v_offer = 'accepted' then
+    return jsonb_build_object('ok', true, 'id', e.appointment_id, 'repeat', true);
+  end if;
+  if e.status <> 'waiting' then return jsonb_build_object('ok', false, 'code', 'closed'); end if;
+
+  select * into op from public.slot_openings where id = p_opening for update;
+  select * into d from public.doctors where id = op.doctor_id;
+  select (op.starts_at at time zone c.timezone)::date into v_day from public.clinics c where c.id = op.clinic_id;
+  select x.* into v_slot from private.doctor_slots(op.doctor_id, v_day, v_day) x where x.starts_at = op.starts_at and x.free;
+  if op.closed_at is not null or v_slot is null then
+    perform private.close_opening(op.id);
+    return jsonb_build_object('ok', false, 'code', 'taken');
+  end if;
+
+  begin
+    update public.appointments set doctor_id = op.doctor_id, starts_at = v_slot.starts_at, ends_at = v_slot.ends_at,
+        fee = case when doctor_id = op.doctor_id then fee else d.fee end, status = 'confirmed', confirmed_at = coalesce(confirmed_at, now()), moved_at = now()
+      where id = e.appointment_id and status in ('booked', 'confirmed') and starts_at > now()
+      returning id into v_appointment;
+    if v_appointment is null then
+      insert into public.appointments (clinic_id, doctor_id, patient_id, starts_at, ends_at, status, confirmed_at, source, fee)
+        values (e.clinic_id, op.doctor_id, e.patient_id, v_slot.starts_at, v_slot.ends_at, 'confirmed', now(), e.source, d.fee)
+        returning id into v_appointment;
+      insert into public.appointment_tokens values (v_appointment, e.clinic_id, private.new_token());
+    end if;
+  exception when exclusion_violation then
+    perform private.close_opening(op.id);
+    return jsonb_build_object('ok', false, 'code', 'taken');
+  end;
+
+  update public.waitlist_entries set status = 'booked', appointment_id = v_appointment where id = e.id;
+  update public.waitlist_offers set status = 'accepted', answered_at = now() where entry_id = e.id and opening_id = op.id;
+  perform private.close_opening(op.id);
+  return jsonb_build_object('ok', true, 'id', v_appointment, 'repeat', false);
+end $$;
+grant execute on function public.accept_offer(text, uuid) to service_role;
+
+-- "Not this one": still on the list. If nobody else is thinking about it, the next in line
+-- doesn't have to wait out the half hour.
+create function public.decline_offer(p_token text, p_opening uuid) returns jsonb
+language plpgsql security definer set search_path = '' as $$
+begin
+  update public.waitlist_offers o set status = 'declined', answered_at = now()
+    from public.waitlist_entries e where e.id = o.entry_id and e.token = p_token
+      and o.opening_id = p_opening and o.status = 'open';
+  if not found then return jsonb_build_object('ok', false, 'code', 'closed'); end if;
+  update public.slot_openings set offered_at = null where id = p_opening
+    and not exists (select 1 from public.waitlist_offers where opening_id = p_opening and status = 'open');
+  return jsonb_build_object('ok', true);
+end $$;
+grant execute on function public.decline_offer(text, uuid) to service_role;
+
+create function private.leave_waitlist(p_id uuid) returns void
+language sql security definer set search_path = '' as $$
+  update public.waitlist_entries set status = 'cancelled' where id = p_id and status = 'waiting';
+  update public.waitlist_offers set status = 'declined', answered_at = now() where entry_id = p_id and status = 'open';
+$$;
+
+create function public.leave_waitlist(p_token text) returns void
+language sql security definer set search_path = '' as $$
+  select private.leave_waitlist(id) from public.waitlist_entries where token = p_token
+$$;
+grant execute on function public.leave_waitlist(text) to service_role;
+
+create function public.remove_from_waitlist(p_id uuid) returns jsonb
+language plpgsql security definer set search_path = '' as $$
+begin
+  if not private.is_front_desk() or not exists (
+      select 1 from public.waitlist_entries where id = p_id and clinic_id = private.clinic_id()) then
+    return jsonb_build_object('ok', false, 'code', 'not_allowed');
+  end if;
+  perform private.leave_waitlist(p_id);
+  return jsonb_build_object('ok', true);
+end $$;
+grant execute on function public.remove_from_waitlist(uuid) to authenticated;
+
+-- The booking page now also knows whether the patient is waiting for something earlier.
+create or replace function public.booking_by_token(p_token text) returns jsonb
+language sql stable security definer set search_path = '' as $$
+  select jsonb_build_object(
+    'id', a.id, 'status', a.status, 'starts_at', a.starts_at, 'ends_at', a.ends_at, 'fee', a.fee,
+    'upcoming', a.starts_at > now(),
+    'clinic', private.public_clinic(c),
+    'today', private.today(c),
+    'specialty', jsonb_build_object('slug', s.slug, 'name', s.name),
+    'doctor', jsonb_build_object('id', d.id, 'name', d.name, 'title', d.title, 'photo_url', d.photo_url),
+    'patient', jsonb_build_object('name', p.name),
+    'waitlist', (select e.token from public.waitlist_entries e where e.appointment_id = a.id and e.status = 'waiting'
+                 order by e.created_at limit 1))
+  from public.appointment_tokens t
+  join public.appointments a on a.id = t.appointment_id
+  join public.clinics c on c.id = a.clinic_id
+  join public.doctors d on d.id = a.doctor_id
+  join public.specialties s on s.id = d.specialty_id
+  join public.patients p on p.id = a.patient_id
+  where t.token = p_token
+$$;
+
+insert into supabase_migrations.schema_migrations (version, name) values ('20261223000200', 'waitlist');
+
 -- ===== demo clinic
 -- The demo clinic from the promo video. Everyone and everything here is fictional.
 -- Safe to run again: it fills gaps and leaves edited rows alone.

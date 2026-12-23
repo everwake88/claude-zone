@@ -1,17 +1,98 @@
-import { templates, type TemplateName } from "./adapters/whatsapp";
-import { dateOf, formatTime, longDate } from "./time";
+import { fill, type OutMessage, type TemplateName } from "./adapters/whatsapp";
+import { count, firstName, toArabicDigits } from "./arabic";
+import { formatPhone } from "./phone";
+import { addDays, dateOf, formatTime, longDate, weekday } from "./time";
 
-export function bookingText(template: TemplateName, siteUrl: string, a: {
-  starts_at: string; token: string | null; patient: string; doctor: string;
-  clinic: { name: string; slug: string; address: string | null; timezone: string };
-}): string {
-  const home = `${siteUrl}/c/${a.clinic.slug}`;
-  return templates[template]({
-    patient: a.patient.split(" ")[0]!,
-    clinic: a.clinic.name,
-    doctor: a.doctor,
-    when: `${longDate(dateOf(a.starts_at, a.clinic.timezone))} الساعة ${formatTime(a.starts_at, a.clinic.timezone)}`,
-    address: a.clinic.address,
-    link: template === "booking_cancelled" || !a.token ? home : `${home}/b/${a.token}`,
-  });
+export type MessageClinic = { id: string; slug: string; name: string; timezone: string; phone: string | null; wa_phone_id: string | null };
+
+/** What the database knows about one booking or one offered time (see appointment_facts, offer_facts). */
+export type Facts = {
+  clinic: MessageClinic;
+  starts_at: string; doctor: string; patient: string; phone: string; is_demo: boolean; token: string;
+  appointment_id?: string; status?: string; entry_id?: string; opening_id?: string;
+};
+export type DoctorDay = { clinic: MessageClinic; doctor: string; phone: string | null; list: { at: string; patient: string }[] };
+
+type Written = { body: string; message: OutMessage };
+
+/** "السبت ٢٦ ديسمبر الساعة ٦:٣٠ م" */
+export function whenText(at: string, timezone: string): string {
+  return `${longDate(dateOf(at, timezone))} الساعة ${formatTime(at, timezone)}`;
 }
+
+/** "بكرة السبت الساعة ٦:٣٠ م": for a message read now, about a time soon. */
+export function soonText(at: string, timezone: string, now = new Date()): string {
+  const [day, today] = [dateOf(at, timezone), dateOf(now, timezone)];
+  const time = `الساعة ${formatTime(at, timezone)}`;
+  if (day === today) return `النهارده ${time}`;
+  return day === addDays(today, 1) ? `بكرة ${weekday(day)} ${time}` : whenText(at, timezone);
+}
+
+export const pagePath = {
+  home: (f: { clinic: { slug: string } }) => `c/${f.clinic.slug}`,
+  booking: (f: { clinic: { slug: string }; token: string }) => `c/${f.clinic.slug}/b/${f.token}`,
+  change: (f: { clinic: { slug: string }; token: string }) => `c/${f.clinic.slug}/b/${f.token}/change`,
+  waitlist: (f: { clinic: { slug: string }; token: string }) => `c/${f.clinic.slug}/w/${f.token}`,
+};
+
+/** The words of every template about a booking or an offered time. */
+export function write(type: Exclude<TemplateName, "doctor_day_schedule">, f: Facts, now?: Date): Written {
+  const patient = firstName(f.patient);
+  const { clinic, doctor } = f;
+  const when = whenText(f.starts_at, clinic.timezone);
+  const soon = soonText(f.starts_at, clinic.timezone, now);
+  const offer = `${f.token}:${f.opening_id}`;
+  switch (type) {
+    case "booking_received":
+    case "booking_confirmed": return fill(type, [patient, clinic.name, doctor, when], [pagePath.booking(f)]);
+    case "booking_moved": return fill(type, [patient, doctor, when], [pagePath.booking(f)]);
+    case "booking_cancelled": return fill(type, [patient, doctor, when], [pagePath.home(f)]);
+    case "reminder_24h": return fill(type, [patient, clinic.name, doctor, soon], [f.token, f.token, f.token]);
+    case "reminder_2h": return fill(type, [patient, doctor, soon, clinic.name], [f.token, f.token, f.token]);
+    case "waitlist_slot_offer": return fill(type, [patient, doctor, soon], [offer, offer]);
+    case "waitlist_slot_taken": return fill(type, [patient, doctor, when], []);
+  }
+}
+
+/** Meta caps a whole message at 1024 characters; the fixed words and the link use some. */
+const LIST_LIMIT = 780;
+
+export function writeDoctorDay(d: DoctorDay): Written {
+  const lines = d.list.map((a) => `${formatTime(a.at, d.clinic.timezone)} ${a.patient}`);
+  let shown = 0;
+  for (let length = 0; shown < lines.length; shown++) {
+    length += lines[shown]!.length + 2;
+    if (length > LIST_LIMIT) break;
+  }
+  const rest = lines.length - shown;
+  const list = lines.length === 0
+    ? "مفيش حجوزات لحد دلوقتي"
+    : `${count(lines.length, ["كشف", "كشفين", "كشوفات"])}. ${lines.slice(0, shown).join("، ")}${rest ? `، و${toArabicDigits(rest)} غيرهم في الديسك` : ""}`;
+  return fill("doctor_day_schedule", [d.doctor, list], ["desk/appointments"]);
+}
+
+/** For the secretary's own WhatsApp, where there are no buttons: the link goes in the text. */
+export function bookingText(type: "booking_confirmed", f: Facts, siteUrl: string): string {
+  return `${write(type, f).body}\n${siteUrl}/${pagePath.booking(f)}`;
+}
+
+// ------------------------------------------------------------------ plain replies
+
+/** What a patient hears back after tapping a button. */
+export const replies = {
+  confirmed: (f: Facts) => `تمام يا ${firstName(f.patient)}، ميعادك متأكد: ${f.doctor}، ${soonText(f.starts_at, f.clinic.timezone)}. مستنيينك.`,
+  cancelled: (f: Facts, site: string) =>
+    `حجزك مع ${f.doctor} يوم ${whenText(f.starts_at, f.clinic.timezone)} اتلغى. ألف سلامة عليك، ولو احتجت ميعاد تاني: ${site}/${pagePath.home(f)}`,
+  change: (f: Facts, site: string) => `اختار الميعاد الجديد من هنا، بياناتك موجودة: ${site}/${pagePath.change(f)}`,
+  wasCancelled: (f: Facts, site: string) => `الحجز ده اتلغى قبل كده. لو حابب تحجز ميعاد جديد: ${site}/${pagePath.home(f)}`,
+  over: (f: Facts, site: string) => `الميعاد ده عدى. لو لسه محتاج الكشف، احجز ميعاد جديد: ${site}/${pagePath.home(f)}`,
+  taken: (f: Facts, site: string) =>
+    `تمام يا ${firstName(f.patient)}، الميعاد بقى بتاعك ومتأكد: ${f.doctor}، ${soonText(f.starts_at, f.clinic.timezone)}. التفاصيل: ${site}/${pagePath.booking(f)}`,
+  tooLate: "للأسف حد سبقك وحجز الميعاد ده. مكانك لسه محفوظ في قايمة الانتظار، وهنبلغك أول ما يفضى غيره.",
+  notWaiting: "إنت مش في قايمة الانتظار دلوقتي، فالعرض ده خلص.",
+  skipped: "تمام، سيبناه لغيرك. مكانك لسه محفوظ في قايمة الانتظار، وهنبلغك لو فضي ميعاد تاني.",
+  /** Until the desk has an inbox, nobody reads this number, so the patient must be told. */
+  nobodyHere: (clinic: MessageClinic, site: string) =>
+    `أهلًا بيك في ${clinic.name}. الرقم ده بيبعت مواعيد الحجز بس. عشان تحجز: ${site}/${pagePath.home({ clinic })}`
+    + (clinic.phone ? `\nولأي سؤال كلمنا على ${formatPhone(clinic.phone)}` : ""),
+};

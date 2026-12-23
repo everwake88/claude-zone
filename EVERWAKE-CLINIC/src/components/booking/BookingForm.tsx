@@ -1,10 +1,9 @@
 "use client";
 
-import Link from "next/link";
-import { startTransition, useActionState, useEffect, useId, useRef, useState } from "react";
+import { startTransition, useActionState, useEffect, useRef, useState } from "react";
 import { book, type BookState, type FieldName } from "@/app/c/[clinic]/actions";
-
-type Option = { at: string; label: string };
+import { Consent, consentText, Field } from "./fields";
+import { OtherTimes, type Option } from "./OtherTimes";
 
 export function BookingForm({ clinic, doctor, at: firstAt, request, source, forDesk, taken, others, otherDays }: {
   clinic: string; doctor: string; at: string; request: string; source: string | null; forDesk: boolean;
@@ -47,33 +46,9 @@ export function BookingForm({ clinic, doctor, at: firstAt, request, source, forD
       <input type="hidden" name="src" value={source ?? ""} />
 
       {choices && (
-        <div role="alert" tabIndex={-1} data-lost={lost || undefined} className="rounded-panel bg-caution-wash p-4 outline-none">
-          <h2 className="text-[18px] font-bold">
-            {lost ? "الميعاد ده اتحجز قبلك بلحظات" : "تمام، ده ميعادك الجديد"}
-          </h2>
-          {choices.length > 0 ? (
-            <>
-              <p className="mt-1 text-[16px]">
-                {lost ? "اختار ميعاد تاني من نفس اليوم، واللي كتبته موجود زي ما هو." : "كمّل بياناتك ودوس احجز."}
-              </p>
-              <div role="radiogroup" aria-label="مواعيد تانية في نفس اليوم" className="mt-3 grid grid-cols-[repeat(auto-fill,minmax(78px,1fr))] gap-2">
-                {choices.map((o) => {
-                  const on = Date.parse(o.at) === Date.parse(at);
-                  return (
-                    <button key={o.at} type="button" role="radio" aria-checked={on} onClick={() => setAt(new Date(o.at).toISOString())}
-                      className={`slot slot-free ${on ? "!border-navy !bg-navy text-white" : ""}`}>
-                      {o.label}
-                    </button>
-                  );
-                })}
-              </div>
-            </>
-          ) : (
-            <p className="mt-1 text-[16px]">
-              مفيش مواعيد تانية مع الدكتور في اليوم ده. <Link href={otherDays} className="link font-semibold">شوف يوم تاني</Link>
-            </p>
-          )}
-        </div>
+        <OtherTimes choices={choices} lost={lost} at={at} onPick={setAt} otherDays={otherDays}
+          title={lost ? "الميعاد ده اتحجز قبلك بلحظات" : "تمام، ده ميعادك الجديد"}
+          note={lost ? "اختار ميعاد تاني من نفس اليوم، واللي كتبته موجود زي ما هو." : "كمّل بياناتك ودوس احجز."} />
       )}
 
       <Field label={forDesk ? "اسم المريض بالكامل" : "الاسم بالكامل"} {...field("name")} autoComplete={forDesk ? "off" : "name"} maxLength={80} />
@@ -84,20 +59,9 @@ export function BookingForm({ clinic, doctor, at: firstAt, request, source, forD
       <Field label={forDesk ? "الشكوى (اختياري)" : "حابب تحكي عن الشكوى؟ (اختياري)"} hint={forDesk ? undefined : "الدكتور بس اللي هيقراها"}
         {...field("complaint")} multiline maxLength={1000} />
 
-      <div>
-        <label className="flex min-h-11 items-start gap-3">
-          <input type="checkbox" name="consent" checked={values.consent} aria-invalid={Boolean(errors.consent) || undefined}
-            aria-describedby={errors.consent ? "consent-error" : undefined}
-            onChange={(e) => setValues((v) => ({ ...v, consent: e.target.checked }))}
-            className="mt-1 size-6 shrink-0" />
-          <span>
-            {forDesk
-              ? "المريض موافق إن الدكتور يستخدم مساعد ذكي يكتب ملاحظات الكشف، وإن العيادة تحفظ بياناته للمتابعة."
-              : "موافق إن الدكتور يستخدم مساعد ذكي يكتب ملاحظات الكشف، وإن العيادة تحفظ بياناتي عشان تتابع معايا."}
-          </span>
-        </label>
-        {errors.consent && <p id="consent-error" className="mt-1.5 text-[15px] font-semibold text-critical">{errors.consent}</p>}
-      </div>
+      <Consent checked={values.consent} error={errors.consent} onChange={(consent) => setValues((v) => ({ ...v, consent }))}>
+        {consentText(forDesk)}
+      </Consent>
 
       {state?.problem && (
         <p role="alert" tabIndex={-1} data-problem className="rounded-control bg-critical-wash px-4 py-3 font-semibold text-critical">{state.problem}</p>
@@ -107,32 +71,5 @@ export function BookingForm({ clinic, doctor, at: firstAt, request, source, forD
         {pending ? "بنسجل الحجز…" : lost ? "اختار ميعاد الأول" : "احجز الميعاد"}
       </button>
     </form>
-  );
-}
-
-type FieldProps = {
-  label: string; hint?: string; name: string; value: string; error?: string; multiline?: boolean;
-  onChange: (value: string) => void;
-} & Omit<React.InputHTMLAttributes<HTMLInputElement>, "onChange" | "value" | "name">;
-
-function Field({ label, hint, error, value, onChange, multiline, ...input }: FieldProps) {
-  const id = useId();
-  const described = [hint && `${id}-hint`, error && `${id}-error`].filter(Boolean).join(" ") || undefined;
-  const shared = { id, value, name: input.name, maxLength: input.maxLength, "aria-invalid": Boolean(error) || undefined, "aria-describedby": described };
-  return (
-    <div>
-      <label htmlFor={id} className={multiline ? "block" : "flex items-baseline justify-between gap-3"}>
-        <span className="font-semibold">{label}</span>
-        {hint && <span id={`${id}-hint`} className={`text-[15px] text-muted ${multiline ? "block" : ""}`}>{hint}</span>}
-      </label>
-      {multiline ? (
-        <textarea {...shared} rows={3} onChange={(e) => onChange(e.target.value)} className="field mt-1.5 resize-y" />
-      ) : (
-        <input {...input} {...shared} onChange={(e) => onChange(e.target.value)} 
-          // Arabic digits typed in groups would otherwise show the groups back to front.
-          className={`field mt-1.5 ${input.type === "tel" ? "text-end [unicode-bidi:bidi-override]" : ""}`} />
-      )}
-      {error && <p id={`${id}-error`} className="mt-1.5 text-[15px] font-semibold text-critical">{error}</p>}
-    </div>
   );
 }

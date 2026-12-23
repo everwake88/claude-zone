@@ -5,7 +5,7 @@ import { DayPicker } from "@/components/desk/DayPicker";
 import { Ledger } from "@/components/desk/Ledger";
 import { LiveBookings } from "@/components/desk/LiveBookings";
 import { KeepFresh } from "@/components/KeepFresh";
-import { automation } from "@/lib/adapters/automation";
+import { sendsForReal } from "@/lib/adapters/automation";
 import { count, toArabicDigits } from "@/lib/arabic";
 import { loadAwaiting, loadDay } from "@/lib/desk";
 import { requireStaff } from "@/lib/session";
@@ -60,7 +60,7 @@ export default async function AppointmentsPage({ searchParams }: PageProps<"/des
       </header>
 
       <div className={frontDesk ? "mt-6 grid items-start gap-x-6 gap-y-8 xl:grid-cols-[1fr_340px]" : "mt-6 max-w-4xl"}>
-        {awaiting && <Awaiting items={awaiting.items} total={awaiting.total} sendsItself={automation().live} today={today} />}
+        {awaiting && <Awaiting items={awaiting.items} total={awaiting.total} sendsItself={sendsForReal(staff.clinic)} today={today} />}
 
         <section aria-label="مواعيد اليوم" className={frontDesk ? "min-w-0 xl:col-start-1 xl:row-start-1" : ""}>
           {doctors.length > 1 && (

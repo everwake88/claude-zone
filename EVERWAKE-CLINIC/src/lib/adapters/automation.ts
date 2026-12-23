@@ -1,43 +1,24 @@
 import "server-only";
-import { createHmac } from "node:crypto";
-import { serviceClient } from "@/lib/supabase/server";
-import { runBookingWorkflow } from "./mock-workflows";
 
 /**
- * n8n: everything that happens after the app has saved something. The app only says what
- * happened; what to send, and when, belongs to the workflow. Contract: n8n/README.md.
+ * n8n does the sending and receiving. The app only tells it "there is something to send";
+ * n8n then asks the app what (see src/app/api/automation and n8n/README.md). Nothing about a
+ * patient is in this call, and n8n never needs a key to the database.
  */
-export type ClinicEvent = {
-  type: "booking.received" | "booking.confirmed" | "booking.cancelled";
-  clinicId: string;
-  appointmentId: string;
-  siteUrl: string;
-};
-
 export interface Automation {
   readonly live: boolean;
-  emit(event: ClinicEvent): Promise<void>;
+  wake(): Promise<void>;
 }
 
-/** What n8n checks before it trusts a call: HMAC-SHA256 of "<timestamp>.<body>". */
-export function sign(secret: string, timestamp: string, body: string): string {
-  return createHmac("sha256", secret).update(`${timestamp}.${body}`).digest("hex");
-}
+export const KEY_HEADER = "x-everwake-key";
 
 export function n8nAutomation(baseUrl: string, secret: string, fetcher: typeof fetch = fetch): Automation {
   return {
     live: true,
-    async emit(event) {
-      const body = JSON.stringify(event);
-      const timestamp = String(Math.floor(Date.now() / 1000));
-      const res = await fetcher(`${baseUrl.replace(/\/$/, "")}/webhook/everwake-clinic`, {
+    async wake() {
+      const res = await fetcher(`${baseUrl.replace(/\/$/, "")}/webhook/everwake-clinic-send`, {
         method: "POST",
-        headers: {
-          "content-type": "application/json",
-          "x-everwake-timestamp": timestamp,
-          "x-everwake-signature": sign(secret, timestamp, body),
-        },
-        body,
+        headers: { [KEY_HEADER]: secret },
         signal: AbortSignal.timeout(10_000),
       });
       if (!res.ok) throw new Error(`n8n answered ${res.status}`);
@@ -45,27 +26,15 @@ export function n8nAutomation(baseUrl: string, secret: string, fetcher: typeof f
   };
 }
 
-export const mockAutomation: Automation = { live: false, emit: runBookingWorkflow };
+/** No n8n yet: messages are written down and marked as a test. There is nobody to wake. */
+export const mockAutomation: Automation = { live: false, wake: async () => {} };
 
 export function automation(): Automation {
   const { N8N_BASE_URL, N8N_WEBHOOK_SECRET } = process.env;
   return N8N_BASE_URL && N8N_WEBHOOK_SECRET ? n8nAutomation(N8N_BASE_URL, N8N_WEBHOOK_SECRET) : mockAutomation;
 }
 
-/** Sample patients have made-up numbers that could belong to someone, so they never reach n8n. */
-async function isSample(appointmentId: string): Promise<boolean> {
-  const { data, error } = await serviceClient().from("appointments").select("patients(is_demo)")
-    .eq("id", appointmentId).single<{ patients: { is_demo: boolean } }>();
-  if (error) throw error;
-  return data.patients.is_demo;
-}
-
-/** For after(): the booking is already saved, so a failed message is logged, not shown. */
-export async function emitSafely(event: ClinicEvent): Promise<void> {
-  try {
-    const target = automation();
-    await (target.live && (await isSample(event.appointmentId)) ? mockAutomation : target).emit(event);
-  } catch (error) {
-    console.error("automation event failed", event.type, event.appointmentId, error);
-  }
+/** Real messages need both: n8n connected, and this clinic's own WhatsApp number. */
+export function sendsForReal(clinic: { wa_phone_id?: string | null; whatsapp?: boolean }): boolean {
+  return automation().live && Boolean(clinic.wa_phone_id ?? clinic.whatsapp);
 }

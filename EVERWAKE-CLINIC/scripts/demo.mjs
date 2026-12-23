@@ -53,7 +53,10 @@ if (!process.argv.includes("--bookings")) {
 
 // ---------------------------------------------------------------- bookings
 const demoPatients = must(await db.from("patients").select("id").eq("clinic_id", clinic.id).eq("is_demo", true)).map((p) => p.id);
-if (demoPatients.length) must(await db.from("appointments").delete().in("patient_id", demoPatients));
+if (demoPatients.length) {
+  must(await db.from("waitlist_entries").delete().in("patient_id", demoPatients));
+  must(await db.from("appointments").delete().in("patient_id", demoPatients));
+}
 
 const NAMES = [
   ["محمد عبد الرحمن", 52, "بنهج لما بطلع السلم من أسبوعين."], ["سعاد حسين", 61, "الضغط بيعلى بالليل."], ["مروة السيد", 34],
@@ -64,7 +67,7 @@ const NAMES = [
 const SOURCES = ["qr", "qr", "instagram", "whatsapp", "facebook", "desk", "qr", "instagram"];
 
 const home = must(await db.rpc("booking_clinic", { p_slug: clinic.slug }));
-let made = 0, turn = 0;
+let made = 0, turn = 0, full = null;
 for (const specialty of home.specialties) {
   const first = must(await db.rpc("booking_day", { p_slug: clinic.slug, p_specialty: specialty.slug }));
   const days = first.days.filter((d) => d.total > 0).slice(0, 9);
@@ -73,9 +76,12 @@ for (const specialty of home.specialties) {
     // Fuller today, thinner further out, like a real calendar.
     const share = Math.max(0.12, 0.62 - n * 0.09);
     for (const doctor of day.doctors) {
+      // One doctor is fully booked on their next day, so there is something to wait for.
+      const packed = !full && n > 0 && doctor.slots.length > 0;
+      if (packed) full = { doctor, date };
       for (const slot of doctor.slots.filter((s) => s.free)) {
         turn++;
-        if ((turn * 37) % 100 >= share * 100) continue;
+        if (!packed && (turn * 37) % 100 >= share * 100) continue;
         const [name, age, complaint = null] = NAMES[(turn * 7) % NAMES.length];
         // Plainly made up, and these patients are marked is_demo: never messaged, no call button.
         const phone = `+2010000${String(turn % 1000).padStart(5, "0")}`;
@@ -85,14 +91,29 @@ for (const specialty of home.specialties) {
         }));
         if (!booked.ok) continue;
         made++;
+        // Booked days ago, as most are, so today's and tomorrow's reminders are due.
+        const ago = Date.now() - (1 + (turn % 5)) * 86_400_000 - (turn % 600) * 60_000;
+        must(await db.from("appointments").update({ created_at: new Date(ago).toISOString() }).eq("id", booked.id));
         const soon = n < 2;
         if (soon ? turn % 6 !== 0 : turn % 2 === 0) {
           must(await db.from("appointments").update({ status: "confirmed", confirmed_at: new Date().toISOString() }).eq("id", booked.id));
-        } else if (turn % 9 === 0) {
+        } else if (turn % 9 === 0 && !packed) {
           must(await db.from("appointments").update({ status: "cancelled", cancelled_at: new Date().toISOString() }).eq("id", booked.id));
         }
       }
     }
   }
+}
+let waiting = 0;
+if (full) {
+  const people = [["شيماء عادل", 33, "any"], ["عبد الحميد مراد", 64, "any"], ["نرمين حسن", 42, "evening"], ["طارق السعيد", 50, "any"]];
+  for (const [i, [name, age, preference]] of people.entries()) {
+    const joined = must(await db.rpc("join_waitlist", {
+      p_slug: clinic.slug, p_doctor: full.doctor.id, p_from: full.date, p_to: full.date, p_preference: preference,
+      p_name: name, p_phone: `+2010000990${10 + i}`, p_age: age, p_consent: true, p_source: SOURCES[i], p_ip_hash: null, p_demo: true,
+    }));
+    if (joined.ok) waiting++;
+  }
+  console.log(`\n${waiting} people waiting for ${full.doctor.name} on ${full.date}. Cancel a booking that day and it is offered to them.`);
 }
 console.log(`\n${made} sample bookings in ${clinic.name}. Booking page: /c/${clinic.slug}`);

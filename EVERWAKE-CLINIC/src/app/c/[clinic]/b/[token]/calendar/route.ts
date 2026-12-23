@@ -23,7 +23,8 @@ export async function GET(_request: Request, { params }: RouteContext<"/c/[clini
     "BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//Everwake//Clinic//AR", "METHOD:PUBLISH",
     "BEGIN:VEVENT",
     `UID:${b.id}@everwake.tech`,
-    `DTSTAMP:${stamp(new Date())}`,
+    // Higher each time, so adding it again after a change moves the old entry.
+    `DTSTAMP:${stamp(new Date())}`, `SEQUENCE:${Math.floor(Date.now() / 60_000)}`,
     `DTSTART:${stamp(b.starts_at)}`,
     `DTEND:${stamp(b.ends_at)}`,
     `SUMMARY:${text(`كشف مع ${b.doctor.name}`)}`,

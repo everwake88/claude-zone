@@ -1,11 +1,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { automation, n8nAutomation, sign, type ClinicEvent } from "./automation";
+import { automation, KEY_HEADER, n8nAutomation, sendsForReal } from "./automation";
 import { mockTranscript, sttProvider } from "./stt";
-import { mockWhatsApp, templates } from "./whatsapp";
-
-const event: ClinicEvent = {
-  type: "booking.received", clinicId: "c", appointmentId: "a", siteUrl: "https://example.test",
-};
+import { fill, readOutcome, TEMPLATES, templatesForMeta, toMeta, type TemplateName } from "./whatsapp";
 
 afterEach(() => vi.unstubAllEnvs());
 
@@ -18,36 +14,104 @@ describe("n8n", () => {
     expect(automation().live).toBe(false);
     vi.stubEnv("N8N_WEBHOOK_SECRET", "s");
     expect(automation().live).toBe(true);
+    // Connected, but this clinic has no number of its own yet.
+    expect(sendsForReal({ wa_phone_id: null })).toBe(false);
+    expect(sendsForReal({ whatsapp: false })).toBe(false);
+    expect(sendsForReal({ wa_phone_id: "123456" })).toBe(true);
   });
 
-  it("signs what it sends, and sends ids rather than patient details", async () => {
+  it("is woken with the shared key and nothing about any patient", async () => {
     const fetcher = vi.fn<typeof fetch>(async () => new Response(null, { status: 200 }));
-    await n8nAutomation("https://n8n.example.test/", "secret", fetcher).emit(event);
+    await n8nAutomation("https://n8n.example.test/", "secret", fetcher).wake();
     const [url, init] = fetcher.mock.calls[0]!;
-    const headers = init!.headers as Record<string, string>;
-    expect(url).toBe("https://n8n.example.test/webhook/everwake-clinic");
-    expect(headers["x-everwake-signature"]).toBe(sign("secret", headers["x-everwake-timestamp"]!, init!.body as string));
-    expect(JSON.parse(init!.body as string)).toEqual(event);
+    expect(url).toBe("https://n8n.example.test/webhook/everwake-clinic-send");
+    expect((init!.headers as Record<string, string>)[KEY_HEADER]).toBe("secret");
+    expect(init!.body).toBeUndefined();
   });
 
   it("reports a failure", async () => {
     const down = n8nAutomation("https://n8n.example.test", "s", async () => new Response(null, { status: 502 }));
-    await expect(down.emit(event)).rejects.toThrow("502");
+    await expect(down.wake()).rejects.toThrow("502");
   });
 });
 
-describe("whatsapp", () => {
-  it("never claims a mock message was sent", async () => {
-    expect(await mockWhatsApp.send({ to: "+201012345678", template: "booking_received", text: "" })).toEqual({ status: "mock" });
-  });
+// What Meta checks before it approves a template. Failing here is a day faster than there.
+describe.each(Object.entries(TEMPLATES))("template %s", (_, t) => {
+  const vars = [...t.body.matchAll(/\{\{(\d+)\}\}/g)].map((m) => Number(m[1]));
 
-  it("fills the template", () => {
-    const text = templates.booking_confirmed({
-      patient: "محمد", clinic: "مركز النور الطبي", doctor: "د. منى خليل",
-      when: "السبت ٢٦ ديسمبر الساعة ١١:٠٠ ص", address: null, link: "https://x.test",
-    });
-    expect(text).toContain("محمد");
-    expect(text).not.toMatch(/undefined|null|العنوان/);
+  it("has its variables in order, never first or last, with an example each", () => {
+    expect(vars).toEqual(vars.map((_, i) => i + 1));
+    expect(t.example).toHaveLength(vars.length);
+    expect(t.body).not.toMatch(/^\s*\{\{|\}\}[\s.!؟،]*$/);
+    expect(t.body).not.toMatch(/\}\}\s*\{\{/);
+  });
+  it("has enough fixed words around them", () => {
+    const words = t.body.replace(/\{\{\d+\}\}/g, " ").split(/\s+/).filter((w) => /\p{L}/u.test(w)).length;
+    expect(words).toBeGreaterThanOrEqual(vars.length * 2 + 1);
+  });
+  it("fits, and uses no character Meta refuses", () => {
+    expect(t.body.length).toBeLessThanOrEqual(550);
+    expect(t.body).not.toMatch(/[#$%]|\n{3}/);
+    for (const b of t.buttons) expect(b.text.length).toBeLessThanOrEqual(20);
+    for (const e of t.example) expect(e).not.toMatch(/[\n\t]| {4}/);
+  });
+});
+
+describe("templates", () => {
+  it("never share a body: Meta refuses the second", () => {
+    const bodies = Object.values(TEMPLATES).map((t) => t.body);
+    expect(new Set(bodies).size).toBe(bodies.length);
+  });
+  it("never mix a reply button with a link: WhatsApp on a computer hides those", () => {
+    for (const t of Object.values(TEMPLATES)) expect(new Set(t.buttons.map((b) => Object.keys(b)[1])).size).toBeLessThanOrEqual(1);
+  });
+  it("are submitted with an example for every blank", () => {
+    const all = templatesForMeta("https://clinic.example.test");
+    expect(all).toHaveLength(Object.keys(TEMPLATES).length);
+    const received = all.find((t) => t.name === "booking_received")!;
+    expect(received).toMatchObject({ language: "ar_EG", category: "UTILITY" });
+    expect(JSON.stringify(received.components)).toContain('"url":"https://clinic.example.test/{{1}}"');
+    expect(all.find((t) => t.name === "waitlist_slot_taken")!.components).toHaveLength(1);
+  });
+});
+
+describe("one message to Meta", () => {
+  const send = (name: TemplateName, values: string[], target: string[], to = "+201012345678") =>
+    toMeta({ id: "n1", to, ...fill(name, values, target) }) as Record<string, any>; // eslint-disable-line @typescript-eslint/no-explicit-any
+
+  it("fills the words and gives every button its own code", () => {
+    const token = "a".repeat(24);
+    const m = send("reminder_24h", ["محمد", "مركز  النور\nالطبي", "د. منى خليل", "بكرة"], [token, token, token]);
+    expect(m).toMatchObject({ to: "+201012345678", biz_opaque_callback_data: "n1", type: "template" });
+    expect(m.template.components[0].parameters[1].text).toBe("مركز النور الطبي");
+    expect(m.template.components.slice(1).map((c: any) => [c.sub_type, c.index, c.parameters[0].payload])).toEqual([ // eslint-disable-line @typescript-eslint/no-explicit-any
+      ["quick_reply", "0", `confirm:${token}`], ["quick_reply", "1", `cancel:${token}`], ["quick_reply", "2", `move:${token}`],
+    ]);
+    const offer = send("waitlist_slot_offer", ["أ", "ب", "ج"], Array(2).fill(`${token}:${"0".repeat(36)}`));
+    for (const c of offer.template.components.slice(1)) expect(c.parameters[0].payload.length).toBeLessThanOrEqual(128);
+  });
+  it("sends only the end of a link, as the template holds the rest", () => {
+    expect(send("booking_moved", ["أ", "ب", "ج"], ["c/x/b/t"]).template.components[1])
+      .toEqual({ type: "button", sub_type: "url", index: "0", parameters: [{ type: "text", text: "c/x/b/t" }] });
+  });
+  it("reaches someone who hides their number, and sends a plain reply as text", () => {
+    const m = toMeta({ id: "n2", to: "EG.123", body: "تمام", message: { buttons: [] } });
+    expect(m).toMatchObject({ recipient: "EG.123", type: "text", text: { body: "تمام" } });
+    expect(m).not.toHaveProperty("to");
+  });
+});
+
+describe("Meta's answer", () => {
+  it.each([
+    ["accepted", 200, { messages: [{ id: "wamid.1" }] }, true, false],
+    ["busy", 400, { error: { code: 130429, message: "Rate limit hit" } }, false, true],
+    ["down", 503, "<html>", false, true],
+    ["not on WhatsApp", 400, { error: { code: 131026, message: "Message undeliverable" } }, false, false],
+    ["never reached", null, { message: "getaddrinfo ENOTFOUND graph.facebook.com" }, false, true],
+    // It may have arrived before the line dropped, so it is not sent twice.
+    ["lost on the way", null, { message: "socket hang up" }, false, false],
+  ] as const)("%s", (_, status, answer, ok, retry) => {
+    expect(readOutcome(status, answer)).toMatchObject({ ok, retry });
   });
 });
 

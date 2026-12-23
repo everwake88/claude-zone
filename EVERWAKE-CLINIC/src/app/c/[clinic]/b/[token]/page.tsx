@@ -1,24 +1,27 @@
 import type { Metadata } from "next";
-import { CalendarPlus, MapPin } from "lucide-react";
+import { BellRing, CalendarClock, CalendarPlus, MapPin } from "lucide-react";
 import Link from "next/link";
 import { notFound } from "next/navigation";
+import { waitWithBooking } from "@/app/c/[clinic]/actions";
+import { ActionButton } from "@/components/booking/ActionButton";
 import { CancelBooking } from "@/components/booking/CancelBooking";
 import { KeepFresh } from "@/components/KeepFresh";
-import { automation } from "@/lib/adapters/automation";
-import { toArabicDigits } from "@/lib/arabic";
-import { getBooking, type Booking } from "@/lib/booking";
+import { sendsForReal } from "@/lib/adapters/automation";
+import { firstName, toArabicDigits } from "@/lib/arabic";
+import { getBooking, isOpen, type Booking } from "@/lib/booking";
 import { dateOf, dayMonth, formatTime, weekday } from "@/lib/time";
 
 export const metadata: Metadata = { title: "حجزك", robots: { index: false } };
 
-function headline(b: Booking): { title: string; detail: string } {
-  const name = b.patient.name.split(" ")[0];
+function headline(b: Booking, moved: boolean): { title: string; detail: string } {
+  const name = firstName(b.patient.name);
+  if (moved && isOpen(b)) return { title: `تمام يا ${name}، ميعادك اتنقل`, detail: "ده ميعادك الجديد، والقديم اتلغى." };
   switch (b.status) {
     case "booked":
       return b.upcoming
         ? {
             title: `تمام يا ${name}، حجزك وصل`,
-            detail: automation().live
+            detail: sendsForReal(b.clinic)
               ? "بعتنالك التفاصيل على واتساب، والعيادة هتأكد معاك."
               : "العيادة هتأكد معاك. خلي اللينك ده معاك أو صوّر الشاشة.",
           }
@@ -43,10 +46,12 @@ export default async function BookingPage({ params, searchParams }: PageProps<"/
 
   const { clinic, doctor, specialty, starts_at, status } = booking;
   const date = dateOf(starts_at, clinic.timezone);
-  const { title, detail } = headline(booking);
-  const active = booking.upcoming && (status === "booked" || status === "confirmed");
+  const query = await searchParams;
+  const { title, detail } = headline(booking, query.moved === "1");
+  const active = isOpen(booking);
   const crossed = status === "cancelled" ? "crossed !text-on-navy" : "";
-  const isNew = (await searchParams).new === "1";
+  const isNew = query.new === "1" || query.moved === "1";
+  const tellMe = async () => { "use server"; return waitWithBooking(slug, token); };
 
   return (
     <main className="mx-auto w-full max-w-lg px-5 pt-10">
@@ -82,9 +87,23 @@ export default async function BookingPage({ params, searchParams }: PageProps<"/
 
       {active ? (
         <div className="mt-5 space-y-3">
-          <a href={`/c/${slug}/b/${token}/calendar`} className="btn btn-plain min-h-13 w-full">
-            <CalendarPlus aria-hidden size={20} /> ضيفه لتقويم الموبايل
-          </a>
+          <div className="grid grid-cols-2 gap-3">
+            <Link href={`/c/${slug}/b/${token}/change`} prefetch={false} className="btn btn-plain min-h-13 px-2">
+              <CalendarClock aria-hidden size={20} /> غيّر الميعاد
+            </Link>
+            <a href={`/c/${slug}/b/${token}/calendar`} className="btn btn-plain min-h-13 px-2">
+              <CalendarPlus aria-hidden size={20} /> ضيفه للتقويم
+            </a>
+          </div>
+          {booking.waitlist ? (
+            <p className="px-1 py-2 text-[16px]">
+              اسمك في قايمة الانتظار لميعاد تاني. <Link href={`/c/${slug}/w/${booking.waitlist}`} className="link font-semibold">شوف القايمة</Link>
+            </p>
+          ) : date > booking.today && (
+            <ActionButton run={tellMe} busy="بنضيفك للقايمة…" className="btn btn-plain min-h-13 w-full">
+              <BellRing aria-hidden size={20} /> بلّغني لو فضي ميعاد أقرب
+            </ActionButton>
+          )}
           <CancelBooking clinic={slug} token={token} />
         </div>
       ) : (

@@ -1,5 +1,5 @@
 import "server-only";
-import { bookingText } from "./messages";
+import { bookingText, type MessageClinic } from "./messages";
 import { whatsappLink } from "./phone";
 import type { Staff } from "./session";
 import { siteUrl } from "./site";
@@ -26,9 +26,11 @@ export type DeskRow = {
   age: number | null;
   demo: boolean;
   complaint: string | null;
-  messages: { id: string; body: string; status: string }[];
+  messages: { id: string; body: string; status: string; error: string | null }[];
   /** Opens the secretary's own WhatsApp with the confirmation written. Null for sample patients. */
   confirmLink: string | null;
+  /** Opens the booking app with this booking in hand, to move it. */
+  changeLink: string | null;
 };
 
 type Row = {
@@ -36,18 +38,18 @@ type Row = {
   doctors: { id: string; name: string };
   patients: { name: string; phone: string; birth_year: number | null; is_demo: boolean };
   appointment_complaints: { complaint: string } | null;
-  notifications: { id: string; body: string; status: string; created_at: string }[];
+  notifications: { id: string; body: string; status: string; error: string | null; created_at: string }[];
 };
 
 const COLUMNS = `id, starts_at, status, source, created_at,
   doctors(id, name), patients(name, phone, birth_year, is_demo),
-  appointment_complaints(complaint), notifications(id, body, status, created_at)`;
+  appointment_complaints(complaint), notifications(id, body, status, error, created_at)`;
 
 async function toRows(staff: Staff, rows: Row[]): Promise<DeskRow[]> {
   const tz = staff.clinic.timezone;
   const now = Date.now();
   const year = Number(dateOf(new Date(), tz).slice(0, 4));
-  const links = staff.role === "doctor" ? new Map<string, string>() : await confirmLinks(staff, rows);
+  const links = staff.role === "doctor" ? new Map<string, Links>() : await bookingLinks(staff, rows);
   return rows.map((r) => ({
     id: r.id,
     startsAt: r.starts_at,
@@ -65,26 +67,37 @@ async function toRows(staff: Staff, rows: Row[]): Promise<DeskRow[]> {
     age: r.patients.birth_year === null ? null : year - r.patients.birth_year,
     demo: r.patients.is_demo,
     complaint: r.appointment_complaints?.complaint ?? null,
-    messages: r.notifications.sort((a, b) => a.created_at.localeCompare(b.created_at)).map(({ id, body, status }) => ({ id, body, status })),
-    confirmLink: links.get(r.id) ?? null,
+    messages: r.notifications.sort((a, b) => a.created_at.localeCompare(b.created_at)).map(({ id, body, status, error }) => ({ id, body, status, error })),
+    confirmLink: links.get(r.id)?.confirm ?? null,
+    changeLink: links.get(r.id)?.change ?? null,
   }));
 }
 
-/** The booking links are server-only, so the message is written here, for rows RLS already returned. */
-async function confirmLinks(staff: Staff, rows: Row[]): Promise<Map<string, string>> {
-  const real = rows.filter((r) => !r.patients.is_demo && (r.status === "booked" || r.status === "confirmed"));
-  if (real.length === 0) return new Map();
+type Links = { confirm: string | null; change: string };
+
+/** The booking links are server-only, so these are made here, for rows RLS already returned. */
+async function bookingLinks(staff: Staff, rows: Row[]): Promise<Map<string, Links>> {
+  const open = rows.filter((r) => (r.status === "booked" || r.status === "confirmed") && Date.parse(r.starts_at) > Date.now());
+  if (open.length === 0) return new Map();
   const db = serviceClient();
   const [{ data: tokens }, { data: clinic }, site] = await Promise.all([
-    db.from("appointment_tokens").select("appointment_id, token").in("appointment_id", real.map((r) => r.id)),
-    db.from("clinics").select("name, slug, address, timezone").eq("id", staff.clinic.id).single(),
+    db.from("appointment_tokens").select("appointment_id, token").in("appointment_id", open.map((r) => r.id)),
+    db.from("clinics").select("id, name, slug, address, map_url, phone, timezone, wa_phone_id").eq("id", staff.clinic.id).single<MessageClinic>(),
     siteUrl(),
   ]);
   if (!clinic) return new Map();
   const byId = new Map((tokens ?? []).map((t) => [t.appointment_id as string, t.token as string]));
-  return new Map(real.map((r) => [r.id, whatsappLink(r.patients.phone, bookingText("booking_confirmed", site, {
-    starts_at: r.starts_at, token: byId.get(r.id) ?? null, patient: r.patients.name, doctor: r.doctors.name, clinic,
-  }))]));
+  return new Map(open.flatMap((r) => {
+    const token = byId.get(r.id);
+    if (!token) return [];
+    const text = () => bookingText("booking_confirmed", {
+      starts_at: r.starts_at, token, patient: r.patients.name, doctor: r.doctors.name, clinic, phone: r.patients.phone, is_demo: false,
+    }, site);
+    return [[r.id, {
+      confirm: r.patients.is_demo ? null : whatsappLink(r.patients.phone, text()),
+      change: `/c/${clinic.slug}/b/${token}/change?src=desk`,
+    }]];
+  }));
 }
 
 export async function loadDay(staff: Staff, day: IsoDate): Promise<DeskRow[]> {
