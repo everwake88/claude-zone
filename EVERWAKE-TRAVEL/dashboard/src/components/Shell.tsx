@@ -4,6 +4,7 @@ import { Bell, Sparkles } from 'lucide-react';
 import type { Me } from '@/lib/auth';
 import { logout, setLanguage, switchAgency } from '@/actions/auth';
 import { w } from '@/lib/words';
+import { asSystem } from '@/lib/db';
 import { Avatar, Mark } from './ui';
 import { Palette, SideNav, TabBar, type NavGroup, type NavLink } from './Nav';
 
@@ -20,6 +21,7 @@ export async function Shell({ m, children }: { m: Me; children: React.ReactNode 
             (select count(*)::int from travel.special_requests s join travel.bookings b on b.id = s.booking_id where s.status = 'new' and b.status not in ('cancelled', 'completed')) as special,
             (select count(*)::int from travel.tasks where status = 'open' and (assignee_id = $1 or assignee_id is null) and due_at < now() + interval '1 day') as tasks,
             (select count(*)::int from travel.notifications where read_at is null and (user_id is null or user_id = $1)) as bell, 0 as resets`, [m.uid]));
+  if (c && can('team')) c.resets = await asSystem((d) => d.val<number>('select count(*)::int from travel.users u join travel.agency_members y on y.user_id = u.id and y.active where y.agency_id = $1 and u.reset_requested_at is not null', [m.agency.id]));
   const n = c ?? { inbox: 0, requested: 0, pay: 0, docs: 0, special: 0, tasks: 0, bell: 0, resets: 0 };
   const all: { key: string; label: string; items: (NavLink & { ok: boolean })[] }[] = [
     { key: 'o', label: t('Overview', 'نظرة عامة'), items: [{ href: '/', icon: 'today', label: t('Today', 'اليوم'), ok: true }, { href: '/live', icon: 'live', label: t('Live operations', 'العمليات المباشرة'), ok: true }] },

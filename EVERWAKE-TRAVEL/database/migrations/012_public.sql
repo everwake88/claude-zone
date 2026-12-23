@@ -50,3 +50,20 @@ begin
 end $$;
 revoke all on function travel.landing_view(text, text), travel.landing_lead(text, text, jsonb) from public;
 grant execute on function travel.landing_view(text, text), travel.landing_lead(text, text, jsonb) to travel_app;
+
+-- ---- a new agency on the platform -------------------------------------------------------------------------------------------
+-- opened ready to work: a website chat, the usual passport rule, and the places most agencies in the region sell
+create or replace function travel.open_agency(p jsonb) returns uuid
+language plpgsql security invoker as $$
+declare a uuid; s text := lower(regexp_replace(btrim(coalesce(p ->> 'slug', '')), '[^a-z0-9-]+', '-', 'g'));
+begin
+  if s !~ '^[a-z0-9][a-z0-9-]{1,38}[a-z0-9]$' then raise exception 'slug'; end if; if btrim(coalesce(p ->> 'name', '')) = '' then raise exception 'name'; end if;
+  insert into travel.agencies (slug, name, name_ar, kind, status, base_currency, quote_currency, timezone) values (s, btrim(p ->> 'name'), btrim(coalesce(p ->> 'name_ar', '')), coalesce(nullif(p ->> 'kind', ''), 'general'), 'onboarding', upper(coalesce(nullif(p ->> 'currency', ''), 'USD')), upper(coalesce(nullif(p ->> 'currency', ''), 'USD')), coalesce(nullif(p ->> 'timezone', ''), 'Africa/Cairo')) returning id into a;
+  insert into travel.channels (agency_id, kind, provider, name, webhook_token) values (a, 'web', 'web', 'Website chat', replace(gen_random_uuid()::text || gen_random_uuid()::text, '-', ''));
+  insert into travel.doc_requirements (agency_id, trip_type, doc_kind, applies_to, note, days_before) values (a, null, 'passport', 'all', 'Valid at least 6 months after the return date', 21);
+  if p ->> 'kind' = 'umrah' then insert into travel.doc_requirements (agency_id, trip_type, doc_kind, applies_to, note, days_before) values (a, 'umrah', 'photo', 'all', 'White background, 4 × 6 cm', 30), (a, 'hajj', 'photo', 'all', 'White background, 4 × 6 cm', 60), (a, 'hajj', 'vaccination', 'all', 'Meningitis certificate', 60); end if;
+  insert into travel.destinations (agency_id, name, name_ar, country, kind, airport_codes) select a, x.n, x.r, x.c, 'city', x.k from (values ('Makkah', 'مكة المكرمة', 'SA', '{JED}'::text[]), ('Madinah', 'المدينة المنورة', 'SA', '{MED}'), ('Istanbul', 'إسطنبول', 'TR', '{IST,SAW}'), ('Antalya', 'أنطاليا', 'TR', '{AYT}'), ('Dubai', 'دبي', 'AE', '{DXB,DWC}'), ('Sharm El Sheikh', 'شرم الشيخ', 'EG', '{SSH}'), ('Hurghada', 'الغردقة', 'EG', '{HRG}'), ('Cairo', 'القاهرة', 'EG', '{CAI,SPX}')) x(n, r, c, k);
+  return a;
+end $$;
+revoke execute on function travel.open_agency(jsonb) from public;
+do $$ begin if exists (select 1 from pg_roles where rolname = 'travel_app') then revoke execute on function travel.open_agency(jsonb) from travel_app; end if; end $$;
