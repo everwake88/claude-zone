@@ -153,18 +153,13 @@ select t.be('lab_staff');
 select is((select count(*)::int from public.visits), 0, 'lab does not see consultation reports');
 select is((select count(*)::int from public.patients), 0, 'lab does not see patient files');
 select is((select count(id)::int from public.waitlist_entries) + (select count(id)::int from public.notifications), 0, 'nor the waitlist or messages');
-select is((select patient_name from public.lab_order_patients()), 'P1', 'lab gets the name for the label');
-insert into public.lab_results (item_id, clinic_id, values) values (t.id('item'), t.id('c1'), '{"glucose": 104}');
-select is(public.approve_lab_item(t.id('item')) ->> 'code', 'not_allowed', 'lab staff cannot approve a result');
-select throws_ok($$update public.lab_order_items set status = 'ready' where id = t.id('item')$$,
-  '42501', null, 'nor mark it ready');
-
+select is((select count(*)::int from public.lab_orders) + (select count(*)::int from public.lab_order_items), 2, 'lab sees what was ordered');
+-- What the lab and the doctor may do is in 08_lab: only through its functions.
+select throws_ok($$insert into public.lab_results (item_id, clinic_id, values) values (t.id('item'), t.id('c1'), '{}')$$, '42501', null, 'lab cannot write a result past its steps');
+select throws_ok($$update public.lab_order_items set status = 'ready' where id = t.id('item')$$, '42501', null, 'nor mark a sample ready');
+select throws_ok($$update public.lab_orders set status = 'ready' where id = t.id('order')$$, '42501', null, 'nor an order');
 select t.be('doc_a');
-select is((select count(*)::int from public.lab_results), 0, 'the doctor does not see an unapproved result');
-select t.be('lab_doctor');
-select is(public.approve_lab_item(t.id('item')) ->> 'ok', 'true', 'lab doctor approves');
-select t.be('doc_a');
-select is((select (values ->> 'glucose')::int from public.lab_results), 104, 'the approved result reaches the ordering doctor');
+select throws_ok($$insert into public.lab_order_items (clinic_id, order_id, test_id) values (t.id('c1'), t.id('order'), t.id('test'))$$, '42501', null, 'nor the doctor');
 
 -- ------------------------------------------------ accounts that should see nothing
 select t.be('stopped');

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { TEMPLATES, type TemplateName } from "./adapters/whatsapp";
-import { bookingText, replies, soonText, write, writeDoctorDay, writeReplyWaiting, type BookingTemplate, type Facts } from "./messages";
+import { bookingText, prepText, replies, soonText, write, writeDoctorDay, writeLab, writeReplyWaiting, type BookingTemplate, type Facts, type LabMessage } from "./messages";
 
 const clinic = { id: "c", slug: "alnoor", name: "مركز النور الطبي", timezone: "Africa/Cairo", phone: "+20221234567", wa_phone_id: null };
 const facts: Facts = {
@@ -11,7 +11,7 @@ const facts: Facts = {
 const now = new Date("2026-12-25T16:00:00Z");
 
 describe("the words", () => {
-  it.each((Object.keys(TEMPLATES) as TemplateName[]).filter((t): t is BookingTemplate => t !== "doctor_day_schedule" && t !== "reply_waiting"))("%s has no gap in it", (type) => {
+  it.each((Object.keys(TEMPLATES) as TemplateName[]).filter((t): t is BookingTemplate => !/^(doctor_day_schedule|reply_waiting|lab_|result_)/.test(t)))("%s has no gap in it", (type) => {
     const { body, message } = write(type, facts, now);
     expect(body).not.toMatch(/undefined|null|\{\{/);
     expect(body).toContain("محمد");
@@ -62,5 +62,48 @@ describe("the doctor's morning", () => {
   });
   it("is still sent on an empty day", () => {
     expect(writeDoctorDay({ clinic, doctor: "د. أحمد سامي", phone: null, list: [] }).body).toContain("مفيش حجوزات لحد دلوقتي");
+  });
+});
+
+describe("the lab's messages", () => {
+  const order = { clinic, order_id: "o1", patient: "محمد عبد الرحمن", phone: "+201012345678", is_demo: false, doctor: "د. أحمد سامي" };
+  const FBS = { name: "سكر صايم", prep: "صايم من 8 لـ 10 ساعات", sensitive: false };
+  const CBC = { name: "صورة دم كاملة", prep: null, sensitive: false };
+  const HIV = { name: "نقص المناعة", prep: null, sensitive: true };
+
+  it("say what each test needs, the ones that need something first", () => {
+    expect(prepText([CBC, FBS])).toBe("سكر صايم: صايم من ٨ لـ ١٠ ساعات. صورة دم كاملة: من غير تحضير.");
+    expect(prepText([FBS, { ...FBS, name: "دهون" }])).toBe("سكر صايم، دهون: صايم من ٨ لـ ١٠ ساعات.");
+  });
+  it("say so when nothing is needed", () => {
+    expect(prepText([CBC])).toBe("مفيش تحضير مطلوب، تعالى في أي وقت المعمل فاتح فيه.");
+  });
+  it("don't name a test that is only handed over in person", () => {
+    expect(prepText([FBS, HIV])).toBe("سكر صايم: صايم من ٨ لـ ١٠ ساعات. تحليل تاني: من غير تحضير.");
+    expect(prepText([{ ...HIV, prep: "هات بطاقتك" }])).toBe("التحليل المطلوب: هات بطاقتك.");
+  });
+  it("never drop an instruction in silence", () => {
+    const many = Array.from({ length: 12 }, (_, i) => ({ name: `تحليل طويل الاسم رقم ${i}`, prep: `تعليمات مختلفة عن اللي قبلها ${"كلام ".repeat(12)}${i}`, sensitive: false }));
+    const text = prepText([...many, CBC]);
+    expect(text.length).toBeLessThanOrEqual(640);
+    expect(text).toMatch(/وفيه تحاليل تانية ليها تحضير، اسأل المعمل عنها قبل ما تيجي\.$/);
+    // Only names of tests that need nothing are left out: that is said another way.
+    const free = Array.from({ length: 25 }, (_, i) => ({ name: `تحليل من غير تحضير واسمه طويل ${i}`, prep: null, sensitive: false }));
+    expect(prepText([FBS, ...free])).toBe("سكر صايم: صايم من ٨ لـ ١٠ ساعات. باقي التحاليل من غير تحضير.");
+  });
+  it.each<[string, LabMessage]>([
+    ["how to prepare", { ...order, type: "lab_prep", tests: [FBS, CBC, HIV] }],
+    ["ready", { ...order, type: "lab_result_ready", token: facts.token }],
+    ["to be collected", { ...order, type: "lab_result_pickup" }],
+    ["the code", { ...order, type: "result_link_code", otp: "204618" }],
+  ])("%s: whole for the patient, and nothing of it for the front desk", (_, m) => {
+    const { body, message, note } = writeLab(m);
+    expect(body).not.toMatch(/undefined|null|\{\{/);
+    expect(body.length).toBeLessThanOrEqual(1024);
+    expect(JSON.stringify(message)).not.toMatch(/undefined|null|نقص المناعة/);
+    expect(note).not.toMatch(/سكر|دم|204618|AbCd|استلم/);
+  });
+  it("open the patient's own page", () => {
+    expect(writeLab({ ...order, type: "lab_result_ready", token: facts.token }).message.buttons).toEqual([{ text: "شوف النتيجة", link: `c/alnoor/r/${facts.token}` }]);
   });
 });

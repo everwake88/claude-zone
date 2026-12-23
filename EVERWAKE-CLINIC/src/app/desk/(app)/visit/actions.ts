@@ -18,6 +18,12 @@ const PROBLEMS: Record<string, string> = {
   cancelled: "الحجز ده اتلغى. لو المريض هنا، السكرتارية تعمله حجز جديد.",
   saved: "التقرير اتحفظ خلاص. تقدر تعدّله من غير ما ترجع للكشف.",
 };
+const ORDER_PROBLEMS: Record<string, string> = {
+  already_drawn: "في تحليل منهم عينته اتسحبت خلاص، فمينفعش يتشال من هنا. كلم المعمل.",
+  unknown_test: "في تحليل منهم اتشال من قايمة المعمل. حدّث الصفحة واختار تاني.",
+  old_visit: "الزيارة دي عدى عليها كام يوم. اطلب التحاليل من زيارة جديدة.",
+  too_many: "أقصى حاجة ٢٥ تحليل في الطلب الواحد.",
+};
 const OFFLINE = "متمش. اتأكد من النت وجرب تاني.";
 
 /** «ابدأ»: the patient goes in, and their whole history opens. */
@@ -42,6 +48,17 @@ async function step(fn: "end_visit" | "resume_visit", visit: string): Promise<st
 }
 export async function endVisit(visit: string) { return step("end_visit", visit); }
 export async function resumeVisit(visit: string) { return step("resume_visit", visit); }
+
+/** This visit's whole list of tests. The lab sees it at once, and the patient is told how to prepare. */
+export async function orderTests(visit: string, tests: string[]): Promise<string | null> {
+  await requireStaff("doctor");
+  const { data, error } = await (await staffClient()).rpc("order_tests", { p_visit: visit, p_tests: tests });
+  if (error) return "الطلب متبعتش. اتأكد من النت وجرب تاني.";
+  if (!data.ok) return ORDER_PROBLEMS[data.code] ?? "الطلب متبعتش. حدّث الصفحة وجرب تاني.";
+  if (data.changed) after(passItOn);
+  revalidatePath(`/desk/visit/${visit}`);
+  return null;
+}
 
 /** The doctor says whose voice is whose. */
 export async function saveVoices(visit: string, voices: Voices): Promise<string | null> {

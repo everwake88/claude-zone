@@ -15,8 +15,17 @@ export type Facts = {
 };
 export type DoctorDay = { clinic: MessageClinic; doctor: string; phone: string | null; list: { at: string; patient: string }[] };
 
-/** Every template but the two that are not about one booking. */
-export type BookingTemplate = Exclude<TemplateName, "doctor_day_schedule" | "reply_waiting">;
+type LabTemplate = "lab_prep" | "lab_result_ready" | "lab_result_pickup" | "result_link_code";
+/** Every template but the few that are not about one booking. */
+export type BookingTemplate = Exclude<TemplateName, LabTemplate | "doctor_day_schedule" | "reply_waiting">;
+
+export type PrepTest = { name: string; prep: string | null; sensitive: boolean };
+/** What the database knows about one lab order (see lab_facts). */
+export type LabMessage = { clinic: MessageClinic; order_id: string; patient: string; phone: string; is_demo: boolean; doctor: string } & (
+  | { type: "lab_prep"; tests: PrepTest[] }
+  | { type: "lab_result_ready"; token: string }
+  | { type: "lab_result_pickup" }
+  | { type: "result_link_code"; otp: string });
 type Written = { body: string; message: OutMessage };
 
 /** "السبت ٢٦ ديسمبر الساعة ٦:٣٠ م" */
@@ -37,6 +46,7 @@ export const pagePath = {
   booking: (f: { clinic: { slug: string }; token: string }) => `c/${f.clinic.slug}/b/${f.token}`,
   change: (f: { clinic: { slug: string }; token: string }) => `c/${f.clinic.slug}/b/${f.token}/change`,
   waitlist: (f: { clinic: { slug: string }; token: string }) => `c/${f.clinic.slug}/w/${f.token}`,
+  result: (f: { clinic: { slug: string }; token: string }) => `c/${f.clinic.slug}/r/${f.token}`,
 };
 
 /** The words of every template about a booking or an offered time. */
@@ -77,6 +87,52 @@ export function writeDoctorDay(d: DoctorDay): Written {
     : `${count(lines.length, ["كشف", "كشفين", "كشوفات"])}. ${lines.slice(0, shown).join("، ")}${rest ? `، و${toArabicDigits(rest)} غيرهم في الديسك` : ""}`;
   return fill("doctor_day_schedule", [d.doctor, list], ["desk/appointments"]);
 }
+
+const sentence = (text: string) => /[.!؟]$/.test(text) ? text : `${text}.`;
+
+/**
+ * "سكر صايم: صايم من ٨ لـ ١٠ ساعات. صورة دم، وظايف كلى: من غير تحضير." A test whose result is only
+ * handed over in person is not named on a phone somebody else may be holding.
+ */
+export function prepText(tests: PrepTest[], limit = 640): string {
+  const known = tests.filter((t) => !t.sensitive);
+  const groups = new Map<string, string[]>();
+  for (const t of tests) {
+    const prep = t.prep?.replace(/\s+/g, " ").trim() || "";
+    const name = t.sensitive ? (known.length ? "تحليل تاني" : "التحليل المطلوب") : t.name;
+    const names = groups.get(prep) ?? [];
+    if (!names.includes(name)) names.push(name);
+    groups.set(prep, names);
+  }
+  // What needs something of them first; the rest after.
+  const lines = [...groups].filter(([prep]) => prep).map(([prep, names]) => `${names.join("، ")}: ${sentence(toArabicDigits(prep))}`);
+  const free = groups.get("");
+  const rest = !free ? "" : lines.length ? `${free.join("، ")}: من غير تحضير.` : "مفيش تحضير مطلوب، تعالى في أي وقت المعمل فاتح فيه.";
+  const all = [...lines, rest].filter(Boolean).join(" ");
+  if (all.length <= limit) return all;
+
+  // Too much for one message. A line that is left out is said to be left out.
+  const more = "وفيه تحاليل تانية ليها تحضير، اسأل المعمل عنها قبل ما تيجي.";
+  const kept: string[] = [];
+  for (const line of lines) if ([...kept, line, more].join(" ").length <= limit) kept.push(line);
+  return [...kept, kept.length < lines.length ? more : "باقي التحاليل من غير تحضير."].join(" ");
+}
+
+/** `note`: what the front desk reads in its log instead. That there are tests, not which, nor what they said. */
+export function writeLab(m: LabMessage): Written & { note: string } {
+  const patient = firstName(m.patient);
+  switch (m.type) {
+    case "lab_prep":
+      return { ...fill(m.type, [patient, m.doctor, m.clinic.name, prepText(m.tests)], []), note: `تعليمات التحضير لتحاليل الكشف عند ${m.doctor}.` };
+    case "lab_result_ready":
+      return { ...fill(m.type, [patient, m.doctor, m.clinic.name], [pagePath.result(m)]), note: READY };
+    case "lab_result_pickup":
+      return { ...fill(m.type, [patient, m.doctor, m.clinic.name], []), note: READY };
+    case "result_link_code":
+      return { ...fill(m.type, [m.otp], [m.otp]), note: "كود فتح النتيجة." };
+  }
+}
+const READY = "نتيجة التحاليل جاهزة.";
 
 /** Asks a patient to tap, so that the secretary may answer them again. */
 export const writeReplyWaiting = (clinic: { name: string }, conversation: string): Written =>

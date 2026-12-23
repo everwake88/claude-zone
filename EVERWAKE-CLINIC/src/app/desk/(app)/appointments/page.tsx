@@ -4,6 +4,7 @@ import { Awaiting } from "@/components/desk/Awaiting";
 import { DayPicker } from "@/components/desk/DayPicker";
 import { Ledger } from "@/components/desk/Ledger";
 import { Live } from "@/components/desk/Live";
+import { NewResults } from "@/components/visit/NewResults";
 import { Unsaved } from "@/components/visit/Unsaved";
 import { KeepFresh } from "@/components/KeepFresh";
 import { sendsForReal } from "@/lib/adapters/automation";
@@ -11,7 +12,7 @@ import { count, toArabicDigits } from "@/lib/arabic";
 import { loadAwaiting, loadDay } from "@/lib/desk";
 import { requireStaff } from "@/lib/session";
 import { addDays, dateOf, isIsoDate, longDate } from "@/lib/time";
-import { loadUnsaved } from "@/lib/visit/load";
+import { loadNewResults, loadUnsaved } from "@/lib/visit/load";
 
 const BOOKINGS = ["حجز", "حجزين", "حجوزات"] as const;
 
@@ -22,7 +23,9 @@ export default async function AppointmentsPage({ searchParams }: PageProps<"/des
   const today = dateOf(new Date(), staff.clinic.timezone);
   const day = isIsoDate(query.day) ? query.day : today;
 
-  const [all, awaiting, unsaved] = await Promise.all([loadDay(staff, day), frontDesk ? loadAwaiting(staff) : null, frontDesk ? null : loadUnsaved()]);
+  const [all, awaiting, unsaved, results] = await Promise.all([
+    loadDay(staff, day), frontDesk ? loadAwaiting(staff) : null, frontDesk ? null : loadUnsaved(), frontDesk ? null : loadNewResults(),
+  ]);
   const doctors = [...new Map(all.map((a) => [a.doctorId, a.doctor])).entries()];
   const doctor = doctors.some(([id]) => id === query.doctor) ? String(query.doctor) : null;
   const rows = doctor ? all.filter((a) => a.doctorId === doctor) : all;
@@ -34,7 +37,7 @@ export default async function AppointmentsPage({ searchParams }: PageProps<"/des
 
   return (
     <>
-      <Live clinicId={staff.clinic.id} tables={["appointments"]} />
+      <Live clinicId={staff.clinic.id} tables={frontDesk ? ["appointments"] : ["appointments", "lab_orders", "lab_order_items"]} />
       <KeepFresh seconds={60} />
 
       <header className="flex flex-wrap items-start justify-between gap-x-6 gap-y-3">
@@ -61,7 +64,7 @@ export default async function AppointmentsPage({ searchParams }: PageProps<"/des
         </div>
       </header>
 
-      <div className={frontDesk || unsaved?.length ? "mt-6 grid items-start gap-x-6 gap-y-8 xl:grid-cols-[1fr_340px]" : "mt-6 max-w-4xl"}>
+      <div className={frontDesk || unsaved?.length || results?.length ? "mt-6 grid items-start gap-x-6 gap-y-8 xl:grid-cols-[1fr_340px]" : "mt-6 max-w-4xl"}>
         {awaiting && <Awaiting items={awaiting.items} total={awaiting.total} sendsItself={sendsForReal(staff.clinic)} today={today} />}
 
         <section aria-label="مواعيد اليوم" className={frontDesk ? "min-w-0 xl:col-start-1 xl:row-start-1" : "min-w-0"}>
@@ -81,7 +84,13 @@ export default async function AppointmentsPage({ searchParams }: PageProps<"/des
           )}
           <Ledger rows={rows} frontDesk={frontDesk} showDoctor={frontDesk && !doctor} isToday={day === today} isFuture={day > today} />
         </section>
-        {unsaved && <Unsaved visits={unsaved} timezone={staff.clinic.timezone} />}
+        {unsaved && results && (unsaved.length > 0 || results.length > 0) && (
+          // On a phone, what is new comes before the day's list.
+          <div className="space-y-4 max-xl:order-first">
+            <NewResults results={results} timezone={staff.clinic.timezone} />
+            <Unsaved visits={unsaved} timezone={staff.clinic.timezone} />
+          </div>
+        )}
       </div>
     </>
   );

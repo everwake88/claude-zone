@@ -2,11 +2,13 @@ import "server-only";
 import type { Staff } from "../session";
 import { serviceClient, staffClient } from "../supabase/server";
 import { dateOf, longDate, type IsoDate } from "../time";
+import type { Value } from "../lab";
 import { SECTIONS, telltales, type Report } from "./report";
 import type { Turn, Voices } from "./talk";
 
-export type LabResult = { name: string; status: string; values: { label: string; value: string; unit?: string; range?: string; flag?: "high" | "low" }[] };
+export type LabResult = { id: string; test: string; name: string; prep: string | null; status: string; values: Value[]; file: boolean };
 export type LabOrder = { id: string; date: IsoDate; items: LabResult[] };
+export type LabTest = { id: string; name: string; code: string; prep: string | null; hours: number };
 export type Past = { id: string; date: IsoDate; report: Report; followUp: IsoDate | null };
 
 export type Visit = {
@@ -30,7 +32,12 @@ export type Visit = {
   past: Past[];
   /** Earlier visits whose report is still a draft. */
   unsaved: { id: string; date: IsoDate }[];
+  /** Tests from earlier visits. */
   labs: LabOrder[];
+  /** This visit's own order, and what became of the instructions sent to the patient. */
+  order: (LabOrder & { told: string | null }) | null;
+  /** What may be ordered now; null once the visit is days behind. */
+  tests: LabTest[] | null;
 };
 
 type Row = {
@@ -39,8 +46,13 @@ type Row = {
   doctors: { id: string; name: string; specialties: { slug: string; name: string } };
   appointments: { id: string; starts_at: string; status: string; appointment_complaints: { complaint: string } | null };
 };
-type OrderRow = { id: string; created_at: string; lab_order_items: { status: string; lab_tests: { name: string }; lab_results: Result | Result[] | null }[] };
-type Result = { values: Record<string, unknown>; approved_at: string | null };
+type OrderRow = {
+  id: string; visit_id: string; created_at: string;
+  lab_order_items: { id: string; test_id: string; status: string; lab_tests: { name: string; prep_instructions: string | null }; lab_results: Result | Result[] | null }[];
+};
+type Result = { values: Record<string, unknown>; file_path: string | null; approved_at: string | null };
+/** The database lets a doctor order for three days after the visit began. */
+const ORDERING = 3 * 86_400_000;
 
 const COLUMNS = `id, started_at, ended_at, transcript, voices, report, report_status, follow_up_date,
   patients(id, name, birth_year, is_demo), doctors(id, name, specialties(slug, name)), appointments(id, starts_at, status, appointment_complaints(complaint))`;
@@ -52,16 +64,24 @@ export async function loadVisit(staff: Staff, id: string): Promise<Visit | null>
   const { data: v, error } = await db.from("visits").select(COLUMNS).eq("id", id).maybeSingle<Row>();
   if (error) throw new Error(`visits: ${error.message}`);
   if (!v) return null;
-  const [summary, others, orders] = await Promise.all([
+  const recent = Date.now() - Date.parse(v.started_at) < ORDERING;
+  const [summary, others, orders, tests] = await Promise.all([
     db.from("patient_doctor_summaries").select("summary").eq("patient_id", v.patients.id).eq("doctor_id", v.doctors.id).maybeSingle<{ summary: string }>(),
     db.from("visits").select("id, started_at, report, report_status, follow_up_date, words:transcript->0").eq("patient_id", v.patients.id).eq("doctor_id", v.doctors.id)
       .neq("id", v.id).order("started_at", { ascending: false }).limit(60)
       .returns<{ id: string; started_at: string; report: Report | null; report_status: string; follow_up_date: IsoDate | null; words: unknown }[]>(),
-    db.from("lab_orders").select("id, created_at, lab_order_items(status, lab_tests(name), lab_results(values, approved_at))").eq("patient_id", v.patients.id)
+    db.from("lab_orders").select("id, visit_id, created_at, lab_order_items(id, test_id, status, lab_tests(name, prep_instructions), lab_results(values, file_path, approved_at))").eq("patient_id", v.patients.id)
       .eq("ordering_doctor_id", v.doctors.id).neq("status", "cancelled").order("created_at", { ascending: false }).limit(20).returns<OrderRow[]>(),
+    recent ? db.from("lab_tests").select("id, name, code, prep:prep_instructions, hours:turnaround_hours").eq("active", true).order("name").returns<LabTest[]>() : null,
+    db.rpc("saw_results", { p_patient: v.patients.id }), // they are on the screen now
     // Kept for compliance and shown to nobody (SPEC rule 6).
     serviceClient().from("access_log").insert({ clinic_id: staff.clinic.id, profile_id: staff.id, subject: "visit", subject_id: v.id }),
   ]);
+  const labs = (orders.data ?? []).map((o) => ({ visit: o.visit_id, ...readOrder(o, tz) }));
+  const mine = labs.find((o) => o.visit === v.id);
+  // What was sent to a patient is the desk's to read; that it arrived is worth a line to the doctor.
+  const told = mine && (await serviceClient().from("notifications").select("status").eq("order_id", mine.id).eq("type", "lab_prep").neq("status", "skipped")
+    .order("created_at", { ascending: false }).limit(1).maybeSingle<{ status: string }>()).data;
   const day = dateOf(v.started_at, tz);
   const before = (others.data ?? []).filter((o) => o.started_at < v.started_at);
   // The summary speaks of the newest report. Beside an older visit it would be out of its time.
@@ -75,13 +95,20 @@ export async function loadVisit(staff: Staff, id: string): Promise<Visit | null>
     summary: newest ? (summary.data?.summary ?? null) : null,
     past: before.flatMap((o) => (o.report_status === "saved" && o.report ? [{ id: o.id, date: dateOf(o.started_at, tz), report: o.report, followUp: o.follow_up_date }] : [])),
     unsaved: before.filter((o) => o.report_status === "draft" && (o.report || o.words)).map((o) => ({ id: o.id, date: dateOf(o.started_at, tz) })),
-    labs: (orders.data ?? []).map((o) => ({
-      id: o.id, date: dateOf(o.created_at, tz),
-      items: o.lab_order_items.map((i) => {
-        const result = Array.isArray(i.lab_results) ? i.lab_results[0] : i.lab_results;
-        return { name: i.lab_tests.name, status: i.status, values: result?.approved_at ? readValues(result.values) : [] };
-      }),
-    })),
+    labs: labs.filter((o) => o !== mine),
+    order: mine ? { ...mine, told: told?.status ?? null } : null,
+    tests: tests?.data ?? null,
+  };
+}
+
+function readOrder(o: OrderRow, timezone: string): LabOrder {
+  return {
+    id: o.id, date: dateOf(o.created_at, timezone),
+    items: o.lab_order_items.map((i) => {
+      const result = Array.isArray(i.lab_results) ? i.lab_results[0] : i.lab_results;
+      const ready = result?.approved_at ? result : null;
+      return { id: i.id, test: i.test_id, name: i.lab_tests.name, prep: i.lab_tests.prep_instructions, status: i.status, values: ready ? readValues(ready.values) : [], file: Boolean(ready?.file_path) };
+    }).sort((a, b) => a.name.localeCompare(b.name, "ar")),
   };
 }
 
@@ -93,6 +120,14 @@ function readValues(values: Record<string, unknown>): LabResult["values"] {
     const value = text(i.value);
     return value === undefined ? [] : [{ label: text(i.label) ?? "", value, unit: text(i.unit), range: text(i.range), flag: i.flag === "high" || i.flag === "low" ? i.flag : undefined }];
   });
+}
+
+export type NewResult = { visit: string; patient: string; at: string; tests: string[]; left: number };
+/** Results the lab approved since this doctor last opened the patient. */
+export async function loadNewResults(): Promise<NewResult[]> {
+  const { data, error } = await (await staffClient()).rpc("new_results");
+  if (error) throw new Error(`new_results: ${error.message}`);
+  return data as NewResult[];
 }
 
 export type Waiting = { id: string; patient: string; startedAt: string };

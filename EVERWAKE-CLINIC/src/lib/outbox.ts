@@ -2,7 +2,7 @@ import "server-only";
 import { randomUUID } from "node:crypto";
 import { automation, sendsForReal } from "./adapters/automation";
 import type { OutMessage, TemplateName } from "./adapters/whatsapp";
-import { replies, write, writeDoctorDay, writeReplyWaiting, type BookingTemplate, type DoctorDay, type Facts, type MessageClinic } from "./messages";
+import { replies, write, writeDoctorDay, writeLab, writeReplyWaiting, type BookingTemplate, type DoctorDay, type Facts, type LabMessage, type MessageClinic } from "./messages";
 import { serviceClient } from "./supabase/server";
 import type { Place } from "./turn";
 
@@ -22,6 +22,7 @@ type Draft = {
   message: OutMessage;
   expiresAt?: string;
   appointmentId?: string;
+  orderId?: string;
   entryId?: string;
   /** What it says about their turn: the line is not to run ahead of what they were told. */
   about?: { ahead: number; turn_at: string };
@@ -41,7 +42,7 @@ async function queue(drafts: Draft[]): Promise<boolean> {
     return [{
       clinic_id: d.clinic.id, type: d.type, template: d.message.template ?? null, dedupe_key: d.key,
       recipient: d.to ?? "", recipient_name: d.name, body: d.body, message: d.message,
-      status: live ? "queued" : "mock", appointment_id: d.appointmentId ?? null, waitlist_entry_id: d.entryId ?? null, about: d.about ?? null,
+      status: live ? "queued" : "mock", appointment_id: d.appointmentId ?? null, order_id: d.orderId ?? null, waitlist_entry_id: d.entryId ?? null, about: d.about ?? null,
       expires_at: d.expiresAt ?? new Date(Date.now() + 86_400_000).toISOString(),
     }];
   });
@@ -60,7 +61,24 @@ function draft(type: Parameters<typeof write>[0], f: Facts, key: string, expires
   };
 }
 
-type Due = { key: string; expires_at: string } & (
+type Waiting = { key: string; expires_at: string };
+
+/**
+ * The front desk reads `body`; `message`, with the patient's own words in it, never leaves the
+ * server. A sample patient has no secrets, and showing the clinic what is sent is the point of one.
+ */
+function labDraft(m: LabMessage & Waiting): Draft {
+  const { note, ...written } = writeLab(m);
+  return {
+    ...written, body: m.is_demo ? written.body : note, clinic: m.clinic, key: m.key, to: m.phone, name: m.patient, sample: m.is_demo,
+    // Two templates, one kind of news: which of them it was would say something about the tests.
+    type: m.type === "lab_result_pickup" ? "lab_result_ready" : m.type,
+    orderId: m.order_id, expiresAt: m.expires_at,
+  };
+}
+
+type Due = Waiting & (
+  | LabMessage
   | ({ type: BookingTemplate } & Facts)
   | ({ type: "doctor_day_schedule" } & DoctorDay));
 
@@ -71,10 +89,22 @@ type Due = { key: string; expires_at: string } & (
  */
 export async function queueDue(): Promise<boolean> {
   const due = await rpc<Due[]>("due_messages");
-  return queue(due.map((d) =>
-    d.type === "doctor_day_schedule"
+  return queue(due.map((d) => {
+    if ("order_id" in d) return labDraft(d);
+    return d.type === "doctor_day_schedule"
       ? { ...writeDoctorDay(d), clinic: d.clinic, type: d.type, key: d.key, to: d.phone, name: d.doctor, expiresAt: d.expires_at }
-      : draft(d.type, d, d.key, d.expires_at)));
+      : draft(d.type, d, d.key, d.expires_at);
+  }));
+}
+
+/** The patient is on their result's page, waiting: a code to their number, or a new link when the old one ran out. */
+export async function sendForResult(what: "ask_result_code" | "renew_result_link", token: string): Promise<{ ok: boolean; code?: string; shown?: string }> {
+  const made = await rpc<({ ok: true } & LabMessage & Waiting) | { ok: false; code: string }>(what, { p_token: token });
+  if (!made.ok) return made;
+  if (await queue([labDraft(made)])) await automation().wake().catch((e) => console.error("wake failed", e));
+  // Nobody holds a sample patient's phone, so the page itself says what would have reached it.
+  const shown = !made.is_demo ? undefined : made.type === "result_link_code" ? made.otp : made.type === "lab_result_ready" ? made.token : undefined;
+  return { ok: true, shown };
 }
 
 const facts = (by: { p_id: string } | { p_token: string }) => rpc<Facts | null>("appointment_facts", by);

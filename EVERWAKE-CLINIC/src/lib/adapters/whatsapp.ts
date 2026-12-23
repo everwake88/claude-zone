@@ -5,7 +5,7 @@
  * approval from here. Changing a body means submitting it again under a new name.
  */
 export type ReplyAction = "confirm" | "cancel" | "move" | "take" | "skip" | "talk";
-type TemplateButton = { text: string; reply: ReplyAction } | { text: string; link: string };
+type TemplateButton = { text: string; reply: ReplyAction } | { text: string; link: string } | { text: string; copy: true };
 /** `ttl`: seconds after which WhatsApp gives up on a phone that is off, for words that go stale. */
 type Template = { body: string; example: string[]; buttons: TemplateButton[]; ttl?: number };
 
@@ -15,6 +15,7 @@ const REMINDER_BUTTONS: TemplateButton[] = [
   { text: "تأكيد", reply: "confirm" }, { text: "إلغاء", reply: "cancel" }, { text: "تغيير الميعاد", reply: "move" },
 ];
 const BOOKING_LINK = "c/alnoor/b/AbCdEfGhIjKlMnOpQrStUvWx";
+const RESULT_LINK = "c/alnoor/r/AbCdEfGhIjKlMnOpQrStUvWx";
 
 export const TEMPLATES = {
   booking_received: {
@@ -69,6 +70,29 @@ export const TEMPLATES = {
     buttons: [{ text: "تابع دورك", link: BOOKING_LINK }],
     ttl: 600,
   },
+  lab_prep: {
+    body: "أهلًا {{1}}، دي تحاليل كشفك عند {{2}} في {{3}}. عشان النتيجة تطلع مظبوطة، ده اللي محتاجينه منك قبل ما تيجي المعمل: {{4}} ولو عندك أي سؤال، اكتبهولنا هنا.",
+    example: ["محمد", "د. أحمد سامي", "مركز النور الطبي", "سكر صايم: صايم من ٨ لـ ١٠ ساعات، والمياه عادي. صورة دم كاملة: من غير تحضير."],
+    buttons: [],
+  },
+  lab_result_ready: {
+    body: "أهلًا {{1}}، نتيجتك جاهزة. دي تحاليل كشفك عند {{2}} في {{3}}. لو حابب تشوفها على موبايلك افتحها من هنا، وهيوصلك كود على رقمك ده. ولو تحب تستلمها ورق، هي مستنياك في المعمل.",
+    example: ["محمد", "د. أحمد سامي", "مركز النور الطبي"],
+    buttons: [{ text: "شوف النتيجة", link: RESULT_LINK }],
+  },
+  lab_result_pickup: {
+    body: "أهلًا {{1}}، نتيجتك جاهزة. دي تحاليل كشفك عند {{2}}، ومستنياك في المعمل في {{3}}. عدّي استلمها في الوقت اللي يناسبك.",
+    example: ["محمد", "د. أحمد سامي", "مركز النور الطبي"],
+    buttons: [],
+  },
+  // A code may only travel on this kind of template. Meta writes its words itself, in the
+  // patient's language; these are close to them, for the sample patients' messages.
+  result_link_code: {
+    body: "كود التأكيد بتاعك {{1}}. الكود ده ليك إنت بس، متديهوش لحد.",
+    example: ["204618"],
+    buttons: [{ text: "انسخ الكود", copy: true }],
+    ttl: 600,
+  },
   doctor_day_schedule: {
     body: "صباح الخير {{1}}، جدولك النهارده: {{2}}. القايمة بتتحدث أول بأول على الديسك لو حد حجز أو لغى.",
     example: ["د. أحمد سامي", "٣ كشوفات. ٥:٠٠ م محمد علي، ٥:٢٠ م سعاد حسين، ٦:٠٠ م ليلى محمد"],
@@ -85,8 +109,8 @@ export const TEMPLATES = {
 
 export type TemplateName = keyof typeof TEMPLATES;
 
-/** One button on one sent message: a reply carries a code back, a link opens a page of the app. */
-export type MessageButton = { text: string; reply?: string; link?: string };
+/** One button on one sent message: a reply carries a code back, a link opens a page of the app, a copy holds a one-time code. */
+export type MessageButton = { text: string; reply?: string; link?: string; copy?: string };
 /** Without a template: a plain reply, allowed for a day after the patient last wrote or tapped. */
 export type OutMessage = { template?: TemplateName; values?: string[]; buttons: MessageButton[]; tag?: "HUMAN_AGENT" };
 
@@ -103,7 +127,8 @@ export function fill(name: TemplateName, values: string[], target: string[]): { 
       template: name,
       values: cleaned,
       buttons: template.buttons.map((b, i) =>
-        "reply" in b ? { text: b.text, reply: `${b.reply}:${target[i]}` } : { text: b.text, link: target[i]! }),
+        "reply" in b ? { text: b.text, reply: `${b.reply}:${target[i]}` }
+          : "copy" in b ? { text: b.text, copy: target[i]! } : { text: b.text, link: target[i]! }),
     },
   };
 }
@@ -130,7 +155,7 @@ export function toMeta(m: { id: string; to: string; body: string; message: OutMe
                 type: "button",
                 sub_type: b.reply ? "quick_reply" : "url",
                 index: String(i),
-                parameters: [b.reply ? { type: "payload", payload: b.reply } : { type: "text", text: b.link }],
+                parameters: [b.reply ? { type: "payload", payload: b.reply } : { type: "text", text: b.link ?? b.copy }],
               })),
             ],
           },
@@ -141,7 +166,17 @@ export function toMeta(m: { id: string; to: string; body: string; message: OutMe
 
 /** The bodies of `POST /{business account id}/message_templates`, for the workflow that submits them. */
 export function templatesForMeta(siteUrl: string) {
-  return (Object.entries(TEMPLATES) as [TemplateName, Template][]).map(([name, t]) => ({
+  return (Object.entries(TEMPLATES) as [TemplateName, Template][]).map(([name, t]) => t.buttons.some((b) => "copy" in b) ? {
+    name,
+    language: TEMPLATE_LANGUAGE,
+    category: "authentication",
+    message_send_ttl_seconds: t.ttl,
+    components: [
+      { type: "body", add_security_recommendation: true },
+      { type: "footer", code_expiration_minutes: t.ttl! / 60 },
+      { type: "buttons", buttons: t.buttons.map((b) => ({ type: "otp", otp_type: "copy_code", text: b.text })) },
+    ],
+  } : {
     name,
     language: TEMPLATE_LANGUAGE,
     category: "UTILITY",
@@ -154,11 +189,11 @@ export function templatesForMeta(siteUrl: string) {
             buttons: t.buttons.map((b) =>
               "reply" in b
                 ? { type: "QUICK_REPLY", text: b.text }
-                : { type: "URL", text: b.text, url: `${siteUrl}/{{1}}`, example: [`${siteUrl}/${b.link}`] }),
+                : { type: "URL", text: b.text, url: `${siteUrl}/{{1}}`, example: [`${siteUrl}/${(b as { link: string }).link}`] }),
           }]
         : []),
     ],
-  }));
+  });
 }
 
 export type SendOutcome = { ok: boolean; externalId: string | null; error: string | null; retry: boolean };

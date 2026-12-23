@@ -4,7 +4,7 @@ import { useRouter } from "next/navigation";
 import { useEffect } from "react";
 import { browserClient } from "@/lib/supabase/browser";
 
-type Table = "appointments" | "conversations";
+type Table = "appointments" | "conversations" | "lab_orders" | "lab_order_items";
 
 /** Refreshes the page the moment one of these changes, for rows this person may see. */
 export function Live({ clinicId, tables }: { clinicId: string; tables: Table[] }) {

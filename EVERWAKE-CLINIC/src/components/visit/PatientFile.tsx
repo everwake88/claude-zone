@@ -4,21 +4,21 @@ import { ChevronDown } from "lucide-react";
 import Link from "next/link";
 import { count, toArabicDigits } from "@/lib/arabic";
 import { dayMonth, spanText, type IsoDate } from "@/lib/time";
-import type { LabOrder, Past, Visit } from "@/lib/visit/load";
+import type { LabOrder, LabResult, Past, Visit } from "@/lib/visit/load";
 import type { Line } from "@/lib/visit/report";
+import { FLAG, ResultFile, Values, ValueTable } from "../lab/Values";
 import { ReportView } from "./ReportView";
 
-const FLAG = { high: "عالي", low: "واطي" } as const;
 const VISITS = ["زيارة", "زيارتين", "زيارات"] as const;
 const text = (lines: Line[]) => lines.map((l) => l.text.replace(/[.\s]+$/, "")).join("، ");
 /** "٢٣ نوفمبر", and the year once it isn't this one. */
 const when = (d: IsoDate, today: IsoDate) => (d.slice(0, 4) === today.slice(0, 4) ? dayMonth(d) : `${dayMonth(d)} ${toArabicDigits(d.slice(0, 4))}`);
 
 /** Everything this doctor knows about the patient, the newest and most needed first: a minute's reading. */
-export function PatientFile({ visit, today }: { visit: Visit; today: IsoDate }) {
+export function PatientFile({ visit, today, children }: { visit: Visit; today: IsoDate; children?: React.ReactNode }) {
   const { past, labs, summary, complaint, unsaved } = visit;
   const last = past[0];
-  const fresh = last && !visit.saved ? labs.filter((o) => o.date >= last.date && o.items.some((i) => i.values.length)) : [];
+  const fresh = last && !visit.saved ? labs.filter((o) => o.date >= last.date && o.items.some((i) => i.values.length || i.file)) : [];
   // An older visit, opened to be read: nothing to say about "since then".
   const quiet = visit.saved && !summary && !complaint && unsaved.length === 0;
   return (
@@ -31,7 +31,7 @@ export function PatientFile({ visit, today }: { visit: Visit; today: IsoDate }) 
         {fresh.length > 0 && (
           <p className="mt-3 border-t border-line pt-3">
             <span className="font-semibold">نتايج طلعت من ساعتها: </span>
-            {fresh.flatMap((o) => o.items).flatMap((i) => i.values.map((v) => `${v.label || i.name} ${v.value}${v.flag ? ` (${FLAG[v.flag]})` : ""}`)).join("، ")}
+            {fresh.flatMap((o) => o.items).flatMap((i) => (i.values.length || !i.file ? i.values.map((v) => `${v.label || i.name} ${v.value}${v.flag ? ` (${FLAG[v.flag]})` : ""}`) : `${i.name} (ملف)`)).join("، ")}
           </p>
         )}
         {complaint && (
@@ -43,6 +43,7 @@ export function PatientFile({ visit, today }: { visit: Visit; today: IsoDate }) 
           </p>
         ))}
       </section>}
+      {children}
 
       {past.length > 0 && (
         <section aria-labelledby="past" className="overflow-hidden rounded-panel bg-white">
@@ -85,30 +86,35 @@ function PastVisit({ p, today }: { p: Past; today: IsoDate }) {
 
 const WAITING: Record<string, string> = { ordered: "لسه متسحبش", collected: "اتسحب", processing: "في المعمل", review: "بيتراجع في المعمل" };
 
+/** One order's tests: the result when the lab has approved it, and where it is until then. */
+export function LabLines({ items, prep }: { items: LabResult[]; prep?: boolean }) {
+  return (
+    <ul className="min-w-0 space-y-1.5">
+      {items.map((i) => (
+        <li key={i.id}>
+          <div className="flex flex-wrap items-baseline gap-x-3">
+            <span>{i.name}</span>
+            {i.values.length === 0 && !i.file && <span className="text-[15px] text-muted">{WAITING[i.status] ?? "مفيش نتيجة مكتوبة"}</span>}
+            {(!prep || i.values.length === 1) && <Values values={i.values} />}
+            {i.file && <ResultFile item={i.id} name={i.name} />}
+          </div>
+          {prep && i.values.length > 1 && <ValueTable values={i.values} name={i.name} />}
+          {prep && i.status === "ordered" && i.prep && <p className="text-[15px] text-muted">{i.prep}</p>}
+        </li>
+      ))}
+    </ul>
+  );
+}
+
 function Labs({ orders, today }: { orders: LabOrder[]; today: IsoDate }) {
   return (
     <section aria-labelledby="labs" className="overflow-hidden rounded-panel bg-white">
-      <h2 id="labs" className="px-5 pt-4 pb-2 text-[18px] font-bold">التحاليل</h2>
+      <h2 id="labs" className="px-5 pt-4 pb-2 text-[18px] font-bold">تحاليل قبل كده</h2>
       <ul>
         {orders.map((o) => (
           <li key={o.id} className="grid grid-cols-[84px_1fr] gap-x-3 border-t border-line px-5 py-3">
             <span className="font-semibold">{when(o.date, today)}</span>
-            <ul className="min-w-0 space-y-1">
-              {o.items.map((i) => (
-                <li key={i.name} className="flex flex-wrap items-baseline gap-x-3">
-                  <span>{i.name}</span>
-                  {i.values.length === 0 && <span className="text-[15px] text-muted">{WAITING[i.status] ?? "مفيش نتيجة مكتوبة"}</span>}
-                  {i.values.map((v) => (
-                    <span key={v.label}>
-                      {v.label && <span className="text-[15px] text-muted">{v.label} </span>}
-                      <bdi dir="ltr" className={`font-semibold ${v.flag ? "text-critical" : ""}`}>{v.value}{v.unit && ` ${v.unit}`}</bdi>
-                      {v.flag && <span className="text-critical"> {FLAG[v.flag]}</span>}
-                      {v.range && <span className="text-[15px] text-muted"> الطبيعي <bdi dir="ltr">{v.range}</bdi></span>}
-                    </span>
-                  ))}
-                </li>
-              ))}
-            </ul>
+            <LabLines items={o.items} />
           </li>
         ))}
       </ul>

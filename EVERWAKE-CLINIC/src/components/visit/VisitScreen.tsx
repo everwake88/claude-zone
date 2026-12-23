@@ -14,6 +14,7 @@ import type { IsoDate } from "@/lib/time";
 import type { Visit } from "@/lib/visit/load";
 import { emptyReport, type Draft, type Report, SECTIONS } from "@/lib/visit/report";
 import { mergeTurns, type Interim, type Turn, type Voices } from "@/lib/visit/talk";
+import { OrderTests } from "./OrderTests";
 import { PatientFile } from "./PatientFile";
 import { PhoneCode } from "./PhoneCode";
 import { ReportEditor } from "./ReportEditor";
@@ -54,6 +55,7 @@ export function VisitScreen({ visit, about, today, listens }: { visit: Visit; ab
   const [editing, setEditing] = useState(false);
   const [dirty, setDirty] = useState(false);
   const [pairing, setPairing] = useState(false);
+  const [picked, setPicked] = useState<string[] | null>(null); // the tests being chosen; kept here, as the card moves when the visit ends
 
   // ---------------------------------------------------------------- who is listening
   const [others, setOthers] = useState<{ phone?: Other; desk?: Other }>({});
@@ -221,6 +223,8 @@ export function VisitScreen({ visit, about, today, listens }: { visit: Visit; ab
       ? <button type="button" disabled={busy !== null} onClick={save} className="btn btn-gold">{busy === "saving" ? "بنحفظ…" : "احفظ في ملف المريض"}</button>
       : visit.day === today ? <Link href="/desk/queue" className="btn btn-gold">المريض اللي بعده</Link> : <Link href="/desk/queue" className="btn btn-plain">ارجع للدور</Link>;
 
+  const order = (visit.tests || visit.order) && <OrderTests visit={visit} named={report.tests.map((l) => l.text)} picked={picked} onPick={setPicked} />;
+
   return (
     <div className="print:hidden">
       <Watermark name={visit.doctor.name} />
@@ -295,7 +299,8 @@ export function VisitScreen({ visit, about, today, listens }: { visit: Visit; ab
               )}
             </section>
           )}
-          <div className={pane("file")}><PatientFile visit={visit} today={today} /></div>
+          {stage !== "talk" && order && <div className={pane("report")}>{order}</div>}
+          <div className={pane("file")}><PatientFile visit={visit} today={today}>{stage === "talk" && order}</PatientFile></div>
         </div>
 
         <section aria-label="الكلام" className={`min-w-0 rounded-panel bg-white lg:sticky lg:top-7 lg:flex lg:max-h-[calc(100dvh-141px)] lg:flex-col ${stage === "talk" && turns.length + interim.length ? "lg:h-[calc(100dvh-141px)]" : ""} ${pane("talk")}`}>

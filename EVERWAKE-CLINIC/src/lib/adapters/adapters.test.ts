@@ -87,7 +87,16 @@ describe("templates", () => {
   });
   it("drop a place in the line that couldn't be delivered while it was true", () => {
     const limits = templatesForMeta("https://x.test").map((t) => [t.name, "message_send_ttl_seconds" in t ? t.message_send_ttl_seconds : null]);
-    expect(limits.filter(([, ttl]) => ttl)).toEqual([["queue_update", 600], ["your_turn_next", 600]]);
+    expect(limits.filter(([, ttl]) => ttl)).toEqual([["queue_update", 600], ["your_turn_next", 600], ["result_link_code", 600]]);
+  });
+  it("leave a code's words to Meta, which writes them itself", () => {
+    expect(templatesForMeta("https://x.test").find((t) => t.name === "result_link_code")).toEqual({
+      name: "result_link_code", language: "ar_EG", category: "authentication", message_send_ttl_seconds: 600,
+      components: [
+        { type: "body", add_security_recommendation: true }, { type: "footer", code_expiration_minutes: 10 },
+        { type: "buttons", buttons: [{ type: "otp", otp_type: "copy_code", text: "انسخ الكود" }] },
+      ],
+    });
   });
 });
 
@@ -109,6 +118,12 @@ describe("one message to Meta", () => {
   it("sends only the end of a link, as the template holds the rest", () => {
     expect(send("booking_moved", ["أ", "ب", "ج"], ["c/x/b/t"]).template.components[1])
       .toEqual({ type: "button", sub_type: "url", index: "0", parameters: [{ type: "text", text: "c/x/b/t" }] });
+  });
+  it("sends a code twice, once to read and once to copy", () => {
+    expect(send("result_link_code", ["204618"], ["204618"]).template.components).toEqual([
+      { type: "body", parameters: [{ type: "text", text: "204618" }] },
+      { type: "button", sub_type: "url", index: "0", parameters: [{ type: "text", text: "204618" }] },
+    ]);
   });
   it("reaches someone who hides their number, and sends a plain reply as text", () => {
     const m = toMeta({ id: "n2", to: "EG.123", body: "تمام", message: { buttons: [] } });

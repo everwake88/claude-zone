@@ -28,10 +28,12 @@ export async function loadMessages(staff: Staff, before: string | null, failedOn
   const rows = data.slice(0, PAGE);
 
   // Buttons are read apart, for rows this person was just allowed to see.
-  const { data: extra } = await serviceClient().from("notifications").select("id, message")
+  // The link to a result is the patient's: only a sample patient's is shown.
+  const { data: extra } = await serviceClient().from("notifications").select("id, message, lab_orders(patients(is_demo))")
     .eq("clinic_id", staff.clinic.id).in("id", rows.map((r) => r.id))
-    .returns<{ id: string; message: { buttons?: MessageButton[] } | null }[]>();
-  const buttons = new Map((extra ?? []).map((e) => [e.id, e.message?.buttons ?? []]));
+    .returns<{ id: string; message: { buttons?: MessageButton[] } | null; lab_orders: { patients: { is_demo: boolean } } | null }[]>();
+  const buttons = new Map((extra ?? []).map((e) =>
+    [e.id, e.lab_orders && !e.lab_orders.patients.is_demo ? [] : (e.message?.buttons ?? []).filter((b) => !b.copy)]));
 
   return {
     more: data.length > PAGE,

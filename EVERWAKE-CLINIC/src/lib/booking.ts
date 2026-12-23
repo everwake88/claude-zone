@@ -89,7 +89,7 @@ export async function getDoctorDay(slug: string, doctor: string, day: IsoDate) {
 
 export const isUuid = (value: unknown): value is string =>
   typeof value === "string" && /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(value);
-const isToken = (value: string) => /^[\w-]{24}$/.test(value);
+export const isToken = (value: string) => /^[\w-]{24}$/.test(value);
 
 export const getBooking = cache(async (token: string) =>
   isToken(token) ? call<Booking>(serviceClient(), "booking_by_token", { p_token: token }) : null);

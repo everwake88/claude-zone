@@ -65,23 +65,24 @@ join public.clinics c on c.id = d.clinic_id and c.slug = 'alnoor'
 cross join lateral unnest(v.days) w(day)
 on conflict (doctor_id, weekday, start_time) do nothing;
 
+-- The result lines and their normal ranges are samples: the clinic's lab doctor sets its own in «التحاليل».
 with c as (select id from public.clinics where slug = 'alnoor')
-insert into public.lab_tests (clinic_id, code, name, price, prep_instructions, turnaround_hours, sensitive)
+insert into public.lab_tests (clinic_id, code, name, price, prep_instructions, turnaround_hours, sensitive, fields)
 select c.id, v.* from c, (values
-  ('FBS', 'سكر صايم', 60, 'صايم من ٨ لـ ١٠ ساعات قبل التحليل. المياه عادي.', 3, false),
-  ('PPBS', 'سكر بعد الأكل بساعتين', 60, 'التحليل بعد الأكل بساعتين بالظبط.', 3, false),
-  ('HBA1C', 'سكر تراكمي', 220, 'مش محتاج صيام.', 24, false),
-  ('CBC', 'صورة دم كاملة', 150, 'مش محتاج صيام.', 4, false),
-  ('LIPID', 'دهون الدم والكوليسترول', 260, 'صايم ١٢ ساعة قبل التحليل. المياه عادي.', 6, false),
-  ('TSH', 'هرمون الغدة الدرقية', 200, 'مش محتاج صيام. لو بتاخد علاج الغدة، خده بعد سحب العينة.', 24, false),
-  ('CREAT', 'وظايف الكلى (كرياتينين)', 80, 'مش محتاج صيام.', 4, false),
-  ('ALT', 'إنزيمات الكبد', 120, 'مش محتاج صيام.', 4, false),
-  ('VITD', 'فيتامين د', 550, 'مش محتاج صيام.', 48, false),
-  ('URINE', 'تحليل بول كامل', 50, 'عينة أول الصبح أفضل، في كوباية معقمة من المعمل.', 3, false),
-  ('HCV', 'فيروس سي', 250, 'مش محتاج صيام. النتيجة بتتسلم في المعمل.', 24, true),
-  ('HIV', 'تحليل نقص المناعة', 300, 'مش محتاج صيام. النتيجة بتتسلم في المعمل.', 24, true)
-) v(code, name, price, prep, hours, sensitive)
-on conflict (clinic_id, code) do nothing;
+  ('FBS', 'سكر صايم', 60, 'صايم من ٨ لـ ١٠ ساعات قبل التحليل. المياه عادي.', 3, false, '[{"label": "", "unit": "mg/dL", "range": "70-99"}]'::jsonb),
+  ('PPBS', 'سكر بعد الأكل بساعتين', 60, 'التحليل بعد الأكل بساعتين بالظبط.', 3, false, '[{"label": "", "unit": "mg/dL", "range": "<140"}]'::jsonb),
+  ('HBA1C', 'سكر تراكمي', 220, 'مش محتاج صيام.', 24, false, '[{"label": "", "unit": "%", "range": "<5.7"}]'::jsonb),
+  ('CBC', 'صورة دم كاملة', 150, 'مش محتاج صيام.', 4, false, '[{"label": "Hemoglobin", "unit": "g/dL", "range": "12-17"}, {"label": "RBC", "unit": "×10⁶/µL", "range": "4.0-5.9"}, {"label": "WBC", "unit": "×10³/µL", "range": "4-11"}, {"label": "Platelets", "unit": "×10³/µL", "range": "150-450"}]'::jsonb),
+  ('LIPID', 'دهون الدم والكوليسترول', 260, 'صايم ١٢ ساعة قبل التحليل. المياه عادي.', 6, false, '[{"label": "Total cholesterol", "unit": "mg/dL", "range": "<200"}, {"label": "LDL", "unit": "mg/dL", "range": "<130"}, {"label": "HDL", "unit": "mg/dL", "range": ">40"}, {"label": "Triglycerides", "unit": "mg/dL", "range": "<150"}]'::jsonb),
+  ('TSH', 'هرمون الغدة الدرقية', 200, 'مش محتاج صيام. لو بتاخد علاج الغدة، خده بعد سحب العينة.', 24, false, '[{"label": "", "unit": "mIU/L", "range": "0.4-4.0"}]'::jsonb),
+  ('CREAT', 'وظايف الكلى (كرياتينين)', 80, 'مش محتاج صيام.', 4, false, '[{"label": "", "unit": "mg/dL", "range": "0.6-1.3"}]'::jsonb),
+  ('ALT', 'إنزيمات الكبد', 120, 'مش محتاج صيام.', 4, false, '[{"label": "ALT", "unit": "U/L", "range": "<41"}, {"label": "AST", "unit": "U/L", "range": "<40"}]'::jsonb),
+  ('VITD', 'فيتامين د', 550, 'مش محتاج صيام.', 48, false, '[{"label": "", "unit": "ng/mL", "range": "30-100"}]'::jsonb),
+  ('URINE', 'تحليل بول كامل', 50, 'عينة أول الصبح أفضل، في كوباية معقمة من المعمل.', 3, false, '[{"label": "pH", "unit": "", "range": "4.5-8"}, {"label": "Protein", "unit": "", "range": "Negative"}, {"label": "Glucose", "unit": "", "range": "Negative"}, {"label": "Pus cells", "unit": "/HPF", "range": "0-5"}, {"label": "RBCs", "unit": "/HPF", "range": "0-2"}]'::jsonb),
+  ('HCV', 'فيروس سي', 250, 'مش محتاج صيام. النتيجة بتتسلم في المعمل.', 24, true, '[{"label": "", "unit": "", "range": "Non-reactive"}]'::jsonb),
+  ('HIV', 'تحليل نقص المناعة', 300, 'مش محتاج صيام. النتيجة بتتسلم في المعمل.', 24, true, '[{"label": "", "unit": "", "range": "Non-reactive"}]'::jsonb)
+) v(code, name, price, prep, hours, sensitive, fields)
+on conflict (clinic_id, code) do update set fields = excluded.fields where lab_tests.fields = '[]'::jsonb;
 
 with c as (select id from public.clinics where slug = 'alnoor')
 insert into public.services (clinic_id, name, description, price)

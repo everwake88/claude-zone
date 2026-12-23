@@ -1,7 +1,8 @@
 import { Download } from "lucide-react";
 import { CopyButton } from "@/components/desk/CopyButton";
 import { PrintButton } from "@/components/desk/PrintButton";
-import { QR_PLACES, bookingLink, qrPath } from "@/lib/qr";
+import { Qr } from "@/components/Qr";
+import { QR_PLACES, bookingLink } from "@/lib/qr";
 import { requireStaff } from "@/lib/session";
 import { siteUrl } from "@/lib/site";
 
@@ -23,7 +24,7 @@ export default async function QrPage() {
             <h2 id="card" className="text-[20px] font-bold">{card!.name}</h2>
             <p className="mt-1 text-muted">{card!.use} الورقة A4 بتطلع ١٠ كروت بالمقاس العادي، ٨٥ في ٥٥ مللي.</p>
             <div className="mt-4 flex flex-wrap gap-2">
-              <PrintButton />
+              <PrintButton>اطبع الكروت</PrintButton>
               <a href="/desk/qr/qr" download className="btn btn-plain"><Download aria-hidden size={18} /> نزّل الكود صورة</a>
               <CopyButton text={card!.link} label="انسخ اللينك" />
             </div>
@@ -39,7 +40,7 @@ export default async function QrPage() {
                   <h3 className="font-semibold">{p.name}</h3>
                   <p className="mt-0.5 text-[15px] text-muted">{p.use}</p>
                 </div>
-                <Qr text={p.link} className="size-22 shrink-0" />
+                <Qr text={p.link} label="كود الحجز" className="size-22 shrink-0" />
               </div>
               <div className="mt-auto flex flex-wrap gap-2 pt-4">
                 <CopyButton text={p.link} label="انسخ اللينك" />
@@ -66,16 +67,7 @@ function Card({ clinic, link }: { clinic: string; link: string }) {
         <p className="text-[17px] leading-snug font-bold">{clinic}</p>
         <p className="mt-2 text-[14px] leading-snug">امسح الكود واحجز ميعادك من الموبايل.</p>
       </div>
-      <Qr text={link} className="w-[46%] shrink-0" />
+      <Qr text={link} label="كود الحجز" className="w-[46%] shrink-0" />
     </div>
-  );
-}
-
-function Qr({ text, className }: { text: string; className: string }) {
-  const { size, path } = qrPath(text);
-  return (
-    <svg viewBox={`-2 -2 ${size + 4} ${size + 4}`} role="img" aria-label="كود الحجز" shapeRendering="crispEdges" className={className}>
-      <path d={path} fill="#0b222e" />
-    </svg>
   );
 }

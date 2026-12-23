@@ -24,7 +24,7 @@ export default async function VisitPage({ params }: PageProps<"/desk/visit/[id]"
   ].filter(Boolean).join("، ");
   return (
     <>
-      {!visit.ended && <Live clinicId={staff.clinic.id} tables={["appointments"]} />}
+      <Live clinicId={staff.clinic.id} tables={visit.ended ? ["lab_orders", "lab_order_items"] : ["appointments", "lab_orders", "lab_order_items"]} />
       <VisitScreen key={visit.id} visit={visit} about={about} today={today} listens={sttProvider() ? "yes" : visit.patient.demo ? "sample" : "no"} />
       <p className="hidden print:block">الصفحة دي مش للطباعة.</p>
     </>

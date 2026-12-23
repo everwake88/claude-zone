@@ -57,6 +57,8 @@ const demoPatients = must(await db.from("patients").select("id").eq("clinic_id",
 for (let i = 0; i < demoPatients.length; i += 100) {
   const some = demoPatients.slice(i, i + 100);
   must(await db.from("waitlist_entries").delete().in("patient_id", some));
+  const files = must(await db.from("lab_results").select("file_path, lab_order_items!inner(lab_orders!inner(patient_id))").in("lab_order_items.lab_orders.patient_id", some).not("file_path", "is", null));
+  if (files.length) must(await db.storage.from("lab-results").remove(files.map((f) => f.file_path)));
   for (const table of ["lab_orders", "patient_doctor_summaries", "visits", "appointments"]) must(await db.from(table).delete().in("patient_id", some));
 }
 
@@ -106,46 +108,59 @@ if (named("د. منى خليل")) {
 }
 
 // ---------------------------------------------------------------- what the doctors already know
-const tests = new Map(must(await db.from("lab_tests").select("id, code").eq("clinic_id", clinic.id)).map((t) => [t.code, t.id]));
-const approver = must(await db.from("profiles").select("id").eq("clinic_id", clinic.id).eq("role", "lab_doctor").limit(1))[0]?.id ?? null;
+const tests = new Map(must(await db.from("lab_tests").select("id, code, hours:turnaround_hours").eq("clinic_id", clinic.id)).map((t) => [t.code, t]));
+const who = async (role) => must(await db.from("profiles").select("id").eq("clinic_id", clinic.id).eq("role", role).limit(1))[0]?.id ?? null;
+const [approver, technician] = [await who("lab_doctor"), await who("lab_staff")];
 const DAY = 24 * 60 * MINUTE;
 const dateIn = (days) => new Date(Date.now() + days * DAY).toISOString().slice(0, 10);
 /** "*" first: important. */
 const lines = (all = []) => all.map((t) => ({ text: t.replace(/^\*/, ""), turns: [], ...(t.startsWith("*") && { bold: true }) }));
 
-/** @param labs {code: [[label, value, unit, range, flag?], ...] or null while the lab still has it} */
+const values = (rows) => ({ items: rows.map(([label, value, unit, range, flag]) => ({ label, value, unit, range, ...(flag && { flag }) })) });
+/** One order as it stands. @param labs {code: "ordered" | "collected" | "processing" | {review: rows} | rows, when approved}
+ *  @param told the patient is still to hear that it is ready, and the doctor to open it. */
+async function ordered(visit, patient, doctor, labs, { at, drawn = null, ready = null, told = false }) {
+  const all = Object.entries(labs).filter(([code]) => tests.has(code));
+  const finished = all.every(([, l]) => Array.isArray(l)), waiting = all.every(([, l]) => l === "ordered");
+  const iso = (t) => t && new Date(t).toISOString();
+  const { id: order } = must(await db.from("lab_orders").insert({
+    clinic_id: clinic.id, visit_id: visit, patient_id: patient, ordering_doctor_id: doctor, status: finished ? "ready" : waiting ? "ordered" : "in_progress", created_at: iso(at), changed_at: iso(at),
+    ready_at: finished ? iso(ready) : null, ready_no: finished && told ? 1 : 0, seen_at: finished && !told ? iso(+ready + DAY) : null,
+  }).select("id").single());
+  for (const [code, l] of all) {
+    const test = tests.get(code), rows = Array.isArray(l) ? l : l.review;
+    const { id: item } = must(await db.from("lab_order_items").insert({
+      clinic_id: clinic.id, order_id: order, test_id: test.id, status: Array.isArray(l) ? (told ? "ready" : "delivered") : l.review ? "review" : l,
+      ...(l !== "ordered" && { collected_at: iso(drawn), expected_at: iso(+drawn + test.hours * 60 * MINUTE) }),
+    }).select("id").single());
+    if (rows) must(await db.from("lab_results").insert({
+      item_id: item, clinic_id: clinic.id, entered_by: technician, values: values(rows), ...(Array.isArray(l) && { approved_by: approver, approved_at: iso(ready) }),
+    }));
+  }
+}
+
+/** @param labs results by test: {code: [[label, value, unit, range, flag?], ...]} */
 async function visited(name, daysAgo, { answers = [], back = null, labs = null, ...report }) {
   const who = inside.get(name);
   if (!who) return;
   const at = new Date(clock - daysAgo * DAY);
-  const { id: appointment } = must(await db.from("appointments").insert({
-    clinic_id: clinic.id, doctor_id: who.doctor.id, patient_id: who.patient, starts_at: at.toISOString(), ends_at: new Date(+at + 15 * MINUTE).toISOString(),
-    status: "done", fee: who.doctor.fee, source: "qr", created_at: new Date(+at - 2 * DAY).toISOString(), confirmed_at: new Date(+at - DAY).toISOString(),
-  }).select("id").single());
-  const { id: visit } = must(await db.from("visits").insert({
-    clinic_id: clinic.id, appointment_id: appointment, doctor_id: who.doctor.id, patient_id: who.patient, started_at: at.toISOString(),
-    ended_at: new Date(+at + 12 * MINUTE).toISOString(), saved_at: new Date(+at + 14 * MINUTE).toISOString(), report_status: "saved",
-    follow_up_date: back === null ? null : dateIn(back - daysAgo),
+  const visit = await wentIn(who, at, { answers, back: back === null ? null : dateIn(back - daysAgo), ...report });
+  if (labs && approver) await ordered(visit, who.patient, who.doctor.id, labs, { at, drawn: +at + DAY, ready: +at + 2 * DAY });
+}
+/** A finished, saved visit. Today's appointment if there is one, or an older one of its own. */
+async function wentIn({ patient, doctor }, at, { answers = [], back = null, appointment = null, ...report }) {
+  const after = (minutes) => new Date(+at + minutes * MINUTE).toISOString();
+  appointment ??= must(await db.from("appointments").insert({
+    clinic_id: clinic.id, doctor_id: doctor.id, patient_id: patient, starts_at: after(0), ends_at: after(15),
+    status: "done", fee: doctor.fee, source: "qr", created_at: new Date(+at - 2 * DAY).toISOString(), confirmed_at: new Date(+at - DAY).toISOString(),
+  }).select("id").single()).id;
+  return must(await db.from("visits").insert({
+    clinic_id: clinic.id, appointment_id: appointment, doctor_id: doctor.id, patient_id: patient, started_at: after(0), ended_at: after(12), saved_at: after(14), report_status: "saved", follow_up_date: back,
     report: {
       ...Object.fromEntries(["complaint", "history", "findings", "diagnosis", "plan", "tests"].map((k) => [k, lines(report[k])])),
       answers: answers.map(([question, text]) => ({ question, ...lines([text])[0] })), follow_up: null,
     },
-  }).select("id").single());
-  if (!labs) return;
-  const waiting = Object.values(labs).some((v) => v === null);
-  const { id: order } = must(await db.from("lab_orders").insert({
-    clinic_id: clinic.id, visit_id: visit, patient_id: who.patient, ordering_doctor_id: who.doctor.id, status: waiting ? "in_progress" : "ready", created_at: at.toISOString(),
-  }).select("id").single());
-  for (const [code, values] of Object.entries(labs)) {
-    if (!tests.has(code)) continue;
-    const { id: item } = must(await db.from("lab_order_items").insert({
-      clinic_id: clinic.id, order_id: order, test_id: tests.get(code), status: values ? "ready" : "processing", collected_at: new Date(+at + DAY).toISOString(),
-    }).select("id").single());
-    if (values && approver) must(await db.from("lab_results").insert({
-      item_id: item, clinic_id: clinic.id, approved_by: approver, approved_at: new Date(+at + 2 * DAY).toISOString(),
-      values: { items: values.map(([label, value, unit, range, flag]) => ({ label, value, unit, range, ...(flag && { flag }) })) },
-    }));
-  }
+  }).select("id").single()).id;
 }
 async function remembered(name, summary) {
   const who = inside.get(name);
@@ -169,13 +184,43 @@ await remembered("عبد العزيز منصور", "كان بيتابع ضغط،
 await visited("كوثر إبراهيم", 21, {
   complaint: ["خفقان بيجي بالليل"], answers: [["بتشربي قهوة كام مرة؟", "*أربع فناجين، آخرهم بالليل"], ["بيحصل دوخة معاه؟", "لا"]], history: ["*حساسية من السلفا"],
   findings: ["النبض 92 ومنتظم", "الضغط 125 على 80"], plan: ["فنجان واحد الصبح بس", "تكتب مواعيد الخفقان"], tests: ["TSH", "صورة دم"], back: 21,
-  labs: { TSH: [["", "2.1", "mIU/L", "0.4-4.0"]], CBC: null },
+  labs: { TSH: [["", "2.1", "mIU/L", "0.4-4.0"]], CBC: [["Hemoglobin", "12.8", "g/dL", "12-17"], ["WBC", "6.4", "×10³/µL", "4-11"], ["Platelets", "265", "×10³/µL", "150-450"]] },
 });
 await remembered("كوثر إبراهيم", "جت بخفقان بالليل من غير دوخة، وكانت بتشرب أربع فناجين قهوة. الضغط 125 على 80 والنبض 92 ومنتظم. قلّلنا القهوة لفنجان الصبح، وطلبت TSH وصورة دم. عندها حساسية من السلفا.");
 await visited("آدم حسام", 64, {
   complaint: ["نهجان مع المجهود"], findings: ["الضغط 130 على 80"], diagnosis: ["محتاج رسم قلب بالمجهود قبل ما نحكم"], plan: ["يبعد عن المجهود لحد الرسم"], tests: ["رسم قلب بالمجهود"], back: 14,
 });
 await remembered("آدم حسام", "جه بنهجان مع المجهود، والضغط 130 على 80. طلبت رسم قلب بالمجهود، ويبعد عن المجهود لحد ما يتعمل.");
+
+// The lab, with something in every column: seen this morning, or in the last two days.
+const heartDoctor = named("د. أحمد سامي");
+if (heartDoctor && approver) {
+  let more = 0;
+  /** @param from minutes from now that the visit began; drawn and ready likewise */
+  const sent = async (name, from, labs, { drawn = null, ready = null, ...report }) => {
+    let seen = inside.get(name);
+    if (!seen) {
+      const patient = must(await db.from("patients").upsert({
+        clinic_id: clinic.id, name, name_key: name, phone: `+20100000970${String(++more).padStart(2, "0")}`, birth_year: 1948 + more * 9, consent_at: time(-6000), is_demo: true,
+      }, { onConflict: "clinic_id,phone,name_key" }).select("id").single());
+      seen = { doctor: heartDoctor, patient: patient.id, appointment: null };
+    }
+    const at = new Date(clock + from * MINUTE), when = (minutes) => (minutes === null ? null : clock + minutes * MINUTE);
+    const visit = await wentIn(seen, at, { appointment: seen.appointment, ...report });
+    await ordered(visit, seen.patient, heartDoctor.id, labs, { at: +at + 10 * MINUTE, drawn: when(drawn), ready: when(ready), told: true });
+  };
+  await sent("عزت فهمي", -128, { FBS: "ordered", LIPID: "ordered" }, { complaint: ["متابعة ضغط"], findings: ["الضغط 135 على 85"], tests: ["سكر صايم", "دهون"] });
+  await sent("سامية عوض", -115, { CBC: "collected", TSH: "collected" }, { complaint: ["تعب وخمول بقاله شهر"], tests: ["صورة دم", "TSH"], drawn: -35 });
+  await sent("رمضان بدوي", -100, { CREAT: "processing", ALT: "processing" }, { complaint: ["متابعة"], tests: ["وظايف كلى", "إنزيمات كبد"], drawn: -80 });
+  await sent("فوزية عطا", -2000, { HBA1C: "processing" }, { complaint: ["متابعة سكر"], tests: ["سكر تراكمي"], drawn: -1620 });
+  await sent("هدى المصري", -85, {
+    LIPID: { review: [["Total cholesterol", "212", "mg/dL", "<200", "high"], ["LDL", "136", "mg/dL", "<130", "high"], ["HDL", "47", "mg/dL", ">40"], ["Triglycerides", "145", "mg/dL", "<150"]] },
+    FBS: { review: [["", "92", "mg/dL", "70-99"]] },
+  }, { complaint: ["كشف دوري"], tests: ["دهون", "سكر صايم"], drawn: -70 });
+  await sent("سمير غالي", -1500, { HCV: { review: [["", "Non-reactive", "", "Non-reactive"]] } }, { complaint: ["تحاليل قبل عملية"], tests: ["فيروس سي"], drawn: -1400 });
+  await sent("تهاني رفعت", -2960, { FBS: [["", "108", "mg/dL", "70-99", "high"]], LIPID: [["Total cholesterol", "188", "mg/dL", "<200"], ["LDL", "112", "mg/dL", "<130"], ["HDL", "51", "mg/dL", ">40"], ["Triglycerides", "126", "mg/dL", "<150"]] },
+    { complaint: ["متابعة بعد شهر"], tests: ["سكر صايم", "دهون"], drawn: -300, ready: -10 });
+}
 
 // Seen today, and the report still waits for its doctor.
 const unread = inside.get("شريف حمدي");
@@ -334,6 +379,7 @@ if (at) {
   }));
 }
 if (inside.size) console.log("\nSign in as ahmed@… and press «ابدأ» beside عبد العزيز منصور: two past visits, lab results, and a sample conversation to listen to.");
+if (approver) console.log("\nSign in as lab-staff@… or lab-doctor@… for the lab: samples in every column, one of them late. «تهاني رفعت» can open their result: press «اكتب الرسايل اللي جه وقتها» in «المتبعت» as owner@… or secretary@…, then the link in their message (after nine in the morning).");
 if (inLine) console.log("\nA line that is moving right now in «الدور». Press «دخّل», then see what each patient was told in «المتبعت».");
 console.log("\n6 sample conversations in المحادثات. Open one and write as the patient, or press «جرّب المساعد».");
 console.log(`\n${made} sample bookings in ${clinic.name}. Booking page: /c/${clinic.slug}`);
