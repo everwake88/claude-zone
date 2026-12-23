@@ -65,7 +65,7 @@ One Next.js app keeps auth, types and deploys simple. Split later only if needed
 - Lab tables: lab_staff, lab_doctor, and the ordering doctor for their own orders; secretary sees order status only.
 - Conversations/messages: secretary, owner. Doctors don't need the inbox.
 - Dashboard views expose aggregates only.
-- n8n uses the service-role key **server-side only**; never ship it to the browser.
+- n8n never holds a database key. It reaches the app with a shared key, and only the app's server uses the service-role key.
 
 ## Live speech-to-text (F12)
 
@@ -94,7 +94,21 @@ Server route `/api/visits/[id]/organize` → Claude with:
 - structured JSON output (schema in code). Result saved as `report_status = draft`; doctor edits; "save"
   flips to `saved`, regenerates the patient–doctor summary, and writes `follow_up_date` (→ F16).
 
+## Messaging, as built in phase 2
+
+One outbox. The database decides who is due (`due_messages()`: reminders, morning lists, waitlist offers), the app
+writes the words into `notifications` (one row per message, unique key), and n8n carries them to WhatsApp and
+brings the taps back. So a message can't be sent twice, a failed one is visible on the desk, and the same code runs
+in test mode without n8n. The contract between the app and n8n is in `n8n/README.md`.
+
+A freed time (`slot_openings`) is offered to the first three people waiting whose days and hours fit
+(`waitlist_offers`). If none takes it within half an hour, the next three hear. The first to accept gets it, held by
+a row lock and the no-overlap rule on `appointments`. Someone who already has a later booking is moved, not booked twice.
+
 ## n8n workflows
+
+Rows 1 (WhatsApp, no agent yet), 5, 6, 7 and 9 are built as two workflows, `1-send` and `2-receive`. The database
+webhooks and cron queries the table names were replaced by the outbox above.
 
 | # | Workflow | Trigger |
 |---|---|---|

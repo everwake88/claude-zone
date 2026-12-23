@@ -107,9 +107,12 @@ describe("Meta's answer", () => {
     ["busy", 400, { error: { code: 130429, message: "Rate limit hit" } }, false, true],
     ["down", 503, "<html>", false, true],
     ["not on WhatsApp", 400, { error: { code: 131026, message: "Message undeliverable" } }, false, false],
-    ["never reached", null, { message: "getaddrinfo ENOTFOUND graph.facebook.com" }, false, true],
-    // It may have arrived before the line dropped, so it is not sent twice.
-    ["lost on the way", null, { message: "socket hang up" }, false, false],
+    // As n8n words them (n8n/workflows/1-send.json).
+    ["never found", null, { error: "ENOTFOUND The connection cannot be established getaddrinfo ENOTFOUND graph.facebook.com" }, false, true],
+    ["never let in", null, { error: "ECONNREFUSED The service refused the connection - perhaps it is offline" }, false, true],
+    // These may have arrived before the line dropped, so they are not sent twice.
+    ["lost on the way", null, { error: "ECONNRESET The connection to the server was closed unexpectedly socket hang up" }, false, false],
+    ["no answer in time", null, { error: "ECONNABORTED The connection was aborted timeout of 20000ms exceeded" }, false, false],
   ] as const)("%s", (_, status, answer, ok, retry) => {
     expect(readOutcome(status, answer)).toMatchObject({ ok, retry });
   });

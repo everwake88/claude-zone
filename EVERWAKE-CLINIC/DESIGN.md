@@ -8,6 +8,9 @@ pills. Free times are open boxes you can press.
   Numbers a patient reads are Arabic digits; phone numbers and codes on the desk are Latin.
 - **Colour:** `src/app/globals.css` holds every token. Navy is the ground and the ink. Gold is for the one main
   action on a screen, and for "now". Green, amber and red only ever mean confirmed, waiting, problem.
+- **Messages:** what was sent is quoted on the grey page colour inside a white line of the book, with its fate beside
+  it: a word, and red only when it did not arrive. In test mode the message's own buttons work, so the desk can play
+  the patient. A waitlist offer uses the navy card of a confirmed booking, because it is about to become one.
 - **Shape:** flat white sheets on a cool grey page. No shadows except under the search box, no gradients,
   no coloured side stripes, no small caps labels above headings.
 - **Direction:** right to left everywhere, with logical properties (`ps-`, `ms-`, `start`). Phone numbers, emails

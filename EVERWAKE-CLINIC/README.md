@@ -5,20 +5,28 @@ Egyptian clinics with labs. Next.js + Supabase + Vercel + n8n.
 
 Start with `CLAUDE.md`, then `docs/SPEC.md`. Accounts and keys: `docs/SETUP.md`.
 
-## What works now (phases 0 and 1)
+## What works now (phases 0 to 2)
 
 | Try | Where |
 |---|---|
 | Book as a patient | `/c/alnoor?src=qr` on a phone: specialty, day, time, done. Search «ضغط» or «ركبه» |
 | Race for a slot | Open the same time on two phones and book both. The second is offered other times, and keeps what they typed |
-| Change your mind | The booking's own page: add to calendar, or cancel, which frees the slot at once |
+| Change your mind | The booking's own page: move it to another time, add it to the calendar, or cancel, which frees the slot at once |
+| Wait for a full day | A doctor whose day is full shows «ادخل قايمة الانتظار». With a booking already: «بلّغني لو فضي ميعاد أقرب» |
 | The desk | `/desk` as the secretary. Leave it open and book on a phone: it appears by itself. Confirm it, and the patient's page changes |
 | Roles | Sign in as `ahmed@…`: only his patients, with the complaint. The secretary and the owner never see it |
+| Reminders | `/desk/messages`: press «اكتب الرسايل اللي جه وقتها», then tap a reminder's own buttons as if you were the patient: confirm, cancel, change |
+| A freed time | Cancel one of tomorrow's bookings with د. أحمد سامي (his day is full, and four people are waiting). The first three get an offer on `/desk/messages`. Tap «احجزهولي» on one: it is booked, and the others hear it is taken |
+| The waitlist | `/desk/waitlist`: who is waiting, who has an offer, and adding someone who calls |
+| Message times | `/desk/settings` as the owner: when reminders and the doctors' morning lists go out, and each doctor's WhatsApp |
 | Booking cards | `/desk/qr`: one code per place, and a sheet of ten cards to print |
 | Accounts | `/desk/staff` as the owner: one-time passwords, stop and start |
 
-Mocked until the keys arrive: WhatsApp and n8n (the message is written on the appointment, marked
-«تجريبي») and speech-to-text.
+Mocked until the keys arrive: WhatsApp and n8n (every message is written on the messages page, marked
+«تجربة، متبعتتش») and speech-to-text. The n8n workflows are ready to import: `n8n/README.md`.
+
+Two rules worth knowing when you try it. Waitlist offers go out between 9 in the morning and 10 at night, so
+nobody is woken up. A reminder is skipped when the booking was made too close to it.
 
 ## On your own machine
 

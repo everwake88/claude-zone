@@ -12,7 +12,7 @@ insert into t.v select 'zone', 'Etc/GMT' || case when o > 0 then '-' || o when o
   from (select case when 10 - h < -12 then 34 - h else 10 - h end as o
         from (select extract(hour from now() at time zone 'UTC')::int as h) x) y;
 insert into public.clinics (slug, name, timezone, settings, wa_phone_id) values ('t-msg', 'Msg', t.g('zone'),
-  '{"booking_days_ahead": 14, "booking_lead_minutes": 0, "reminder_hours": [24, 2], "doctor_schedule_time": "09:30"}', '100200300');
+  '{"booking_days_ahead": 14, "booking_lead_minutes": 0, "reminder_hours": [24, 2], "doctor_schedule_time": "09:30"}', '990000000001');
 insert into t.v select 'clinic', id::text from public.clinics where slug = 't-msg';
 insert into public.specialties (clinic_id, slug, name) values (t.g('clinic')::uuid, 'heart', 'قلب'), (t.g('clinic')::uuid, 'skin', 'جلدية');
 insert into public.doctors (clinic_id, specialty_id, name, title, fee)
@@ -86,9 +86,9 @@ select is(t.save(jsonb_build_object('type', 'reminder_24h', 'appointment_id', t.
 
 -- ------------------------------------------------ sending
 insert into t.v select 'claimed', public.claim_messages()::text;
-select is((select count(*)::int from jsonb_array_elements(t.g('claimed')::jsonb) m where m ->> 'wa_phone_id' = '100200300'), 1, 'the sender gets the message');
+select is((select count(*)::int from jsonb_array_elements(t.g('claimed')::jsonb) m where m ->> 'wa_phone_id' = '990000000001'), 1, 'the sender gets the message');
 select is((select status from public.notifications where appointment_id = t.g('tomorrow')::uuid), 'sending', 'it is marked as handed over');
-select is((select count(*)::int from jsonb_array_elements(public.claim_messages()) m where m ->> 'wa_phone_id' = '100200300'), 0, 'and handed over once');
+select is((select count(*)::int from jsonb_array_elements(public.claim_messages()) m where m ->> 'wa_phone_id' = '990000000001'), 0, 'and handed over once');
 insert into t.v select 'n', id::text from public.notifications where appointment_id = t.g('tomorrow')::uuid;
 
 select public.message_result(t.g('n')::uuid, false, null, 'busy', true);
@@ -147,8 +147,8 @@ select is((select fee from public.appointments where id = t.g('late')::uuid), 50
 select is(public.move_booking(t.g('soon.token'), t.g('doctor')::uuid, t.at(2, '12:00')) ->> 'code', 'cannot_move', 'a cancelled booking stays cancelled');
 
 -- ------------------------------------------------ what patients write
-select is(public.receive_message('100200300', '201012345678', '+201012345678', 'wamid.in1', 'text', 'ممكن أأجل؟', true) ->> 'new', 'true', 'a patient writes');
-select is(public.receive_message('100200300', '201012345678', '+201012345678', 'wamid.in1', 'text', 'ممكن أأجل؟', true) ->> 'new', 'false', 'Meta sends it twice: kept once');
+select is(public.receive_message('990000000001', '201012345678', '+201012345678', 'wamid.in1', 'text', 'ممكن أأجل؟', true) ->> 'new', 'true', 'a patient writes');
+select is(public.receive_message('990000000001', '201012345678', '+201012345678', 'wamid.in1', 'text', 'ممكن أأجل؟', true) ->> 'new', 'false', 'Meta sends it twice: kept once');
 select is((select unread_count from public.conversations where clinic_id = t.g('clinic')::uuid), 1, 'one unread');
 select is(public.receive_message('999999999', '2010', '+201012345678', 'wamid.in2', 'text', 'x', true), null, 'a number that belongs to no clinic');
 

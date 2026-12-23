@@ -1,0 +1,249 @@
+{
+  "name": "Clinic WhatsApp 3: set up",
+  "nodes": [
+    {
+      "parameters": {
+        "content": "## Run once, by hand\n**Texts:** sends the message texts to Meta for approval. Run it again after a text changes; Meta answers *already exists* for the ones it has.\n**Replies:** connects the WhatsApp account to the Meta app. Without it no button tap ever arrives.\n\n1. **Settings**: the app's address and the WhatsApp Business Account id.\n2. Pick **Clinic app key** in *Get the texts from the app*.\n3. Pick **WhatsApp API** in *Submit to Meta* and *Connect the account for replies*.\n4. Execute, and read the two last nodes.",
+        "width": 440,
+        "height": 380
+      },
+      "id": "e377e3ce-cefc-5e72-9e06-87351f40ed99",
+      "name": "Read me",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -560,
+        -60
+      ]
+    },
+    {
+      "parameters": {},
+      "id": "c1485882-11d1-55ea-b9cf-90f9f59232bc",
+      "name": "Start",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        -60,
+        100
+      ]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "72bcb328-7e5c-5618-a20b-d9b7427a3147",
+              "name": "app_url",
+              "value": "https://YOUR-APP.vercel.app",
+              "type": "string"
+            },
+            {
+              "id": "41623026-883f-55b5-97c5-b5eb7f7a0b17",
+              "name": "business_account_id",
+              "value": "YOUR-WHATSAPP-BUSINESS-ACCOUNT-ID",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "fb12032a-88cf-5b8b-8107-30f899f04f9e",
+      "name": "Settings",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        180,
+        100
+      ]
+    },
+    {
+      "parameters": {
+        "url": "={{ $('Settings').first().json.app_url.replace(/\\/+$/, '') }}/api/automation/templates",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "options": {
+          "timeout": 30000
+        }
+      },
+      "id": "63a0f21e-12fe-5754-b8de-ba6e8f1856d3",
+      "name": "Get the texts from the app",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        400,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "fieldToSplitOut": "templates",
+        "options": {}
+      },
+      "id": "0bf7f6ed-da8d-5bb7-9816-eb79b3a50206",
+      "name": "One text at a time",
+      "type": "n8n-nodes-base.splitOut",
+      "typeVersion": 1,
+      "position": [
+        620,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "=https://graph.facebook.com/v26.0/{{ $('Settings').first().json.business_account_id }}/message_templates",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "whatsAppApi",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify($json) }}",
+        "options": {
+          "response": {
+            "response": {
+              "fullResponse": true,
+              "neverError": true
+            }
+          },
+          "timeout": 20000,
+          "batching": {
+            "batch": {
+              "batchSize": 1,
+              "batchInterval": 500
+            }
+          }
+        }
+      },
+      "id": "b405d673-3b17-5c51-8d48-c0d00f692d6f",
+      "name": "Submit to Meta",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        840,
+        0
+      ],
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "85528d7a-10ab-5e2a-a48b-20b1999665d3",
+              "name": "template",
+              "value": "={{ $('One text at a time').item.json.name }}",
+              "type": "string"
+            },
+            {
+              "id": "f3d552c1-3d90-5b50-86da-0fccc59e12dd",
+              "name": "answer",
+              "value": "={{ $json.body?.status ?? $json.body?.error?.error_user_msg ?? $json.body?.error?.message ?? 'no answer' }}",
+              "type": "string"
+            },
+            {
+              "id": "639f56d3-8984-5774-bd59-eb307b9d424b",
+              "name": "category",
+              "value": "={{ $json.body?.category ?? '' }}",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "732b5bbb-12d3-5d91-8625-ba34a66122c8",
+      "name": "What Meta said",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        1060,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "=https://graph.facebook.com/v26.0/{{ $json.business_account_id }}/subscribed_apps",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "whatsAppApi",
+        "options": {
+          "timeout": 20000
+        }
+      },
+      "id": "a2c032fc-69f1-5c3a-b553-7d85a756ae6c",
+      "name": "Connect the account for replies",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        400,
+        220
+      ]
+    }
+  ],
+  "connections": {
+    "Start": {
+      "main": [
+        [
+          {
+            "node": "Settings",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Settings": {
+      "main": [
+        [
+          {
+            "node": "Get the texts from the app",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Connect the account for replies",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get the texts from the app": {
+      "main": [
+        [
+          {
+            "node": "One text at a time",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "One text at a time": {
+      "main": [
+        [
+          {
+            "node": "Submit to Meta",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Submit to Meta": {
+      "main": [
+        [
+          {
+            "node": "What Meta said",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "pinData": {},
+  "tags": []
+}

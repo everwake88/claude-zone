@@ -1,0 +1,246 @@
+{
+  "name": "Clinic WhatsApp 1: send",
+  "nodes": [
+    {
+      "parameters": {
+        "content": "## Sends whatever is due\nThe app decides who gets what and when. This only carries it to WhatsApp and reports back.\n\n1. **Settings**: put the app's address in `app_url`.\n2. Pick the **Clinic app key** credential in the three nodes that talk to the app.\n3. Pick the **WhatsApp API** credential in *Send it to WhatsApp*.\n4. Publish.\n\nSuccessful runs are not kept, because they hold patients' names and numbers.",
+        "width": 440,
+        "height": 320
+      },
+      "id": "5e5d0378-aac7-5f37-bfbb-514dc3f102d4",
+      "name": "Read me",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -560,
+        -60
+      ]
+    },
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "everwake-clinic-send",
+        "authentication": "headerAuth",
+        "responseMode": "onReceived",
+        "options": {}
+      },
+      "id": "947bfb8a-8bb0-59f3-88aa-6b01c97c91a2",
+      "name": "The app has something to send",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [
+        -60,
+        0
+      ],
+      "webhookId": "63a98258-5f44-5d0a-b991-7e2f48a61d0f"
+    },
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "minutes",
+              "minutesInterval": 5
+            }
+          ]
+        }
+      },
+      "id": "c8714154-a959-5581-8e20-fb6104cc3a12",
+      "name": "Every 5 minutes",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        -60,
+        200
+      ]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "07f4c557-cafd-54ae-8d4d-756a29cad1d8",
+              "name": "app_url",
+              "value": "https://YOUR-APP.vercel.app",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "f6851907-d2dd-588a-abc0-fc53dddd5358",
+      "name": "Settings",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        180,
+        100
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $('Settings').first().json.app_url.replace(/\\/+$/, '') }}/api/automation/next",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "options": {
+          "timeout": 30000
+        }
+      },
+      "id": "3d4f3447-4919-5128-8e5e-125332dd540a",
+      "name": "Ask the app what to send",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        400,
+        100
+      ]
+    },
+    {
+      "parameters": {
+        "fieldToSplitOut": "messages",
+        "options": {}
+      },
+      "id": "edebf0a0-ebe5-5eb4-9f50-bd210c275fd6",
+      "name": "One message at a time",
+      "type": "n8n-nodes-base.splitOut",
+      "typeVersion": 1,
+      "position": [
+        620,
+        100
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "=https://graph.facebook.com/v26.0/{{ $json.from }}/messages",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "whatsAppApi",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify($json.payload) }}",
+        "options": {
+          "response": {
+            "response": {
+              "fullResponse": true,
+              "neverError": true
+            }
+          },
+          "timeout": 20000
+        }
+      },
+      "id": "3d5c2834-7a85-5e0c-a750-d74d124033bc",
+      "name": "Send it to WhatsApp",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        840,
+        100
+      ],
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $('Settings').first().json.app_url.replace(/\\/+$/, '') }}/api/automation/result",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ id: $('One message at a time').item.json.id, status: $json.statusCode ?? null, answer: $json.body ?? { error: [$json.error?.code, $json.error?.cause?.code, $json.error?.message, ...($json.error?.messages ?? [])].filter(Boolean).join(' ') } }) }}",
+        "options": {
+          "timeout": 20000
+        }
+      },
+      "id": "0bc87a15-3565-5f62-999c-a0d619e3a690",
+      "name": "Tell the app what WhatsApp said",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1060,
+        100
+      ],
+      "retryOnFail": true,
+      "maxTries": 4,
+      "waitBetweenTries": 3000
+    }
+  ],
+  "connections": {
+    "The app has something to send": {
+      "main": [
+        [
+          {
+            "node": "Settings",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Every 5 minutes": {
+      "main": [
+        [
+          {
+            "node": "Settings",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Settings": {
+      "main": [
+        [
+          {
+            "node": "Ask the app what to send",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Ask the app what to send": {
+      "main": [
+        [
+          {
+            "node": "One message at a time",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "One message at a time": {
+      "main": [
+        [
+          {
+            "node": "Send it to WhatsApp",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Send it to WhatsApp": {
+      "main": [
+        [
+          {
+            "node": "Tell the app what WhatsApp said",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "saveDataSuccessExecution": "none",
+    "saveDataErrorExecution": "all",
+    "saveManualExecutions": false,
+    "saveExecutionProgress": false
+  },
+  "pinData": {},
+  "tags": []
+}

@@ -95,8 +95,8 @@ select is((select status::text || '|' || source || '|' || fee || '|' || (starts_
 select is(public.accept_offer(t.g('w4'), t.g('opening')::uuid) ->> 'id', t.g('won'), 'tapping twice is the same booking');
 select is(public.accept_offer(t.g('w2'), t.g('opening')::uuid) ->> 'code', 'taken', 'the next one is told it is taken');
 select is((select count(*)::int from public.appointments where clinic_id = t.g('clinic')::uuid and starts_at = t.at('day', '17:20') and status <> 'cancelled'), 1, 'one booking for that time');
-select is((select array_agg(v.k order by v.k) from t.due('waitlist_slot_taken') m join t.v on v.v = m ->> 'token'), array['w2', 'w3'],
-  'whoever has not answered hears it is taken; not who accepted or declined');
+select is((select array_agg(v.k order by v.k) from t.due('waitlist_slot_taken') m join t.v on v.v = m ->> 'token'), array['w3'],
+  'whoever has not answered hears it is taken; not who accepted, declined, or was told as they tapped');
 select t.save_all();
 select is_empty($$select * from t.due('waitlist_slot_taken')$$, 'once');
 select is((select status from public.waitlist_entries where token = t.g('w4')), 'booked', 'the winner leaves the list');
@@ -110,7 +110,7 @@ insert into t.v select 'opening2', t.opening()::text;
 select is(t.open_offers(), array['w1', 'w2', 'w3'], 'offered again, to the front of the line');
 select is(t.book('walkin', t.at('day', '17:40'), 50), 'true', 'someone books it from the app');
 select is(public.accept_offer(t.g('w1'), t.g('opening2')::uuid) ->> 'code', 'taken', 'so the offer is gone');
-select is((select count(*)::int from t.due('waitlist_slot_taken')), 3, 'and all three are told');
+select is((select count(*)::int from t.due('waitlist_slot_taken')), 2, 'and the two who did not tap are told');
 select t.save_all();
 
 -- ------------------------------------------------ waiting for something earlier

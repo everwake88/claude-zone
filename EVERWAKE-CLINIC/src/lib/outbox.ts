@@ -164,6 +164,13 @@ async function answer(code: string, site: string, key: string, from?: string): P
   return true;
 }
 
+async function answered(clinic: string, key: string): Promise<boolean> {
+  const { count, error } = await serviceClient().from("notifications").select("id", { count: "exact", head: true })
+    .eq("clinic_id", clinic).eq("dedupe_key", key);
+  if (error) throw new Error(`notifications: ${error.message}`);
+  return Boolean(count);
+}
+
 /** Test mode: the secretary taps the button the patient would have tapped. */
 export async function tapInTestMode(code: string, site: string): Promise<boolean> {
   return answer(code, site, `reply:test:${randomUUID()}`);
@@ -203,9 +210,11 @@ export async function receive(value: Inbound, site: string): Promise<void> {
       p_body: m.text?.body ?? m.button?.text ?? m.interactive?.button_reply?.title ?? m.image?.caption ?? m.document?.caption ?? m.video?.caption ?? null,
       p_needs_staff: !ours,
     });
-    // Meta repeats a delivery it thinks was lost. The first one was already acted on.
-    if (!kept?.new) continue;
-    if (ours && (await answer(code!, site, `reply:${m.id}`, phone ?? thread))) continue;
+    if (!kept) continue; // a number that isn't one of our clinics
+    const key = `reply:${m.id}`;
+    // Meta and n8n repeat a delivery they think was lost. Answered means it was acted on.
+    if (!kept.new && (await answered(kept.clinic.id, key))) continue;
+    if (ours && (await answer(code!, site, key, phone ?? thread))) continue;
     await queue([{
       clinic: kept.clinic, type: "reply", key: `nobody:${thread}:${dateOf(new Date(), kept.clinic.timezone)}`,
       to: phone ?? thread, name: null, body: replies.nobodyHere(kept.clinic, site), message: { buttons: [] },

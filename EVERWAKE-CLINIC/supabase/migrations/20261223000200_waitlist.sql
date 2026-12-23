@@ -201,7 +201,7 @@ language sql stable security definer set search_path = '' as $$
   cross join lateral (select case o.status when 'open' then 'waitlist_slot_offer' else 'waitlist_slot_taken' end as type) k
   where c.active and op.starts_at > now() and private.awake(c)
     -- "It's taken" only makes sense to someone who got the offer and hasn't answered it.
-    and (o.status = 'open' or o.status = 'taken' and exists (
+    and (o.status = 'open' or o.status = 'taken' and o.answered_at is null and exists (
       select 1 from public.notifications n where n.clinic_id = c.id and n.dedupe_key = 'waitlist_slot_offer:' || o.id
         and n.status in ('sending', 'sent', 'delivered', 'read', 'mock')))
     and not exists (select 1 from public.notifications n where n.clinic_id = c.id and n.dedupe_key = k.type || ':' || o.id)
@@ -345,6 +345,16 @@ language sql stable security definer set search_path = '' as $$
 $$;
 grant execute on function public.waitlist_by_token(text) to service_role;
 
+-- Tapped too late. The tap is answered on the spot, so no separate notice follows.
+create function private.missed_offer(p_opening uuid, p_entry uuid) returns jsonb
+language plpgsql security definer set search_path = '' as $$
+begin
+  perform private.close_opening(p_opening);
+  update public.waitlist_offers set answered_at = now()
+    where opening_id = p_opening and entry_id = p_entry and status = 'taken';
+  return jsonb_build_object('ok', false, 'code', 'taken');
+end $$;
+
 -- First to accept gets it. Both locks and the no-overlap rule stand behind that.
 create function public.accept_offer(p_token text, p_opening uuid) returns jsonb
 language plpgsql security definer set search_path = '' as $$
@@ -371,8 +381,7 @@ begin
   select (op.starts_at at time zone c.timezone)::date into v_day from public.clinics c where c.id = op.clinic_id;
   select x.* into v_slot from private.doctor_slots(op.doctor_id, v_day, v_day) x where x.starts_at = op.starts_at and x.free;
   if op.closed_at is not null or v_slot is null then
-    perform private.close_opening(op.id);
-    return jsonb_build_object('ok', false, 'code', 'taken');
+    return private.missed_offer(op.id, e.id);
   end if;
 
   begin
@@ -387,8 +396,7 @@ begin
       insert into public.appointment_tokens values (v_appointment, e.clinic_id, private.new_token());
     end if;
   exception when exclusion_violation then
-    perform private.close_opening(op.id);
-    return jsonb_build_object('ok', false, 'code', 'taken');
+    return private.missed_offer(op.id, e.id);
   end;
 
   update public.waitlist_entries set status = 'booked', appointment_id = v_appointment where id = e.id;

@@ -1,0 +1,125 @@
+{
+  "name": "Clinic WhatsApp 2: replies",
+  "nodes": [
+    {
+      "parameters": {
+        "content": "## Button taps, messages and receipts\nn8n checks Meta's signature. The app confirms, cancels or books, and writes the answer.\n\n1. **Settings**: the app's address.\n2. Pick the **WhatsApp OAuth API** credential (the Meta app's id and secret) in the trigger.\n3. Pick the **Clinic app key** credential in the last node.\n4. Publish. n8n registers the webhook with Meta by itself.\n\nOne Meta app can feed only one trigger like this.",
+        "width": 440,
+        "height": 320
+      },
+      "id": "1fb86708-d5b1-5f32-8847-9ab92e73f78a",
+      "name": "Read me",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -560,
+        -60
+      ]
+    },
+    {
+      "parameters": {
+        "updates": [
+          "messages"
+        ],
+        "options": {
+          "messageStatusUpdates": [
+            "delivered",
+            "read",
+            "failed"
+          ]
+        }
+      },
+      "id": "fa488097-726c-5bf7-9e7d-4268cc7cadc4",
+      "name": "WhatsApp",
+      "type": "n8n-nodes-base.whatsAppTrigger",
+      "typeVersion": 1,
+      "position": [
+        -60,
+        100
+      ],
+      "webhookId": "5adeabf0-d1f9-50fd-83e9-c448892a52d9"
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "c7d83f33-2886-5b69-950f-b322bad2b186",
+              "name": "app_url",
+              "value": "https://YOUR-APP.vercel.app",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "62f90c32-ba65-5ee4-a2b3-d13669a1f1b3",
+      "name": "Settings",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        180,
+        100
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $('Settings').first().json.app_url.replace(/\\/+$/, '') }}/api/automation/inbound",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify($('WhatsApp').item.json) }}",
+        "options": {
+          "timeout": 30000
+        }
+      },
+      "id": "94080bd2-fad6-545a-b96d-18dd7e3fb255",
+      "name": "Hand it to the app",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        400,
+        100
+      ],
+      "retryOnFail": true,
+      "maxTries": 5,
+      "waitBetweenTries": 5000
+    }
+  ],
+  "connections": {
+    "WhatsApp": {
+      "main": [
+        [
+          {
+            "node": "Settings",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Settings": {
+      "main": [
+        [
+          {
+            "node": "Hand it to the app",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "saveDataSuccessExecution": "none",
+    "saveDataErrorExecution": "all",
+    "saveManualExecutions": false,
+    "saveExecutionProgress": false
+  },
+  "pinData": {},
+  "tags": []
+}

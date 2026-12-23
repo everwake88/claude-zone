@@ -16,7 +16,7 @@ items 1–3; everything else is mocked until it arrives.
 | 9 | DNS access for everwake.tech (e.g. `book.` and `desk.` subdomains) | Clean URLs | Vercel domains | any |
 | 10 | **Pilot clinic data**: doctors, specialties, weekly schedules, fees, procedures + prices, lab tests with prices, prep instructions, turnaround times and which are sensitive, FAQs, clinic logo | Real content for booking, agent and lab | Spreadsheet → seed/import | 1–6 |
 
-## Going live with phases 0 and 1
+## Going live with phases 0 to 2
 
 Supabase and Vercel run in the cloud. n8n runs on the VPS through Coolify; the Postgres next to it is
 n8n's own storage and never holds clinic data.
@@ -29,6 +29,8 @@ This app takes over the address of an older clinic app, which is being retired. 
 - Database: open SQL Editor, paste all of `supabase/setup.sql`, press Run. It creates the tables, the
   permissions and the demo clinic, and it is all or nothing. Later changes: `npm run db:push` with a
   `SUPABASE_ACCESS_TOKEN` set in the environment, never in a file.
+- If you already ran the phase 1 version of `setup.sql`, don't run it again. Paste these two files instead, in this
+  order: `supabase/migrations/20261223000100_messages.sql`, then `20261223000200_waitlist.sql`.
 - Authentication → Sign In / Providers: turn **off** "Allow new users to sign up". Accounts are made
   by the clinic owner from the desk.
 - Authentication → URL Configuration: Site URL = the Vercel address, and add
@@ -52,9 +54,20 @@ This app takes over the address of an older clinic app, which is being retired. 
 prints one-time passwords once. `npm run demo -- --bookings` freshens the calendar before a demo; it
 replaces only the sample patients' bookings.
 
-**4. n8n, when phase 2 starts**: set `N8N_BASE_URL` (the https address Coolify gives it) and
-`N8N_WEBHOOK_SECRET` (any long random text, the same in n8n) on Vercel. The contract is in
-`n8n/README.md`. Without them, messages are written on the appointment and marked «تجريبي».
+**4. WhatsApp.** Everything works without it, with messages written on the desk's messages page and marked
+«تجربة، متبعتتش». To send them for real:
+
+- Meta: a verified business, a Meta app with WhatsApp, a number registered on the Cloud API (it can't stay on the
+  normal WhatsApp app), and a permanent system-user token with `whatsapp_business_messaging` and
+  `whatsapp_business_management`.
+- Vercel: set `N8N_BASE_URL` (the https address Coolify gives n8n) and `N8N_WEBHOOK_SECRET` (any long random
+  text), then redeploy.
+- n8n: credentials, three files to import, the templates, and the clinic's number, step by step in `n8n/README.md`.
+- Desk → الإعدادات: each doctor's own WhatsApp number, for the morning list.
+
+Submit the templates only when the app has its final address: the address is part of the buttons Meta approves.
+Meta may file the waitlist offer under *marketing* instead of *utility*. It still works, but costs more per message
+and people can opt out of it.
 
 ## Retiring the older clinic app
 
