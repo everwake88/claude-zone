@@ -1,9 +1,25 @@
+import type { Channel } from "@/lib/adapters/automation";
+import type { HandoverReason } from "@/lib/assistant/types";
 import type { Status } from "@/lib/desk";
+import type { Tag } from "@/lib/desk-inbox";
+
+export const CHANNELS: Record<Channel, string> = { whatsapp: "واتساب", instagram: "إنستجرام", messenger: "ماسنجر" };
+
+export const TAGS: Record<Tag, string> = {
+  new_booking: "حجز جديد", from_assistant: "من المساعد", question: "استفسار", booking: "حجز", lab: "معمل", complaint: "شكوى",
+};
+
+/** Why the assistant stopped and asked for a person. */
+export const REASONS: Record<HandoverReason, string> = {
+  complaint: "المريض عنده شكوى", medical: "سؤال طبي، لازم حد من العيادة يرد عليه", emergency: "ممكن تكون حالة طارئة، كلّمه دلوقتي",
+  asked_for_person: "طلب يكلم حد من العيادة", unknown: "سأل عن حاجة المساعد مالقاهاش في بيانات العيادة",
+  confused: "المساعد مفهمش قصده", no_answer: "المساعد مقدرش يرد", other: "بعت حاجة المساعد مش بيقدر يفتحها",
+};
 
 export const MESSAGES: Record<string, string> = {
   booking_received: "الحجز وصل", booking_confirmed: "تأكيد الحجز", booking_moved: "تغيير الميعاد", booking_cancelled: "إلغاء الحجز",
   reminder_24h: "التذكير الأول", reminder_2h: "التذكير الأخير", waitlist_slot_offer: "ميعاد فضي", waitlist_slot_taken: "الميعاد اتاخد",
-  doctor_day_schedule: "جدول الدكتور", reply: "رد على المريض",
+  doctor_day_schedule: "جدول الدكتور", reply: "رد على المريض", reply_waiting: "طلب يكمّل المحادثة",
 };
 
 /** What became of a message, and why when it didn't arrive. */
@@ -24,7 +40,7 @@ const SKIPPED: Record<string, string> = {
 };
 /** Meta's error numbers that a secretary can do something about. */
 const FAILED: Record<string, string> = {
-  no_report: "مش واضح وصلت ولا لأ", 131026: "الرقم مش على واتساب", 131047: "المريض مبعتش حاجة من يوم",
+  no_report: "مش واضح وصلت ولا لأ", 551: "المريض قافل الرسايل", 10: "وقت الرد المسموح خلص", 131026: "الرقم مش على واتساب", 131047: "المريض مبعتش حاجة من يوم",
   132001: "نص الرسالة لسه مستني موافقة ميتا", 131042: "الدفع في حساب ميتا محتاج مراجعة",
 };
 

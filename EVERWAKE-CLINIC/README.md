@@ -5,7 +5,7 @@ Egyptian clinics with labs. Next.js + Supabase + Vercel + n8n.
 
 Start with `CLAUDE.md`, then `docs/SPEC.md`. Accounts and keys: `docs/SETUP.md`.
 
-## What works now (phases 0 to 2)
+## What works now (phases 0 to 3)
 
 | Try | Where |
 |---|---|
@@ -15,6 +15,9 @@ Start with `CLAUDE.md`, then `docs/SPEC.md`. Accounts and keys: `docs/SETUP.md`.
 | Wait for a full day | A doctor whose day is full shows «ادخل قايمة الانتظار». With a booking already: «بلّغني لو فضي ميعاد أقرب» |
 | The desk | `/desk` as the secretary. Leave it open and book on a phone: it appears by itself. Confirm it, and the patient's page changes |
 | Roles | Sign in as `ahmed@…`: only his patients, with the complaint. The secretary and the owner never see it |
+| The assistant | `/desk/inbox` → «جرّب المساعد»: write as a patient would. Ask «بكام صورة الدم؟», then «عايز احجز كشف قلب» and go through to a booking. Then «أوقف دوا الضغط؟»: it stops, says a person will answer, and the desk shows why |
+| The inbox | `/desk/inbox` as the secretary: WhatsApp, Instagram and Messenger together, longest waiting first. Answer one, give it back with «رجّعها للمساعد», close it with «خلصت». New bookings are at the top with «أكّد» |
+| What the assistant knows | `/desk/settings/answers` as the owner: add «بتاخدوا تأمين؟» and its answer, then ask it. Switch the assistant off in `/desk/settings`, and every conversation goes to the secretary |
 | Reminders | `/desk/messages`: press «اكتب الرسايل اللي جه وقتها», then tap a reminder's own buttons as if you were the patient: confirm, cancel, change |
 | A freed time | Cancel one of tomorrow's bookings with د. أحمد سامي (his day is full, and four people are waiting). The first three get an offer on `/desk/messages`. Tap «احجزهولي» on one: it is booked, and the others hear it is taken |
 | The waitlist | `/desk/waitlist`: who is waiting, who has an offer, and adding someone who calls |
@@ -22,8 +25,9 @@ Start with `CLAUDE.md`, then `docs/SPEC.md`. Accounts and keys: `docs/SETUP.md`.
 | Booking cards | `/desk/qr`: one code per place, and a sheet of ten cards to print |
 | Accounts | `/desk/staff` as the owner: one-time passwords, stop and start |
 
-Mocked until the keys arrive: WhatsApp and n8n (every message is written on the messages page, marked
-«تجربة، متبعتتش») and speech-to-text. The n8n workflows are ready to import: `n8n/README.md`.
+Mocked until the keys arrive: WhatsApp, Instagram, Messenger and n8n (every message is written on the messages page,
+marked «تجربة، متبعتتش») and speech-to-text. Until then the assistant is a small script that knows certain words, enough
+to see the whole path; the real one is Claude, inside n8n. The n8n workflows are ready to import: `n8n/README.md`.
 
 Two rules worth knowing when you try it. Waitlist offers go out between 9 in the morning and 10 at night, so
 nobody is woken up. A reminder is skipped when the booking was made too close to it.

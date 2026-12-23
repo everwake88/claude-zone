@@ -11,6 +11,10 @@ pills. Free times are open boxes you can press.
 - **Messages:** what was sent is quoted on the grey page colour inside a white line of the book, with its fate beside
   it: a word, and red only when it did not arrive. In test mode the message's own buttons work, so the desk can play
   the patient. A waitlist offer uses the navy card of a confirmed booking, because it is about to become one.
+- **Conversations:** the patient's words are on the grey page colour and the clinic's on pale navy, the assistant's named above
+  them. The list says how long someone has been waiting before it says anything else; amber turns red with time or a complaint.
+  Why the assistant stopped is a band at the top of the conversation, not a badge. Channels are one-colour line icons, never
+  the brands' colours. Test mode shows «كأني المريض» and «رد من العيادة», so nobody mistakes one for the other.
 - **Shape:** flat white sheets on a cool grey page. No shadows except under the search box, no gradients,
   no coloured side stripes, no small caps labels above headings.
 - **Direction:** right to left everywhere, with logical properties (`ps-`, `ms-`, `start`). Phone numbers, emails

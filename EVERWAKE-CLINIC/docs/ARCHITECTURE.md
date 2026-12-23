@@ -105,10 +105,28 @@ A freed time (`slot_openings`) is offered to the first three people waiting whos
 (`waitlist_offers`). If none takes it within half an hour, the next three hear. The first to accept gets it, held by
 a row lock and the no-overlap rule on `appointments`. Someone who already has a later booking is moved, not booked twice.
 
+## Inbox and assistant, as built in phase 3
+
+- **One path in.** WhatsApp, Instagram and Messenger all end in `receive_message()`, which keeps the message, finds the
+  clinic by the account it was sent to, links the patient by phone, and says who should answer: `bot`, `human` or `closed`.
+- **The model runs in n8n, everything that must be right runs here.** n8n's AI Agent node calls Claude. The app writes the
+  instructions from the clinic's own data (`src/lib/assistant/brief.ts`), runs the six tools (`tools.ts`), and reads every
+  reply before it goes out (`guard.ts`): a price the clinic never set, a foreign link, or a booking that doesn't exist stops
+  the reply and calls the secretary. So the rules are in tested code, and changing the model can't loosen them.
+- **Booking needs a yes.** `create_booking` refuses until the consent sentence (SPEC rule 10) was sent word for word and the
+  patient has written since.
+- **Handover is a state, not a promise.** `hand_over()` flips the conversation to `human`, tells the patient in fixed words, and
+  leaves the reason and a one-line note for the desk. In that state the assistant gets no turn at all. A reply typed in the
+  Instagram or Messenger app does the same.
+- **Time limits.** After a day a WhatsApp reply needs the `reply_waiting` template, whose button reopens the day. Instagram and
+  Messenger allow a person's reply for a week, with the Human Agent tag. The assistant never writes after a day.
+- **Files** are opened through n8n when somebody looks at them. The app stores Meta's id or link, never the file.
+- **Test mode.** Without n8n a scripted stand-in (`stand-in.ts`) uses the same tools, guard and handover.
+
 ## n8n workflows
 
-Rows 1 (WhatsApp, no agent yet), 5, 6, 7 and 9 are built as two workflows, `1-send` and `2-receive`. The database
-webhooks and cron queries the table names were replaced by the outbox above.
+Rows 1 to 7 and 9 are built, as the six files in `n8n/workflows/`. The database webhooks and cron queries the table names
+were replaced by the outbox above.
 
 | # | Workflow | Trigger |
 |---|---|---|

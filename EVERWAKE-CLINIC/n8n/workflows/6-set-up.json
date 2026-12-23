@@ -1,19 +1,19 @@
 {
-  "name": "Clinic WhatsApp 3: set up",
+  "name": "Clinic 6: set up",
   "nodes": [
     {
       "parameters": {
-        "content": "## Run once, by hand\n**Texts:** sends the message texts to Meta for approval. Run it again after a text changes; Meta answers *already exists* for the ones it has.\n**Replies:** connects the WhatsApp account to the Meta app. Without it no button tap ever arrives.\n\n1. **Settings**: the app's address and the WhatsApp Business Account id.\n2. Pick **Clinic app key** in *Get the texts from the app*.\n3. Pick **WhatsApp API** in *Submit to Meta* and *Connect the account for replies*.\n4. Execute, and read the two last nodes.",
-        "width": 440,
-        "height": 380
+        "content": "## Run once, by hand\n**Texts:** sends the message texts to Meta for approval. Run it again after a text changes; Meta answers *already exists* for the ones it has.\n**WhatsApp replies:** connects the WhatsApp account to the Meta app. Without it no message ever arrives.\n**Page:** the same for Messenger and Instagram, and it shows the Instagram account's id, which the clinic's settings need.\n\n1. **Settings**: the app's address, the WhatsApp Business Account id, and the Page id.\n2. Pick **Clinic app key** in *Get the texts from the app*.\n3. Pick **Clinic WhatsApp** in *Submit to Meta* and *Connect WhatsApp*, and **Clinic Page** in *Connect the Page*.\n4. Execute, and read the last node of each row.\n\nNo Page yet? That row shows an error and the others still work.",
+        "width": 500,
+        "height": 480
       },
       "id": "e377e3ce-cefc-5e72-9e06-87351f40ed99",
       "name": "Read me",
       "type": "n8n-nodes-base.stickyNote",
       "typeVersion": 1,
       "position": [
-        -560,
-        -60
+        -640,
+        -120
       ]
     },
     {
@@ -41,6 +41,12 @@
               "id": "41623026-883f-55b5-97c5-b5eb7f7a0b17",
               "name": "business_account_id",
               "value": "YOUR-WHATSAPP-BUSINESS-ACCOUNT-ID",
+              "type": "string"
+            },
+            {
+              "id": "10a8819b-4e98-5d4a-a75d-148f0c42f5ac",
+              "name": "page_id",
+              "value": "YOUR-PAGE-ID",
               "type": "string"
             }
           ]
@@ -165,17 +171,72 @@
         "authentication": "predefinedCredentialType",
         "nodeCredentialType": "whatsAppApi",
         "options": {
+          "response": {
+            "response": {
+              "neverError": true
+            }
+          },
           "timeout": 20000
         }
       },
-      "id": "a2c032fc-69f1-5c3a-b553-7d85a756ae6c",
-      "name": "Connect the account for replies",
+      "id": "33e65648-3a17-5abe-8c06-f422c3191be2",
+      "name": "Connect WhatsApp",
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.2,
       "position": [
         400,
-        220
-      ]
+        200
+      ],
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "url": "=https://graph.facebook.com/v26.0/{{ $('Settings').first().json.page_id }}?fields={{ 'name,instagram_business_account{id,username}' }}",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpBearerAuth",
+        "options": {
+          "response": {
+            "response": {
+              "neverError": true
+            }
+          },
+          "timeout": 20000
+        }
+      },
+      "id": "c6fc5f01-ed54-5199-9a66-1313d3c1a7f6",
+      "name": "The Page and its Instagram id",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        620,
+        380
+      ],
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "=https://graph.facebook.com/v26.0/{{ $json.page_id }}/subscribed_apps?subscribed_fields=messages,messaging_postbacks,message_echoes",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpBearerAuth",
+        "options": {
+          "response": {
+            "response": {
+              "neverError": true
+            }
+          },
+          "timeout": 20000
+        }
+      },
+      "id": "da59a634-5acb-53a8-8886-da8319ff0e03",
+      "name": "Connect the Page",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        400,
+        380
+      ],
+      "onError": "continueRegularOutput"
     }
   ],
   "connections": {
@@ -199,7 +260,23 @@
             "index": 0
           },
           {
-            "node": "Connect the account for replies",
+            "node": "Connect WhatsApp",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Connect the Page",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Connect the Page": {
+      "main": [
+        [
+          {
+            "node": "The Page and its Instagram id",
             "type": "main",
             "index": 0
           }

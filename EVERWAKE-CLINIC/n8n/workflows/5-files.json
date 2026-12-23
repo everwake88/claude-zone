@@ -1,0 +1,170 @@
+{
+  "name": "Clinic 5: photos and voice notes",
+  "nodes": [
+    {
+      "parameters": {
+        "content": "## Opens what a patient sent on WhatsApp\nWhen somebody opens a photo or a voice note on the desk, this fetches it from Meta and passes it on. The app keeps nothing. n8n deletes its own copy within about 15 minutes.\n\n1. Pick **Clinic app key** in the first node.\n2. Pick **Clinic WhatsApp** in the two middle nodes.\n3. Publish.",
+        "width": 480,
+        "height": 260
+      },
+      "id": "69a3626d-c47b-5bac-9341-87bae2d26a61",
+      "name": "Read me",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -600,
+        -60
+      ]
+    },
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "everwake-clinic-media",
+        "authentication": "headerAuth",
+        "responseMode": "responseNode",
+        "options": {}
+      },
+      "id": "92562c39-4e34-59c9-94d4-87323b564b64",
+      "name": "The desk opens a file",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [
+        -60,
+        100
+      ],
+      "webhookId": "7fa399e3-3195-5af1-9225-7feeaa78ffec"
+    },
+    {
+      "parameters": {
+        "url": "=https://graph.facebook.com/v26.0/{{ String($json.body.id).replace(/\\D/g, '') || 0 }}",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "whatsAppApi",
+        "options": {
+          "timeout": 15000
+        }
+      },
+      "id": "7aeca6a0-d78f-5d85-a16a-e14dabe4f83a",
+      "name": "Ask WhatsApp where it is",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        160,
+        100
+      ],
+      "onError": "continueErrorOutput"
+    },
+    {
+      "parameters": {
+        "url": "={{ $json.url }}",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "whatsAppApi",
+        "options": {
+          "response": {
+            "response": {
+              "responseFormat": "file"
+            }
+          },
+          "timeout": 45000
+        }
+      },
+      "id": "9daa92ea-4e29-5165-979c-f6b000cdf985",
+      "name": "Fetch it",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        380,
+        20
+      ],
+      "onError": "continueErrorOutput"
+    },
+    {
+      "parameters": {
+        "respondWith": "binary",
+        "options": {}
+      },
+      "id": "11ee04d5-c50a-5044-94aa-910d66e0b190",
+      "name": "Pass it to the desk",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.5,
+      "position": [
+        600,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "respondWith": "noData",
+        "options": {
+          "responseCode": 404
+        }
+      },
+      "id": "3a132308-9996-52f9-a711-e44fde7a819f",
+      "name": "Not there any more",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.5,
+      "position": [
+        600,
+        220
+      ]
+    }
+  ],
+  "connections": {
+    "The desk opens a file": {
+      "main": [
+        [
+          {
+            "node": "Ask WhatsApp where it is",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Ask WhatsApp where it is": {
+      "main": [
+        [
+          {
+            "node": "Fetch it",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Not there any more",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Fetch it": {
+      "main": [
+        [
+          {
+            "node": "Pass it to the desk",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Not there any more",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "saveDataSuccessExecution": "none",
+    "saveDataErrorExecution": "none",
+    "saveManualExecutions": false,
+    "saveExecutionProgress": false
+  },
+  "pinData": {},
+  "tags": []
+}

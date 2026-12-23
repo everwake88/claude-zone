@@ -1,0 +1,269 @@
+{
+  "name": "Clinic 3: Instagram and Messenger in",
+  "nodes": [
+    {
+      "parameters": {
+        "content": "## Messages from Instagram and Messenger\nn8n checks Meta's signature, looks up the writer's name, and hands both to the app.\n\n1. **Settings**: the app's address.\n2. In the two triggers: the Meta app's id, and the **Clinic Meta app (Page)** credential (Facebook Graph API (App): app token and app secret).\n3. Pick **Clinic Page** in *Who wrote it*, and **Clinic app key** in the last node.\n4. Publish.\n\nKeep the word *Trigger* in the names of the two triggers: n8n looks for it to choose the credential.\n\nA clinic with only one of the two: delete the other trigger.",
+        "width": 500,
+        "height": 420
+      },
+      "id": "fcc17beb-eafa-5183-ab65-8eaf7973fe62",
+      "name": "Read me",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -640,
+        -120
+      ]
+    },
+    {
+      "parameters": {
+        "authType": "accessToken",
+        "appId": "YOUR-META-APP-ID",
+        "object": "instagram",
+        "fields": "={{ [\"messages\", \"messaging_postbacks\"] }}",
+        "options": {
+          "includeValues": true
+        }
+      },
+      "id": "86fbfa2f-f8c8-5aa5-a586-8a054dbda532",
+      "name": "Instagram Trigger",
+      "type": "n8n-nodes-base.facebookTrigger",
+      "typeVersion": 1,
+      "position": [
+        -60,
+        0
+      ],
+      "webhookId": "0f752f92-c67e-5f5a-9e20-c91d48798f35"
+    },
+    {
+      "parameters": {
+        "authType": "accessToken",
+        "appId": "YOUR-META-APP-ID",
+        "object": "page",
+        "fields": "={{ [\"messages\", \"messaging_postbacks\", \"message_echoes\"] }}",
+        "options": {
+          "includeValues": true
+        }
+      },
+      "id": "3c5ab490-fbdf-57ab-b490-918ff437dd6d",
+      "name": "Messenger Trigger",
+      "type": "n8n-nodes-base.facebookTrigger",
+      "typeVersion": 1,
+      "position": [
+        -60,
+        200
+      ],
+      "webhookId": "010840df-602c-5c6e-9906-65eed8481d28"
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "8d5529a5-afef-59cd-b0d7-5a094c50a0b3",
+              "name": "channel",
+              "value": "instagram",
+              "type": "string"
+            },
+            {
+              "id": "f228b99d-5afc-51d7-a823-1de8600c1ed5",
+              "name": "entry",
+              "value": "={{ $json }}",
+              "type": "object"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "c0212060-2b49-556c-a051-4e89acc90a2f",
+      "name": "From Instagram",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        160,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "157ef995-eeca-5e2e-a824-3b7e7ab8034f",
+              "name": "channel",
+              "value": "messenger",
+              "type": "string"
+            },
+            {
+              "id": "c4ce5fe2-4eda-5d04-99d9-fb8b80b86e0a",
+              "name": "entry",
+              "value": "={{ $json }}",
+              "type": "object"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "ae9a0b4d-b48f-539e-9fd7-b1a26f779c22",
+      "name": "From Messenger",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        160,
+        200
+      ]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "c8ac849c-8583-5f45-a9f0-357ac625d96a",
+              "name": "app_url",
+              "value": "https://YOUR-APP.vercel.app",
+              "type": "string"
+            }
+          ]
+        },
+        "includeOtherFields": true,
+        "options": {}
+      },
+      "id": "7389e94e-893e-5d84-a73d-06f0e109e5f0",
+      "name": "Settings",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        380,
+        100
+      ]
+    },
+    {
+      "parameters": {
+        "url": "=https://graph.facebook.com/v26.0/{{ $json.entry.messaging?.[0]?.message?.is_echo ? $json.entry.messaging[0].recipient.id : $json.entry.messaging?.[0]?.sender?.id }}?fields={{ $json.channel === 'instagram' ? 'name,username' : 'first_name,last_name' }}",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpBearerAuth",
+        "options": {
+          "response": {
+            "response": {
+              "neverError": true
+            }
+          },
+          "timeout": 8000
+        }
+      },
+      "id": "81026cf8-3d68-57de-8b11-c426664cae36",
+      "name": "Who wrote it",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        600,
+        100
+      ],
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $('Settings').first().json.app_url.replace(/\\/+$/, '') }}/api/automation/inbound",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ channel: $('Settings').item.json.channel, entry: $('Settings').item.json.entry, profile: $json.error ? null : $json }) }}",
+        "options": {
+          "timeout": 30000
+        }
+      },
+      "id": "adac51e7-e87d-59c3-a85e-b3371c9a7842",
+      "name": "Hand it to the app",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        820,
+        100
+      ],
+      "retryOnFail": true,
+      "maxTries": 5,
+      "waitBetweenTries": 5000
+    }
+  ],
+  "connections": {
+    "Instagram Trigger": {
+      "main": [
+        [
+          {
+            "node": "From Instagram",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Messenger Trigger": {
+      "main": [
+        [
+          {
+            "node": "From Messenger",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "From Instagram": {
+      "main": [
+        [
+          {
+            "node": "Settings",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "From Messenger": {
+      "main": [
+        [
+          {
+            "node": "Settings",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Settings": {
+      "main": [
+        [
+          {
+            "node": "Who wrote it",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Who wrote it": {
+      "main": [
+        [
+          {
+            "node": "Hand it to the app",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "saveDataSuccessExecution": "none",
+    "saveDataErrorExecution": "all",
+    "saveManualExecutions": false,
+    "saveExecutionProgress": false
+  },
+  "pinData": {},
+  "tags": []
+}

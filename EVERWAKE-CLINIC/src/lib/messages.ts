@@ -1,9 +1,8 @@
 import { fill, type OutMessage, type TemplateName } from "./adapters/whatsapp";
 import { count, firstName, toArabicDigits } from "./arabic";
-import { formatPhone } from "./phone";
 import { addDays, dateOf, formatTime, longDate, weekday } from "./time";
 
-export type MessageClinic = { id: string; slug: string; name: string; timezone: string; phone: string | null; wa_phone_id: string | null };
+export type MessageClinic = { id: string; slug: string; name: string; timezone: string; phone: string | null; wa_phone_id: string | null; fb_page_id?: string | null; ig_account_id?: string | null };
 
 /** What the database knows about one booking or one offered time (see appointment_facts, offer_facts). */
 export type Facts = {
@@ -13,6 +12,8 @@ export type Facts = {
 };
 export type DoctorDay = { clinic: MessageClinic; doctor: string; phone: string | null; list: { at: string; patient: string }[] };
 
+/** Every template but the two that are not about one booking. */
+export type BookingTemplate = Exclude<TemplateName, "doctor_day_schedule" | "reply_waiting">;
 type Written = { body: string; message: OutMessage };
 
 /** "السبت ٢٦ ديسمبر الساعة ٦:٣٠ م" */
@@ -36,7 +37,7 @@ export const pagePath = {
 };
 
 /** The words of every template about a booking or an offered time. */
-export function write(type: Exclude<TemplateName, "doctor_day_schedule">, f: Facts, now?: Date): Written {
+export function write(type: BookingTemplate, f: Facts, now?: Date): Written {
   const patient = firstName(f.patient);
   const { clinic, doctor } = f;
   const when = whenText(f.starts_at, clinic.timezone);
@@ -71,6 +72,10 @@ export function writeDoctorDay(d: DoctorDay): Written {
   return fill("doctor_day_schedule", [d.doctor, list], ["desk/appointments"]);
 }
 
+/** Asks a patient to tap, so that the secretary may answer them again. */
+export const writeReplyWaiting = (clinic: { name: string }, conversation: string): Written =>
+  fill("reply_waiting", [clinic.name], [conversation]);
+
 /** For the secretary's own WhatsApp, where there are no buttons: the link goes in the text. */
 export function bookingText(type: "booking_confirmed", f: Facts, siteUrl: string): string {
   return `${write(type, f).body}\n${siteUrl}/${pagePath.booking(f)}`;
@@ -91,8 +96,4 @@ export const replies = {
   tooLate: "للأسف حد سبقك وحجز الميعاد ده. مكانك لسه محفوظ في قايمة الانتظار، وهنبلغك أول ما يفضى غيره.",
   notWaiting: "إنت مش في قايمة الانتظار دلوقتي، فالعرض ده خلص.",
   skipped: "تمام، سيبناه لغيرك. مكانك لسه محفوظ في قايمة الانتظار، وهنبلغك لو فضي ميعاد تاني.",
-  /** Until the desk has an inbox, nobody reads this number, so the patient must be told. */
-  nobodyHere: (clinic: MessageClinic, site: string) =>
-    `أهلًا بيك في ${clinic.name}. الرقم ده بيبعت مواعيد الحجز بس. عشان تحجز: ${site}/${pagePath.home({ clinic })}`
-    + (clinic.phone ? `\nولأي سؤال كلمنا على ${formatPhone(clinic.phone)}` : ""),
 };

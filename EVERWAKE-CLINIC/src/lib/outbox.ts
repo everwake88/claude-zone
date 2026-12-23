@@ -2,9 +2,8 @@ import "server-only";
 import { randomUUID } from "node:crypto";
 import { automation, sendsForReal } from "./adapters/automation";
 import type { OutMessage, TemplateName } from "./adapters/whatsapp";
-import { replies, write, writeDoctorDay, type DoctorDay, type Facts, type MessageClinic } from "./messages";
+import { replies, write, writeDoctorDay, writeReplyWaiting, type BookingTemplate, type DoctorDay, type Facts, type MessageClinic } from "./messages";
 import { serviceClient } from "./supabase/server";
-import { dateOf } from "./time";
 
 /**
  * Every message leaves through `notifications`. Here one is written and queued; n8n collects
@@ -25,7 +24,7 @@ type Draft = {
   entryId?: string;
 };
 
-async function rpc<T>(fn: string, args: Record<string, unknown> = {}): Promise<T> {
+export async function rpc<T>(fn: string, args: Record<string, unknown> = {}): Promise<T> {
   const { data, error } = await serviceClient().rpc(fn, args);
   if (error) throw new Error(`${fn}: ${error.message}`);
   return data as T;
@@ -58,7 +57,7 @@ function draft(type: Parameters<typeof write>[0], f: Facts, key: string, expires
 }
 
 type Due = { key: string; expires_at: string } & (
-  | ({ type: Exclude<TemplateName, "doctor_day_schedule"> } & Facts)
+  | ({ type: BookingTemplate } & Facts)
   | ({ type: "doctor_day_schedule" } & DoctorDay));
 
 /**
@@ -152,7 +151,7 @@ async function waitlistFacts(token: string): Promise<Facts> {
 }
 
 /** @param from whoever tapped: a number, or Meta's id for someone who hides theirs. */
-async function answer(code: string, site: string, key: string, from?: string): Promise<boolean> {
+export async function answer(code: string, site: string, key: string, from?: string): Promise<boolean> {
   const done = await act(code, site);
   if (!done) return false;
   const f = done.facts;
@@ -164,7 +163,7 @@ async function answer(code: string, site: string, key: string, from?: string): P
   return true;
 }
 
-async function answered(clinic: string, key: string): Promise<boolean> {
+export async function answered(clinic: string, key: string): Promise<boolean> {
   const { count, error } = await serviceClient().from("notifications").select("id", { count: "exact", head: true })
     .eq("clinic_id", clinic).eq("dedupe_key", key);
   if (error) throw new Error(`notifications: ${error.message}`);
@@ -176,48 +175,11 @@ export async function tapInTestMode(code: string, site: string): Promise<boolean
   return answer(code, site, `reply:test:${randomUUID()}`);
 }
 
-type Inbound = {
-  metadata?: { phone_number_id?: string };
-  messages?: {
-    id: string; type: string; from?: string; from_user_id?: string;
-    text?: { body?: string }; button?: { payload?: string; text?: string };
-    interactive?: { button_reply?: { id?: string; title?: string } };
-    image?: { caption?: string }; document?: { caption?: string }; video?: { caption?: string };
-  }[];
-  statuses?: { status: string; biz_opaque_callback_data?: string; errors?: { code?: number; title?: string; message?: string }[] }[];
-};
-
-const NOT_WRITTEN_BY_ANYONE = ["reaction", "system", "unsupported", "ephemeral"];
-
-/** One delivery from Meta, as n8n passes it on: receipts, taps and messages. */
-export async function receive(value: Inbound, site: string): Promise<void> {
-  for (const s of value.statuses ?? []) {
-    if (!s.biz_opaque_callback_data || !/^[0-9a-f-]{36}$/.test(s.biz_opaque_callback_data)) continue;
-    const e = s.errors?.[0];
-    await rpc("message_receipt", {
-      p_id: s.biz_opaque_callback_data, p_status: s.status, p_error: e ? `${e.code ?? "-"}: ${e.message ?? e.title ?? ""}` : null,
-    });
-  }
-
-  for (const m of value.messages ?? []) {
-    const thread = m.from_user_id ?? m.from;
-    if (!thread || NOT_WRITTEN_BY_ANYONE.includes(m.type)) continue;
-    const phone = m.from ? `+${m.from.replace(/^\+/, "")}` : null;
-    const code = m.button?.payload ?? m.interactive?.button_reply?.id;
-    const ours = Boolean(code && /^(confirm|cancel|move|take|skip):/.test(code));
-    const kept = await rpc<{ new: boolean; clinic: MessageClinic } | null>("receive_message", {
-      p_phone_id: value.metadata?.phone_number_id ?? "", p_thread: thread, p_phone: phone, p_external_id: m.id, p_kind: m.type,
-      p_body: m.text?.body ?? m.button?.text ?? m.interactive?.button_reply?.title ?? m.image?.caption ?? m.document?.caption ?? m.video?.caption ?? null,
-      p_needs_staff: !ours,
-    });
-    if (!kept) continue; // a number that isn't one of our clinics
-    const key = `reply:${m.id}`;
-    // Meta and n8n repeat a delivery they think was lost. Answered means it was acted on.
-    if (!kept.new && (await answered(kept.clinic.id, key))) continue;
-    if (ours && (await answer(code!, site, key, phone ?? thread))) continue;
-    await queue([{
-      clinic: kept.clinic, type: "reply", key: `nobody:${thread}:${dateOf(new Date(), kept.clinic.timezone)}`,
-      to: phone ?? thread, name: null, body: replies.nobodyHere(kept.clinic, site), message: { buttons: [] },
-    }]);
-  }
+/** The day to answer on WhatsApp is over: asks them to tap, once for each time they wrote. */
+export async function askToContinue(v: { id: string; clinic: MessageClinic; to: string; name: string | null; is_demo: boolean; last_patient_at: string }): Promise<void> {
+  const waiting = await queue([{
+    ...writeReplyWaiting(v.clinic, v.id), clinic: v.clinic, type: "reply_waiting", key: `reply_waiting:${v.id}:${Date.parse(v.last_patient_at)}`,
+    to: v.to, name: v.name, sample: v.is_demo,
+  }]);
+  if (waiting) await automation().wake().catch((e) => console.error("wake failed", e));
 }

@@ -20,3 +20,6 @@ export function formatPhone(e164: string): string {
 export function whatsappLink(e164: string, text: string): string {
   return `https://wa.me/${e164.replace("+", "")}?text=${encodeURIComponent(text)}`;
 }
+
+/** The desk's pretend patient. Plainly made up, and whatever is under it is marked as a sample, so nothing reaches it. */
+export const TRIAL_PHONE = "+201000099900";

@@ -73,10 +73,11 @@ async function toRows(staff: Staff, rows: Row[]): Promise<DeskRow[]> {
   }));
 }
 
+type BookingLine = { id: string; starts_at: string; status: Status; doctors: { name: string }; patients: { name: string; phone: string; is_demo: boolean } };
 type Links = { confirm: string | null; change: string };
 
 /** The booking links are server-only, so these are made here, for rows RLS already returned. */
-async function bookingLinks(staff: Staff, rows: Row[]): Promise<Map<string, Links>> {
+export async function bookingLinks(staff: Staff, rows: BookingLine[]): Promise<Map<string, Links>> {
   const open = rows.filter((r) => (r.status === "booked" || r.status === "confirmed") && Date.parse(r.starts_at) > Date.now());
   if (open.length === 0) return new Map();
   const db = serviceClient();

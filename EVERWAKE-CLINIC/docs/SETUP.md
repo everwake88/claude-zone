@@ -9,14 +9,14 @@ items 1–3; everything else is mocked until it arrives.
 | 2 | **Supabase project**, region Frankfurt: project URL, anon key, service-role key, database password (or a Supabase access token for the CLI) | Database, auth, realtime | Vercel env + cloud environment env | 0 |
 | 3 | **Vercel** account, repo imported as a project | Hosting | Vercel dashboard | 0 |
 | 4 | **n8n**, self-hosted with Coolify on the founder's VPS: its public https address + an API key | AI agent and all messaging automations | n8n credentials; API key in cloud env | 2 |
-| 5 | **Anthropic API key** | Report organizer, AI agent model | Vercel env + n8n credential | 3 |
+| 5 | **Anthropic API key**, with credit on the account | The assistant (phase 3), the report organizer (phase 5) | n8n credential; Vercel env from phase 5 | 3 |
 | 6 | **Meta Business** (verified), WhatsApp Business Account, a phone number registered on the Cloud API, permanent system-user token, phone number ID, WABA ID, app secret | WhatsApp in/out | n8n credentials | 2 |
-| 7 | Instagram professional account + Facebook Page linked to the same Meta app; App Review for messaging permissions | Instagram/Messenger inbox and agent | n8n credentials | 3 |
+| 7 | Instagram professional account + Facebook Page linked to the same Meta app; App Review for messaging permissions, Human Agent and Business Asset User Profile Access | Instagram/Messenger inbox and agent | n8n credentials | 3 |
 | 8 | **STT provider key** (start with Soniox; final pick after the bake-off) | Live consultation typing | Vercel env | 5 |
 | 9 | DNS access for everwake.tech (e.g. `book.` and `desk.` subdomains) | Clean URLs | Vercel domains | any |
 | 10 | **Pilot clinic data**: doctors, specialties, weekly schedules, fees, procedures + prices, lab tests with prices, prep instructions, turnaround times and which are sensitive, FAQs, clinic logo | Real content for booking, agent and lab | Spreadsheet → seed/import | 1–6 |
 
-## Going live with phases 0 to 2
+## Going live with phases 0 to 3
 
 Supabase and Vercel run in the cloud. n8n runs on the VPS through Coolify; the Postgres next to it is
 n8n's own storage and never holds clinic data.
@@ -29,8 +29,10 @@ This app takes over the address of an older clinic app, which is being retired. 
 - Database: open SQL Editor, paste all of `supabase/setup.sql`, press Run. It creates the tables, the
   permissions and the demo clinic, and it is all or nothing. Later changes: `npm run db:push` with a
   `SUPABASE_ACCESS_TOKEN` set in the environment, never in a file.
-- If you already ran the phase 1 version of `setup.sql`, don't run it again. Paste these two files instead, in this
-  order: `supabase/migrations/20261223000100_messages.sql`, then `20261223000200_waitlist.sql`.
+- If you already ran an earlier version of `setup.sql`, don't run it again. Paste the files from `supabase/migrations/`
+  that came after it, one at a time and in this order:
+  - after phase 1: `20261223000100_messages.sql`, `20261223000200_waitlist.sql`, `20261224000100_inbox.sql`;
+  - after phase 2: only `20261224000100_inbox.sql`.
 - Authentication → Sign In / Providers: turn **off** "Allow new users to sign up". Accounts are made
   by the clinic owner from the desk.
 - Authentication → URL Configuration: Site URL = the Vercel address, and add
@@ -68,6 +70,18 @@ replaces only the sample patients' bookings.
 Submit the templates only when the app has its final address: the address is part of the buttons Meta approves.
 Meta may file the waitlist offer under *marketing* instead of *utility*. It still works, but costs more per message
 and people can opt out of it.
+
+**5. The assistant.** Works on the desk without any key, as a script («جرّب المساعد»). For the real one:
+
+- An API key from the Claude Console, in n8n only (`Clinic Claude`). Each answer is a few calls to the model, so set a monthly
+  limit there and look at the first week's cost before going wide.
+- Publish the "assistant" workflow and choose the model: steps 2, 3 and 5 of `n8n/README.md`.
+- Desk → الإعدادات → إجابات المساعد: the questions patients really ask, with the clinic's own answers. What isn't there, or in the
+  doctors, services and lab tests, the assistant doesn't answer; it hands over. This list is what makes it useful.
+- Before real patients: have the secretary and one doctor try it for a day from «جرّب المساعد», on the clinic's real prices.
+
+**6. Instagram and Messenger.** The account, the token and the review are under "Instagram and Messenger" in `n8n/README.md`.
+Start the App Review early: until it passes, only people with a role in the Meta app can write to the clinic there.
 
 ## Retiring the older clinic app
 

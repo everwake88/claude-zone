@@ -4,19 +4,23 @@ import { useRouter } from "next/navigation";
 import { useEffect } from "react";
 import { browserClient } from "@/lib/supabase/browser";
 
-/** Refreshes the page the moment a booking is made or changes, for rows this person may see. */
-export function LiveBookings({ clinicId }: { clinicId: string }) {
+type Table = "appointments" | "conversations";
+
+/** Refreshes the page the moment one of these changes, for rows this person may see. */
+export function Live({ clinicId, tables }: { clinicId: string; tables: Table[] }) {
   const router = useRouter();
+  const names = tables.join();
   useEffect(() => {
     const db = browserClient();
     let timer: ReturnType<typeof setTimeout> | undefined;
     let stopped = false;
-    const channel = db
-      .channel(`bookings-${clinicId}`)
-      .on("postgres_changes", { event: "*", schema: "public", table: "appointments", filter: `clinic_id=eq.${clinicId}` }, () => {
+    const channel = db.channel(`${names}-${clinicId}`);
+    for (const table of names.split(",")) {
+      channel.on("postgres_changes", { event: "*", schema: "public", table, filter: `clinic_id=eq.${clinicId}` }, () => {
         clearTimeout(timer);
         timer = setTimeout(() => router.refresh(), 250);
       });
+    }
     // The token goes first. Subscribing before it is loaded joins as a stranger, and the
     // database then refuses the subscription without any error on the page.
     void db.auth.getSession().then(async ({ data }) => {
@@ -29,6 +33,6 @@ export function LiveBookings({ clinicId }: { clinicId: string }) {
       clearTimeout(timer);
       void db.removeChannel(channel);
     };
-  }, [clinicId, router]);
+  }, [clinicId, names, router]);
   return null;
 }

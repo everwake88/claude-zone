@@ -17,6 +17,7 @@ const PAGE = 40;
 export async function loadMessages(staff: Staff, before: string | null, failedOnly: boolean): Promise<{ list: SentMessage[]; more: boolean }> {
   let query = (await staffClient()).from("notifications")
     .select("id, type, recipient_name, body, status, error, created_at")
+    .neq("type", "chat") // replies in a conversation are read there
     .order("created_at", { ascending: false }).order("id").limit(PAGE + 1);
   if (before) query = query.lt("created_at", before);
   if (failedOnly) query = query.eq("status", "failed");
@@ -44,6 +45,6 @@ export async function loadMessages(staff: Staff, before: string | null, failedOn
 
 export async function countFailed(): Promise<number> {
   const { count } = await (await staffClient()).from("notifications").select("id", { count: "exact", head: true })
-    .eq("status", "failed").gt("created_at", new Date(Date.now() - 7 * 86_400_000).toISOString());
+    .eq("status", "failed").neq("type", "chat").gt("created_at", new Date(Date.now() - 7 * 86_400_000).toISOString());
   return count ?? 0;
 }

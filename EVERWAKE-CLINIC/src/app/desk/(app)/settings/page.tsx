@@ -1,9 +1,13 @@
 import Link from "next/link";
 import { DoctorPhone, ReminderSettings } from "@/components/desk/MessageSettings";
-import { automation } from "@/lib/adapters/automation";
+import { ActionButton } from "@/components/booking/ActionButton";
+import { ChannelIcon } from "@/components/desk/ChannelIcon";
+import { CHANNELS } from "@/components/desk/words";
+import { automation, hasChannel, type Channel } from "@/lib/adapters/automation";
 import { toArabicDigits } from "@/lib/arabic";
 import { requireStaff } from "@/lib/session";
 import { staffClient } from "@/lib/supabase/server";
+import { saveAssistant } from "./actions";
 
 type Doctor = { id: string; name: string; profiles: { id: string; phone: string | null; active: boolean } | null };
 
@@ -17,13 +21,14 @@ export default async function SettingsPage() {
   const db = await staffClient();
   const [{ data: clinic, error }, { data: doctors }] = await Promise.all([
     db.from("clinics").select("settings").eq("id", owner.clinic.id)
-      .single<{ settings: { reminder_hours?: number[]; doctor_schedule_time?: string } }>(),
+      .single<{ settings: { reminder_hours?: number[]; doctor_schedule_time?: string; assistant?: boolean } }>(),
     db.from("doctors").select("id, name, profiles(id, phone, active)").eq("active", true).order("sort").returns<Doctor[]>(),
   ]);
   if (error) throw new Error(`clinics: ${error.message}`);
   const hours = clinic.settings.reminder_hours ?? [24, 2];
   const morning = clinic.settings.doctor_schedule_time ?? "08:00";
-  const [server, number] = [automation().live, Boolean(owner.clinic.wa_phone_id)];
+  const server = automation().live;
+  const assistant = clinic.settings.assistant !== false;
   const accounts = (doctors ?? []).filter((d) => d.profiles?.active);
   const without = (doctors ?? []).filter((d) => !d.profiles?.active);
 
@@ -31,16 +36,40 @@ export default async function SettingsPage() {
     <>
       <h1 className="text-[26px] font-bold">الإعدادات</h1>
       <div className="mt-6 grid max-w-5xl items-start gap-6 lg:grid-cols-2">
-        <section aria-labelledby="wa" className="rounded-panel bg-white p-5 lg:col-span-2">
-          <h2 id="wa" className="text-[18px] font-bold">
-            واتساب: <span className={server && number ? "text-positive" : "text-caution"}>{server && number ? "متوصل وبيبعت" : "وضع التجربة"}</span>
-          </h2>
-          <p className="mt-1 max-w-prose">
-            {server && number
-              ? "الرسايل بتتبعت من رقم العيادة لوحدها."
-              : `الرسايل بتتكتب ومش بتتبعت. ناقص ${[!server && "ربط n8n", !number && "رقم واتساب العيادة"].filter(Boolean).join(" و")}، وبعدها هتتبعت لوحدها من غير أي تغيير هنا.`}
-            {" "}<Link href="/desk/messages" className="link font-semibold">شوف الرسايل</Link>
+        <section aria-labelledby="channels" className="rounded-panel bg-white p-5">
+          <h2 id="channels" className="text-[18px] font-bold">منين بتيجي الرسايل</h2>
+          <ul className="mt-1">
+            {(Object.keys(CHANNELS) as Channel[]).map((c) => {
+              const on = server && hasChannel(owner.clinic, c);
+              return (
+                <li key={c} className="flex items-center gap-2.5 border-t border-line py-2.5 first:border-t-0">
+                  <span aria-hidden className="text-muted"><ChannelIcon channel={c} /></span>
+                  <span className="font-semibold">{CHANNELS[c]}</span>
+                  <span className={`ms-auto text-[15px] ${on ? "text-positive" : "text-caution"}`}>{on ? "متوصل" : "لسه متوصلش"}</span>
+                </li>
+              );
+            })}
+          </ul>
+          <p className="mt-1 text-[15px] text-muted">
+            {server ? "اللي لسه متوصلش رسايله بتتكتب على الديسك ومش بتتبعت." : "لحد ما يتوصلوا، الرسايل بتتكتب على الديسك ومش بتتبعت لحد."}
           </p>
+        </section>
+
+        <section aria-labelledby="assistant" className="rounded-panel bg-white p-5">
+          <h2 id="assistant" className="text-[18px] font-bold">
+            المساعد: <span className={assistant ? "text-positive" : "text-caution"}>{assistant ? "بيرد على المرضى" : "مقفول"}</span>
+          </h2>
+          <p className="mt-1">
+            {assistant
+              ? "بيرد على الأسعار والتحاليل وبيحجز، ٢٤ ساعة. الشكاوى والأسئلة الطبية وأي حاجة مش متأكد منها بيحوّلها للعيادة."
+              : "كل الرسايل بتيجي للعيادة على طول، والمساعد مش بيكتب لحد."}
+          </p>
+          <div className="mt-4 flex flex-wrap items-center gap-2">
+            <Link href="/desk/settings/answers" className="btn btn-plain">إجابات المساعد</Link>
+            <ActionButton run={saveAssistant.bind(null, !assistant)} busy="بنحفظ…" className={`btn ${assistant ? "btn-quiet" : "btn-plain"}`}>
+              {assistant ? "اقفل المساعد" : "شغّل المساعد"}
+            </ActionButton>
+          </div>
         </section>
 
         <section aria-labelledby="times" className="rounded-panel bg-white p-5">

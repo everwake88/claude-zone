@@ -1,0 +1,572 @@
+{
+  "name": "Clinic 4: assistant",
+  "nodes": [
+    {
+      "parameters": {
+        "content": "## The assistant that answers patients\nThe app writes its instructions, keeps the conversation, runs every tool and checks every reply before it is sent. This only runs the model.\n\n1. **Settings**: the app's address.\n2. Pick **Clinic app key** in the first node, in the four nodes that talk to the app, and in the six tools.\n3. In **Claude**: pick the Anthropic credential, then choose the model from the list.\n4. Publish.\n\nIf it fails or takes longer than three minutes, the app gives the conversation to the secretary. A failed run is kept here so you can see why; runs that went well are not kept.",
+        "width": 500,
+        "height": 420
+      },
+      "id": "07650472-09b6-5843-bb17-7e8e9575ec98",
+      "name": "Read me",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -640,
+        -120
+      ]
+    },
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "everwake-clinic-assistant",
+        "authentication": "headerAuth",
+        "responseMode": "onReceived",
+        "options": {}
+      },
+      "id": "1fd5e7bb-7e7d-5fba-a27a-8e43c99ca2ef",
+      "name": "A patient wrote",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [
+        -60,
+        100
+      ],
+      "webhookId": "d73df144-90ac-5919-b63f-949364719390"
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "11d77024-1a65-5818-bacf-4021cef620b4",
+              "name": "app_url",
+              "value": "https://YOUR-APP.vercel.app",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "842a22f0-afbf-5c8f-bf61-f51a2e1b0579",
+      "name": "Settings",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        120,
+        100
+      ]
+    },
+    {
+      "parameters": {
+        "amount": 5,
+        "unit": "seconds"
+      },
+      "id": "e435d2c6-25b2-5ef8-b34b-e00b48ad708a",
+      "name": "Let them finish typing",
+      "type": "n8n-nodes-base.wait",
+      "typeVersion": 1.1,
+      "position": [
+        300,
+        100
+      ],
+      "webhookId": "ae1317ec-effd-55ab-a4c6-c59d953f4a54"
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $('Settings').first().json.app_url.replace(/\\/+$/, '') }}/api/automation/assistant/turn",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ message: $('A patient wrote').first().json.body.message }) }}",
+        "options": {
+          "timeout": 30000
+        }
+      },
+      "id": "0b230c51-379d-58a5-9b94-01d71fd52275",
+      "name": "Ask the app what to tell the assistant",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        480,
+        100
+      ],
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 2000
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "22e00f34-9049-5035-ba0c-d71f79049d30",
+              "leftValue": "={{ $json.skip }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "false",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "looseTypeValidation": true,
+        "options": {}
+      },
+      "id": "f5219a8d-c3e2-5519-9d32-423f768f6f4a",
+      "name": "Still its turn?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        660,
+        100
+      ]
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "={{ $json.text }}",
+        "options": {
+          "systemMessage": "={{ $json.system }}",
+          "maxIterations": 10,
+          "returnIntermediateSteps": false
+        }
+      },
+      "id": "6da64984-1edd-5d38-bb10-0b0ca40ea7e0",
+      "name": "Assistant",
+      "type": "@n8n/n8n-nodes-langchain.agent",
+      "typeVersion": 3,
+      "position": [
+        880,
+        80
+      ],
+      "onError": "continueErrorOutput"
+    },
+    {
+      "parameters": {
+        "model": {
+          "__rl": true,
+          "mode": "list",
+          "value": ""
+        },
+        "options": {
+          "thinkingMode": "adaptive",
+          "effort": "medium",
+          "maxTokensToSample": 16000,
+          "promptCaching": "5m"
+        }
+      },
+      "id": "052768c6-e275-5de9-bbd0-37c903cac4d8",
+      "name": "Claude",
+      "type": "@n8n/n8n-nodes-langchain.lmChatAnthropic",
+      "typeVersion": 1.6,
+      "position": [
+        420,
+        420
+      ]
+    },
+    {
+      "parameters": {
+        "toolDescription": "The clinic's procedures (such as an ECG or an ultrasound), each with its price. Consultation prices are in list_doctors, not here.",
+        "method": "POST",
+        "url": "={{ $('Settings').first().json.app_url.replace(/\\/+$/, '') }}/api/automation/assistant/tool",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ message: $('A patient wrote').first().json.body.message, tool: 'list_services', input: {  } }) }}",
+        "options": {
+          "timeout": 30000
+        }
+      },
+      "id": "0b2875fd-3fab-5e97-aa94-84a2a7593a6e",
+      "name": "list_services",
+      "type": "n8n-nodes-base.httpRequestTool",
+      "typeVersion": 4.3,
+      "position": [
+        560,
+        420
+      ],
+      "retryOnFail": true,
+      "maxTries": 2,
+      "waitBetweenTries": 1000
+    },
+    {
+      "parameters": {
+        "toolDescription": "The clinic's lab tests: price, how to prepare for it, and when the result is ready. With a search it returns the tests that match; if nothing matches it returns every test's name, so you can recognise the one the patient means under another name.",
+        "method": "POST",
+        "url": "={{ $('Settings').first().json.app_url.replace(/\\/+$/, '') }}/api/automation/assistant/tool",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ message: $('A patient wrote').first().json.body.message, tool: 'list_lab_tests', input: { search: $fromAI('search', `The name of one test as the patient says it, in Arabic or English, such as صورة دم or CBC. Empty for all of them.`, 'string', \"\") } }) }}",
+        "options": {
+          "timeout": 30000
+        }
+      },
+      "id": "0ad4fd8b-dfbd-5187-b23b-0b22de12f9e5",
+      "name": "list_lab_tests",
+      "type": "n8n-nodes-base.httpRequestTool",
+      "typeVersion": 4.3,
+      "position": [
+        700,
+        420
+      ],
+      "retryOnFail": true,
+      "maxTries": 2,
+      "waitBetweenTries": 1000
+    },
+    {
+      "parameters": {
+        "toolDescription": "The clinic's doctors: doctor_id, specialty, consultation price, usual hours, and nearest free time. Call it for any question about a doctor, a specialty, a consultation price or working hours, and before find_free_slots.",
+        "method": "POST",
+        "url": "={{ $('Settings').first().json.app_url.replace(/\\/+$/, '') }}/api/automation/assistant/tool",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ message: $('A patient wrote').first().json.body.message, tool: 'list_doctors', input: { specialty: $fromAI('specialty', `A specialty, or part of a doctor's name, in Arabic. Empty for all of them.`, 'string', \"\") } }) }}",
+        "options": {
+          "timeout": 30000
+        }
+      },
+      "id": "6fe017ed-451c-55db-9d9b-7e8c5c91483f",
+      "name": "list_doctors",
+      "type": "n8n-nodes-base.httpRequestTool",
+      "typeVersion": 4.3,
+      "position": [
+        840,
+        420
+      ],
+      "retryOnFail": true,
+      "maxTries": 2,
+      "waitBetweenTries": 1000
+    },
+    {
+      "parameters": {
+        "toolDescription": "Free times of one doctor, each with the slot_id that create_booking needs. Without a date it returns the next days that have room. Times go quickly, so call it again rather than reuse an old list.",
+        "method": "POST",
+        "url": "={{ $('Settings').first().json.app_url.replace(/\\/+$/, '') }}/api/automation/assistant/tool",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ message: $('A patient wrote').first().json.body.message, tool: 'find_free_slots', input: { doctor_id: $fromAI('doctor_id', `The doctor_id from list_doctors.`, 'string', \"\"), date: $fromAI('date', `One day, as YYYY-MM-DD. Empty for the nearest days.`, 'string', \"\"), part_of_day: $fromAI('part_of_day', `morning, afternoon or evening. Empty for the whole day.`, 'string', \"\") } }) }}",
+        "options": {
+          "timeout": 30000
+        }
+      },
+      "id": "606e562f-df42-5c7e-8908-8968f44e1f8c",
+      "name": "find_free_slots",
+      "type": "n8n-nodes-base.httpRequestTool",
+      "typeVersion": 4.3,
+      "position": [
+        980,
+        420
+      ],
+      "retryOnFail": true,
+      "maxTries": 2,
+      "waitBetweenTries": 1000
+    },
+    {
+      "parameters": {
+        "toolDescription": "Books the appointment. Call it only after you sent the patient a summary with the notes sentence and they agreed in a later message. The app checks this, and returns the booking page to give them.",
+        "method": "POST",
+        "url": "={{ $('Settings').first().json.app_url.replace(/\\/+$/, '') }}/api/automation/assistant/tool",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ message: $('A patient wrote').first().json.body.message, tool: 'create_booking', input: { slot_id: $fromAI('slot_id', `The slot_id of the time they chose, exactly as find_free_slots or list_doctors returned it.`, 'string', \"\"), patient_name: $fromAI('patient_name', `The patient's full name as they wrote it.`, 'string', \"\"), age: $fromAI('age', `The patient's age in years.`, 'string', \"\"), phone: $fromAI('phone', `An Egyptian mobile number for the booking. Empty on WhatsApp to use the number they are writing from.`, 'string', \"\"), complaint: $fromAI('complaint', `What they said they are coming for, in their own words. Empty if they didn't say; don't ask.`, 'string', \"\"), patient_agreed: $fromAI('patient_agreed', `true only if the patient agreed after seeing the summary.`, 'boolean', false) } }) }}",
+        "options": {
+          "timeout": 30000
+        }
+      },
+      "id": "739fe569-e460-5b03-b987-d402d622e9c4",
+      "name": "create_booking",
+      "type": "n8n-nodes-base.httpRequestTool",
+      "typeVersion": 4.3,
+      "position": [
+        1120,
+        420
+      ],
+      "retryOnFail": true,
+      "maxTries": 2,
+      "waitBetweenTries": 1000
+    },
+    {
+      "parameters": {
+        "toolDescription": "Gives the conversation to the clinic's secretary and tells the patient so. After it, write nothing more.",
+        "method": "POST",
+        "url": "={{ $('Settings').first().json.app_url.replace(/\\/+$/, '') }}/api/automation/assistant/tool",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ message: $('A patient wrote').first().json.body.message, tool: 'handover_to_secretary', input: { reason: $fromAI('reason', `One of: emergency, medical, complaint, asked_for_person, unknown, confused, other.`, 'string', \"\"), summary: $fromAI('summary', `One line in Arabic for the secretary: what the patient wants and what has been settled so far.`, 'string', \"\") } }) }}",
+        "options": {
+          "timeout": 30000
+        }
+      },
+      "id": "04482a5a-afac-5969-a691-53cce2fbebe4",
+      "name": "handover_to_secretary",
+      "type": "n8n-nodes-base.httpRequestTool",
+      "typeVersion": 4.3,
+      "position": [
+        1260,
+        420
+      ],
+      "retryOnFail": true,
+      "maxTries": 2,
+      "waitBetweenTries": 1000
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $('Settings').first().json.app_url.replace(/\\/+$/, '') }}/api/automation/assistant/reply",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ message: $('A patient wrote').first().json.body.message, text: String($json.output ?? '') }) }}",
+        "options": {
+          "timeout": 30000
+        }
+      },
+      "id": "44eb044e-25c3-55b1-b451-e5d82118ad61",
+      "name": "Give the app the reply",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1320,
+        0
+      ],
+      "retryOnFail": true,
+      "maxTries": 4,
+      "waitBetweenTries": 2000
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $('Settings').first().json.app_url.replace(/\\/+$/, '') }}/api/automation/assistant/reply",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ message: $('A patient wrote').first().json.body.message, error: String($json.error?.message ?? $json.error ?? 'failed') }) }}",
+        "options": {
+          "timeout": 30000
+        }
+      },
+      "id": "68cbf1f3-ac8b-52af-9354-c685e1df1cab",
+      "name": "Tell the app it failed",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1320,
+        200
+      ],
+      "retryOnFail": true,
+      "maxTries": 4,
+      "waitBetweenTries": 2000
+    },
+    {
+      "parameters": {
+        "errorMessage": "=The assistant couldn't answer, so the secretary has the conversation: {{ $('Assistant').first(1).json.error?.message ?? $('Assistant').first(1).json.error ?? '' }}. Open the node in red to see the reason."
+      },
+      "id": "b04c1bdf-be43-5b82-ba0b-df2868c636ec",
+      "name": "Keep this run to look at",
+      "type": "n8n-nodes-base.stopAndError",
+      "typeVersion": 1,
+      "position": [
+        1540,
+        200
+      ]
+    }
+  ],
+  "connections": {
+    "A patient wrote": {
+      "main": [
+        [
+          {
+            "node": "Settings",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Settings": {
+      "main": [
+        [
+          {
+            "node": "Let them finish typing",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Let them finish typing": {
+      "main": [
+        [
+          {
+            "node": "Ask the app what to tell the assistant",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Ask the app what to tell the assistant": {
+      "main": [
+        [
+          {
+            "node": "Still its turn?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Tell the app it failed": {
+      "main": [
+        [
+          {
+            "node": "Keep this run to look at",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Still its turn?": {
+      "main": [
+        [
+          {
+            "node": "Assistant",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Assistant": {
+      "main": [
+        [
+          {
+            "node": "Give the app the reply",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Tell the app it failed",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Claude": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "Assistant",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "list_services": {
+      "ai_tool": [
+        [
+          {
+            "node": "Assistant",
+            "type": "ai_tool",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "list_lab_tests": {
+      "ai_tool": [
+        [
+          {
+            "node": "Assistant",
+            "type": "ai_tool",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "list_doctors": {
+      "ai_tool": [
+        [
+          {
+            "node": "Assistant",
+            "type": "ai_tool",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "find_free_slots": {
+      "ai_tool": [
+        [
+          {
+            "node": "Assistant",
+            "type": "ai_tool",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "create_booking": {
+      "ai_tool": [
+        [
+          {
+            "node": "Assistant",
+            "type": "ai_tool",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "handover_to_secretary": {
+      "ai_tool": [
+        [
+          {
+            "node": "Assistant",
+            "type": "ai_tool",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "saveDataSuccessExecution": "none",
+    "saveDataErrorExecution": "all",
+    "saveManualExecutions": false,
+    "saveExecutionProgress": false,
+    "executionTimeout": 170
+  },
+  "pinData": {},
+  "tags": []
+}

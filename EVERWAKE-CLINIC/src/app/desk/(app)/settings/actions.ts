@@ -25,3 +25,11 @@ export async function saveDoctorPhone(profile: string, typed: string): Promise<S
   revalidatePath("/desk/settings");
   return !error && data.ok ? { ok: true } : { problem: "الرقم متسجلش. جرب تاني." };
 }
+
+/** Off, every new message goes straight to the front desk. */
+export async function saveAssistant(on: boolean): Promise<{ problem: string } | null> {
+  await requireStaff("owner");
+  const { data, error } = await (await staffClient()).rpc("save_assistant", { p_on: on });
+  revalidatePath("/desk/settings");
+  return !error && data.ok ? null : { problem: "التغيير متسجلش. جرب تاني." };
+}

@@ -4,7 +4,7 @@
  * This file is the only place those words live: the app fills them, and n8n submits them for
  * approval from here. Changing a body means submitting it again under a new name.
  */
-export type ReplyAction = "confirm" | "cancel" | "move" | "take" | "skip";
+export type ReplyAction = "confirm" | "cancel" | "move" | "take" | "skip" | "talk";
 type TemplateButton = { text: string; reply: ReplyAction } | { text: string; link: string };
 type Template = { body: string; example: string[]; buttons: TemplateButton[] };
 
@@ -61,6 +61,13 @@ export const TEMPLATES = {
     example: ["د. أحمد سامي", "٣ كشوفات. ٥:٠٠ م محمد علي، ٥:٢٠ م سعاد حسين، ٦:٠٠ م ليلى محمد"],
     buttons: [{ text: "افتح الديسك", link: "desk/appointments" }],
   },
+  // A day after the patient last wrote, WhatsApp takes nothing but a template. Tapping this one
+  // counts as writing, so the secretary can answer again.
+  reply_waiting: {
+    body: "بخصوص رسالتك لـ {{1}}: الرد جاهز عندنا. دوس الزرار اللي تحت ونكمّل معاك الكلام هنا.",
+    example: ["مركز النور الطبي"],
+    buttons: [{ text: "كمّل المحادثة", reply: "talk" }],
+  },
 } satisfies Record<string, Template>;
 
 export type TemplateName = keyof typeof TEMPLATES;
@@ -68,7 +75,7 @@ export type TemplateName = keyof typeof TEMPLATES;
 /** One button on one sent message: a reply carries a code back, a link opens a page of the app. */
 export type MessageButton = { text: string; reply?: string; link?: string };
 /** Without a template: a plain reply, allowed for a day after the patient last wrote or tapped. */
-export type OutMessage = { template?: TemplateName; values?: string[]; buttons: MessageButton[] };
+export type OutMessage = { template?: TemplateName; values?: string[]; buttons: MessageButton[]; tag?: "HUMAN_AGENT" };
 
 /** Meta refuses a value with a line break, a tab or a run of spaces. */
 const clean = (value: string) => value.replace(/\s+/g, " ").trim();
@@ -145,15 +152,16 @@ export type SendOutcome = { ok: boolean; externalId: string | null; error: strin
 /** Reads Meta's answer. Retry only what Meta surely did not send: it was busy, or never reached. */
 export function readOutcome(status: number | null, answer: unknown): SendOutcome {
   const a = (answer ?? {}) as {
-    messages?: { id?: string }[];
+    messages?: { id?: string }[]; // WhatsApp
+    message_id?: string; // Instagram and Messenger
     error?: { code?: number; message?: string; error_data?: { details?: string } } | string;
     message?: string;
   };
-  const externalId = a.messages?.[0]?.id ?? null;
+  const externalId = a.messages?.[0]?.id ?? a.message_id ?? null;
   if (externalId) return { ok: true, externalId, error: null, retry: false };
   const problem = typeof a.error === "object" ? a.error : undefined;
   const text = problem?.error_data?.details ?? problem?.message ?? (typeof a.error === "string" ? a.error : a.message) ?? "no answer";
-  const busy = [4, 80007, 130429, 131016, 131056].includes(problem?.code ?? 0) || status === 429 || (status ?? 0) >= 500;
+  const busy = [4, 613, 80007, 130429, 131016, 131056].includes(problem?.code ?? 0) || status === 429 || (status ?? 0) >= 500;
   const neverReached = !status && /ENOTFOUND|ECONNREFUSED|EAI_AGAIN/.test(text);
   return { ok: false, externalId: null, error: `${problem?.code ?? status ?? "-"}: ${text}`, retry: busy || neverReached };
 }

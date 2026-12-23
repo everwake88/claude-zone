@@ -1,11 +1,11 @@
 // Fills the demo clinic: one account per role, and a believable fortnight of bookings.
 //
 //   npm run demo                 accounts (with one-time passwords) + bookings
-//   npm run demo -- --bookings   bookings only, to freshen the calendar
+//   npm run demo -- --bookings   bookings and conversations only, to freshen them
 //
 // Reads NEXT_PUBLIC_SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY. Passwords are made up here,
-// printed once, and never saved: this repo is public. It only ever deletes bookings of
-// patients it created itself (patients.is_demo).
+// printed once, and never saved: this repo is public. It only ever deletes sample patients'
+// bookings and trial conversations (is_demo).
 import { randomInt, randomUUID } from "node:crypto";
 import { createClient } from "@supabase/supabase-js";
 
@@ -18,7 +18,7 @@ const db = createClient(url, key, { auth: { persistSession: false } });
 const must = ({ data, error }) => { if (error) throw new Error(error.message); return data; };
 
 const clinic = must(await db.from("clinics").select("id, slug, name").eq("slug", "alnoor").single());
-const doctors = must(await db.from("doctors").select("id, name, profile_id, specialties(slug)").eq("clinic_id", clinic.id).order("sort"));
+const doctors = must(await db.from("doctors").select("id, name, fee, profile_id, specialties(slug)").eq("clinic_id", clinic.id).order("sort"));
 
 // ---------------------------------------------------------------- accounts
 if (!process.argv.includes("--bookings")) {
@@ -53,9 +53,11 @@ if (!process.argv.includes("--bookings")) {
 
 // ---------------------------------------------------------------- bookings
 const demoPatients = must(await db.from("patients").select("id").eq("clinic_id", clinic.id).eq("is_demo", true)).map((p) => p.id);
-if (demoPatients.length) {
-  must(await db.from("waitlist_entries").delete().in("patient_id", demoPatients));
-  must(await db.from("appointments").delete().in("patient_id", demoPatients));
+// By the hundred: the ids travel in the address of the request, which has a limit.
+for (let i = 0; i < demoPatients.length; i += 100) {
+  const some = demoPatients.slice(i, i + 100);
+  must(await db.from("waitlist_entries").delete().in("patient_id", some));
+  must(await db.from("appointments").delete().in("patient_id", some));
 }
 
 const NAMES = [
@@ -116,4 +118,92 @@ if (full) {
   }
   console.log(`\n${waiting} people waiting for ${full.doctor.name} on ${full.date}. Cancel a booking that day and it is offered to them.`);
 }
+
+// ---------------------------------------------------------------- conversations
+must(await db.from("conversations").delete().eq("clinic_id", clinic.id).eq("is_demo", true));
+const secretary = must(await db.from("profiles").select("id").eq("clinic_id", clinic.id).eq("role", "secretary").limit(1))[0]?.id ?? null;
+const ago = (minutes) => new Date(Date.now() - minutes * 60_000).toISOString();
+const PATIENT = "patient", BOT = "bot", STAFF = "staff";
+
+/** @param lines [who, minutes ago, text, kind?], oldest first */
+async function chat({ channel, name, phone = null, tags = [], mode = "human", reason = null, note = null, mine = false, lines }) {
+  const last = lines.at(-1), patient = lines.findLast((l) => l[0] === PATIENT);
+  const answered = lines.findLastIndex((l) => l[0] === STAFF || (l[0] === BOT && mode === "bot"));
+  const open = lines.slice(answered + 1).filter((l) => l[0] === PATIENT);
+  const waiting = mode === "human" && open.length > 0;
+  const { id } = must(await db.from("conversations").insert({
+    clinic_id: clinic.id, channel, external_thread_id: `trial:${randomUUID()}`, name, phone, tags, mode, is_demo: true,
+    handover_reason: reason, handover_note: note, handed_over_at: reason && ago(open[0]?.[1] ?? last[1]), assigned_to: mine ? secretary : null,
+    unread_count: waiting ? open.length : 0, waiting_since: waiting ? ago(open[0][1]) : null, last_patient_at: ago(patient[1]),
+    last_message_at: ago(last[1]), preview: (last[2] ?? "").slice(0, 160), preview_author: last[0],
+  }).select("id").single());
+  must(await db.from("messages").insert(lines.map(([who, minutes, body, kind], i) => ({
+    clinic_id: clinic.id, conversation_id: id, direction: who === PATIENT ? "in" : "out", author: who, body, media: kind ? { type: kind } : null,
+    staff_id: who === STAFF ? secretary : null, status: who === PATIENT ? "received" : "mock",
+    created_at: new Date(Date.now() - minutes * 60_000 + i * 1000).toISOString(),
+  }))));
+  return id;
+}
+
+const digits = (n) => new Intl.NumberFormat("ar-EG-u-nu-arab", { useGrouping: false }).format(n);
+const heart = doctors.find((d) => d.specialties.slug === "cardiology") ?? doctors[0];
+const sugar = must(await db.from("lab_tests").select("name, price, prep_instructions, turnaround_hours").eq("clinic_id", clinic.id).eq("code", "FBS").single());
+const hello = `أهلًا بيك في ${clinic.name}، معاك المساعد الآلي.\n`;
+await chat({
+  channel: "whatsapp", name: "عادل منصور", phone: "+201000099021", tags: ["from_assistant", "complaint"], reason: "complaint",
+  note: "استنى ساعة ونص امبارح عن ميعاده وعايز حد من الإدارة يكلمه.",
+  lines: [
+    [PATIENT, 14, "امبارح كان عندي ميعاد الساعة ٦ ودخلت ٧ ونص، ومحدش اعتذر حتى"],
+    [BOT, 13, `${hello}حقك علينا. وصّلت كلامك للعيادة، وحد منهم هيرد عليك هنا بنفسه.`],
+    [PATIENT, 12, "مستني حد يكلمني"],
+  ],
+});
+await chat({
+  channel: "instagram", name: "هبة سالم", tags: ["question", "from_assistant"], reason: "medical", note: "بتسأل تكمّل دوا الضغط ولا توقفه بعد ما الضغط نزل.",
+  lines: [
+    [PATIENT, 41, "الكشف عند دكتور القلب بكام؟"],
+    [BOT, 40, `${hello}الكشف مع ${heart.name} ${digits(heart.fee)} جنيه. تحبي أشوفلك أقرب ميعاد؟`],
+    [PATIENT, 33, "ماشي بس الأول، الضغط عندي نزل ١١/٧ أوقف الدوا؟"],
+    [BOT, 33, "سؤالك ده لازم يرد عليه حد من العيادة مش أنا، فوصّلته لهم وهيردوا عليك هنا. لو تعبان أوي دلوقتي، كلم الإسعاف ١٢٣."],
+  ],
+});
+await chat({
+  channel: "messenger", name: "Mostafa Abd El-Rahman", tags: ["lab"], mode: "bot",
+  lines: [
+    [PATIENT, 95, "بكام تحليل السكر الصايم ومحتاج أصوم قد ايه"],
+    [BOT, 94, `${hello}${sugar.name}: ${digits(sugar.price)} جنيه. ${sugar.prep_instructions} النتيجة بعد ${digits(sugar.turnaround_hours)} ساعات.`],
+    [PATIENT, 92, "تمام شكرا"], [BOT, 92, "العفو، تحت أمرك في أي وقت."],
+  ],
+});
+await chat({
+  channel: "whatsapp", name: "سناء فهمي", phone: "+201000099022", tags: ["question", "from_assistant"], mode: "closed",
+  lines: [
+    [PATIENT, 1500, "بتتعاملوا مع شركات تأمين؟"],
+    [BOT, 1499, `${hello}الإجابة دي مش عندي، فوصّلت سؤالك للعيادة وحد منهم هيرد عليك هنا.`],
+    [STAFF, 1480, "مساء الخير، للأسف لسه مش متعاقدين مع شركات تأمين، بس بنديلك فاتورة تقدمها للشركة."], [PATIENT, 1475, "تمام متشكرة جدًا"],
+  ],
+});
+await chat({
+  channel: "whatsapp", name: null, phone: "+201000099023", tags: ["from_assistant"], reason: "asked_for_person", note: "عايز يأكد على ميعاد والدته بالتليفون.", mine: true,
+  lines: [[PATIENT, 2 * 1440 + 30, "عايز اكلم حد من العيادة بخصوص ميعاد والدتي"], [BOT, 2 * 1440 + 29, `${hello}تمام، بلّغت العيادة وحد منهم هيكمّل معاك هنا.`]],
+});
+// One the assistant booked by itself, in the clinic's real calendar.
+const booker = { channel: "whatsapp", name: "أحمد لطفي", phone: "+201000099024", mode: "bot" };
+const at = must(await db.rpc("doctor_openings", { p_clinic: clinic.id, p_doctor: heart.id }))[1]?.times[0];
+if (at) {
+  const arabic = (o) => new Intl.DateTimeFormat("ar-EG-u-nu-arab", { timeZone: "Africa/Cairo", ...o }).format(new Date(at));
+  const when = `${arabic({ weekday: "long", day: "numeric", month: "long" })} الساعة ${arabic({ hour: "numeric", minute: "2-digit" })}`;
+  const id = await chat({
+    ...booker, tags: ["question"], lines: [
+      [PATIENT, 58, "عايز احجز لوالدي عند دكتور قلب"], [BOT, 57, `${hello}أقرب ميعاد مع ${heart.name} ${when}. يناسبكم؟`],
+      [PATIENT, 55, "اه تمام"], [BOT, 55, "تمام. اسم الوالد بالكامل وسنه؟"], [PATIENT, 53, "لطفي عبد الحميد ٦٨ سنة"],
+      [BOT, 52, `${heart.name}، ${when}، باسم لطفي عبد الحميد، ٦٨ سنة. الدكتور بيستخدم مساعد ذكي يكتب ملاحظات الكشف، والعيادة بتحفظ بياناتك عشان تتابع معاك. أحجز؟`],
+      [PATIENT, 50, "احجز"], [BOT, 50, `تم الحجز باسم لطفي عبد الحميد، ${when}. العيادة هتأكد معاكم.`],
+    ],
+  });
+  must(await db.rpc("agent_book", {
+    p_conversation: id, p_doctor: heart.id, p_at: at, p_name: "لطفي عبد الحميد", p_phone: booker.phone, p_age: 68, p_complaint: null, p_consent: true, p_request: randomUUID(),
+  }));
+}
+console.log("\n6 sample conversations in المحادثات. Open one and write as the patient, or press «جرّب المساعد».");
 console.log(`\n${made} sample bookings in ${clinic.name}. Booking page: /c/${clinic.slug}`);

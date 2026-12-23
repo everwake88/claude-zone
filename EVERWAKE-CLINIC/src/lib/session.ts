@@ -17,7 +17,7 @@ export type Staff = {
   id: string;
   name: string;
   role: Role;
-  clinic: { id: string; slug: string; name: string; timezone: string; phone: string | null; wa_phone_id: string | null };
+  clinic: { id: string; slug: string; name: string; timezone: string; phone: string | null; wa_phone_id: string | null; fb_page_id: string | null; ig_account_id: string | null };
 };
 
 type Profile = { id: string; name: string; role: Role; active: boolean; must_change_password: boolean; clinic_id: string };
@@ -38,7 +38,7 @@ export const getStaff = cache(async (): Promise<Staff | null> => {
   const profile = await getProfile();
   if (!profile?.active || profile.must_change_password) return null;
   const db = await staffClient();
-  const { data: clinic } = await db.from("clinics").select("id, slug, name, timezone, phone, wa_phone_id")
+  const { data: clinic } = await db.from("clinics").select("id, slug, name, timezone, phone, wa_phone_id, fb_page_id, ig_account_id")
     .eq("id", profile.clinic_id).single<Staff["clinic"]>();
   return clinic && { id: profile.id, name: profile.name, role: profile.role, clinic };
 });

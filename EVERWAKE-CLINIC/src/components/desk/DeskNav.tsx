@@ -1,22 +1,24 @@
 "use client";
 
-import { CalendarDays, FlaskConical, Hourglass, MessageCircle, QrCode, Settings2, UsersRound } from "lucide-react";
+import { CalendarDays, FlaskConical, Hourglass, MessagesSquare, QrCode, Send, Settings2, UsersRound } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useRef } from "react";
+import { toArabicDigits } from "@/lib/arabic";
 import type { Role } from "@/lib/session";
 
 const ITEMS: { href: string; label: string; icon: typeof QrCode; roles?: Role[] }[] = [
   { href: "/desk/appointments", label: "المواعيد", icon: CalendarDays, roles: ["owner", "secretary", "doctor"] },
+  { href: "/desk/inbox", label: "المحادثات", icon: MessagesSquare, roles: ["owner", "secretary"] },
   { href: "/desk/waitlist", label: "الانتظار", icon: Hourglass, roles: ["owner", "secretary"] },
-  { href: "/desk/messages", label: "الرسايل", icon: MessageCircle, roles: ["owner", "secretary"] },
+  { href: "/desk/messages", label: "المتبعت", icon: Send, roles: ["owner", "secretary"] },
   { href: "/desk/tests", label: "التحاليل", icon: FlaskConical },
   { href: "/desk/qr", label: "الكروت", icon: QrCode, roles: ["owner", "secretary"] },
   { href: "/desk/staff", label: "الحسابات", icon: UsersRound, roles: ["owner"] },
   { href: "/desk/settings", label: "الإعدادات", icon: Settings2, roles: ["owner"] },
 ];
 
-export function DeskNav({ role }: { role: Role }) {
+export function DeskNav({ role, waiting }: { role: Role; waiting: number }) {
   const path = usePathname();
   // On a phone the row is wider than the screen: keep the open section in sight.
   const current = useRef<HTMLLIElement>(null);
@@ -34,6 +36,11 @@ export function DeskNav({ role }: { role: Role }) {
               <Link href={href} aria-current={on ? "page" : undefined}
                 className={`flex min-h-11 items-center gap-2.5 rounded-control px-3 whitespace-nowrap ${on ? "bg-white font-semibold" : "text-muted hover:text-navy"}`}>
                 <Icon aria-hidden size={19} strokeWidth={1.9} className="hidden sm:block" /> {label}
+                {href === "/desk/inbox" && waiting > 0 && (
+                  <span className="rounded-full bg-navy px-2 text-[14px] leading-[22px] font-semibold text-white lg:ms-auto">
+                    {toArabicDigits(waiting)}<span className="sr-only"> مستنيين رد</span>
+                  </span>
+                )}
               </Link>
             </li>
           );

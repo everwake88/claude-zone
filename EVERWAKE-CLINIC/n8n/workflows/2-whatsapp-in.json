@@ -1,18 +1,18 @@
 {
-  "name": "Clinic WhatsApp 2: replies",
+  "name": "Clinic 2: WhatsApp in",
   "nodes": [
     {
       "parameters": {
-        "content": "## Button taps, messages and receipts\nn8n checks Meta's signature. The app confirms, cancels or books, and writes the answer.\n\n1. **Settings**: the app's address.\n2. Pick the **WhatsApp OAuth API** credential (the Meta app's id and secret) in the trigger.\n3. Pick the **Clinic app key** credential in the last node.\n4. Publish. n8n registers the webhook with Meta by itself.\n\nOne Meta app can feed only one trigger like this.",
-        "width": 440,
-        "height": 320
+        "content": "## Messages, button taps and receipts from WhatsApp\nn8n checks Meta's signature. The app keeps the message, does what a tapped button says, and asks for the assistant when one is needed.\n\n1. **Settings**: the app's address.\n2. Pick **Clinic Meta app** (WhatsApp OAuth API: the Meta app's id and secret) in the trigger.\n3. Pick **Clinic app key** in the last node.\n4. Publish. n8n registers the webhook with Meta by itself.\n\nOne Meta app can feed only one trigger like this.",
+        "width": 480,
+        "height": 340
       },
       "id": "1fb86708-d5b1-5f32-8847-9ab92e73f78a",
       "name": "Read me",
       "type": "n8n-nodes-base.stickyNote",
       "typeVersion": 1,
       "position": [
-        -560,
+        -600,
         -60
       ]
     },

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { TEMPLATES, type TemplateName } from "./adapters/whatsapp";
-import { bookingText, replies, soonText, write, writeDoctorDay, type Facts } from "./messages";
+import { bookingText, soonText, write, writeDoctorDay, writeReplyWaiting, type BookingTemplate, type Facts } from "./messages";
 
 const clinic = { id: "c", slug: "alnoor", name: "مركز النور الطبي", timezone: "Africa/Cairo", phone: "+20221234567", wa_phone_id: null };
 const facts: Facts = {
@@ -10,8 +10,8 @@ const facts: Facts = {
 const now = new Date("2026-12-25T16:00:00Z");
 
 describe("the words", () => {
-  it.each((Object.keys(TEMPLATES) as TemplateName[]).filter((t) => t !== "doctor_day_schedule"))("%s has no gap in it", (type) => {
-    const { body, message } = write(type as Exclude<TemplateName, "doctor_day_schedule">, facts, now);
+  it.each((Object.keys(TEMPLATES) as TemplateName[]).filter((t): t is BookingTemplate => t !== "doctor_day_schedule" && t !== "reply_waiting"))("%s has no gap in it", (type) => {
+    const { body, message } = write(type, facts, now);
     expect(body).not.toMatch(/undefined|null|\{\{/);
     expect(body).toContain("محمد");
     expect(body).not.toContain("عبد الرحمن");
@@ -29,9 +29,10 @@ describe("the words", () => {
   it("gives the secretary the link in the text", () => {
     expect(bookingText("booking_confirmed", facts, "https://x.test")).toMatch(/\nhttps:\/\/x\.test\/c\/alnoor\/b\/AbCdEfGhIjKlMnOpQrStUvWx$/);
   });
-  it("sends whoever writes to this number to the clinic's phone", () => {
-    expect(replies.nobodyHere(clinic, "https://x.test")).toContain("https://x.test/c/alnoor");
-    expect(replies.nobodyHere({ ...clinic, phone: null }, "https://x.test")).not.toContain("كلمنا على");
+  it("asks for one tap when WhatsApp's day to answer is over", () => {
+    const { body, message } = writeReplyWaiting(clinic, "c1");
+    expect(body).toContain(clinic.name);
+    expect(message.buttons).toEqual([{ text: "كمّل المحادثة", reply: "talk:c1" }]);
   });
 });
 

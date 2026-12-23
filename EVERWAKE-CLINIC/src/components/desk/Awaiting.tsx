@@ -8,25 +8,29 @@ import { relativeDay } from "@/lib/time";
 import { SOURCES } from "./words";
 
 /** New bookings from every day, each one tap away from confirmed. */
-export function Awaiting({ items, total, sendsItself, today }: { items: DeskRow[]; total: number; sendsItself: boolean; today: string }) {
+export function Awaiting({ items, total, sendsItself, today, narrow }: {
+  items: DeskRow[]; total: number; sendsItself: boolean; today: string;
+  /** Above the conversations: one column, and one or two of them until more are asked for. */
+  narrow?: boolean;
+}) {
   const [all, setAll] = useState(false);
   return (
-    <section aria-labelledby="awaiting" className="xl:sticky xl:top-7">
+    <section aria-labelledby="awaiting" className={narrow ? "" : "xl:sticky xl:top-7"}>
       <h2 id="awaiting" className="text-[18px] font-bold">
         حجوزات جديدة {total > 0 && <span className="font-normal text-muted">{toArabicDigits(total)}</span>}
       </h2>
       {items.length === 0 ? (
         <p className="mt-2 rounded-panel bg-white p-4 text-muted">كل الحجوزات متأكدة. أي حجز جديد هيظهر هنا لوحده.</p>
       ) : (
-        <ul className="mt-2 grid gap-2 sm:grid-cols-2 xl:grid-cols-1">
+        <ul className={`mt-2 grid gap-2 ${narrow ? "" : "sm:grid-cols-2 xl:grid-cols-1"}`}>
           {/* Phones start with two, so the day itself is never far down the page. */}
           {items.map((a, i) => (
-            <Item key={a.id} a={a} sendsItself={sendsItself} today={today} hide={all || i < 2 ? "" : i < 5 ? "hidden sm:grid" : "hidden"} />
+            <Item key={a.id} a={a} sendsItself={sendsItself} today={today} hide={all || i < (narrow ? 1 : 2) ? "" : narrow ? (i < 2 ? "hidden lg:grid" : "hidden") : i < 5 ? "hidden sm:grid" : "hidden"} />
           ))}
         </ul>
       )}
-      {items.length > 2 && (
-        <button type="button" onClick={() => setAll(!all)} className={`btn btn-quiet mt-1 w-full ${items.length > 5 ? "" : "sm:hidden"}`}>
+      {items.length > (narrow ? 1 : 2) && (
+        <button type="button" onClick={() => setAll(!all)} className={`btn btn-quiet mt-1 w-full ${narrow ? (items.length > 2 ? "" : "lg:hidden") : items.length > 5 ? "" : "sm:hidden"}`}>
           {all ? "اعرض أقل" : items.length < total ? `اعرض أقرب ${toArabicDigits(items.length)}` : "اعرض الباقي"}
         </button>
       )}

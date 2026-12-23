@@ -3,7 +3,7 @@ import Link from "next/link";
 import { Awaiting } from "@/components/desk/Awaiting";
 import { DayPicker } from "@/components/desk/DayPicker";
 import { Ledger } from "@/components/desk/Ledger";
-import { LiveBookings } from "@/components/desk/LiveBookings";
+import { Live } from "@/components/desk/Live";
 import { KeepFresh } from "@/components/KeepFresh";
 import { sendsForReal } from "@/lib/adapters/automation";
 import { count, toArabicDigits } from "@/lib/arabic";
@@ -32,7 +32,7 @@ export default async function AppointmentsPage({ searchParams }: PageProps<"/des
 
   return (
     <>
-      <LiveBookings clinicId={staff.clinic.id} />
+      <Live clinicId={staff.clinic.id} tables={["appointments"]} />
       <KeepFresh seconds={60} />
 
       <header className="flex flex-wrap items-start justify-between gap-x-6 gap-y-3">

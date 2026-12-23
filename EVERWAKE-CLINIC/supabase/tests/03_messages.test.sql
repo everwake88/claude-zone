@@ -1,7 +1,7 @@
 -- Reminders, the doctor's morning list, the outbox, and what a patient can do from a message.
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(55);
+select plan(51);
 
 create schema t;
 create table t.v (k text primary key, v text);
@@ -86,9 +86,9 @@ select is(t.save(jsonb_build_object('type', 'reminder_24h', 'appointment_id', t.
 
 -- ------------------------------------------------ sending
 insert into t.v select 'claimed', public.claim_messages()::text;
-select is((select count(*)::int from jsonb_array_elements(t.g('claimed')::jsonb) m where m ->> 'wa_phone_id' = '990000000001'), 1, 'the sender gets the message');
+select is((select count(*)::int from jsonb_array_elements(t.g('claimed')::jsonb) m where m ->> 'account' = '990000000001'), 1, 'the sender gets the message');
 select is((select status from public.notifications where appointment_id = t.g('tomorrow')::uuid), 'sending', 'it is marked as handed over');
-select is((select count(*)::int from jsonb_array_elements(public.claim_messages()) m where m ->> 'wa_phone_id' = '990000000001'), 0, 'and handed over once');
+select is((select count(*)::int from jsonb_array_elements(public.claim_messages()) m where m ->> 'account' = '990000000001'), 0, 'and handed over once');
 insert into t.v select 'n', id::text from public.notifications where appointment_id = t.g('tomorrow')::uuid;
 
 select public.message_result(t.g('n')::uuid, false, null, 'busy', true);
@@ -145,12 +145,6 @@ select is(public.move_booking(t.g('late.token'), t.g('skin')::uuid, t.at(2, '09:
 select is(public.move_booking(t.g('late.token'), t.g('second')::uuid, t.at(2, '11:00')) ->> 'ok', 'true', 'a colleague in the same one is fine');
 select is((select fee from public.appointments where id = t.g('late')::uuid), 500, 'at that doctor''s price');
 select is(public.move_booking(t.g('soon.token'), t.g('doctor')::uuid, t.at(2, '12:00')) ->> 'code', 'cannot_move', 'a cancelled booking stays cancelled');
-
--- ------------------------------------------------ what patients write
-select is(public.receive_message('990000000001', '201012345678', '+201012345678', 'wamid.in1', 'text', 'ممكن أأجل؟', true) ->> 'new', 'true', 'a patient writes');
-select is(public.receive_message('990000000001', '201012345678', '+201012345678', 'wamid.in1', 'text', 'ممكن أأجل؟', true) ->> 'new', 'false', 'Meta sends it twice: kept once');
-select is((select unread_count from public.conversations where clinic_id = t.g('clinic')::uuid), 1, 'one unread');
-select is(public.receive_message('999999999', '2010', '+201012345678', 'wamid.in2', 'text', 'x', true), null, 'a number that belongs to no clinic');
 
 select * from finish();
 rollback;

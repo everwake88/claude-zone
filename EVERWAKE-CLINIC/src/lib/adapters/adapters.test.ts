@@ -18,6 +18,11 @@ describe("n8n", () => {
     expect(sendsForReal({ wa_phone_id: null })).toBe(false);
     expect(sendsForReal({ whatsapp: false })).toBe(false);
     expect(sendsForReal({ wa_phone_id: "123456" })).toBe(true);
+    // Each app needs its own account, and Instagram also the Page it is linked to.
+    expect(sendsForReal({ wa_phone_id: "123456" }, "messenger")).toBe(false);
+    expect(sendsForReal({ fb_page_id: "123456" }, "messenger")).toBe(true);
+    expect(sendsForReal({ ig_account_id: "123456" }, "instagram")).toBe(false);
+    expect(sendsForReal({ fb_page_id: "1", ig_account_id: "2" }, "instagram")).toBe(true);
   });
 
   it("is woken with the shared key and nothing about any patient", async () => {
@@ -27,6 +32,14 @@ describe("n8n", () => {
     expect(url).toBe("https://n8n.example.test/webhook/everwake-clinic-send");
     expect((init!.headers as Record<string, string>)[KEY_HEADER]).toBe("secret");
     expect(init!.body).toBeUndefined();
+  });
+
+  it("is asked to answer a message by its id alone", async () => {
+    const fetcher = vi.fn<typeof fetch>(async () => new Response(null, { status: 200 }));
+    await n8nAutomation("https://n8n.example.test", "secret", fetcher).ask("m1");
+    const [url, init] = fetcher.mock.calls[0]!;
+    expect(url).toBe("https://n8n.example.test/webhook/everwake-clinic-assistant");
+    expect(init!.body).toBe('{"message":"m1"}');
   });
 
   it("reports a failure", async () => {
@@ -104,6 +117,7 @@ describe("one message to Meta", () => {
 describe("Meta's answer", () => {
   it.each([
     ["accepted", 200, { messages: [{ id: "wamid.1" }] }, true, false],
+    ["accepted on a Page", 200, { recipient_id: "1", message_id: "mid.1" }, true, false],
     ["busy", 400, { error: { code: 130429, message: "Rate limit hit" } }, false, true],
     ["down", 503, "<html>", false, true],
     ["not on WhatsApp", 400, { error: { code: 131026, message: "Message undeliverable" } }, false, false],

@@ -25,10 +25,10 @@ export default async function MessagesPage({ searchParams }: PageProps<"/desk/me
       <KeepFresh seconds={30} />
       <header className="flex flex-wrap items-start justify-between gap-x-6 gap-y-3">
         <div className="max-w-prose">
-          <h1 className="text-[26px] font-bold">الرسايل</h1>
+          <h1 className="text-[26px] font-bold">الرسايل المتبعتة</h1>
           <p className="text-muted">
             {live
-              ? "كل رسالة بعتتها العيادة على واتساب، ووصلت ولا لأ."
+              ? "التأكيدات والتذكيرات اللي بتتبعت لوحدها على واتساب، ووصلت ولا لأ."
               : "واتساب لسه متوصلش، فالرسايل دي مكتوبة بس ومحدش استلمها. دوس على زرار أي رسالة كأنك المريض وشوف اللي هيحصل."}
           </p>
         </div>

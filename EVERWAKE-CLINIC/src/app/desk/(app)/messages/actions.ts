@@ -1,6 +1,7 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
+import { tapToTalk } from "@/lib/inbound";
 import { passItOn, tapInTestMode } from "@/lib/outbox";
 import { requireStaff } from "@/lib/session";
 import { siteUrl } from "@/lib/site";
@@ -14,7 +15,7 @@ export async function tap(id: string, button: number): Promise<{ problem: string
     .maybeSingle<{ message: { buttons?: { reply?: string }[] } | null }>();
   const code = data?.message?.buttons?.[button]?.reply;
   try {
-    const done = code && await tapInTestMode(code, await siteUrl());
+    const done = code && (code.startsWith("talk:") ? await tapToTalk(code.slice(5)) : await tapInTestMode(code, await siteUrl()));
     revalidatePath("/desk/messages");
     return done ? null : { problem: "الزرار ده مبقاش شغال: الحجز اتمسح." };
   } catch (error) {
