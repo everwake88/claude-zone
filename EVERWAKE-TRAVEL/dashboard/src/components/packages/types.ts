@@ -1,0 +1,1 @@
+export type Part = { kind: string; product_id?: string | null; room_type_id?: string | null; meal_plan?: string | null; origin?: string | null; destination?: string | null; day_offset: number; nights?: number | null; optional?: boolean; label?: string; name?: string; name_ar?: string; room?: string; room_ar?: string };

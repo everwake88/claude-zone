@@ -231,3 +231,6 @@
 
 /* on a phone a table scrolls sideways instead of breaking its words letter by letter */
 @media (max-width: 640px) { .tbl:not(.tight) td { min-width: 112px; } .tbl:not(.tight) td:first-child { min-width: 158px; } .tbl td.n { min-width: 84px; } }
+
+/* the save bar sticks to the bottom of a drawer; inside a card it is just the end of the form */
+.card .form-foot { position: static; margin: 0; padding: 0; border: 0; background: none; }
