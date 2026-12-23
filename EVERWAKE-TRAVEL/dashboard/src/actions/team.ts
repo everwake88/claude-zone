@@ -1,9 +1,10 @@
-'use server';
+    'use server';
 import { action, job, say, audit, type Fields } from '@/lib/action';
 import { asSystem, type Db } from '@/lib/db';
 import { hashOtp, newOtp, OTP_HOURS, unusableHash, USERNAME } from '@/lib/accounts';
 import { DEFAULTS, PERMS, ROLES, type Overrides, type Role } from '@/lib/perms';
 import type { Me } from '@/lib/auth';
+import { newAgency } from '@/lib/agencies';
 
 // Accounts live outside any one agency, so these run on the system connection and check the agency by hand:
 // nobody reaches a person who is not in their own agency, a manager cannot touch an owner, and an agency
@@ -56,11 +57,11 @@ export const saveMe = job(null, async (f, m) => { if (!f.str('name')) say(m.t('W
 const boss = (m: Me) => { if (!m.platform) say(m.t('Only Everwake can do this.', 'هذا متاح لفريق Everwake فقط.')); };
 const http = (v: string) => { try { const u = new URL(v); return /^https?:$/.test(u.protocol) ? v.replace(/\/+$/, '') : ''; } catch { return ''; } };
 export const openAgency = job(null, async (f, m) => {
-  boss(m); const username = f.str('username').toLowerCase(), owner = f.str('owner').slice(0, 80); if (!f.str('name')) say(m.t('Write the agency’s name.', 'اكتب اسم الشركة.')); if (!/^[a-z0-9][a-z0-9-]{1,38}[a-z0-9]$/.test(f.str('slug').toLowerCase())) say(m.t('The short name needs 3 to 40 English letters, digits or dashes.', 'الاسم المختصر من 3 إلى 40 حرفاً إنجليزياً أو أرقام أو شرطات.')); if (!owner || !USERNAME.test(username)) say(m.t('Write the owner’s name and a username of 3 to 40 English letters.', 'اكتب اسم المالك واسم مستخدم من 3 إلى 40 حرفاً إنجليزياً.'));
+  boss(m); const username = f.str('username').toLowerCase(), owner = f.str('owner').slice(0, 80); if (!owner || !USERNAME.test(username)) say(m.t('Write the owner’s name and a username of 3 to 40 English letters.', 'اكتب اسم المالك واسم مستخدم من 3 إلى 40 حرفاً إنجليزياً.'));
   const otp = newOtp(), temp = await hashOtp(otp), none = await unusableHash();
   await asSystem(async (d) => {
-    if (await d.one('select 1 from travel.agencies where slug = $1', [f.str('slug').toLowerCase()])) say(m.t('Another agency has this short name.', 'شركة أخرى تستخدم هذا الاسم المختصر.')); if (await d.one('select 1 from travel.users where lower(username) = $1', [username])) say(m.t('This username is taken. Choose another.', 'اسم المستخدم مأخوذ. اختر غيره.'));
-    const a = await d.val<string>('select travel.open_agency($1)', [JSON.stringify({ name: f.str('name'), name_ar: f.str('name_ar'), slug: f.str('slug').toLowerCase(), kind: f.str('kind'), currency: f.str('currency'), timezone: f.str('timezone') })]);
+    if (await d.one('select 1 from travel.users where lower(username) = $1', [username])) say(m.t('This username is taken. Choose another.', 'اسم المستخدم مأخوذ. اختر غيره.'));
+    const a = await newAgency(d, f, m.t);
     const u = await d.val<string>(`insert into travel.users (username, name, password_hash, temp_hash, temp_expires_at, must_change_password) values ($1, $2, $3, $4, now() + make_interval(hours => $5), true) returning id`, [username, owner, none, temp, OTP_HOURS]);
     await d.q(`insert into travel.agency_members (agency_id, user_id, role) values ($1, $2, 'owner')`, [a, u]); await d.q(`insert into travel.audit_log (agency_id, user_id, action, entity, entity_id) values ($1, $2, 'create', 'agency', $1::uuid::text)`, [a, m.uid]);
   });

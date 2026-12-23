@@ -82,16 +82,15 @@ cd EVERWAKE-TRAVEL/dashboard && npm install
 DATABASE_URL='postgres://…' npm run create-user -- yourname "Your Name" --platform
 ```
 
-With Docker, where the database has no open port, on the server instead:
+With Docker, on the server instead (it asks for the password):
 
 ```sh
-cd EVERWAKE-TRAVEL/deploy && docker run --rm -it --network everwake -v "$PWD/../dashboard:/app" -w /app \
-  -e DATABASE_SSL=disable -e DATABASE_URL="postgres://everwake_travel:PASSWORD@db:5432/everwake" node:22-alpine \
-  sh -c "npm install --no-save pg bcryptjs >/dev/null && node scripts/create-user.mjs yourname 'Your Name' --platform"
+cd EVERWAKE-TRAVEL/deploy && docker compose exec dashboard node scripts/create-user.mjs yourname "Your Name" --platform
 ```
 
-`--platform` opens the **Platform** page, where you add agencies. Sign in, open it, and
-fill in:
+`--platform` gives the account the **Platform** page, where you add agencies. The first time
+you sign in, the system is empty and asks you to open the first agency. Make it your own:
+you try everything there and show it to clients. Then open **Platform** and fill in:
 
 - **Address of this dashboard**, e.g. `https://travel.everwake.tech`. Every offer, trip and
   supplier link starts with it.

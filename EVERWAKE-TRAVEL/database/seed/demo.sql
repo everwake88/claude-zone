@@ -325,7 +325,7 @@ begin
   perform travel.record_payment(g, jsonb_build_object('booking_id', bk, 'method', 'instapay', 'amount', (travel.booking_money(bk) ->> 'needed_now')::numeric + (case when travel.booking_money(bk) ->> 'needed_now' = '0' then 300 else 0 end), 'status', 'to_check', 'reference', 'IP-80417'));
   -- one reply the checker stopped and had rewritten: a price nobody had looked up
   select id into cv from travel.conversations where agency_id = g order by created_at limit 1;
-  insert into travel.agent_turns (agency_id, conversation_id, tools, rounds, violations, repaired, ms, created_at) values (g, cv, '["search_hotels"]', 3, '["price 4,200 is not in any tool result"]', true, 6900, now() - interval '3 hours');
+  insert into travel.agent_turns (agency_id, conversation_id, tools, rounds, violations, repaired, ms, created_at) values (g, cv, '[{"name": "search_hotels", "ms": 210, "ok": true}]', 3, '["price 4,200 is not in any tool result"]', true, 6900, now() - interval '3 hours');
 end $$;
 update travel.outbox set status = 'sent', sent_at = now() where status = 'queued';
 update travel.packages set images = images || ('/demo/' || x.i || '.jpg') from (values ('umrah-economy', 'madinah'), ('umrah-premium', 'madinah'), ('maldives-honeymoon', 'maldives-sunset'), ('istanbul-weekend', 'istanbul-galata'), ('antalya-family', 'antalya-old')) x (k, i) where slug = x.k and agency_id = md5('sahab:agency')::uuid;

@@ -11,7 +11,11 @@ types.setTypeParser(1700, (v) => Number(v));
 const g = globalThis as unknown as { __travelPool?: Pool };
 function makePool() {
   const ssl = process.env.DATABASE_SSL === 'disable' ? false : { rejectUnauthorized: process.env.DATABASE_SSL !== 'no-verify' };
-  return new Pool({ connectionString: process.env.DATABASE_URL, ssl, max: 6, idleTimeoutMillis: 10_000 });
+  const p = new Pool({ connectionString: process.env.DATABASE_URL, ssl, max: 6, idleTimeoutMillis: 10_000 });
+  // the database restarting, or a firewall dropping a quiet line, is reported on the connection itself: without a listener that is an
+  // uncaught error. The pool drops the connection and the next click opens a new one; a query that was running still fails to its caller.
+  const lost = (e: Error) => console.error('database connection lost:', e.message); p.on('error', lost); p.on('connect', (c) => c.on('error', () => {}));
+  return p;
 }
 export const pool = g.__travelPool ?? (g.__travelPool = makePool());
 

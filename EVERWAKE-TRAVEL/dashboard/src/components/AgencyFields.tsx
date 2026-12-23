@@ -1,0 +1,6 @@
+import type { T } from '@/lib/i18n';
+import { In, Sel } from './ui';
+/** what a new agency starts from; the rest is on its own Settings page */
+export function AgencyFields({ t }: { t: T }) {
+  return <div className="grid sm:grid-cols-2 gap-3"><In name="name" label={t('Name in English', 'الاسم بالإنجليزية')} required /><In name="name_ar" dir="rtl" label={t('Name in Arabic', 'الاسم بالعربية')} /><In name="slug" className="ltr" label={t('Short name in links', 'الاسم المختصر في الروابط')} placeholder="nile-travel" autoCapitalize="none" required /><Sel name="kind" label={t('Mostly sells', 'أغلب المبيعات')} options={[['general', t('General travel', 'سياحة عامة')], ['umrah', t('Umrah and Hajj', 'عمرة وحج')], ['luxury', t('Luxury', 'فاخرة')], ['honeymoon', t('Honeymoons', 'شهر عسل')], ['corporate', t('Business travel', 'شركات')], ['adventure', t('Adventure', 'مغامرات')]]} /><Sel name="currency" label={t('Keeps its books in', 'عملة الحسابات')} options={['EGP', 'USD', 'SAR', 'AED', 'KWD', 'QAR', 'EUR'].map((c) => [c, c])} /><Sel name="timezone" label={t('Time zone', 'المنطقة الزمنية')} options={[['Africa/Cairo', t('Cairo', 'القاهرة')], ['Asia/Riyadh', t('Riyadh', 'الرياض')], ['Asia/Dubai', t('Dubai', 'دبي')], ['Asia/Kuwait', t('Kuwait', 'الكويت')], ['Asia/Amman', t('Amman', 'عمّان')], ['Europe/Istanbul', t('Istanbul', 'إسطنبول')]]} /></div>;
+}

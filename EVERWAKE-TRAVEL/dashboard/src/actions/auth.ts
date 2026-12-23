@@ -6,7 +6,8 @@ import { asSystem } from '@/lib/db';
 import { COOKIE, MAX_AGE, SET_PASSWORD_AGE, sign, type Session } from '@/lib/session';
 import { account, getT, me } from '@/lib/auth';
 import { normalizeOtp, PASSWORD_MIN } from '@/lib/accounts';
-import type { FormState } from '@/lib/action';
+import { Fields, Say, type FormState } from '@/lib/action';
+import { newAgency } from '@/lib/agencies';
 
 // compared against when the name has no account, so a wrong name takes as long as a wrong password
 const NO_ACCOUNT_HASH = bcrypt.hashSync('no account', 10);
@@ -91,4 +92,16 @@ export async function switchAgency(fd: FormData) {
   const m = await me(); const a = await account(); const id = str(fd, 'agency');
   if (a && m.agencies.some((x) => x.id === id)) await start({ ...a.session, aid: id });
   redirect('/');
+}
+// ---- Everwake's own account before it is in any agency: the very first sign-in on an empty system, or after leaving the last one
+async function platformAccount() { const a = await account(); return a && !a.mustChange && await asSystem((d) => d.val<boolean>('select is_platform_admin from travel.users where id = $1 and active', [a.id])) ? a : null; }
+export async function openFirstAgency(_: FormState, fd: FormData): Promise<FormState> {
+  const { t } = await getT(); const a = await platformAccount(); if (!a) return { error: t('Only Everwake can do this.', 'هذا متاح لفريق Everwake فقط.') }; let id: string;
+  try { id = await asSystem(async (d) => { const x = await newAgency(d, new Fields(fd), t); await d.q(`insert into travel.agency_members (agency_id, user_id, role) values ($1, $2, 'owner')`, [x, a.id]); await d.q(`insert into travel.audit_log (agency_id, user_id, action, entity, entity_id) values ($1, $2, 'create', 'agency', $1::uuid::text)`, [x, a.id]); return x; }); } catch (e) { if (e instanceof Say) return { error: e.message }; throw e; }
+  await start({ ...a.session, aid: id }); redirect('/platform');
+}
+export async function enterAgency(fd: FormData) {
+  const a = await platformAccount(), id = str(fd, 'agency'); if (!a || !/^[0-9a-f-]{36}$/.test(id)) redirect('/no-agency');
+  const ok = await asSystem(async (d) => { if (!await d.one(`select 1 from travel.agencies where id = $1 and status <> 'closed'`, [id])) return false; await d.q(`insert into travel.agency_members (agency_id, user_id, role, title, takes_assignments) values ($1, $2, 'manager', 'Everwake support', false) on conflict (agency_id, user_id) do update set active = true`, [id, a!.id]); await d.q(`insert into travel.audit_log (agency_id, user_id, action, entity, entity_id) values ($1, $2, 'joined', 'member', $2::uuid::text)`, [id, a!.id]); return true; });
+  if (!ok) redirect('/no-agency'); await start({ ...a!.session, aid: id }); redirect('/');
 }

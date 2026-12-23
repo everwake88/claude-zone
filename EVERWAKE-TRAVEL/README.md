@@ -78,6 +78,17 @@ cd engine && PGPASSWORD=postgres PGUSER=postgres PGHOST=localhost npm test
 cd dashboard && npm run typecheck && npm test && npm run build
 ```
 
+Two more, against a demo database. The first asks PostgreSQL to parse every query in the
+dashboard without running it; the second signs in and opens every kind of page and side
+panel that person can reach (it needs Playwright with Chromium, and a running dashboard):
+
+```sh
+cd dashboard && DATABASE_URL=postgres://… DATABASE_SSL=disable npm run check-sql
+```
+```sh
+cd dashboard && BASE=http://localhost:3400 PASSWORD=… npm run crawl -- layan ar 390
+```
+
 Run the database tests and the engine tests one after the other: both build the same
 test database.
 
@@ -87,3 +98,10 @@ test database.
 35 bookings, five group departures and conversations in every state. Its hotels, airlines and
 people are invented. Load it only in a demo database: every account in it has the same
 password.
+
+Then draw the specimen passports and the transfer receipt that wait to be checked, so
+**Documents** and **Payments** have something to show:
+
+```sh
+cd dashboard && DATABASE_URL=postgres://… DATABASE_SSL=disable npm run demo-papers
+```

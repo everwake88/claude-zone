@@ -9,7 +9,10 @@
     "start": "next start -p 3400",
     "typecheck": "tsc --noEmit",
     "test": "node --experimental-strip-types --no-warnings --test test/*.test.mts",
-    "create-user": "node scripts/create-user.mjs"
+    "create-user": "node scripts/create-user.mjs",
+    "demo-papers": "node scripts/demo-papers.mjs",
+    "check-sql": "node scripts/check-sql.mjs",
+    "crawl": "node scripts/crawl.mjs"
   },
   "dependencies": {
     "bcryptjs": "3.0.3",
