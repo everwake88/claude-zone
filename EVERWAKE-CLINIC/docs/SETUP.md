@@ -21,10 +21,8 @@ items 1–3; everything else is mocked until it arrives.
 Supabase and Vercel run in the cloud. n8n runs on the VPS through Coolify; the Postgres next to it is
 n8n's own storage and never holds clinic data.
 
-There is an **older clinic app** from November 2026: branch `claude/tender-edison-0z17qq`, folder
-`EVERWAKE-CLINIC/dashboard`, live at `everwake-clinic.vercel.app` from the Vercel project
-`everwake-clinic`. It is a separate product with its own database. Leave its Vercel and Supabase
-projects as they are, and don't merge its branch into this folder.
+This app takes over the address of an older clinic app, which is being retired. Do step 1, then
+"Retiring the older clinic app" below, which includes the Vercel step.
 
 **1. Supabase** (a new, empty project, region Frankfurt; the setup refuses one that has tables)
 
@@ -38,16 +36,17 @@ projects as they are, and don't merge its branch into this folder.
 - Before a real clinic uses it: add an SMTP sender (Authentication → Emails). The built-in one only
   sends a few messages an hour.
 
-**2. Vercel** (a new project, e.g. `everwake-clinic-booking`)
+**2. Vercel** (the existing project `everwake-clinic`)
 
-- Add New → Project → import `claude-zone`, and set Root Directory to `EVERWAKE-CLINIC`. The existing
-  `everwake-clinic` project will keep reporting a failed build on this code, most likely because it
-  looks for the older app's folder.
-- Settings → Environment Variables: `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY`,
-  `SUPABASE_SERVICE_ROLE_KEY` (Production and Preview), then Redeploy. Until they exist, every page
-  says which one is missing.
-- Settings → Git → Production Branch: the branch this app is merged into. The repo's default branch is
-  not called `main`.
+- Settings → Build and Deployment → Root Directory: change `EVERWAKE-CLINIC/dashboard` to `EVERWAKE-CLINIC`.
+- Settings → Environment Variables: **replace** `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY`
+  and `SUPABASE_SERVICE_ROLE_KEY` with the new project's values (Production and Preview). The older app used
+  the same names, so leaving them would connect this app to the old database.
+- In the same place, delete what only the older app used: `N8N_BASE_URL`, `N8N_OUTBOX_SECRET`,
+  `OPENAI_API_KEY`, `CATALOG_AI_MODEL`, and every name starting with `SCRIBE_` or `ASSISTANT_`.
+- Settings → Environments → Production → Branch Tracking: the branch this app is on. The repo's default
+  branch is not called `main`.
+- Deployments → the newest one from that branch → Redeploy. If a key is missing, every page says which.
 
 **3. Demo accounts and bookings**: `npm run demo` with the same three values in the environment. It
 prints one-time passwords once. `npm run demo -- --bookings` freshens the calendar before a demo; it
@@ -56,6 +55,27 @@ replaces only the sample patients' bookings.
 **4. n8n, when phase 2 starts**: set `N8N_BASE_URL` (the https address Coolify gives it) and
 `N8N_WEBHOOK_SECRET` (any long random text, the same in n8n) on Vercel. The contract is in
 `n8n/README.md`. Without them, messages are written on the appointment and marked «تجريبي».
+
+## Retiring the older clinic app
+
+Built in November 2026: branch `claude/tender-edison-0z17qq`, folder `EVERWAKE-CLINIC/dashboard`, with its
+own Supabase project and its own n8n workflows. The website is only one of its parts, so in this order:
+
+1. **Look for real patients first.** Sign in and check its calendar for coming appointments. Anyone booked
+   there stops getting reminders, and the links in messages already sent stop working. Move those bookings
+   by hand, and download a backup of the old database if it holds real records.
+2. **Stop its WhatsApp assistant in n8n.** Deactivate "Everwake Clinic — Main (Brain + Agent)" and
+   "Everwake Clinic — Outbox + Housekeeping". Otherwise it keeps answering patients and booking them into a
+   database nobody reads. Then remove the webhook from the clinic's instance in Evolution.
+3. **Delete its visit recordings.** Old Supabase project → Storage → `clinic-recordings`: empty it. They were
+   removed after 30 days by an hourly call that ends with step 2, and this product never stores audio.
+4. **Switch the website**: step 2 above, "Vercel". To go back, open Deployments, pick the last one from the
+   old branch and choose Instant Rollback.
+5. **Pause the old Supabase project** once the new app has run for a while. Pausing also ends its keys' use.
+   Delete it only when you are sure nothing in it is needed.
+6. Revoke the older app's OpenAI key if nothing else uses it.
+
+Keep the old branch as the archive. Don't merge it: both apps use the folder `EVERWAKE-CLINIC`.
 
 ## Cloud environment notes
 
