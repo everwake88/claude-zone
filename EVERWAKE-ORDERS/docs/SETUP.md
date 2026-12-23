@@ -29,6 +29,13 @@ You need:
    database/migrations/010_reservations.sql
    database/migrations/011_payments.sql
    database/migrations/012_branch_differences.sql
+   database/migrations/013_test_chat.sql
+   database/migrations/014_team_questions.sql
+   database/migrations/015_media.sql
+   database/migrations/016_qr_ordering.sql
+   database/migrations/017_insights.sql
+   database/migrations/018_ai_costs.sql
+   database/migrations/019_retention.sql
    database/migrations/090_supabase.sql      ← storage buckets + live updates (Supabase only)
    ```
    Or paste `everwake_supabase_setup.sql` (all of them in one file) and run it once.
@@ -162,6 +169,10 @@ installs) and a dated file in `database/patches/` (for databases that are
 already running). After pulling an update, run each new patch once, oldest
 first, in Supabase → SQL Editor. `everwake_supabase_setup.sql` already
 contains every patch, so a fresh install needs none of them.
+
+`everwake_supabase_setup.sql` is made from the migrations, never edited by
+hand: after changing one, run `database/tools/build_setup.sh`. The database
+tests stop if the two differ.
 
 ## Drivers
 
