@@ -24,6 +24,7 @@ export class Fields {
   lines(k: string) { return this.str(k).split('\n').map((s) => s.trim()).filter(Boolean); }
   all(k: string) { return this.fd.getAll(k).map(String); }
   json<T>(k: string, d: T): T { try { return JSON.parse(this.str(k)) as T; } catch { return d; } }
+  files(k: string) { return this.fd.getAll(k).filter((f): f is File => f instanceof File && f.size > 0); }
   file(k: string) { const f = this.fd.get(k); return f instanceof File && f.size > 0 ? f : null; }
 }
 

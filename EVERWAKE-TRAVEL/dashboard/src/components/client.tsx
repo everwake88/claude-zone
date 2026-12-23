@@ -95,12 +95,23 @@ export function Copy({ text, children, className = 'btn sm' }: { text: string; c
 }
 export function PrintButton({ children, className = 'btn' }: { children: ReactNode; className?: string }) { return <button type="button" className={`${className} no-print`} onClick={() => window.print()}>{children}</button>; }
 /** shows the picked file's name; the input keeps its own keyboard and screen-reader behaviour */
+/** phone photos are 3 to 8 MB: a large picture is made smaller here, before it leaves the device. PDFs go as they are. */
+async function lighter(f: File): Promise<File> {
+  if (!/^image\/(jpeg|png|webp)$/.test(f.type) || f.size < 1_400_000) return f;
+  try {
+    const b = await createImageBitmap(f); const k = Math.min(1, 2200 / Math.max(b.width, b.height)); const c = document.createElement('canvas'); c.width = Math.round(b.width * k); c.height = Math.round(b.height * k); c.getContext('2d')!.drawImage(b, 0, 0, c.width, c.height);
+    const out = await new Promise<Blob | null>((r) => c.toBlob(r, 'image/jpeg', 0.86)); return out && out.size < f.size ? new File([out], f.name.replace(/\.\w+$/, '.jpg'), { type: 'image/jpeg' }) : f;
+  } catch { return f; }
+}
 export function FileField({ name, accept, label, hint, multiple, required }: { name: string; accept?: string; label: string; hint?: string; multiple?: boolean; required?: boolean }) {
-  const [names, set] = useState('');
+  const [names, set] = useState(''); const [busy, setBusy] = useState(false);
   return (
-    <label className="grid gap-1 rounded-[10px] border border-dashed border-line-2 bg-well px-4 py-4 text-center focus-within:outline-2 focus-within:outline-lagoon">
-      <span className="font-medium text-[13.5px]">{names || label}</span>{hint && <span className="hint">{hint}</span>}
-      <input type="file" name={name} accept={accept} multiple={multiple} required={required} className="sr-only" onChange={(e) => set([...(e.target.files ?? [])].map((f) => f.name).join(', '))} />
+    <label className="grid gap-1 justify-items-center rounded-[10px] border border-dashed border-line-2 bg-well px-4 py-4 text-center focus-within:outline-2 focus-within:outline-lagoon cursor-pointer hover:border-muted">
+      <span className="font-medium text-[13.5px]">{busy ? <Spin /> : names ? <bdi>{names}</bdi> : label}</span>{hint && <span className="hint">{hint}</span>}
+      <input type="file" name={name} accept={accept} multiple={multiple} required={required} className="sr-only" onChange={async (e) => {
+        const el = e.target; const list = [...(el.files ?? [])]; set(list.map((f) => f.name).join(', ')); if (!list.some((f) => f.size >= 1_400_000 && f.type.startsWith('image/'))) return;
+        setBusy(true); const dt = new DataTransfer(); for (const f of list) dt.items.add(await lighter(f)); el.files = dt.files; setBusy(false);
+      }} />
     </label>
   );
 }

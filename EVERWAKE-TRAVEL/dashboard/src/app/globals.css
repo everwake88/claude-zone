@@ -228,3 +228,6 @@
   * { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
 }
 @keyframes spin { to { transform: rotate(360deg); } }
+
+/* on a phone a table scrolls sideways instead of breaking its words letter by letter */
+@media (max-width: 640px) { .tbl:not(.tight) td { min-width: 112px; } .tbl:not(.tight) td:first-child { min-width: 158px; } .tbl td.n { min-width: 84px; } }
