@@ -13,7 +13,7 @@ checks every reply.
 | `5-files.json` | Opens a photo or voice note a patient sent on WhatsApp | When someone opens it on the desk |
 | `6-set-up.json` | Submits the message texts for approval, and connects WhatsApp and the Page so messages arrive | By hand, once, and after a text changes |
 
-Together they cover rows 1 to 9 of the table in `docs/ARCHITECTURE.md`.
+Together they cover rows 1 to 11 of the table in `docs/ARCHITECTURE.md`.
 
 You can stop after any step: WhatsApp alone works without Instagram, and everything works without the assistant
 (the secretary then gets every conversation).
@@ -42,10 +42,11 @@ If you imported the three files of phase 2 before, delete those workflows first.
 the newest Opus. If the run then fails with a 400 on that model, this n8n is older than the model: update n8n, or
 pick the Opus before it.
 
-**4. Run "set up"** and read the last node of each row. All twelve texts should say `PENDING` or `APPROVED`, and both connections
+**4. Run "set up"** and read the last node of each row. All sixteen texts should say `PENDING` or `APPROVED`, and both connections
 `success: true`. Meta usually approves texts in minutes, sometimes a day. A text is not delivered before it is approved.
 The Page row also shows the Instagram account's id for step 6.
-If you ran it before phase 4, run it again: `queue_update` and `your_turn_next` are new. The workflow files did not change.
+If you ran it before phase 4, run it again: `queue_update` and `your_turn_next` are new.
+If you ran it before phase 6, run it again too: the four texts of the lab are new. The workflow files did not change in either.
 
 **5. Publish the other five.** Publishing registers the webhooks with Meta by itself. One Meta app can feed only one
 trigger of each kind, so the clinic needs a Meta app of its own.
@@ -117,6 +118,8 @@ How a message is sent once and only once:
 - If the line dropped after sending, nobody knows whether it arrived. It is marked as failed and **not** repeated;
   the desk shows it in red so the secretary can call.
 - News about a patient's place is dropped after ten minutes, here and at Meta, and as soon as the patient goes in.
+- A code for a lab result is dropped after ten minutes, when it stops working. It and the result's link are wiped from the message's row at the
+  next round after sending; the desk's log only says that a code went out.
 - Meta repeats taps it thinks were lost. The second one changes nothing and gets no second answer.
 
 How a patient gets one answer, from one voice:

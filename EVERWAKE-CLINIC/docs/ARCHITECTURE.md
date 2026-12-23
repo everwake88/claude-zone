@@ -47,10 +47,10 @@ One Next.js app keeps auth, types and deploys simple. Split later only if needed
   follow_up_date, saved_at) → **RLS: only `doctor_id = current doctor`**
 - `patient_doctor_summaries` (patient, doctor, summary text, updated_at): the "since last visit" summary → same RLS
 - `diagnoses`, `treatments` can live inside `report` jsonb for v1; promote to tables if reporting needs them
-- `lab_tests` (name_ar, code, price, prep_instructions_ar, turnaround_hours, sensitive bool)
+- `lab_tests` (name, code, price, prep_instructions, turnaround_hours, sensitive, active, fields jsonb: the lines of its result with unit and normal range)
 - `lab_orders` (visit, patient, ordering_doctor, status); `lab_order_items` (order, test, sample_code, status:
-  ordered|collected|processing|review|ready|delivered, expected_at, values jsonb, file_path, approved_by, approved_at)
-- `result_links` (order, token_hash, otp_hash, expires_at, used_at, attempts)
+  ordered|collected|processing|review|ready|delivered, expected_at); `lab_results` (item, values jsonb, file_path, approved_by, approved_at)
+- `result_links` (order, token_hash, otp_hash, view_hash, expires_at, attempts)
 - `conversations` (channel, external_thread_id, patient, mode: bot|human|closed, assigned_to, tags text[])
 - `messages` (conversation, direction in|out, author: patient|bot|staff, body, media, external_id, status, created_at)
 - `services` (procedures with prices), `faqs` → the agent's knowledge
@@ -156,13 +156,40 @@ every number and name in it is in those reports.
 **Screens.** No copy, export or print, and the doctor's name faintly across the page. A browser can't block screenshots; the Android app will.
 
 **Lab results in the file** are read from `lab_results.values`: `{"items": [{"label", "value", "unit", "range", "flag": "high" | "low"}]}`, and only
-once approved. Phase 6 writes the same shape.
+once approved.
 
 **Without keys** a written conversation and its report (`demo-talk.ts`) play for sample patients only. A real patient never gets either.
 
+## The lab, as built in phase 6
+
+**The order (F14).** `order_tests()` takes the whole list each time, from the treating doctor, for a visit of the last three days. There is one order per visit; a test whose
+sample was drawn stays in it. Codes are `1042-2`: the order, and which of its samples. A number is never used twice, so an old label can't come to mean another
+test. Tests named in the report are offered first in the picker, but only the doctor's tick orders one.
+
+**The board (F15).** A sample moves one step at a time through `move_samples()`, `save_result()` and `approve_results()`, and nobody writes the tables directly. The
+expected time is counted from when the sample was drawn, plus the test's turnaround. Lab staff can't approve. The lab doctor can send back with a
+reason, and take back an approval: the result then leaves the doctor's screen and the patient's page until it is approved again.
+
+**Who sees what.** The lab gets a name, an age and who asked, never a phone number, a transcript or a report. The ordering doctor gets approved results only. The
+secretary and the owner get an order's status, and neither the tests nor the values: those tables have no policy for them.
+
+**Files.** A PDF goes from the browser straight to a private bucket (`lab-results`, PDF only, 10 MB) with a permission for that one file, because a
+Vercel function [takes no more than 4.5 MB](https://vercel.com/docs/functions/limitations). The bucket has no policies, so no account can list or open anything in it. The server
+checks who is asking and hands out an address that lasts a minute.
+
+**The patient's messages.** Instructions go out as soon as the doctor orders, and again if the list changes. «نتيجتك جاهزة» goes once everything in the order is approved, not before nine in the
+morning. If every test in it is collect-only, the message has no link. No message names a sensitive test or carries a value.
+
+**The link and the code.** The link holds a random token, lasts three days, and shows nothing by itself, not even a name. «ابعتلي الكود» sends six digits to the
+patient's own number: ten minutes, five tries, a minute apart, five codes to a link. The right code opens the result for half an hour on that phone only.
+When the link has run out the page can ask for a new one, which also goes to the patient's number, twice a day at most. Token, code and session are kept as hashes. The
+message rows need the real ones until they are sent; no account can read that column, and the next round after sending empties it.
+
+**Sample patients** see their code on the page, because no message is sent. A real patient never does.
+
 ## n8n workflows
 
-Rows 1 to 9 are built, as the six files in `n8n/workflows/`. The database webhooks and cron queries the table names
+Rows 1 to 11 are built, as the six files in `n8n/workflows/`. The database webhooks and cron queries the table names
 were replaced by the outbox above.
 
 | # | Workflow | Trigger |
@@ -197,7 +224,7 @@ Export every workflow to `n8n/workflows/` so it's versioned and importable.
   minimum access (RLS), encryption in transit/at rest (Supabase default), access log, data agreements
   with processors (Supabase, Anthropic, STT provider, Meta).
 - Secrets only in Vercel env, n8n credentials and the cloud environment's env vars. Never in git.
-- Result links: random 32-byte tokens, stored hashed, expire (e.g. 48 h), OTP 6 digits, 5 attempts max.
+- Result links: random tokens, stored hashed, three days; a six-digit code to the patient's own number, five tries ("The lab" above).
 
 ## Build phases (each ends deployed and demoable)
 

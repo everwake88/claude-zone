@@ -1,7 +1,7 @@
 -- The lab: an order's whole life, who may do each step, and every way a stranger could try to read a result.
 begin;
 create extension if not exists pgtap with schema extensions;
-select * from no_plan();
+select plan(146);
 
 create schema t;
 grant usage on schema t to authenticated;

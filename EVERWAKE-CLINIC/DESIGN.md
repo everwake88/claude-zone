@@ -22,6 +22,13 @@ pills. Free times are open boxes you can press.
   who speaks in a narrow column, the patient's lines in full ink because they are what the doctor is listening for. Grey words are not settled
   yet. Gold is on one button at a time: the microphone until it is on, then ending the visit, then saving. The report is read as text and becomes a
   field where it is touched; «من الكلام» lights up the lines it came from. The doctor's name lies across the page, faint enough to read through.
+- **The lab:** the board is a rack. A column is where the tubes are now, and a card is a patient, not a tube: the name first, then the tests, then when it is
+  due. Late is the only red on the board. On a phone the columns become one list with the stages as chips above it. An order's page has one gold button, always the next step.
+  Numbers are typed down the column with Enter, and high or low is written as a word beside the number, never by colour alone.
+- **What the lab prints:** a label carries a name, an age, a code in large Latin digits and a QR of that code. The sheet is black on white with thin lines, like the paper
+  a patient already knows.
+- **The patient's result:** the same white sheet on their phone, in Arabic digits. It says what was measured, the lab's normal range and «أعلى من الطبيعي» or «أقل من الطبيعي», and
+  sends every question to the doctor. It never says what a number means.
 - **The phone as microphone:** a dark page that can lie on a desk between two people without shining at them, with one state in large words and one button.
 - **Shape:** flat white sheets on a cool grey page. No shadows except under the search box, no gradients,
   no coloured side stripes, no small caps labels above headings.

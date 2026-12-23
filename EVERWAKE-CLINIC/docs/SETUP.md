@@ -16,7 +16,7 @@ items 1–3; everything else is mocked until it arrives.
 | 9 | DNS access for everwake.tech (e.g. `book.` and `desk.` subdomains) | Clean URLs | Vercel domains | any |
 | 10 | **Pilot clinic data**: doctors, specialties, weekly schedules, fees, procedures + prices, lab tests with prices, prep instructions, turnaround times and which are sensitive, FAQs, clinic logo | Real content for booking, agent and lab | Spreadsheet → seed/import | 1–6 |
 
-## Going live with phases 0 to 5
+## Going live with phases 0 to 6
 
 Supabase and Vercel run in the cloud. n8n runs on the VPS through Coolify; the Postgres next to it is
 n8n's own storage and never holds clinic data.
@@ -32,10 +32,11 @@ This app takes over the address of an older clinic app, which is being retired. 
 - If you already ran an earlier version of `setup.sql`, don't run it again. Paste the files from `supabase/migrations/`
   that came after it, one at a time and in this order:
   - after phase 1: `20261223000100_messages.sql`, `20261223000200_waitlist.sql`, `20261224000100_inbox.sql`,
-    `20261225000100_queue.sql`, `20261226000100_visits.sql`;
-  - after phase 2: the last three of those;
-  - after phase 3: the last two;
-  - after phase 4: only `20261226000100_visits.sql`.
+    `20261225000100_queue.sql`, `20261226000100_visits.sql`, `20261227000100_lab.sql`;
+  - after phase 2: the last four of those;
+  - after phase 3: the last three;
+  - after phase 4: the last two;
+  - after phase 5: only `20261227000100_lab.sql`.
 - Authentication → Sign In / Providers: turn **off** "Allow new users to sign up". Accounts are made
   by the clinic owner from the desk.
 - Authentication → URL Configuration: Site URL = the Vercel address, and add
@@ -73,6 +74,11 @@ replaces only the sample patients' bookings.
 - Desk → الإعدادات: each doctor's own WhatsApp number, for the morning list.
 
 Submit the templates only when the app has its final address: the address is part of the buttons Meta approves.
+`result_link_code`, the one-time code for a lab result, is an *authentication* template, because Meta
+[takes one-time codes on no other kind](https://developers.facebook.com/documentation/business-messaging/whatsapp/templates/template-categorization).
+Meta writes its words itself, and may ask for the business to be verified first. We could not check beforehand that it accepts `ar_EG` for this kind:
+if "set up" shows a language error on that one text, tell the builder. Until it is approved, patients hear that the result is ready but can't open it from the link,
+and collect it at the lab.
 Meta may file the waitlist offer under *marketing* instead of *utility*. It still works, but costs more per message
 and people can opt out of it.
 
@@ -110,6 +116,15 @@ For real patients:
 - **Try it in the real room first**: two people, the fan or the air conditioner on, the phone on the desk, drug names in English.
   Compare the tick «الأوضة فيها دوشة» on and off. That trial decides whether Soniox stays; the code can take another
   provider in one file, `src/lib/adapters/stt.ts`.
+
+**8. The lab.** Needs no key. Before the first real order, the lab doctor goes through `/desk/tests`:
+
+- **The normal ranges are examples.** They came with the demo clinic so that high and low have something to show. Each lab has its own, by
+  machine and by patient, and the screen marks a value from what is written there. One range per line: where it differs for men, women or children,
+  leave it empty and the lab marks the result by hand.
+- Preparation instructions: they go to the patient word for word.
+- Tick «تحليل حساس» on every sensitive test. Those results are never sent, and never named in a message.
+- Labels are 50 by 25 mm, one per page: pick that size once in the label printer's settings. An ordinary printer works for trying.
 
 ## Retiring the older clinic app
 

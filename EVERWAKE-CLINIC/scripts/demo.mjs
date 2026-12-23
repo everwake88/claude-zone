@@ -15,7 +15,14 @@ if (!url || !key) {
   process.exit(1);
 }
 const db = createClient(url, key, { auth: { persistSession: false } });
-const must = ({ data, error }) => { if (error) throw new Error(error.message); return data; };
+const must = ({ data, error }) => {
+  if (/one_patient_inside|appointments_no_overlap/.test(error?.message ?? "")) {
+    console.error("A real booking is where a sample one goes: someone is with that doctor, or booked at that time. Finish or move it, then run this again.");
+    process.exit(1);
+  }
+  if (error) throw new Error(error.message);
+  return data;
+};
 
 const clinic = must(await db.from("clinics").select("id, slug, name").eq("slug", "alnoor").single());
 const doctors = must(await db.from("doctors").select("id, name, fee, profile_id, specialties(slug)").eq("clinic_id", clinic.id).order("sort"));

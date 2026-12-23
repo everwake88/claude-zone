@@ -1,7 +1,7 @@
 -- "وكل واحد شايف اللي يخصه بس": checked against the database, role by role.
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(67);
+select plan(66);
 
 -- ------------------------------------------------ two clinics, one account per role
 create schema t;

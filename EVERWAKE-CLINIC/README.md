@@ -5,7 +5,7 @@ Egyptian clinics with labs. Next.js + Supabase + Vercel + n8n.
 
 Start with `CLAUDE.md`, then `docs/SPEC.md`. Accounts and keys: `docs/SETUP.md`.
 
-## What works now (phases 0 to 5)
+## What works now (phases 0 to 6)
 
 | Try | Where |
 |---|---|
@@ -24,6 +24,13 @@ Start with `CLAUDE.md`, then `docs/SPEC.md`. Accounts and keys: `docs/SETUP.md`.
 | Typing while they talk | On that page, «مايك الجهاز ده»: each question and answer appears as it is said, grey and then solid. Without a key a sample patient plays a written conversation. «وصّل موبايلك» shows the code for the doctor's own phone |
 | The report | «خلّص الكشف»: the talk comes back as a report. «من الكلام» beside a line shows the words it came from. Correct it, set the follow-up day, «احفظ في ملف المريض», and the lines at the top of the file are rewritten |
 | A report still waiting | `/desk/appointments` as `ahmed@…`: شريف حمدي's report was never saved. It is not in the file until it is |
+| Order tests | In a visit as `ahmed@…`: «اطلب تحاليل», tick two or three, «اطلب». Keep `/desk/lab` open as `lab-staff@…` beside it: the order is there within a second, under the patient's name. The patient's instructions (fasting, timing) are on `/desk/messages` |
+| The lab's board | `/desk/lab` as `lab-staff@…`: drawn, being analysed, with the lab doctor, ready. One is late, in red. «اطبع الملصقات» prints a label for each tube. Open an order, type the numbers (high and low mark themselves) or add a PDF, and send it for review |
+| Approve a result | The same page as `lab-doctor@…`: correct, send back with a reason, or approve. It appears on the screen of the doctor who asked, and `/desk/appointments` lists it under «نتايج جديدة من المعمل» |
+| The patient's result | Press «اكتب الرسايل اللي جه وقتها» on `/desk/messages` (after nine in the morning), open the link in تهاني رفعت's «نتيجتك جاهزة» and ask for the code. A sample patient's code is shown on the page, because nothing is really sent |
+| A sensitive test | سمير غالي's, as `lab-doctor@…`: approve it. The message says to come and collect it, with no link and no name of the test |
+| The secretary and results | `/desk/lab` as `secretary@…`: who is waiting, who is ready. Never which test, never a number |
+| Tests and normal ranges | `/desk/tests` as `lab-doctor@…` or the owner: price, instructions, how long it takes, collect-only, and the lines of its result |
 | Reminders | `/desk/messages`: press «اكتب الرسايل اللي جه وقتها», then tap a reminder's own buttons as if you were the patient: confirm, cancel, change |
 | A freed time | Cancel one of tomorrow's bookings with د. أحمد سامي (his day is full, and four people are waiting). The first three get an offer on `/desk/messages`. Tap «احجزهولي» on one: it is booked, and the others hear it is taken |
 | The waitlist | `/desk/waitlist`: who is waiting, who has an offer, and adding someone who calls |
@@ -32,12 +39,12 @@ Start with `CLAUDE.md`, then `docs/SPEC.md`. Accounts and keys: `docs/SETUP.md`.
 | Accounts | `/desk/staff` as the owner: one-time passwords, stop and start |
 
 Mocked until the keys arrive: WhatsApp, Instagram, Messenger and n8n (every message is written on the messages page,
-marked «تجربة، متبعتتش»), speech-to-text and the consultation report. A written conversation is only ever shown for a sample
+marked «تجربة، متبعتتش»), speech-to-text and the consultation report. The lab needs no key of its own. A written conversation is only ever shown for a sample
 patient: for a real one the screen says that typing isn't connected, and the doctor writes the report. Until the keys arrive the assistant is a small script that knows certain words, enough
 to see the whole path; the real one is Claude, inside n8n. The n8n workflows are ready to import: `n8n/README.md`.
 
 Two rules worth knowing when you try it. Waitlist offers go out between 9 in the morning and 10 at night, so
-nobody is woken up. A reminder is skipped when the booking was made too close to it.
+nobody is woken up. «نتيجتك جاهزة» waits for the morning too. A reminder is skipped when the booking was made too close to it.
 
 The sample line on `/desk/queue` is built around the moment `npm run demo` runs. `npm run demo -- --bookings` brings it back to now,
 and takes back whatever was done in the sample patients' visits.
