@@ -43,7 +43,7 @@ function curve(hull, d) {
 //   x, y: the pattern point that lands there; ref: height on the body (hps, waist, hips, crotch, bust, neck or a number)
 export function arrange(g, mesh, F) {
   const out = new Float32Array(mesh.nv * 3), groups = {}, H = r => typeof r === 'number' ? r : F[r];
-  const layerGap = p => (p.place.gap ?? 2) + (p.layer || 0) * 1.3;
+  const layerGap = p => { const l = p.layer || 0, worn = l > 3 ? Math.floor(l / 4) : 0; return (p.place.gap ?? 2) + (l - worn * 4) * 1.3 + worn * 1.2; }; // every garment worn under this one takes four layers
   // total width of everything on the same ring, by height
   for (const p of g.pieces) {
     const pl = p.place; if (!pl || !['torso', 'pantL', 'pantR', 'armL', 'armR', 'legL', 'legR', 'neck', 'head'].includes(pl.on)) continue;
