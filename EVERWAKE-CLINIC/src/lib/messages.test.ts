@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { TEMPLATES, type TemplateName } from "./adapters/whatsapp";
-import { bookingText, prepText, replies, soonText, write, writeDoctorDay, writeLab, writeReplyWaiting, type BookingTemplate, type Facts, type LabMessage } from "./messages";
+import { bookingText, prepText, replies, soonText, write, writeDoctorDay, writeFollowUp, writeLab, writeReplyWaiting, type BookingTemplate, type Facts, type LabMessage } from "./messages";
 
 const clinic = { id: "c", slug: "alnoor", name: "مركز النور الطبي", timezone: "Africa/Cairo", phone: "+20221234567", wa_phone_id: null };
 const facts: Facts = {
@@ -11,7 +11,7 @@ const facts: Facts = {
 const now = new Date("2026-12-25T16:00:00Z");
 
 describe("the words", () => {
-  it.each((Object.keys(TEMPLATES) as TemplateName[]).filter((t): t is BookingTemplate => !/^(doctor_day_schedule|reply_waiting|lab_|result_)/.test(t)))("%s has no gap in it", (type) => {
+  it.each((Object.keys(TEMPLATES) as TemplateName[]).filter((t): t is BookingTemplate => !/^(doctor_day_schedule|reply_waiting|lab_|result_|follow_up_)/.test(t)))("%s has no gap in it", (type) => {
     const { body, message } = write(type, facts, now);
     expect(body).not.toMatch(/undefined|null|\{\{/);
     expect(body).toContain("محمد");
@@ -44,6 +44,30 @@ describe("the words", () => {
     const { body, message } = writeReplyWaiting(clinic, "c1");
     expect(body).toContain(clinic.name);
     expect(message.buttons).toEqual([{ text: "كمّل المحادثة", reply: "talk:c1" }]);
+  });
+});
+
+describe("the follow-up", () => {
+  const known = { clinic, doctor: "د. أحمد سامي", patient: "محمد عبد الرحمن", phone: "+201012345678", is_demo: false, token: facts.token, date: "2026-12-26" };
+  const kept = { ...known, type: "follow_up_reminder" as const, starts_at: facts.starts_at, held_until: "2026-12-26T13:00:00Z" };
+  it("offers the time that is kept, and says until when", () => {
+    const { body, message } = writeFollowUp(kept, new Date("2026-12-25T10:00:00Z"));
+    expect(body).toContain("متابعتك مع د. أحمد سامي في مركز النور الطبي قرّبت");
+    expect(body).toContain("شايلينلك ميعاد: بكرة السبت الساعة ٦:٣٠ م.");
+    expect(body).toContain("لحد بكرة السبت الساعة ٣:٠٠ م");
+    expect(message.buttons).toEqual([
+      { text: "تأكيد الميعاد", reply: `follow:${facts.token}:1798302600` }, { text: "ميعاد تاني", reply: `other:${facts.token}` },
+    ]);
+  });
+  it("proposes no other day when the doctor's has no time left", () => {
+    const { body, message } = writeFollowUp({ ...known, type: "follow_up_open" }, now);
+    expect(body).toContain("على يوم السبت ٢٦ ديسمبر، ومفيش وقت فاضي في اليوم ده دلوقتي");
+    expect(body.match(/ديسمبر|يناير/g)).toHaveLength(1);
+    expect(message.buttons).toEqual([{ text: "اختار ميعاد", link: `c/alnoor/f/${facts.token}` }]);
+  });
+  it("answers a tap that came too late with a way to choose again", () => {
+    expect(replies.chooseFollowUp(known, "https://x.test")).toContain(`https://x.test/c/alnoor/f/${facts.token}`);
+    expect(replies.timeGone(known, "https://x.test")).toContain(`https://x.test/c/alnoor/f/${facts.token}`);
   });
 });
 

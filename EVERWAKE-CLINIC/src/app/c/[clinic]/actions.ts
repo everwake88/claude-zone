@@ -110,6 +110,18 @@ export async function moveBooking(clinic: string, token: string, doctor: string,
   redirect(forDesk ? `/desk/appointments?day=${dateOf(at)}` : `/c/${clinic}/b/${token}?moved=1`);
 }
 
+/** The doctor asked them back, so the clinic knows who they are: a time is all it takes. */
+export async function bookFollowUp(clinic: string, token: string, doctor: string, at: string): Promise<MoveState> {
+  const { data, error } = await serviceClient().rpc("book_follow_up", { p_token: token, p_at: at });
+  if (error) return { problem: "الحجز متمش. اتأكد من النت وجرب تاني." };
+  if (!data.ok && data.code !== "already") {
+    if (data.code === "slot_taken" || data.code === "slot_unavailable") return { others: await freeThatDay(clinic, doctor, at, token) };
+    return { problem: "المتابعة دي مبقتش مستنية تأكيد. لو محتاج ميعاد، كلم العيادة." };
+  }
+  if (data.ok) after(() => announce("booking_confirmed", data.id));
+  redirect(`/c/${clinic}/b/${data.token}${data.ok ? "?new=1" : ""}`);
+}
+
 // ------------------------------------------------------------------ the waitlist
 
 export type WaitState = { errors?: Partial<Record<FieldName, string>>; problem?: string; free?: boolean } | null;
@@ -208,8 +220,8 @@ async function whoBooks(src: unknown) {
 }
 
 /** The slot went to someone else: the same doctor's other free times that day. */
-async function freeThatDay(clinic: string, doctor: string, at: string) {
-  const slot = await getSlot(clinic, doctor, at);
+async function freeThatDay(clinic: string, doctor: string, at: string, follow?: string) {
+  const slot = await getSlot(clinic, doctor, at, follow);
   return (slot?.slots ?? []).filter((s) => s.free).map((s) => ({ at: s.at, label: formatTime(s.at, slot!.clinic.timezone) }));
 }
 

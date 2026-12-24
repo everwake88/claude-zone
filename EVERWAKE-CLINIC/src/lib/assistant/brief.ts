@@ -35,6 +35,7 @@ export function handoverText(reason: HandoverReason, clinic: { phone: string | n
 export const siteLinks = (clinic: { slug: string }, site: string) => ({
   book: `${site}/c/${clinic.slug}`,
   manage: (token: string) => `${site}/c/${clinic.slug}/b/${token}`,
+  followUp: (token: string) => `${site}/c/${clinic.slug}/f/${token}`,
 });
 
 const hour = (time: string) => formatTime(`2026-01-01T${time.slice(0, 5)}:00Z`, "UTC");
@@ -92,6 +93,8 @@ You need a time, the patient's full name, their age, and an Egyptian mobile numb
 5. When they agree, call create_booking. Say it is booked only after the tool says so, then give them the link to their booking page and tell them the clinic will confirm.
 If the time was just taken, say so and offer the nearest ones.
 
+A follow-up listed below is one their doctor asked for. When they want to confirm it or have it at another time, give them its link: it books it without asking for their details again. Its day is the doctor's: never suggest one yourself.
+
 To change or cancel a booking listed below, give them its link: both are done from that page. If they ask about a booking that isn't listed, hand over.
 
 # Their turn today
@@ -126,7 +129,7 @@ const SPEAKERS: Record<Said["from"], string> = {
 
 /** This patient, now. Goes in as the message to answer. */
 export function turnText(turn: Turn, site: string, now = new Date()): string {
-  const { conversation: v, history, bookings } = turn;
+  const { conversation: v, history, bookings, follow_ups } = turn;
   const tz = v.clinic.timezone;
   const today = dateOf(now, tz);
   const said = history.map((s) => {
@@ -138,10 +141,13 @@ export function turnText(turn: Turn, site: string, now = new Date()): string {
   const booked = bookings.map((b) =>
     `- ${b.patient}, ${b.doctor}, ${longDate(dateOf(b.starts_at, tz))} الساعة ${formatTime(b.starts_at, tz)} (${state(b)}). ${b.open ? "Page to change or cancel" : "Page"}: ${siteLinks(v.clinic, site).manage(b.token)}${b.turn ? `\n  Their turn right now: "${placeText(b.turn, tz, now)}"` : ""}`);
 
+  const following = follow_ups.map((f) =>
+    `- ${f.patient}, ${f.doctor}, on the day the doctor set: ${longDate(f.date)}${f.slot_at ? `, a time is being kept for them: ${formatTime(f.slot_at, tz)}` : ""}. Page to confirm it or choose a time: ${siteLinks(v.clinic, site).followUp(f.token)}`);
+
   return `Now: ${longDate(today)} (${today}), ${formatTime(now, tz)}. Tomorrow is ${longDate(addDays(today, 1))} (${addDays(today, 1)}).
 Writing on: ${CHANNEL_NAMES[v.channel]}${v.name ? `, under the name "${v.name.replace(/[<>"\n]/g, " ")}"` : ""}.
 Mobile number: ${v.phone ? `${formatPhone(v.phone)} (the one they are writing from)` : "not known, ask for it when booking"}.
-Their coming bookings:${booked.length ? `\n${booked.join("\n")}` : " none that you may discuss"}
+Their coming bookings:${booked.length ? `\n${booked.join("\n")}` : " none that you may discuss"}${following.length ? `\nFollow-ups not booked yet:\n${following.join("\n")}` : ""}
 
 <conversation>
 ${said}

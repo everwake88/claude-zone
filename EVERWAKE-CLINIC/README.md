@@ -5,7 +5,7 @@ Egyptian clinics with labs. Next.js + Supabase + Vercel + n8n.
 
 Start with `CLAUDE.md`, then `docs/SPEC.md`. Accounts and keys: `docs/SETUP.md`.
 
-## What works now (phases 0 to 6)
+## What works now (phases 0 to 7)
 
 | Try | Where |
 |---|---|
@@ -31,6 +31,10 @@ Start with `CLAUDE.md`, then `docs/SPEC.md`. Accounts and keys: `docs/SETUP.md`.
 | A sensitive test | سمير غالي's, as `lab-doctor@…`: approve it. The message says to come and collect it, with no link and no name of the test |
 | The secretary and results | `/desk/lab` as `secretary@…`: who is waiting, who is ready. Never which test, never a number |
 | Tests and normal ranges | `/desk/tests` as `lab-doctor@…` or the owner: price, instructions, how long it takes, collect-only, and the lines of its result |
+| The follow-up | `/desk/messages` as the secretary, «اكتب الرسايل اللي جه وقتها» (after nine in the morning): نبيل حافظ's day is near, and a time is being kept. Tap «تأكيد الميعاد» and it is booked, or «ميعاد تاني» for a link to د. منى's times. ماجدة شكري's day is full, so hers asks to choose |
+| Where it comes from | `/desk/appointments` as `ahmed@…`, حلمي رياض's visit: the day the doctor set, and when the patient will be told. Change it with «عدّل»: a day the doctor doesn't work says so |
+| The owner's numbers | Sign in as `owner@…`: bookings by day and by doctor, who didn't come, income, where bookings come from and how long results take. Today, 7 days or 30 days, the last two beside the period before |
+| Prices | `/desk/settings` as the owner: the visit and the follow-up of each doctor, and how long after a visit the follow-up price holds |
 | Reminders | `/desk/messages`: press «اكتب الرسايل اللي جه وقتها», then tap a reminder's own buttons as if you were the patient: confirm, cancel, change |
 | A freed time | Cancel one of tomorrow's bookings with د. أحمد سامي (his day is full, and four people are waiting). The first three get an offer on `/desk/messages`. Tap «احجزهولي» on one: it is booked, and the others hear it is taken |
 | The waitlist | `/desk/waitlist`: who is waiting, who has an offer, and adding someone who calls |
@@ -44,7 +48,7 @@ patient: for a real one the screen says that typing isn't connected, and the doc
 to see the whole path; the real one is Claude, inside n8n. The n8n workflows are ready to import: `n8n/README.md`.
 
 Two rules worth knowing when you try it. Waitlist offers go out between 9 in the morning and 10 at night, so
-nobody is woken up. «نتيجتك جاهزة» waits for the morning too. A reminder is skipped when the booking was made too close to it.
+nobody is woken up. «نتيجتك جاهزة» and the follow-up reminder wait for the morning too. A reminder is skipped when the booking was made too close to it.
 
 The sample line on `/desk/queue` is built around the moment `npm run demo` runs. `npm run demo -- --bookings` brings it back to now,
 and takes back whatever was done in the sample patients' visits.

@@ -2,7 +2,7 @@ import "server-only";
 import { randomUUID } from "node:crypto";
 import { automation, sendsForReal } from "./adapters/automation";
 import type { OutMessage, TemplateName } from "./adapters/whatsapp";
-import { replies, write, writeDoctorDay, writeLab, writeReplyWaiting, type BookingTemplate, type DoctorDay, type Facts, type LabMessage, type MessageClinic } from "./messages";
+import { replies, write, writeDoctorDay, writeFollowUp, writeLab, writeReplyWaiting, type BookingTemplate, type DoctorDay, type Facts, type FollowUpMessage, type LabMessage, type MessageClinic } from "./messages";
 import { serviceClient } from "./supabase/server";
 import type { Place } from "./turn";
 
@@ -79,21 +79,26 @@ function labDraft(m: LabMessage & Waiting): Draft {
 
 type Due = Waiting & (
   | LabMessage
+  | FollowUpMessage
   | ({ type: BookingTemplate } & Facts)
   | ({ type: "doctor_day_schedule" } & DoctorDay));
 
 /**
  * Whatever is due now: reminders, the doctors' morning lists, waitlist offers, places in today's
- * line. n8n asks every five minutes, and it also runs right after a cancellation, so the freed time
+ * line, follow-ups. n8n asks every five minutes, and it also runs right after a cancellation, so the freed time
  * is offered at once, and after every step of a line.
  */
 export async function queueDue(): Promise<boolean> {
   const due = await rpc<Due[]>("due_messages");
   return queue(due.map((d) => {
     if ("order_id" in d) return labDraft(d);
-    return d.type === "doctor_day_schedule"
-      ? { ...writeDoctorDay(d), clinic: d.clinic, type: d.type, key: d.key, to: d.phone, name: d.doctor, expiresAt: d.expires_at }
-      : draft(d.type, d, d.key, d.expires_at);
+    const known = { clinic: d.clinic, key: d.key, to: d.phone, expiresAt: d.expires_at };
+    switch (d.type) {
+      case "doctor_day_schedule": return { ...writeDoctorDay(d), ...known, type: d.type, name: d.doctor };
+      case "follow_up_open":
+      case "follow_up_reminder": return { ...writeFollowUp(d), ...known, type: d.type, name: d.patient, sample: d.is_demo };
+      default: return draft(d.type, d, d.key, d.expires_at);
+    }
   }));
 }
 
@@ -139,6 +144,9 @@ export async function passItOn(): Promise<void> {
 
 type Result = { ok: boolean; code?: string; id?: string };
 
+/** The first word of every button of ours that does something to a booking. */
+export const isTap = (code: string | undefined) => /^(confirm|cancel|move|take|skip|follow|other):/.test(code ?? "");
+
 /** Does what a tapped button says and returns the reply. Null for a code that isn't ours. */
 async function act(code: string, site: string): Promise<{ facts: Facts; body: string } | null> {
   const [action, token, opening] = code.split(":");
@@ -157,6 +165,20 @@ async function act(code: string, site: string): Promise<{ facts: Facts; body: st
     if (!taken.ok) return { facts: f, body: taken.code === "taken" ? replies.tooLate : replies.notWaiting };
     const booked = (await facts({ p_id: taken.id! }))!;
     return { facts: booked, body: replies.taken(booked, site) };
+  }
+
+  if (action === "follow" || action === "other") {
+    const known = await rpc<(Omit<Facts, "starts_at"> & { state: string }) | null>("follow_up_by_token", { p_token: token });
+    if (!known) return null;
+    const f = { ...known, starts_at: "" };
+    // Their link opens whatever is true now: the times, or the booking they already have.
+    if (action === "other") return { facts: f, body: (f.state === "closed" ? replies.notFollowing : replies.chooseFollowUp)(f, site) };
+    if (!opening || !/^\d{10}$/.test(opening)) return null;
+    const done = await rpc<Result>("book_follow_up", { p_token: token, p_at: new Date(Number(opening) * 1000).toISOString(), p_tap: true });
+    if (!done.ok) return { facts: f, body: (done.code === "closed" ? replies.notFollowing : replies.timeGone)(f, site) };
+    const booked = (await facts({ p_id: done.id! }))!;
+    const ahead = booked.status === "confirmed" && Date.parse(booked.starts_at) > Date.now();
+    return { facts: booked, body: (ahead ? replies.taken : replies.notFollowing)(booked, site) };
   }
 
   if (action !== "confirm" && action !== "cancel" && action !== "move") return null;

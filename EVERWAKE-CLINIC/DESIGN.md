@@ -29,6 +29,11 @@ pills. Free times are open boxes you can press.
   a patient already knows.
 - **The patient's result:** the same white sheet on their phone, in Arabic digits. It says what was measured, the lab's normal range and «أعلى من الطبيعي» or «أقل من الطبيعي», and
   sends every question to the doctor. It never says what a number means.
+- **The follow-up:** the time being kept is a white sheet above the day, with the one gold button. The struck-through times under it are the same book as any booking.
+  The page says which day the doctor set and never why.
+- **The owner's numbers:** a page to read in half a minute. Four numbers as plain type, each with the period before in words, then a chart of the days, then tables. Bars have one
+  colour of their own (`--color-data`), used for nothing else; those who didn't come are the red of a problem. Every bar has its value on hover and on
+  focus, and the same numbers are in a table. A percentage never stands beside a count: in Arabic digits the two run together. Nothing on it names a patient.
 - **The phone as microphone:** a dark page that can lie on a desk between two people without shining at them, with one state in large words and one button.
 - **Shape:** flat white sheets on a cool grey page. No shadows except under the search box, no gradients,
   no coloured side stripes, no small caps labels above headings.

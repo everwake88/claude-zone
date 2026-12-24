@@ -1,6 +1,6 @@
 import { fill, type OutMessage, type TemplateName } from "./adapters/whatsapp";
 import { count, firstName, toArabicDigits } from "./arabic";
-import { addDays, dateOf, formatTime, longDate, weekday } from "./time";
+import { addDays, dateOf, formatTime, longDate, weekday, type IsoDate } from "./time";
 import { aheadText, estimateText, placeText, type Place } from "./turn";
 
 export type MessageClinic = { id: string; slug: string; name: string; timezone: string; phone: string | null; wa_phone_id: string | null; fb_page_id?: string | null; ig_account_id?: string | null };
@@ -15,9 +15,15 @@ export type Facts = {
 };
 export type DoctorDay = { clinic: MessageClinic; doctor: string; phone: string | null; list: { at: string; patient: string }[] };
 
+type FollowUpTemplate = "follow_up_reminder" | "follow_up_open";
 type LabTemplate = "lab_prep" | "lab_result_ready" | "lab_result_pickup" | "result_link_code";
 /** Every template but the few that are not about one booking. */
-export type BookingTemplate = Exclude<TemplateName, LabTemplate | "doctor_day_schedule" | "reply_waiting">;
+export type BookingTemplate = Exclude<TemplateName, LabTemplate | FollowUpTemplate | "doctor_day_schedule" | "reply_waiting">;
+
+/** A follow-up nobody has booked yet (see due_follow_ups). The day is the doctor's; the time is held until held_until. */
+export type FollowUpMessage = { clinic: MessageClinic; doctor: string; patient: string; phone: string; is_demo: boolean; token: string; date: IsoDate } & (
+  | { type: "follow_up_reminder"; starts_at: string; held_until: string }
+  | { type: "follow_up_open" });
 
 export type PrepTest = { name: string; prep: string | null; sensitive: boolean };
 /** What the database knows about one lab order (see lab_facts). */
@@ -47,6 +53,7 @@ export const pagePath = {
   change: (f: { clinic: { slug: string }; token: string }) => `c/${f.clinic.slug}/b/${f.token}/change`,
   waitlist: (f: { clinic: { slug: string }; token: string }) => `c/${f.clinic.slug}/w/${f.token}`,
   result: (f: { clinic: { slug: string }; token: string }) => `c/${f.clinic.slug}/r/${f.token}`,
+  followUp: (f: { clinic: { slug: string }; token: string }) => `c/${f.clinic.slug}/f/${f.token}`,
 };
 
 /** The words of every template about a booking or an offered time. */
@@ -69,6 +76,16 @@ export function write(type: BookingTemplate, f: Facts, now?: Date): Written {
       return fill(type, [patient, doctor, `${aheadText(f.ahead!)}، ${estimateText(f.turn_at!, clinic.timezone, now)}`], [pagePath.booking(f)]);
     case "your_turn_next": return fill(type, [patient, doctor, estimateText(f.turn_at!, clinic.timezone, now)], [pagePath.booking(f)]);
   }
+}
+
+/** The button carries the time it was sent about: a tap never books one the patient wasn't told. */
+export function writeFollowUp(m: FollowUpMessage, now?: Date): Written {
+  const tz = m.clinic.timezone;
+  const known = [firstName(m.patient), m.doctor, m.clinic.name];
+  return m.type === "follow_up_open"
+    ? fill(m.type, [...known, longDate(m.date)], [pagePath.followUp(m)])
+    : fill(m.type, [...known, soonText(m.starts_at, tz, now), soonText(m.held_until, tz, now)],
+        [`${m.token}:${Date.parse(m.starts_at) / 1000}`, m.token]);
 }
 
 /** Meta caps a whole message at 1024 characters; the fixed words and the link use some. */
@@ -158,6 +175,11 @@ export const replies = {
   over: (f: Facts, site: string) => `الميعاد ده عدى. لو لسه محتاج الكشف، احجز ميعاد جديد: ${site}/${pagePath.home(f)}`,
   taken: (f: Facts, site: string) =>
     `تمام يا ${firstName(f.patient)}، الميعاد بقى بتاعك ومتأكد: ${f.doctor}، ${soonText(f.starts_at, f.clinic.timezone)}. التفاصيل: ${site}/${pagePath.booking(f)}`,
+  chooseFollowUp: (f: { clinic: { slug: string }; token: string }, site: string) => `اختار الميعاد اللي يناسبك من هنا، بياناتك موجودة: ${site}/${pagePath.followUp(f)}`,
+  // A follow-up: the held time went, the visit already happened, or the doctor took it back.
+  timeGone: (f: { clinic: { slug: string }; token: string }, site: string) =>
+    `الميعاد ده مبقاش فاضي. اختار ميعاد تاني من هنا، بياناتك موجودة: ${site}/${pagePath.followUp(f)}`,
+  notFollowing: (f: { clinic: { slug: string } }, site: string) => `المتابعة دي مبقتش مستنية تأكيد. لو محتاج ميعاد، احجز من هنا: ${site}/${pagePath.home(f)}`,
   tooLate: "للأسف حد سبقك وحجز الميعاد ده. مكانك لسه محفوظ في قايمة الانتظار، وهنبلغك أول ما يفضى غيره.",
   notWaiting: "إنت مش في قايمة الانتظار دلوقتي، فالعرض ده خلص.",
   skipped: "تمام، سيبناه لغيرك. مكانك لسه محفوظ في قايمة الانتظار، وهنبلغك لو فضي ميعاد تاني.",

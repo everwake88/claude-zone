@@ -42,11 +42,12 @@ If you imported the three files of phase 2 before, delete those workflows first.
 the newest Opus. If the run then fails with a 400 on that model, this n8n is older than the model: update n8n, or
 pick the Opus before it.
 
-**4. Run "set up"** and read the last node of each row. All sixteen texts should say `PENDING` or `APPROVED`, and both connections
+**4. Run "set up"** and read the last node of each row. All eighteen texts should say `PENDING` or `APPROVED`, and both connections
 `success: true`. Meta usually approves texts in minutes, sometimes a day. A text is not delivered before it is approved.
 The Page row also shows the Instagram account's id for step 6.
 If you ran it before phase 4, run it again: `queue_update` and `your_turn_next` are new.
-If you ran it before phase 6, run it again too: the four texts of the lab are new. The workflow files did not change in either.
+If you ran it before phase 6, run it again too: the four texts of the lab are new.
+If you ran it before phase 7, once more: `follow_up_reminder` and `follow_up_open` are new. The workflow files did not change in any of them.
 
 **5. Publish the other five.** Publishing registers the webhooks with Meta by itself. One Meta app can feed only one
 trigger of each kind, so the clinic needs a Meta app of its own.
@@ -118,6 +119,7 @@ How a message is sent once and only once:
 - If the line dropped after sending, nobody knows whether it arrived. It is marked as failed and **not** repeated;
   the desk shows it in red so the secretary can call.
 - News about a patient's place is dropped after ten minutes, here and at Meta, and as soon as the patient goes in.
+- A follow-up reminder is keyed by the day the doctor set. If the doctor changes the day, one that wasn't sent yet is dropped and the new day gets its own.
 - A code for a lab result is dropped after ten minutes, when it stops working. It and the result's link are wiped from the message's row at the
   next round after sending; the desk's log only says that a code went out.
 - Meta repeats taps it thinks were lost. The second one changes nothing and gets no second answer.

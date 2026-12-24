@@ -33,9 +33,9 @@ One Next.js app keeps auth, types and deploys simple. Split later only if needed
 
 ## Data model (Postgres, every row has `clinic_id`)
 
-- `clinics` (name, slug, timezone `Africa/Cairo`, settings jsonb: reminder times, morning schedule time)
+- `clinics` (name, slug, timezone `Africa/Cairo`, settings jsonb: reminder times, morning schedule time, days before a follow-up)
 - `profiles` (auth user → clinic, role: owner|secretary|doctor|lab_staff|lab_doctor, name, phone)
-- `specialties`; `doctors` (profile_id, specialty_id, title, bio, photo_url, fee)
+- `specialties`; `doctors` (profile_id, specialty_id, title, bio, photo_url, fee, follow_up_fee)
 - `doctor_schedules` (doctor, weekday, start, end, slot_minutes); `schedule_exceptions` (doctor, date, closed | custom hours)
 - `patients` (name, phone E.164 unique per clinic, age or birth year, consent_at, channels: wa_id, ig_id, fb_psid)
 - `appointments` (doctor, patient, starts_at, ends_at, status: booked|confirmed|cancelled|arrived|in_consultation|done|no_show,
@@ -45,6 +45,8 @@ One Next.js app keeps auth, types and deploys simple. Split later only if needed
 - `waitlist_entries` (doctor, patient, preference text + date range, status)
 - `visits` (appointment, doctor, patient, started_at, ended_at, transcript jsonb, report jsonb, report_status: draft|saved,
   follow_up_date, saved_at) → **RLS: only `doctor_id = current doctor`**
+- `follow_ups` (visit, doctor, patient, date, the time being kept and until when, reminded_at, appointment, token): written by the database when a report with a
+  follow-up date is saved. It holds the day and nothing of the visit → same RLS
 - `patient_doctor_summaries` (patient, doctor, summary text, updated_at): the "since last visit" summary → same RLS
 - `diagnoses`, `treatments` can live inside `report` jsonb for v1; promote to tables if reporting needs them
 - `lab_tests` (name, code, price, prep_instructions, turnaround_hours, sensitive, active, fields jsonb: the lines of its result with unit and normal range)
@@ -56,7 +58,7 @@ One Next.js app keeps auth, types and deploys simple. Split later only if needed
 - `services` (procedures with prices), `faqs` → the agent's knowledge
 - `notifications` (type, appointment/order, channel, template, sent_at, external_id, error) for idempotency and debugging
 - `access_log` (who read which visit/result, when): internal compliance only, not shown on the owner dashboard (SPEC rule 6)
-- Views for the dashboard: bookings per doctor, no-show rate, revenue, lab turnaround, bookings by source
+- The dashboard has no tables: `owner_dashboard(days)` counts when it is asked
 
 ### RLS summary
 
@@ -64,7 +66,7 @@ One Next.js app keeps auth, types and deploys simple. Split later only if needed
 - `visits`, `patient_doctor_summaries`: only the treating doctor. Not the owner, not the secretary.
 - Lab tables: lab_staff, lab_doctor, and the ordering doctor for their own orders; secretary sees order status only.
 - Conversations/messages: secretary, owner. Doctors don't need the inbox.
-- Dashboard views expose aggregates only.
+- The owner's numbers come from one function that returns counts and sums only, and refuses everyone but the owner.
 - n8n never holds a database key. It reaches the app with a shared key, and only the app's server uses the service-role key.
 
 ## Messaging, as built in phase 2
@@ -187,9 +189,29 @@ message rows need the real ones until they are sent; no account can read that co
 
 **Sample patients** see their code on the page, because no message is sent. A real patient never does.
 
+## The follow-up and the owner's numbers, as built in phase 7
+
+**The date (F16).** Only a saved report makes a follow-up, from the date the doctor left in it. Changing the date starts over, and clearing it takes the follow-up back. If the
+doctor doesn't work that day the report says so while it is being written, and saves it anyway: the doctor may know better.
+
+**The reminder.** Some days before (two, unless the owner changes it), between nine in the morning and ten at night, `due_follow_ups()` looks for a time on that day, near the hour of the last visit. If there is one it is
+kept for the patient, and nobody else can book it until the hour the message names. «تأكيد الميعاد» books it, already confirmed. «ميعاد تاني» answers with a link to that doctor's
+times, with the patient's details already in hand. If the day is full or closed, the message says so and asks them to choose. A patient who already has a later booking with the doctor hears nothing.
+Both buttons are replies, not a link and a reply, because WhatsApp on a computer hides a mix of the two.
+
+**What it never says.** The message has the doctor's name, the clinic and the time. Nothing of why.
+
+**The price.** A booking made from a follow-up takes the doctor's follow-up price if it falls within the days the owner set after the visit (14), and the full price after that. The page
+says which before the patient confirms, and the price stays with the booking.
+
+**The numbers (F17).** `owner_dashboard()` takes 1, 7 or 30 days, ending today. For 7 and 30 it counts the period before as well, up to the same hour. Income is the price of the visits that happened and
+of the lab tests that were approved; it is what the work was worth, not what the till took, because payments are outside v1. Someone marked as arrived and never closed counts as seen once the day
+is over. Someone never marked at all counts as neither, and the page asks for that day to be closed. The share who didn't come is out of those marked, one way or the other.
+There is no name, complaint, diagnosis or test in what it returns, and nothing about who opened which file.
+
 ## n8n workflows
 
-Rows 1 to 11 are built, as the six files in `n8n/workflows/`. The database webhooks and cron queries the table names
+All twelve rows are built, as the six files in `n8n/workflows/`. The database webhooks and cron queries the table names
 were replaced by the outbox above.
 
 | # | Workflow | Trigger |
@@ -214,7 +236,7 @@ Export every workflow to `n8n/workflows/` so it's versioned and importable.
 - Business-initiated messages (reminders, queue, results, schedules) need **Meta-approved templates**.
   Free-form replies are only allowed within 24 h of the patient's last message. Submit templates early:
   booking_confirmed, reminder_24h, reminder_2h, queue_update, your_turn_next, doctor_day_schedule,
-  lab_prep, lab_result_ready, result_link_code, waitlist_slot_offer, follow_up_reminder.
+  lab_prep, lab_result_ready, result_link_code, waitlist_slot_offer, follow_up_reminder, follow_up_open. The full list is `TEMPLATES` in `src/lib/adapters/whatsapp.ts`.
 - The clinic's WhatsApp number must be registered on the Cloud API (it can't stay on the normal WhatsApp app).
 - Instagram/Messenger messaging permissions need Meta App Review before going live for real clinics.
 

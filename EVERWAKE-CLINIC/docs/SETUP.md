@@ -16,7 +16,7 @@ items 1–3; everything else is mocked until it arrives.
 | 9 | DNS access for everwake.tech (e.g. `book.` and `desk.` subdomains) | Clean URLs | Vercel domains | any |
 | 10 | **Pilot clinic data**: doctors, specialties, weekly schedules, fees, procedures + prices, lab tests with prices, prep instructions, turnaround times and which are sensitive, FAQs, clinic logo | Real content for booking, agent and lab | Spreadsheet → seed/import | 1–6 |
 
-## Going live with phases 0 to 6
+## Going live with phases 0 to 7
 
 Supabase and Vercel run in the cloud. n8n runs on the VPS through Coolify; the Postgres next to it is
 n8n's own storage and never holds clinic data.
@@ -32,11 +32,12 @@ This app takes over the address of an older clinic app, which is being retired. 
 - If you already ran an earlier version of `setup.sql`, don't run it again. Paste the files from `supabase/migrations/`
   that came after it, one at a time and in this order:
   - after phase 1: `20261223000100_messages.sql`, `20261223000200_waitlist.sql`, `20261224000100_inbox.sql`,
-    `20261225000100_queue.sql`, `20261226000100_visits.sql`, `20261227000100_lab.sql`;
-  - after phase 2: the last four of those;
-  - after phase 3: the last three;
-  - after phase 4: the last two;
-  - after phase 5: only `20261227000100_lab.sql`.
+    `20261225000100_queue.sql`, `20261226000100_visits.sql`, `20261227000100_lab.sql`, `20261228000100_follow_ups.sql`;
+  - after phase 2: the last five of those;
+  - after phase 3: the last four;
+  - after phase 4: the last three;
+  - after phase 5: the last two;
+  - after phase 6: only `20261228000100_follow_ups.sql`.
 - Authentication → Sign In / Providers: turn **off** "Allow new users to sign up". Accounts are made
   by the clinic owner from the desk.
 - Authentication → URL Configuration: Site URL = the Vercel address, and add
@@ -79,8 +80,8 @@ Submit the templates only when the app has its final address: the address is par
 Meta writes its words itself, and may ask for the business to be verified first. We could not check beforehand that it accepts `ar_EG` for this kind:
 if "set up" shows a language error on that one text, tell the builder. Until it is approved, patients hear that the result is ready but can't open it from the link,
 and collect it at the lab.
-Meta may file the waitlist offer under *marketing* instead of *utility*. It still works, but costs more per message
-and people can opt out of it.
+Meta decides the category of every text, and may file the waitlist offer or the two follow-up texts under *marketing* instead of
+*utility*. They still work, but cost more per message and people can opt out of them.
 
 **What WhatsApp costs.** Meta charges the clinic, not this app. Since 1 October 2026 it also charges for utility templates sent while
 the patient's 24-hour window is open, and for ordinary replies after the first 1,000 a month on a number

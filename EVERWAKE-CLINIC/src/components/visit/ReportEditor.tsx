@@ -3,14 +3,15 @@
 import { Plus, Star, X } from "lucide-react";
 import { useRef } from "react";
 import { addDays, longDate, spanText, type IsoDate } from "@/lib/time";
+import { worksOn, type Hours } from "@/lib/visit/follow-up";
 import { SECTIONS, type Answer, type Line, type Report, type Section } from "@/lib/visit/report";
 
 type Key = Section | "answers";
 const REVEAL = "[@media(hover:hover)]:[&_[data-quiet]]:opacity-0 [@media(hover:hover)]:group-hover/line:[&_[data-quiet]]:opacity-100 [@media(hover:hover)]:group-focus-within/line:[&_[data-quiet]]:opacity-100";
 
 /** The draft, ready to be corrected in place. Nothing in it is the patient's file until the doctor saves. */
-export function ReportEditor({ report, followUp, today, onChange, onFollowUp, onSource }: {
-  report: Report; followUp: IsoDate | null; today: IsoDate;
+export function ReportEditor({ report, followUp, today, hours, onChange, onFollowUp, onSource }: {
+  report: Report; followUp: IsoDate | null; today: IsoDate; hours: Hours;
   onChange: (r: Report) => void; onFollowUp: (d: IsoDate | null) => void; onSource: (turns: string[]) => void;
 }) {
   const root = useRef<HTMLDivElement>(null);
@@ -73,6 +74,9 @@ export function ReportEditor({ report, followUp, today, onChange, onFollowUp, on
               ? <><p>{longDate(followUp)}{followUp > today && `، بعد ${spanText(today, followUp)}`}</p><button type="button" onClick={() => onFollowUp(null)} className="btn btn-quiet btn-sm">من غير متابعة</button></>
               : <p className="text-[15px] text-muted">من غير ميعاد متابعة.</p>}
           </div>
+          {followUp && followUp > today && !worksOn(hours, followUp) && (
+            <p role="status" className="px-2 pb-1 text-[15px] text-caution">مالكش مواعيد في اليوم ده. لو سبته كده، المريض هيختار يوم من مواعيدك.</p>
+          )}
         </div>
       </section>
     </div>

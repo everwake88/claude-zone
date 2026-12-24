@@ -1,5 +1,6 @@
 import type { Channel } from "../adapters/automation";
 import type { MessageClinic } from "../messages";
+import type { IsoDate } from "../time";
 import type { Place } from "../turn";
 
 export type HandoverReason = "complaint" | "medical" | "emergency" | "asked_for_person" | "unknown" | "confused" | "no_answer" | "other";
@@ -24,4 +25,6 @@ export type Turn = {
     /** On the day itself, until they have been in. */
     turn: Place | null;
   }[];
+  /** Days their doctors asked them back on, with nothing booked yet. */
+  follow_ups: { patient: string; doctor: string; date: IsoDate; token: string; slot_at: string | null }[];
 };

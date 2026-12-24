@@ -4,7 +4,7 @@
  * This file is the only place those words live: the app fills them, and n8n submits them for
  * approval from here. Changing a body means submitting it again under a new name.
  */
-export type ReplyAction = "confirm" | "cancel" | "move" | "take" | "skip" | "talk";
+export type ReplyAction = "confirm" | "cancel" | "move" | "take" | "skip" | "follow" | "other" | "talk";
 type TemplateButton = { text: string; reply: ReplyAction } | { text: string; link: string } | { text: string; copy: true };
 /** `ttl`: seconds after which WhatsApp gives up on a phone that is off, for words that go stale. */
 type Template = { body: string; example: string[]; buttons: TemplateButton[]; ttl?: number };
@@ -16,6 +16,7 @@ const REMINDER_BUTTONS: TemplateButton[] = [
 ];
 const BOOKING_LINK = "c/alnoor/b/AbCdEfGhIjKlMnOpQrStUvWx";
 const RESULT_LINK = "c/alnoor/r/AbCdEfGhIjKlMnOpQrStUvWx";
+const FOLLOW_UP_LINK = "c/alnoor/f/AbCdEfGhIjKlMnOpQrStUvWx";
 
 export const TEMPLATES = {
   booking_received: {
@@ -92,6 +93,17 @@ export const TEMPLATES = {
     example: ["204618"],
     buttons: [{ text: "انسخ الكود", copy: true }],
     ttl: 600,
+  },
+  // The day is the doctor's. "شايلينلك": nobody else can book the time until then.
+  follow_up_reminder: {
+    body: "أهلًا {{1}}، متابعتك مع {{2}} في {{3}} قرّبت. زي ما اتحدد في الكشف، شايلينلك ميعاد: {{4}}. دوس تأكيد ويبقى بتاعك. هنفضل شايلينه لحد {{5}}، ولو الوقت مش مناسب دوس ميعاد تاني.",
+    example: ["محمد", "د. أحمد سامي", "مركز النور الطبي", "السبت ٢٦ ديسمبر الساعة ٦:٣٠ م", "بكرة الجمعة الساعة ٣:٠٠ م"],
+    buttons: [{ text: "تأكيد الميعاد", reply: "follow" }, { text: "ميعاد تاني", reply: "other" }],
+  },
+  follow_up_open: {
+    body: "أهلًا {{1}}، متابعتك مع {{2}} في {{3}} اتحددت في الكشف على يوم {{4}}، ومفيش وقت فاضي في اليوم ده دلوقتي. اختار الميعاد اللي يناسبك من هنا، بياناتك موجودة ومش هتكتب حاجة تاني.",
+    example: ["محمد", "د. أحمد سامي", "مركز النور الطبي", "السبت ٢٦ ديسمبر"],
+    buttons: [{ text: "اختار ميعاد", link: FOLLOW_UP_LINK }],
   },
   doctor_day_schedule: {
     body: "صباح الخير {{1}}، جدولك النهارده: {{2}}. القايمة بتتحدث أول بأول على الديسك لو حد حجز أو لغى.",

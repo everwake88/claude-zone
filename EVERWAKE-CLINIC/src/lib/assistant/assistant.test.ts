@@ -44,8 +44,8 @@ beforeEach(() => {
     return null;
   });
 });
-const context = (history: Said[], over: Partial<Turn["conversation"]> = {}, bookings: Turn["bookings"] = []): Context => ({
-  turn: { conversation: { ...conversation, ...over }, history, bookings }, knowledge, site: SITE,
+const context = (history: Said[], over: Partial<Turn["conversation"]> = {}, bookings: Turn["bookings"] = [], follow_ups: Turn["follow_ups"] = []): Context => ({
+  turn: { conversation: { ...conversation, ...over }, history, bookings, follow_ups }, knowledge, site: SITE,
   handOver: async (reason, note) => void handed.push([reason, note]), booked: (id, phone) => void booked.push([id, phone]),
 });
 let clock = 0;
@@ -232,9 +232,20 @@ describe("the stand-in, until the real one is connected", () => {
       expect((await chat([line], {}, waiting))[0]).toMatch(/قدامك اتنين، حوالي ٢٠ دقيقة[^]*\/b\/T{24}/);
     }
     expect((await chat(["قدامي كام واحد؟"], {}, mine))[0]).not.toContain("قدامك");
-    const text = turnText({ conversation, history: [], bookings: waiting }, SITE);
+    const text = turnText({ conversation, history: [], bookings: waiting, follow_ups: [] }, SITE);
     expect(text).toContain('Their turn right now: "قدامك اتنين');
     expect(text).toContain("can no longer be changed");
-    expect(turnText({ conversation, history: [], bookings: mine }, SITE)).not.toContain("Their turn right now");
+    expect(turnText({ conversation, history: [], bookings: mine, follow_ups: [] }, SITE)).not.toContain("Their turn right now");
+    expect(text).not.toContain("Follow-ups");
+  });
+  it("knows a follow-up that is waiting for an answer, and leaves its day to the doctor", async () => {
+    const back: Turn["follow_ups"] = [{ patient: "محمد علي", doctor: "د. أحمد سامي", date: "2026-12-30", token: "F".repeat(24), slot_at: "2026-12-30T15:20:00Z" }];
+    const reply = await standIn(context([says("patient", "عايز أأكد المتابعة")], {}, [], back));
+    expect(reply).toContain("الأربع ٣٠ ديسمبر");
+    expect(reply).toContain(`${SITE}/c/alnoor/f/${"F".repeat(24)}`);
+    expect(problemIn(reply!, knowledge, { patientText: "", site: SITE, hasBooking: false })).toBeNull();
+    const text = turnText({ conversation, history: [], bookings: [], follow_ups: back }, SITE);
+    expect(text).toContain("on the day the doctor set: الأربع ٣٠ ديسمبر, a time is being kept for them: ٥:٢٠ م");
+    expect(text).toContain(`/f/${"F".repeat(24)}`);
   });
 });

@@ -1,4 +1,4 @@
-// Fills the demo clinic: one account per role, and a believable fortnight of bookings.
+// Fills the demo clinic: one account per role, two months behind it and a believable fortnight ahead.
 //
 //   npm run demo                 accounts (with one-time passwords) + bookings
 //   npm run demo -- --bookings   bookings and conversations only, to freshen them
@@ -25,7 +25,7 @@ const must = ({ data, error }) => {
 };
 
 const clinic = must(await db.from("clinics").select("id, slug, name").eq("slug", "alnoor").single());
-const doctors = must(await db.from("doctors").select("id, name, fee, profile_id, specialties(slug)").eq("clinic_id", clinic.id).order("sort"));
+const doctors = must(await db.from("doctors").select("id, name, fee, profile_id, specialties(slug), doctor_schedules(weekday, start_time, end_time, slot_minutes)").eq("clinic_id", clinic.id).order("sort"));
 
 // ---------------------------------------------------------------- accounts
 if (!process.argv.includes("--bookings")) {
@@ -248,6 +248,30 @@ if (unread) {
   }));
 }
 
+// ---------------------------------------------------------------- asked to come back
+// Each on the doctor's next working day, so the reminder is due now; and one for later.
+const seenBefore = [
+  ["نبيل حافظ", "د. منى خليل", 7, "next", { complaint: ["متابعة كوليسترول"], findings: ["الضغط 128 على 82"], plan: ["يكمّل على نفس النظام"] }],
+  ["ماجدة شكري", "د. أحمد سامي", 6, "next", { complaint: ["خفقان بسيط"], findings: ["النبض 84 ومنتظم"], plan: ["تقلل القهوة"] }],
+  ["حلمي رياض", "د. أحمد سامي", 3, 11, { complaint: ["ضغط عالي"], findings: ["الضغط 150 على 95"], plan: ["يقيس الضغط كل يوم الصبح ويكتبه"] }],
+];
+const back = [];
+for (const [i, [name, doctorName, daysAgo, when, report]] of seenBefore.entries()) {
+  const doctor = named(doctorName);
+  if (!doctor) continue;
+  const works = (days) => doctor.doctor_schedules.some((s) => s.weekday === new Date(`${dateIn(days)}T00:00:00Z`).getUTCDay());
+  let days = when === "next" ? 1 : when;
+  while (!works(days) && days < 30) days++;
+  let since = daysAgo;
+  while (!works(-since)) since++;
+  const patient = must(await db.from("patients").upsert({
+    clinic_id: clinic.id, name, name_key: name, phone: `+20100000950${String(i + 1).padStart(2, "0")}`, birth_year: 1955 + i * 7, consent_at: time(-6000), is_demo: true,
+  }, { onConflict: "clinic_id,phone,name_key" }).select("id").single());
+  back.push(await wentIn({ patient: patient.id, doctor }, new Date(clock - since * DAY), { ...report, back: dateIn(days) }));
+}
+// A reminder waits a quarter of an hour, in case the doctor changes their mind. These were set days ago.
+if (back.length) must(await db.from("follow_ups").update({ set_at: new Date(clock - 2 * DAY).toISOString() }).in("visit_id", back));
+
 const home = must(await db.rpc("booking_clinic", { p_slug: clinic.slug }));
 let made = 0, turn = 0, full = null;
 for (const specialty of home.specialties) {
@@ -298,6 +322,75 @@ if (full) {
   }
   console.log(`\n${waiting} people waiting for ${full.doctor.name} on ${full.date}. Cancel a booking that day and it is offered to them.`);
 }
+
+// ---------------------------------------------------------------- the two months behind
+// What the owner's numbers are made of. Other patients than the ones above, so no doctor's file fills up with these.
+const PAST = 60;
+/** The same made-up clinic on every run: a number from 0 to 1 for each question asked of it. */
+const chance = (...of) => {
+  let h = 2166136261;
+  for (const c of of.join("|")) h = Math.imul(h ^ c.charCodeAt(0), 16777619);
+  h = Math.imul(h ^ (h >>> 15), 2246822507);
+  return ((h ^ (h >>> 13)) >>> 0) / 2 ** 32;
+};
+const pick = (list, at) => { let left = at * list.reduce((sum, [, share]) => sum + share, 0); return (list.find(([, share]) => (left -= share) < 0) ?? list[0])[0]; };
+/** The instant it is this o'clock in Cairo, summer or winter. */
+const inCairo = (day, hour) => {
+  const guess = Date.parse(`${day}T${hour}Z`);
+  return guess - (Date.parse(`${new Date(guess).toLocaleString("sv-SE", { timeZone: "Africa/Cairo" }).replace(" ", "T")}Z`) - guess);
+};
+const inBatches = async (table, rows) => { for (let i = 0; i < rows.length; i += 500) must(await db.from(table).insert(rows.slice(i, i + 500))); };
+
+const FIRST = ["أحمد", "منة", "خالد", "سارة", "مصطفى", "هدى", "وليد", "رانيا", "حسن", "إيناس", "باسم", "نورهان", "عصام", "شيرين", "رامي", "سلوى"];
+const LAST = ["عبد العال", "البنا", "الصاوي", "فوزي", "الجمال", "عثمان", "مرسي", "قنديل", "الشناوي", "بشاي", "حجازي", "رمزي", "عاشور", "البدوي", "سالم"];
+const regulars = must(await db.from("patients").upsert(FIRST.flatMap((f, i) => LAST.map((l, j) => ({
+  clinic_id: clinic.id, name: `${f} ${l}`, name_key: `${f} ${l}`, phone: `+201000096${String(i * LAST.length + j).padStart(3, "0")}`,
+  birth_year: 1945 + ((i * 17 + j * 31) % 75), consent_at: new Date(clock - PAST * DAY).toISOString(), is_demo: true,
+}))), { onConflict: "clinic_id,phone,name_key" }).select("id")).map((p) => p.id);
+
+const CAME_FROM = [["qr", 30], ["instagram", 21], ["whatsapp", 14], ["agent", 13], ["desk", 9], ["facebook", 6], ["messenger", 4], ["web", 3]];
+const TESTED = [["CBC", 5], ["FBS", 5], ["LIPID", 4], ["HBA1C", 3], ["TSH", 2], ["CREAT", 2]];
+const busy = Map.groupBy(must(await db.from("appointments").select("doctor_id, starts_at, ends_at").eq("clinic_id", clinic.id).neq("status", "cancelled")
+  .gte("starts_at", new Date(clock - (PAST + 2) * DAY).toISOString()).lte("starts_at", time(0)).limit(1000)), (a) => a.doctor_id);
+const history = { appointments: [], visits: [], lab_orders: [], lab_order_items: [], lab_results: [] };
+for (const [n, doctor] of doctors.entries()) {
+  for (let ago = PAST; ago >= 1; ago--) {
+    const day = dateIn(-ago), weekday = new Date(`${day}T00:00:00Z`).getUTCDay();
+    for (const s of doctor.doctor_schedules.filter((x) => x.weekday === weekday)) {
+      const closes = inCairo(day, s.end_time);
+      for (let at = inCairo(day, s.start_time); at + s.slot_minutes * MINUTE <= closes; at += s.slot_minutes * MINUTE) {
+        const roll = (question) => chance(question, n, ago, at % DAY);
+        // Filling up as word gets round, and fewer staying away since the reminders began.
+        if (roll("booked") > 0.34 + (PAST - ago) * 0.0015 + (n % 3) * 0.05) continue;
+        const ends = at + s.slot_minutes * MINUTE;
+        if (busy.get(doctor.id)?.some((b) => Date.parse(b.starts_at) < ends && Date.parse(b.ends_at) > at)) continue;
+        const status = roll("cancelled") < 0.05 ? "cancelled" : ago < 6 && roll("unmarked") < 0.012 ? "confirmed" : roll("missed") < (ago > 30 ? 0.13 : 0.09) ? "no_show" : "done";
+        const again = roll("again") < 0.14;
+        const booked = at - (0.2 + roll("early") * 6) * DAY, iso = (t) => new Date(t).toISOString();
+        const patient = regulars[Math.floor(roll("who") * regulars.length)], appointment = randomUUID();
+        history.appointments.push({
+          id: appointment, clinic_id: clinic.id, doctor_id: doctor.id, patient_id: patient, starts_at: iso(at), ends_at: iso(ends), status, fee: again ? 0 : doctor.fee,
+          type: again ? "follow_up" : "new", source: again && roll("asked") < 0.6 ? "follow_up" : pick(CAME_FROM, roll("source")), created_at: iso(booked), confirmed_at: iso(booked + 2 * 60 * MINUTE),
+          cancelled_at: status === "cancelled" ? iso(at - 0.1 * DAY) : null, ...(status === "done" && { arrived_at: iso(at - 8 * MINUTE), called_at: iso(at + 4 * MINUTE), finished_at: iso(ends) }),
+        });
+        if (!approver || status !== "done" || roll("tested") > 0.11) continue;
+        const test = tests.get(pick(TESTED, roll("test")));
+        if (!test) continue;
+        const [visit, order, item] = [randomUUID(), randomUUID(), randomUUID()], drawn = ends + 20 * MINUTE;
+        // Mostly on time, and quicker than two months ago.
+        const ready = Math.min(clock, drawn + test.hours * 60 * MINUTE * (0.45 + roll("lab") * (ago > 30 ? 0.75 : 0.6)));
+        history.visits.push({
+          id: visit, clinic_id: clinic.id, appointment_id: appointment, doctor_id: doctor.id, patient_id: patient, started_at: iso(at), ended_at: iso(ends), saved_at: iso(ends), report_status: "saved",
+          report: { complaint: lines(["كشف دوري"]), history: [], findings: [], diagnosis: [], plan: [], tests: [], answers: [], follow_up: null },
+        });
+        history.lab_orders.push({ id: order, clinic_id: clinic.id, visit_id: visit, patient_id: patient, ordering_doctor_id: doctor.id, status: "ready", created_at: iso(ends), changed_at: iso(ends), ready_at: iso(ready), ready_no: 0, seen_at: iso(ready) });
+        history.lab_order_items.push({ id: item, clinic_id: clinic.id, order_id: order, test_id: test.id, status: "delivered", collected_at: iso(drawn), expected_at: iso(drawn + test.hours * 60 * MINUTE) });
+        history.lab_results.push({ item_id: item, clinic_id: clinic.id, entered_by: technician, approved_by: approver, approved_at: iso(ready), values: values([["", "طبيعي", "", ""]]) });
+      }
+    }
+  }
+}
+for (const [table, rows] of Object.entries(history)) await inBatches(table, rows);
 
 // ---------------------------------------------------------------- conversations
 must(await db.from("conversations").delete().eq("clinic_id", clinic.id).eq("is_demo", true));
@@ -385,6 +478,8 @@ if (at) {
     p_conversation: id, p_doctor: heart.id, p_at: at, p_name: "لطفي عبد الحميد", p_phone: booker.phone, p_age: 68, p_complaint: null, p_consent: true, p_request: randomUUID(),
   }));
 }
+if (back.length) console.log("\nFollow-ups a doctor set are due. As owner@… or secretary@… press «اكتب الرسايل اللي جه وقتها» in «المتبعت» (nine in the morning to nine at night), then «تأكيد الميعاد» as the patient.");
+console.log(`\n${history.appointments.length} past bookings and ${history.lab_results.length} lab results behind the owner's numbers: sign in as owner@….`);
 if (inside.size) console.log("\nSign in as ahmed@… and press «ابدأ» beside عبد العزيز منصور: two past visits, lab results, and a sample conversation to listen to.");
 if (approver) console.log("\nSign in as lab-staff@… or lab-doctor@… for the lab: samples in every column, one of them late. «تهاني رفعت» can open their result: press «اكتب الرسايل اللي جه وقتها» in «المتبعت» as owner@… or secretary@…, then the link in their message (after nine in the morning).");
 if (inLine) console.log("\nA line that is moving right now in «الدور». Press «دخّل», then see what each patient was told in «المتبعت».");

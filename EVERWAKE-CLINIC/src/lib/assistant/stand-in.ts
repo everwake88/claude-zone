@@ -2,7 +2,7 @@ import "server-only";
 import { count, firstName, foldArabic, matchesQuery, toArabicDigits, toWesternDigits } from "../arabic";
 import { whenText } from "../messages";
 import { formatPhone, parseEgyptianMobile } from "../phone";
-import { dateOf, relativeDay } from "../time";
+import { dateOf, longDate, relativeDay } from "../time";
 import { placeText } from "../turn";
 import { CONSENT, siteLinks } from "./brief";
 import { openings, runTool, type Context } from "./tools";
@@ -38,7 +38,7 @@ function picked(list: string, reply: string): string | null {
 
 /** @returns the reply, or null when it handed over. */
 export async function standIn(c: Context): Promise<string | null> {
-  const { turn: { conversation: v, history, bookings }, knowledge: k, site } = c;
+  const { turn: { conversation: v, history, bookings, follow_ups }, knowledge: k, site } = c;
   const tz = k.clinic.timezone;
   const at = history.findLastIndex((s) => s.from !== "patient");
   const before = history.slice(0, at + 1).findLast((s) => s.from === "assistant")?.text ?? "";
@@ -99,6 +99,10 @@ export async function standIn(c: Context): Promise<string | null> {
     const b = bookings.find((x) => x.open);
     if (!b) return turns();
     return `ميعادك مع ${b.doctor}، ${whenText(b.starts_at, tz)}. من هنا تقدر تغيّره أو تلغيه:\n${siteLinks(k.clinic, site).manage(b.token)}`;
+  }
+  const back = follow_ups[0];
+  if (back && has(said, "متابعة", "المتابعه", "اعادة")) {
+    return `متابعتك مع ${back.doctor} يوم ${longDate(back.date)}. أكّدها أو اختار ميعاد تاني من هنا، بياناتك موجودة:\n${siteLinks(k.clinic, site).followUp(back.token)}`;
   }
   if (bookings.length && has(said, "ميعادي", "حجزي")) {
     return `${bookings.map((b) => `${b.patient}: ${b.doctor}، ${whenText(b.starts_at, tz)}`).join("\n")}\nمستنيينك.`;

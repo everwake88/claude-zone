@@ -45,6 +45,9 @@ export function count(n: number, [one, two, few]: readonly [string, string, stri
   return `${toArabicDigits(n)} ${rest >= 3 && rest <= 10 ? few : one}`;
 }
 
+/** "٣٠٠ جنيه", and nothing at all is said as people say it. */
+export const priceText = (pounds: number) => (pounds === 0 ? "من غير رسوم" : `${toArabicDigits(pounds)} جنيه`);
+
 /** "د. أحمد سامي" → "أ", for when there is no photo. One letter only: two Arabic letters
  *  side by side read as a word, and with some names a rude one. */
 export function initial(name: string): string {

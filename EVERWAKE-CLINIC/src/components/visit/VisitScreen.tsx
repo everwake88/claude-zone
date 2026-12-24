@@ -272,10 +272,15 @@ export function VisitScreen({ visit, about, today, listens }: { visit: Visit; ab
                   {stage === "saved" ? (
                     <div className="px-5 pb-2">
                       <ReportView report={report} onSource={source} />
-                      {followUp && <p className="border-t border-line py-3"><span className="font-semibold">المتابعة: </span>{visit.followUpText}</p>}
+                      {visit.followUp && (
+                        <div className="border-t border-line py-3">
+                          <p><span className="font-semibold">المتابعة: </span>{visit.followUpText}</p>
+                          {visit.followUpNews && <p className={`text-[15px] ${visit.followUpNews.look}`}>{visit.followUpNews.text}</p>}
+                        </div>
+                      )}
                     </div>
                   ) : (
-                    <ReportEditor report={report} followUp={followUp} today={today} onSource={source}
+                    <ReportEditor report={report} followUp={followUp} today={today} hours={visit.hours} onSource={source}
                       onChange={(r) => { setReport(r); setDirty(true); }} onFollowUp={(d) => { setFollowUp(d); setDirty(true); }} />
                   )}
                   {stage === "review" && !editing && (

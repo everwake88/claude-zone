@@ -26,6 +26,7 @@
   --color-caution-wash: #fbf2e2;
   --color-critical: #a33b32;
   --color-critical-wash: #faecea;
+  --color-data: #1d6f9a; /* bars and nothing else; told apart from critical by every kind of colour blindness */
 
   --font-sans: var(--font-arabic), var(--font-latin), "Noto Sans Arabic", Tahoma, sans-serif;
   --ease-out: cubic-bezier(0.23, 1, 0.32, 1);

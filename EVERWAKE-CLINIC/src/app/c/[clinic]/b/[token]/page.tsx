@@ -8,7 +8,7 @@ import { CancelBooking } from "@/components/booking/CancelBooking";
 import { LivePlace } from "@/components/booking/LivePlace";
 import { KeepFresh } from "@/components/KeepFresh";
 import { sendsForReal } from "@/lib/adapters/automation";
-import { firstName, toArabicDigits } from "@/lib/arabic";
+import { firstName, priceText } from "@/lib/arabic";
 import { getBooking, isOpen, type Booking } from "@/lib/booking";
 import { dateOf, dayMonth, formatTime, weekday } from "@/lib/time";
 import type { Place } from "@/lib/turn";
@@ -97,7 +97,7 @@ export default async function BookingPage({ params, searchParams }: PageProps<"/
             <p className="text-[19px] font-semibold">{doctor.name}</p>
             <p className="text-[15px] text-on-navy">{live ? `ميعادك ${formatTime(starts_at, clinic.timezone)}` : doctor.title}</p>
           </div>
-          <p className="shrink-0 text-[15px] text-on-navy">الكشف {toArabicDigits(booking.fee)} جنيه</p>
+          <p className="shrink-0 text-[15px] text-on-navy">{booking.type === "follow_up" ? "المتابعة" : "الكشف"} {priceText(booking.fee)}</p>
         </div>
         {clinic.address && (
           <p className="mt-3 flex items-start gap-1.5 text-[15px] text-on-navy">

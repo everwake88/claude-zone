@@ -21,8 +21,9 @@ select c.id, v.slug, v.name, v.keywords, v.sort from c, (values
 on conflict (clinic_id, slug) do nothing;
 
 with s as (select sp.* from public.specialties sp join public.clinics c on c.id = sp.clinic_id where c.slug = 'alnoor')
-insert into public.doctors (clinic_id, specialty_id, name, title, bio, fee, sort)
-select s.clinic_id, s.id, v.name, v.title, v.bio, v.fee, v.sort from s join (values
+-- Coming back within two weeks is free here, as «إعادة كشف» says below.
+insert into public.doctors (clinic_id, specialty_id, name, title, bio, fee, sort, follow_up_fee)
+select s.clinic_id, s.id, v.name, v.title, v.bio, v.fee, v.sort, 0 from s join (values
   ('cardiology', 'د. أحمد سامي', 'استشاري أمراض القلب',
    'بيتابع مرضى الضغط وضعف عضلة القلب وضربات القلب. بيشرح الحالة بالراحة ويرد على كل أسئلتك.', 450, 1),
   ('cardiology', 'د. منى خليل', 'استشاري القلب والأوعية الدموية',

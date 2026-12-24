@@ -3,6 +3,7 @@ import type { Staff } from "../session";
 import { serviceClient, staffClient } from "../supabase/server";
 import { dateOf, longDate, type IsoDate } from "../time";
 import type { Value } from "../lab";
+import { followUpNews, type Hours, type News } from "./follow-up";
 import { SECTIONS, telltales, type Report } from "./report";
 import type { Turn, Voices } from "./talk";
 
@@ -21,6 +22,9 @@ export type Visit = {
   report: Report | null;
   followUp: IsoDate | null;
   followUpText: string | null;
+  /** Whether the patient was reminded of it, and whether they booked. */
+  followUpNews: News | null;
+  hours: Hours;
   /** Someone at the desk already let the next patient in. */
   passedOn: boolean;
   bookedAt: string;
@@ -77,6 +81,8 @@ export async function loadVisit(staff: Staff, id: string): Promise<Visit | null>
     // Kept for compliance and shown to nobody (SPEC rule 6).
     serviceClient().from("access_log").insert({ clinic_id: staff.clinic.id, profile_id: staff.id, subject: "visit", subject_id: v.id }),
   ]);
+  const today = dateOf(new Date(), tz);
+  const [news, hours] = await Promise.all([v.report_status === "saved" && v.follow_up_date ? newsOf(db, v, v.follow_up_date, today, tz) : null, hoursOf(db, v.doctors.id, today)]);
   const labs = (orders.data ?? []).map((o) => ({ visit: o.visit_id, ...readOrder(o, tz) }));
   const mine = labs.find((o) => o.visit === v.id);
   // What was sent to a patient is the desk's to read; that it arrived is worth a line to the doctor.
@@ -88,7 +94,7 @@ export async function loadVisit(staff: Staff, id: string): Promise<Visit | null>
   const newest = !(others.data ?? []).some((o) => o.report_status === "saved" && o.started_at > v.started_at);
   return {
     id: v.id, startedAt: v.started_at, ended: v.ended_at !== null, saved: v.report_status === "saved", transcript: v.transcript, voices: v.voices,
-    report: v.report, followUp: v.follow_up_date, followUpText: v.follow_up_date && longDate(v.follow_up_date), day, bookedAt: v.appointments.starts_at, complaint: v.appointments.appointment_complaints?.complaint ?? null,
+    report: v.report, followUp: v.follow_up_date, followUpText: v.follow_up_date && longDate(v.follow_up_date), followUpNews: news, hours, day, bookedAt: v.appointments.starts_at, complaint: v.appointments.appointment_complaints?.complaint ?? null,
     passedOn: v.ended_at === null && v.appointments.status !== "in_consultation",
     doctor: { id: v.doctors.id, name: v.doctors.name, specialty: v.doctors.specialties },
     patient: { id: v.patients.id, name: v.patients.name, demo: v.patients.is_demo, age: v.patients.birth_year === null ? null : Number(day.slice(0, 4)) - v.patients.birth_year },
@@ -99,6 +105,35 @@ export async function loadVisit(staff: Staff, id: string): Promise<Visit | null>
     order: mine ? { ...mine, told: told?.status ?? null } : null,
     tests: tests?.data ?? null,
   };
+}
+
+type Db = Awaited<ReturnType<typeof staffClient>>;
+
+async function newsOf(db: Db, v: Row, date: IsoDate, today: IsoDate, timezone: string): Promise<News> {
+  const [clinic, next, told, mine] = await Promise.all([
+    db.from("clinics").select("days:settings->follow_up_days").single<{ days: number | null }>(),
+    // Any later booking with this doctor is the patient coming back, however it was made.
+    db.from("appointments").select("starts_at, status").eq("patient_id", v.patients.id).eq("doctor_id", v.doctors.id).neq("id", v.appointments.id)
+      .gt("starts_at", v.started_at).in("status", ["booked", "confirmed", "arrived", "in_consultation", "done"]).order("starts_at").limit(20)
+      .returns<{ starts_at: string; status: string }[]>(),
+    serviceClient().from("notifications").select("status").in("type", ["follow_up_reminder", "follow_up_open"]).like("dedupe_key", `follow_up:${v.id}:%`).neq("status", "skipped")
+      .order("created_at", { ascending: false }).limit(1).maybeSingle<{ status: string }>(),
+    db.from("follow_ups").select("reminded_at").eq("visit_id", v.id).maybeSingle<{ reminded_at: string | null }>(),
+  ]);
+  // One that was made and never marked is neither a visit nor a booking to wait for.
+  const booking = (next.data ?? []).find((a) => (a.status !== "booked" && a.status !== "confirmed") || Date.parse(a.starts_at) > Date.now()) ?? null;
+  // A reminder of a day the doctor has since changed is no news.
+  const status = mine.data?.reminded_at ? told.data?.status ?? null : null;
+  return followUpNews({ date, today, timezone, ahead: clinic.data?.days ?? 2, told: status, booking });
+}
+
+async function hoursOf(db: Db, doctor: string, today: IsoDate): Promise<Hours> {
+  const [week, dates] = await Promise.all([
+    db.from("doctor_schedules").select("weekday").eq("doctor_id", doctor).returns<{ weekday: number }[]>(),
+    db.from("schedule_exceptions").select("date, closed").or(`doctor_id.is.null,doctor_id.eq.${doctor}`).gte("date", today).returns<{ date: IsoDate; closed: boolean }[]>(),
+  ]);
+  const on = (closed: boolean) => (dates.data ?? []).filter((d) => d.closed === closed).map((d) => d.date);
+  return { weekdays: [...new Set((week.data ?? []).map((w) => w.weekday))], closed: on(true), extra: on(false) };
 }
 
 function readOrder(o: OrderRow, timezone: string): LabOrder {

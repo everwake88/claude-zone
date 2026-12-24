@@ -3,7 +3,7 @@ import { z } from "zod";
 import type { Channel } from "./adapters/automation";
 import { answerMessage } from "./assistant/turn";
 import type { Conversation } from "./assistant/types";
-import { answer, answered, rpc } from "./outbox";
+import { answer, answered, isTap, rpc } from "./outbox";
 import { TRIAL_PHONE } from "./phone";
 import { serviceClient } from "./supabase/server";
 
@@ -74,7 +74,7 @@ async function receiveWhatsApp(value: z.infer<typeof whatsapp>, site: string): P
     if (!thread || NOT_WRITTEN_BY_ANYONE.includes(m.type)) continue;
     const phone = m.from ? `+${m.from.replace(/^\+/, "")}` : null;
     const code = m.button?.payload ?? m.interactive?.button_reply?.id;
-    const ours = Boolean(code && /^(confirm|cancel|move|take|skip):/.test(code));
+    const ours = isTap(code);
     const file = m.image ?? m.video ?? m.document ?? m.audio ?? m.sticker;
     const kept = await rpc<Received | null>("receive_message", {
       p_channel: "whatsapp", p_account: value.metadata?.phone_number_id ?? "", p_thread: thread, p_external_id: m.id, p_kind: m.type,
