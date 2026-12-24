@@ -5,13 +5,13 @@ import { redirect } from 'next/navigation';
 import { revalidatePath } from 'next/cache';
 import bcrypt from 'bcryptjs';
 import { pool, q, one } from '@/lib/db';
-import { COOKIE, MAX_AGE, sign } from '@/lib/session';
-import { requireUser, getT } from '@/lib/auth';
+import { COOKIE, MAX_AGE, SET_PASSWORD_AGE, sign, type Session } from '@/lib/session';
+import { requireUser, currentUser, getT } from '@/lib/auth';
+import { newOtp, normalizeOtp, hashOtp, unusableHash, canManage, canCreateRole, USERNAME, PASSWORD_MIN, OTP_HOURS } from '@/lib/accounts';
 import { readWorkbook, guessIdentity, type Column } from '@/lib/excel';
 import { sendWhatsApp } from '@/lib/whatsapp';
 import { periodLabel } from '@/lib/i18n';
 import { dateTime } from '@/lib/format';
-import { loadInstructions, type InstrResult } from '@/lib/instructions';
 
 // compared against when the email has no account, so a wrong email takes as long as a wrong password
 const NO_ACCOUNT_HASH = bcrypt.hashSync('no account', 10);
@@ -24,16 +24,60 @@ const int = (fd: FormData, k: string, d: number) => { const n = parseInt(str(fd,
 // ---- sign in / out, language ---------------------------------------------------------------
 export async function login(_: FormState, fd: FormData): Promise<FormState> {
   const { t } = await getT();
-  const email = str(fd, 'email').toLowerCase();
-  const u = await one<{ id: string; name: string; email: string; role: 'admin' | 'hr'; password_hash: string }>(
-    'select id, name, email, role, password_hash from salary.hr_users where lower(email) = $1 and active', [email]);
-  // the same work whether or not the account exists, so the answer time says nothing
-  const ok = await bcrypt.compare(str(fd, 'password'), u?.password_hash ?? NO_ACCOUNT_HASH);
-  if (!u || !ok) return { error: t('login.wrong') };
+  const name = str(fd, 'username').toLowerCase();
+  const typed = String(fd.get('password') ?? '');
+  const u = await one<{ id: string; name: string; username: string; role: 'admin' | 'hr'; password_hash: string; temp_hash: string | null;
+                       temp_ok: boolean; must_change_password: boolean; pw_version: number }>(
+    `select id, name, username, role, password_hash, temp_hash, temp_expires_at > now() as temp_ok, must_change_password, pw_version
+       from salary.hr_users where lower(username) = $1 and active`, [name]);
+  // the same work whether or not the account exists or has a one-time password, so the answer time says nothing
+  const byPassword = await bcrypt.compare(typed, u?.password_hash ?? NO_ACCOUNT_HASH);
+  const byOtp = await bcrypt.compare(normalizeOtp(typed), u?.temp_hash ?? NO_ACCOUNT_HASH);
+  if (!u) return { error: t('login.wrong') };
+  if (byOtp && u.temp_hash && u.temp_ok) {
+    // used once: it stops working now, and the next step is choosing their own password
+    const r = await one<{ pw_version: number }>(
+      `update salary.hr_users set temp_hash = null, temp_expires_at = null, must_change_password = true, last_login_at = now()
+        where id = $1 and temp_hash = $2 returning pw_version`, [u.id, u.temp_hash]);
+    if (!r) return { error: t('login.wrong') };
+    await startSession({ uid: u.id, name: u.name, login: u.username, role: u.role, pwv: r.pw_version, mc: true });
+    redirect('/set-password');
+  }
+  if (!byPassword || u.must_change_password) return { error: t('login.wrong') };
   await q('update salary.hr_users set last_login_at = now() where id = $1', [u.id]);
-  (await cookies()).set(COOKIE, await sign({ uid: u.id, name: u.name, email: u.email, role: u.role }),
-    { httpOnly: true, secure: process.env.NODE_ENV === 'production', sameSite: 'lax', path: '/', maxAge: MAX_AGE });
+  await startSession({ uid: u.id, name: u.name, login: u.username, role: u.role, pwv: u.pw_version, mc: false });
   redirect('/');
+}
+async function startSession(s: Session) {
+  (await cookies()).set(COOKIE, await sign(s),
+    { httpOnly: true, secure: process.env.NODE_ENV === 'production', sameSite: 'lax', path: '/', maxAge: s.mc ? SET_PASSWORD_AGE : MAX_AGE });
+}
+// after a one-time sign-in: their own password, which nobody else has seen
+export async function setOwnPassword(_: FormState, fd: FormData): Promise<FormState> {
+  const { t } = await getT();
+  const me = await currentUser();
+  if (!me) return { error: t('sp.expired') };
+  const pw = String(fd.get('password') ?? ''), again = String(fd.get('again') ?? '');
+  if (pw.length < PASSWORD_MIN) return { error: t('err.short') };
+  if (pw !== again) return { error: t('sp.mismatch') };
+  const r = await one<{ pw_version: number }>(
+    `update salary.hr_users set password_hash = $2, must_change_password = false, temp_hash = null, temp_expires_at = null,
+            reset_requested_at = null, password_changed_at = now(), pw_version = pw_version + 1
+      where id = $1 and active returning pw_version`, [me.uid, await bcrypt.hash(pw, 10)]);
+  if (!r) return { error: t('sp.expired') };
+  await startSession({ ...me, pwv: r.pw_version, mc: false });
+  redirect('/');
+}
+// "I forgot my password": the admins see it in Settings → HR team. The answer is the same whether
+// or not the username exists, and asking again within ten minutes changes nothing.
+export async function requestReset(_: FormState, fd: FormData): Promise<FormState> {
+  const { t } = await getT();
+  const name = str(fd, 'username').toLowerCase();
+  if (name) {
+    await q(`update salary.hr_users set reset_requested_at = now()
+              where lower(username) = $1 and active and (reset_requested_at is null or reset_requested_at < now() - interval '10 minutes')`, [name]);
+  }
+  return { ok: true, message: t('fg.sent') };
 }
 export async function logout() {
   (await cookies()).delete(COOKIE);
@@ -150,54 +194,6 @@ export async function saveIdentity(_: FormState, fd: FormData): Promise<FormStat
   return { ok: true, message: t('id.saved') };
 }
 
-// ---- the agent's instructions and word rules (live from the next message) -----------------------
-// Each answers with the page's fresh data (see lib/instructions.ts), and the page shows it.
-export async function saveInstructions(fd: FormData): Promise<InstrResult> {
-  const user = await requireUser();
-  const { t, lang } = await getT();
-  const body = String(fd.get('body') ?? '').replace(/\r\n/g, '\n').trim();
-  if (body.length < 100) return { error: t('in.tooShort') };
-  if (body.length > 40000) return { error: t('in.tooLong') };
-  const live = await one<{ id: string; body: string; saved_at: string; name: string | null }>(
-    `select i.id::text, i.body, i.saved_at, u.name from salary.agent_instructions i
-       left join salary.hr_users u on u.id = i.saved_by order by i.id desc limit 1`);
-  // someone else saved while this was open: keep what they typed, and say so
-  if (live && live.id !== str(fd, 'base_id')) {
-    return { error: t('in.newer', { name: live.name || 'Everwake', time: dateTime(lang, live.saved_at) }) };
-  }
-  if (live && live.body === body) return { message: t('in.same') };
-  await q('insert into salary.agent_instructions (body, note, saved_by) values ($1, nullif($2, \'\'), $3)',
-    [body, str(fd, 'note').slice(0, 300), user.uid]);
-  return { ok: true, message: t('in.saved'), data: await loadInstructions(lang) };
-}
-export async function restoreInstructions(id: string): Promise<InstrResult> {
-  const user = await requireUser();
-  const { t, lang } = await getT();
-  if (id === 'default') {
-    await q('insert into salary.agent_instructions (body, saved_by) values (salary.default_instructions(), $1)', [user.uid]);
-  } else if (/^\d+$/.test(id)) {
-    await q(`insert into salary.agent_instructions (body, restored_from, saved_by)
-               select body, id, $2 from salary.agent_instructions where id = $1`, [id, user.uid]);
-  }
-  return { ok: true, message: t('in.restored'), data: await loadInstructions(lang) };
-}
-export async function addWordRule(fd: FormData): Promise<InstrResult> {
-  const user = await requireUser();
-  const { t, lang } = await getT();
-  const avoid = str(fd, 'avoid').slice(0, 120), say = str(fd, 'say').slice(0, 120);
-  if (!avoid) return { error: t('in.needAvoid') };
-  if (say && say.toLowerCase() === avoid.toLowerCase()) return { error: t('in.sameWord') };
-  await q(`insert into salary.word_rules (avoid, say, created_by) values ($1, nullif($2, ''), $3)
-           on conflict (lower(btrim(avoid))) do update set say = excluded.say, created_by = excluded.created_by`, [avoid, say, user.uid]);
-  return { ok: true, message: t('in.wordSaved'), data: await loadInstructions(lang) };
-}
-export async function deleteWordRule(id: string): Promise<InstrResult> {
-  await requireUser();
-  const { lang } = await getT();
-  if (/^\d+$/.test(id)) await q('delete from salary.word_rules where id = $1', [id]);
-  return { ok: true, data: await loadInstructions(lang) };
-}
-
 // ---- settings --------------------------------------------------------------------------------
 export async function saveCompany(_: FormState, fd: FormData): Promise<FormState> {
   const user = await requireUser();
@@ -219,32 +215,66 @@ export async function saveChannel(_: FormState, fd: FormData): Promise<FormState
   revalidatePath('/settings');
   return { ok: true, message: t('st.saved') };
 }
-export async function addMember(_: FormState, fd: FormData): Promise<FormState> {
+export type OtpState = { ok?: boolean; error?: string; message?: string; otp?: string; who?: string; until?: string } | null;
+
+export async function addMember(_: OtpState, fd: FormData): Promise<OtpState> {
   const user = await requireUser();
-  const { t } = await getT();
-  if (user.role !== 'admin') return { error: t('st.adminOnly') };
-  const password = str(fd, 'password');
-  if (password.length < 10) return { error: t('err.short') };
-  try {
-    await q('insert into salary.hr_users (email, name, role, password_hash) values ($1, $2, $3, $4)',
-      [str(fd, 'email').toLowerCase(), str(fd, 'name'), str(fd, 'role') === 'admin' ? 'admin' : 'hr', await bcrypt.hash(password, 10)]);
-  } catch { return { error: t('err.exists') }; }
+  const { t, lang } = await getT();
+  const name = str(fd, 'name'), username = str(fd, 'username').toLowerCase(), role = str(fd, 'role') === 'admin' ? 'admin' : 'hr';
+  if (!name) return { error: t('st.needName') };
+  if (!USERNAME.test(username)) return { error: t('st.badUsername') };
+  if (!canCreateRole(user, role)) return { error: t('st.hrCreatesHr') };
+  const otp = newOtp();
+  const r = await one<{ until: string }>(
+    `insert into salary.hr_users (username, name, role, password_hash, temp_hash, temp_expires_at, must_change_password, created_by)
+     values ($1, $2, $3, $4, $5, now() + make_interval(hours => $6), true, $7)
+     -- someone removed earlier, added again: the same account comes back, with a fresh start
+     on conflict (lower(username)) do update set name = excluded.name, role = excluded.role, password_hash = excluded.password_hash,
+          temp_hash = excluded.temp_hash, temp_expires_at = excluded.temp_expires_at, must_change_password = true,
+          reset_requested_at = null, pw_version = salary.hr_users.pw_version + 1, active = true, created_by = excluded.created_by
+       where not salary.hr_users.active
+     returning temp_expires_at as until`,
+    [username, name, role, await unusableHash(), await hashOtp(otp), OTP_HOURS, user.uid]);
+  if (!r) return { error: t('err.exists') };
   revalidatePath('/settings');
-  return { ok: true, message: t('st.saved') };
+  return { ok: true, otp, who: name, until: dateTime(lang, r.until) };
+}
+// a new one-time password, for a new person who lost theirs or someone who forgot their password:
+// the old password stops working and every place they are signed in is signed out
+export async function giveOneTimePassword(_: OtpState, fd: FormData): Promise<OtpState> {
+  const user = await requireUser();
+  const { t, lang } = await getT();
+  const target = await one<{ id: string; name: string; username: string; role: string }>(
+    'select id, name, username, role from salary.hr_users where id = $1 and active', [str(fd, 'id')]);
+  if (!target || !canManage(user, target)) return { error: t('st.cannotReset') };
+  const otp = newOtp();
+  const r = await one<{ until: string }>(
+    `update salary.hr_users set password_hash = $2, temp_hash = $3, temp_expires_at = now() + make_interval(hours => $4),
+            must_change_password = true, reset_requested_at = null, pw_version = pw_version + 1
+      where id = $1 returning temp_expires_at as until`,
+    [target.id, await unusableHash(), await hashOtp(otp), OTP_HOURS]);
+  revalidatePath('/', 'layout');
+  return { ok: true, otp, who: target.name || target.username, until: dateTime(lang, r!.until) };
 }
 export async function removeMember(fd: FormData) {
   const user = await requireUser();
   if (user.role !== 'admin' || str(fd, 'id') === user.uid) return;
-  await q('update salary.hr_users set active = false where id = $1', [str(fd, 'id')]);
-  revalidatePath('/settings');
+  await q('update salary.hr_users set active = false, temp_hash = null, reset_requested_at = null where id = $1', [str(fd, 'id')]);
+  revalidatePath('/', 'layout');
 }
 export async function changePassword(_: FormState, fd: FormData): Promise<FormState> {
   const user = await requireUser();
   const { t } = await getT();
-  const password = str(fd, 'password');
-  if (password.length < 10) return { error: t('err.short') };
-  await q('update salary.hr_users set password_hash = $2 where id = $1', [user.uid, await bcrypt.hash(password, 10)]);
-  return { ok: true, message: t('st.saved') };
+  const current = String(fd.get('current') ?? ''), password = String(fd.get('password') ?? '');
+  const me = await one<{ password_hash: string }>('select password_hash from salary.hr_users where id = $1', [user.uid]);
+  if (!me || !(await bcrypt.compare(current, me.password_hash))) return { error: t('err.wrongCurrent') };
+  if (password.length < PASSWORD_MIN) return { error: t('err.short') };
+  const r = await one<{ pw_version: number }>(
+    `update salary.hr_users set password_hash = $2, password_changed_at = now(), pw_version = pw_version + 1
+      where id = $1 returning pw_version`, [user.uid, await bcrypt.hash(password, 10)]);
+  // this sign-in carries on; any other place they were signed in is signed out
+  await startSession({ ...user, pwv: r!.pw_version, mc: false });
+  return { ok: true, message: t('st.passwordChanged') };
 }
 
 // ---- disputes ----------------------------------------------------------------------------------

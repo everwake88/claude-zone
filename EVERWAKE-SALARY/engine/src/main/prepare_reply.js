@@ -17,7 +17,7 @@ let text = str(st.text)
   .replace(/\n{3,}/g, '\n\n')
   .trim();
 const failed = !text;
-if (failed) text = 'معلش، حصلت مشكلة عندي وأنا بجهز الرد 🙏 ابعتلي رسالتك تاني كمان دقيقة.';
+if (failed) text = 'نعتذر، حصلت مشكلة فنية أثناء تجهيز الرد. ممكن إرسال الرسالة مرة تانية بعد دقيقة؟';
 if (text.length > 3500) text = text.slice(0, 3500).replace(/\s+\S*$/, '') + ' …';
 
 const ch = obj(intake.channel);

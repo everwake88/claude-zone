@@ -1,6 +1,6 @@
 'use client';
-import { useState } from 'react';
-import { saveCompany, saveChannel, addMember, changePassword } from '@/app/actions';
+import { useActionState, useEffect, useRef, useState } from 'react';
+import { saveCompany, saveChannel, addMember, giveOneTimePassword, changePassword, type OtpState } from '@/app/actions';
 import { ActionForm, Submit, FormStatus } from './Submit';
 
 type W = Record<string, string>;
@@ -57,25 +57,66 @@ export function ChannelForm({ c, webhook, w }: { c: { provider: string; base_url
   );
 }
 
-export function AddMemberForm({ w }: { w: W }) {
+// The one-time password, shown once to the person who created or reset the account, to hand over.
+function OtpCard({ state, w }: { state: NonNullable<OtpState>; w: W }) {
+  const [copied, setCopied] = useState(false);
   return (
-    <ActionForm action={addMember} className="form" resetOnOk>{(state) => (<>
-      <div className="two">
-        <div className="field"><label htmlFor="m_name">{w.name}</label><input className="input" id="m_name" name="name" required /></div>
-        <div className="field"><label htmlFor="m_email">{w.email}</label><input className="input ltr" id="m_email" name="email" type="email" required /></div>
-        <div className="field"><label htmlFor="m_role">{w.role}</label>
-          <select className="select" id="m_role" name="role" defaultValue="hr"><option value="hr">{w.hr}</option><option value="admin">{w.admin}</option></select></div>
-        <div className="field"><label htmlFor="m_pw">{w.tempPassword}</label><input className="input ltr" id="m_pw" name="password" type="text" minLength={10} required aria-describedby="pw-h" autoComplete="off" /><span className="hint" id="pw-h">{w.tempPasswordHint}</span></div>
+    <div className="otp" role="status">
+      <div className="otp-head">{w.otpFor.replace('{name}', state.who || '')}</div>
+      <div className="otp-row">
+        <code className="otp-code ltr">{state.otp}</code>
+        <button type="button" className="btn sm" onClick={async () => { await navigator.clipboard.writeText(state.otp || ''); setCopied(true); setTimeout(() => setCopied(false), 1600); }}>
+          {copied ? w.copied : w.copy}
+        </button>
       </div>
-      <div className="form-foot"><Submit className="btn">{w.add}</Submit><FormStatus state={state} /></div>
-    </>)}</ActionForm>
+      <p className="hint">{w.otpHint.replace('{until}', state.until || '')}</p>
+    </div>
+  );
+}
+
+// A new account: a name, a username and a role. No password: the creator gets a one-time one to hand over.
+export function AddMemberForm({ w, canAdmin }: { w: W; canAdmin: boolean }) {
+  const [state, run, pending] = useActionState<OtpState, FormData>(addMember, null);
+  const ref = useRef<HTMLFormElement>(null);
+  useEffect(() => { if (state?.ok) ref.current?.reset(); }, [state]);
+  return (
+    <form ref={ref} action={run} className="form">
+      <div className="two">
+        <div className="field"><label htmlFor="m_name">{w.name}</label><input className="input" id="m_name" name="name" required autoComplete="off" /></div>
+        <div className="field"><label htmlFor="m_user">{w.username}</label>
+          <input className="input ltr" id="m_user" name="username" required pattern="[A-Za-z0-9][A-Za-z0-9._@\-]{2,39}" autoComplete="off" autoCapitalize="none" spellCheck={false} aria-describedby="mu-h" />
+          <span className="hint" id="mu-h">{w.usernameHint}</span></div>
+        <div className="field"><label htmlFor="m_role">{w.role}</label>
+          <select className="select" id="m_role" name="role" defaultValue="hr"><option value="hr">{w.hr}</option>{canAdmin && <option value="admin">{w.admin}</option>}</select>
+          {!canAdmin && <span className="hint">{w.hrCreatesHr}</span>}</div>
+      </div>
+      <div className="form-foot">
+        <button type="submit" className="btn" disabled={pending} aria-busy={pending || undefined}>{w.create}</button>
+        {state?.error && <p className="status err" role="alert">{state.error}</p>}
+      </div>
+      {state?.ok && state.otp && <OtpCard state={state} w={w} />}
+    </form>
+  );
+}
+
+// For someone who forgot their password (or never used the first one): a new one-time password.
+export function ResetButton({ id, w, asked }: { id: string; w: W; asked: boolean }) {
+  const [state, run, pending] = useActionState<OtpState, FormData>(giveOneTimePassword, null);
+  return (
+    <form action={run} className="reset">
+      <input type="hidden" name="id" value={id} />
+      {!(state?.ok) && <button type="submit" className={asked ? 'btn sm primary' : 'btn sm'} disabled={pending} aria-busy={pending || undefined}>{w.reset}</button>}
+      {state?.error && <p className="status err" role="alert">{state.error}</p>}
+      {state?.ok && state.otp && <OtpCard state={state} w={w} />}
+    </form>
   );
 }
 
 export function PasswordForm({ w }: { w: W }) {
   return (
     <ActionForm action={changePassword} resetOnOk className="form" style={{ maxWidth: 420 }}>{(state) => (<>
-      <div className="field"><label htmlFor="np">{w.newPassword}</label><input className="input ltr" id="np" name="password" type="password" minLength={10} required autoComplete="new-password" /></div>
+      <div className="field"><label htmlFor="cp">{w.currentPassword}</label><input className="input ltr" id="cp" name="current" type="password" required autoComplete="current-password" /></div>
+      <div className="field"><label htmlFor="np">{w.newPassword}</label><input className="input ltr" id="np" name="password" type="password" minLength={10} required autoComplete="new-password" aria-describedby="np-h" /><span className="hint" id="np-h">{w.passwordRule}</span></div>
       <div className="form-foot"><Submit className="btn">{w.change}</Submit><FormStatus state={state} /></div>
     </>)}</ActionForm>
   );

@@ -3,9 +3,11 @@ import { headers } from 'next/headers';
 import { getT, requireUser } from '@/lib/auth';
 import { q, one } from '@/lib/db';
 import { getSettings } from '@/lib/settings';
-import { dateTime } from '@/lib/format';
+import { ago, dateTime } from '@/lib/format';
+import { canManage } from '@/lib/accounts';
+import { KeyRound } from 'lucide-react';
 import { removeMember } from '../../actions';
-import { CompanyForm, ChannelForm, AddMemberForm, PasswordForm } from '@/components/SettingsForms';
+import { CompanyForm, ChannelForm, AddMemberForm, ResetButton, PasswordForm } from '@/components/SettingsForms';
 import type { Key } from '@/lib/i18n';
 import { PageHeader } from '@/components/PageHeader';
 import { Segmented } from '@/components/Segmented';
@@ -33,40 +35,52 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
       </section>
     );
   } else if (tab === 'team') {
-    const members = await q<{ id: string; name: string; email: string; role: string; last_login_at: string | null }>(
-      `select id, name, email, role, last_login_at from salary.hr_users where active order by created_at`);
+    const members = await q<{ id: string; name: string; username: string; role: string; last_login_at: string | null;
+                              waiting: boolean; asked_at: string | null }>(
+      `select id, name, username, role, last_login_at, must_change_password as waiting, reset_requested_at as asked_at
+         from salary.hr_users where active order by reset_requested_at is null, created_at`);
+    const asked = members.filter((m) => m.asked_at && canManage(user, m));
+    const tw = { ...words(['name', 'username', 'usernameHint', 'role', 'admin', 'hr', 'create', 'hrCreatesHr', 'otpFor', 'otpHint', 'copy', 'copied', 'reset']) };
     body = (
       <>
-        <section className="section">
-          <header><h2>{t('st.members')}</h2><p>{user.role === 'admin' ? t('st.tempPasswordHint') : t('st.adminOnly')}</p></header>
-          <div className="panel"><div className="panel-body" style={{ paddingTop: 12 }}>
-            <table className="t collapse">
-              <tbody>
-                {members.map((m) => (
-                  <tr key={m.id}>
-                    <td><span style={{ fontWeight: 500 }}>{m.name || m.email}</span>{m.id === user.uid && <span className="muted"> ({t('st.you')})</span>}
-                      <div className="small muted ltr" style={{ textAlign: 'start' }}>{m.email}</div></td>
-                    <td><span className="pill">{m.role === 'admin' ? t('st.admin') : t('st.hr')}</span></td>
-                    <td data-l2 className="small muted">{dateTime(lang, m.last_login_at)}</td>
-                    <td className="num">{user.role === 'admin' && m.id !== user.uid && (
-                      <form action={removeMember}><input type="hidden" name="id" value={m.id} /><button className="btn sm danger" type="submit">{t('st.remove')}</button></form>)}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div></div>
-        </section>
-        {user.role === 'admin' && (
-          <section className="section">
-            <header><h2>{t('st.addMember')}</h2><p>{t('st.tempPasswordHint')}</p></header>
-            <div className="panel"><div className="panel-body" style={{ paddingTop: 20 }}>
-              <AddMemberForm w={{ ...words(['name', 'role', 'admin', 'hr', 'tempPassword', 'tempPasswordHint', 'add']), email: t('login.email') }} />
-            </div></div>
-          </section>
+        {asked.length > 0 && (
+          <p className="notice" role="status" style={{ marginBottom: 20 }}><KeyRound aria-hidden="true" />{t('st.askedNotice', { n: asked.length })}</p>
         )}
         <section className="section">
-          <header><h2>{t('st.myPassword')}</h2></header>
-          <div className="panel"><div className="panel-body" style={{ paddingTop: 20 }}><PasswordForm w={words(['newPassword', 'change'])} /></div></div>
+          <header><h2>{t('st.members')}</h2><p>{user.role === 'admin' ? t('st.membersSubAdmin') : t('st.membersSubHr')}</p></header>
+          <div className="panel"><div className="panel-body" style={{ paddingTop: 12 }}>
+            <ul className="team">
+              {members.map((m) => (
+                <li key={m.id} className={m.asked_at && canManage(user, m) ? 'asked' : ''}>
+                  <div className="who">
+                    <span style={{ fontWeight: 500 }}>{m.name || m.username}</span>{m.id === user.uid && <span className="muted"> ({t('st.you')})</span>}
+                    <span className="pill">{m.role === 'admin' ? t('st.admin') : t('st.hr')}</span>
+                    <div className="small muted ltr" style={{ textAlign: 'start' }}>{m.username}</div>
+                    <div className="small muted">
+                      {m.asked_at ? <span className="asked-tag">{t('st.askedAgo', { ago: ago(t, m.asked_at) })}</span>
+                        : m.waiting ? t('st.waitingFirst')
+                        : m.last_login_at ? t('st.lastIn', { date: dateTime(lang, m.last_login_at) }) : t('st.neverIn')}
+                    </div>
+                  </div>
+                  <div className="acts">
+                    {canManage(user, m) && <ResetButton id={m.id} asked={!!m.asked_at} w={tw} />}
+                    {user.role === 'admin' && m.id !== user.uid && (
+                      <form action={removeMember}><input type="hidden" name="id" value={m.id} /><button className="btn sm danger" type="submit">{t('st.remove')}</button></form>)}
+                  </div>
+                </li>
+              ))}
+            </ul>
+          </div></div>
+        </section>
+        <section className="section">
+          <header><h2>{t('st.addMember')}</h2><p>{t('st.addMemberSub')}</p></header>
+          <div className="panel"><div className="panel-body" style={{ paddingTop: 20 }}>
+            <AddMemberForm canAdmin={user.role === 'admin'} w={tw} />
+          </div></div>
+        </section>
+        <section className="section">
+          <header><h2>{t('st.myPassword')}</h2><p>{t('st.myPasswordSub')}</p></header>
+          <div className="panel"><div className="panel-body" style={{ paddingTop: 20 }}><PasswordForm w={words(['currentPassword', 'newPassword', 'passwordRule', 'change'])} /></div></div>
         </section>
       </>
     );
