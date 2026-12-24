@@ -1,4 +1,4 @@
-// Bakes web/data/body.bin from the CC0 MakeHuman data in the npm package "ara3d-data".
+// Bakes web/data/body.js from the CC0 MakeHuman data in the npm package "ara3d-data".
 //   npm pack ara3d-data && tar xzf ara3d-data-*.tgz && node tools/build-body.mjs package/assets
 // Only adult shapes are taken. Output: one JSON header + little-endian arrays, deflated.
 import fs from 'node:fs';
@@ -6,7 +6,7 @@ import zlib from 'node:zlib';
 import path from 'node:path';
 
 const src = process.argv[2];
-const out = path.join(import.meta.dirname, '../web/data/body.bin');
+const out = path.join(import.meta.dirname, '../web/data/body.js');
 const TYPES = { Float32Array, Uint32Array, Uint16Array, Int16Array, Uint8Array };
 
 function readPack(file) {
@@ -135,5 +135,5 @@ const head = Buffer.from(JSON.stringify({ vertices: NB, joints: jn, bones: BONES
 const h2 = Buffer.concat([head, Buffer.alloc((4 - (head.length + 4) % 4) % 4, 32)]);
 const len = Buffer.alloc(4); len.writeUInt32LE(h2.length);
 const z = zlib.deflateSync(Buffer.concat([len, h2, ...chunks]), { level: 9 });
-fs.writeFileSync(out, z);
+fs.writeFileSync(out, `// Made by tools/build-body.mjs: the mannequin (CC0 MakeHuman data), deflated, as text so any host serves it.\nexport default '${z.toString('base64')}';\n`);
 console.log('shapes', Object.keys(shapes).length, 'raw', (off / 1e6).toFixed(1) + 'MB', 'packed', (z.length / 1e6).toFixed(2) + 'MB');

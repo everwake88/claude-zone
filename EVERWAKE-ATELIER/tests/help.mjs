@@ -1,10 +1,10 @@
 // Shared by the tests: the studio's own engine, run in Node without a browser.
-import fs from 'node:fs';
+import packed from '../web/data/body.js';
 import { Core } from '../web/js/core.js';
 import { Body, inflate, parseBody, sizeSpec } from '../web/js/body.js';
 import { combine } from '../web/js/outfit.js';
 
-const file = fs.readFileSync(new URL('../web/data/body.bin', import.meta.url));
+const file = Buffer.from(packed, 'base64');
 export const bodyData = async () => parseBody(await inflate(file));
 export async function measures(gender, size) { return new Body(await bodyData()).build(sizeSpec(gender, size)).drafting(); }
 
