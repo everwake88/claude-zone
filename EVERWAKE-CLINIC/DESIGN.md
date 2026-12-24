@@ -34,6 +34,10 @@ pills. Free times are open boxes you can press.
 - **The owner's numbers:** a page to read in half a minute. Four numbers as plain type, each with the period before in words, then a chart of the days, then tables. Bars have one
   colour of their own (`--color-data`), used for nothing else; those who didn't come are the red of a problem. Every bar has its value on hover and on
   focus, and the same numbers are in a table. A percentage never stands beside a count: in Arabic digits the two run together. Nothing on it names a patient.
+- **Uploading the clinic's file:** what is going to change is shown the way the book shows everything: the old value struck through, the new one beside it, a green «جديد» or a red «هيتشال» in words.
+  Problems name the page and the line as Excel does. Saving is the one gold button, and it is not there while anything is wrong.
+- **A day off:** the closed day stays in the book with its bookings, and says who still needs another time. On the patient's page it is simply a day without times.
+- **A first day:** an empty screen says what will appear there and gives the one step that fills it. No rows of zeros.
 - **The phone as microphone:** a dark page that can lie on a desk between two people without shining at them, with one state in large words and one button.
 - **Shape:** flat white sheets on a cool grey page. No shadows except under the search box, no gradients,
   no coloured side stripes, no small caps labels above headings.

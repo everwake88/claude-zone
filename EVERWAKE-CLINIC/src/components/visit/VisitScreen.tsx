@@ -360,7 +360,7 @@ function Mic({ state, by, on, main, problem, listens, pairing, phoneReady, aslee
   }
   return (
     <div className="mt-1">
-      <p className="max-w-prose text-muted">{started ? "الكتابة وقفت. اللي اتكتب محفوظ مع الكشف." : "كل سؤال وكل إجابة بيتكتبوا وانتوا بتتكلموا. الصوت نفسه مبيتسجلش."}</p>
+      <p className="max-w-prose text-muted">{started ? "الكتابة وقفت. اللي اتكتب محفوظ مع الكشف." : "كل سؤال وكل إجابة بيتكتبوا وإنتوا بتتكلموا. الصوت نفسه مبيتسجلش."}</p>
       {listens === "sample" && <p className="mt-1 text-[15px] text-muted">مريض تجريبي: لحد ما خدمة الكتابة تتوصل، هتشوف محادثة جاهزة.</p>}
       {problem && <p role="alert" className="mt-2 rounded-control bg-critical-wash px-3 py-2 text-[15px] font-semibold text-critical">{PROBLEMS[problem]}</p>}
       {asleep && !pairing && <p className="mt-2 text-[15px] text-caution">صفحة المايك مفتوحة على موبايلك. دوس فيها «شغّل المايك».</p>}

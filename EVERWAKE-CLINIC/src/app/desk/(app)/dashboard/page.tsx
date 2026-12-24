@@ -26,6 +26,20 @@ export default async function DashboardPage({ searchParams }: PageProps<"/desk/d
   const known = now.came + now.missed;
   const most = Math.max(1, ...n.doctors.map((d) => d.bookings)), mostSource = Math.max(1, ...n.sources.map((s) => s.bookings));
 
+  // A clinic's first day: nothing to count yet, only where to begin.
+  if (n.doctors.length === 0 && now.bookings === 0) {
+    return (
+      <div className="max-w-6xl">
+        <h1 className="text-[26px] font-bold">أرقام العيادة</h1>
+        <section aria-labelledby="start" className="mt-5 max-w-2xl rounded-panel bg-white p-5">
+          <h2 id="start" className="text-[18px] font-bold">ابدأ من بيانات العيادة</h2>
+          <p className="mt-1 max-w-prose">الدكاترة ومواعيدهم والأسعار في ملف Excel واحد. أول ما ترفعه الحجز يفتح للمرضى، والأرقام هتبدأ تظهر هنا.</p>
+          <Link href="/desk/settings/clinic" className="btn btn-gold mt-4">بيانات العيادة</Link>
+        </section>
+      </div>
+    );
+  }
+
   return (
     <div className="max-w-6xl">
       <Live clinicId={staff.clinic.id} tables={["appointments", "lab_orders"]} />
@@ -43,20 +57,12 @@ export default async function DashboardPage({ searchParams }: PageProps<"/desk/d
         </nav>
       </header>
 
-      {n.doctors.length === 0 && now.bookings === 0 && (
-        <section aria-labelledby="start" className="mt-5 rounded-panel bg-white p-5">
-          <h2 id="start" className="text-[18px] font-bold">ابدأ من بيانات العيادة</h2>
-          <p className="mt-1 max-w-prose">الدكاترة ومواعيدهم والأسعار في ملف Excel واحد. أول ما ترفعه الحجز يفتح للمرضى، والأرقام هنا تبدأ تتحرك.</p>
-          <Link href="/desk/settings/clinic" className="btn btn-gold mt-4">بيانات العيادة</Link>
-        </section>
-      )}
-
       <dl className="mt-5 grid gap-px grid-cols-2 overflow-hidden rounded-panel bg-line xl:grid-cols-4">
         <Stat label="الحجوزات" value={thousands(now.bookings)} change={before && growth(now.bookings, before.bookings, period.before)}
           note={now.cancelled ? `غير اللي اتلغى: ${thousands(now.cancelled)}` : "مفيش حجز اتلغى"} />
         <Stat label="حجزوا ومجوش" value={missed === null ? null : percent(missed)}
           change={drop(missed, missedBefore, missedBefore === null ? null : percent(missedBefore), period.before, 1)}
-          note={missed === null ? "لسه مفيش ميعاد عدى واتعلّم" : `${thousands(now.missed)} من ${thousands(known)} ميعادهم عدى`} />
+          note={missed === null ? "لسه مفيش مواعيد عدت" : `${thousands(now.missed)} من ${thousands(known)} ميعادهم عدى`} />
         <Stat label="الدخل" value={thousands(income)} unit="جنيه" change={before && growth(income, before.consultations + before.lab, period.before)}
           note={`كشوفات ${thousands(now.consultations)}، ومعمل ${thousands(now.lab)}`} />
         <Stat label="وقت نتيجة المعمل" value={now.lab_minutes === null ? null : howLong(now.lab_minutes)}
@@ -66,7 +72,7 @@ export default async function DashboardPage({ searchParams }: PageProps<"/desk/d
 
       {now.unmarked > 0 && (
         <p className="mt-3 rounded-control bg-caution-wash px-4 py-2.5 text-caution">
-          {now.unmarked === 1 ? "في حجز عدى يومه ومحدش علّم المريض جه ولا لأ، فمش محسوب" : `في ${count(now.unmarked, BOOKINGS)} عدى يومهم ومحدش علّم المريض جه ولا لأ، فمش محسوبين`} في النسبة ولا في الدخل.{" "}
+          {now.unmarked === 1 ? "فيه حجز عدى يومه ومحدش علّم المريض جه ولا لأ، فمش محسوب" : `فيه ${count(now.unmarked, BOOKINGS)} عدى يومهم ومحدش علّم المريض جه ولا لأ، فمش محسوبين`} في النسبة ولا في الدخل.{" "}
           <Link href={`/desk/appointments?day=${now.unmarked_day}`} className="font-semibold underline underline-offset-4">افتح {longDate(now.unmarked_day!)}</Link>
         </p>
       )}

@@ -47,7 +47,8 @@ pick the Opus before it.
 The Page row also shows the Instagram account's id for step 6.
 If you ran it before phase 4, run it again: `queue_update` and `your_turn_next` are new.
 If you ran it before phase 6, run it again too: the four texts of the lab are new.
-If you ran it before phase 7, once more: `follow_up_reminder` and `follow_up_open` are new. The workflow files did not change in any of them.
+If you ran it before phase 7, once more: `follow_up_reminder` and `follow_up_open` are new. 
+If you ran it before phase 8, once more: `doctor_away` is new, for a day the clinic had to close.
 
 **5. Publish the other five.** Publishing registers the webhooks with Meta by itself. One Meta app can feed only one
 trigger of each kind, so the clinic needs a Meta app of its own.

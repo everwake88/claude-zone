@@ -68,7 +68,7 @@ function Open({ r, token }: { r: Extract<PatientResult, { state: "open" }>; toke
           );
         })}
       </ul>
-      {r.checking && <p className="mt-4 px-1">في تحليل المعمل لسه بيراجعه. هنبلغك أول ما يبقى جاهز.</p>}
+      {r.checking && <p className="mt-4 px-1">فيه تحليل المعمل لسه بيراجعه. هنبلغك أول ما يبقى جاهز.</p>}
       {r.pickup && <p className="mt-4 px-1">وليك نتيجة تانية بتتسلم في المعمل نفسه. عدّي استلمها في الوقت اللي يناسبك.</p>}
       <p className="mt-4 px-1 text-muted">لأي سؤال عن النتيجة، أو للمتابعة مع {r.doctor}، احجز ميعاد أو كلم العيادة.</p>
       <div className={`mt-4 grid gap-3 ${clinic.phone ? "grid-cols-2" : ""}`}>

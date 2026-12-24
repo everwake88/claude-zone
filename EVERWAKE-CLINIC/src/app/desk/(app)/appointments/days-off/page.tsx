@@ -29,7 +29,7 @@ export default async function DaysOffPage() {
   const today = dateOf(new Date(), clinic.timezone);
   const [{ data, error }, { data: doctors }, site] = await Promise.all([
     db.rpc("days_off").returns<DaysOff>(),
-    db.from("doctors").select("id, name").eq("active", true).order("sort").returns<{ id: string; name: string }[]>(),
+    db.from("doctors").select("id, name").eq("active", true).order("sort").order("name").returns<{ id: string; name: string }[]>(),
     siteUrl(),
   ]);
   if (error) throw new Error(`days_off: ${error.message}`);

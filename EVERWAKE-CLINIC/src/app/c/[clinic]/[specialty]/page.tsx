@@ -169,7 +169,7 @@ function Doctor({ data, doctor, link, price, waitlist }: {
         <p className="mt-4 text-[16px]">
           {doctor.slots.length > 0
             ? `${count(doctor.slots.length, ["ميعاد", "ميعادين", "مواعيد"])} في اليوم ده وكلهم اتحجزوا. `
-            : `${doctor.name} مش موجود ${date === today ? "في باقي النهارده" : `يوم ${weekday(date)}`}. `}
+            : `مفيش مواعيد مع ${doctor.name} ${date === today ? "في باقي النهارده" : `يوم ${weekday(date)}`}. `}
           {doctor.next_free && nextDay && nextDay !== date ? (
             <Link className="link font-semibold"
               href={`${link(`/${specialty.slug}`, { day: nextDay })}#${doctor.id}`}>

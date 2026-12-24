@@ -23,7 +23,7 @@ export default async function LabPage({ searchParams }: PageProps<"/desk/lab">) 
   const search = (
     <form action="/desk/lab" role="search" className="relative w-full sm:w-72">
       <Search aria-hidden size={18} className="pointer-events-none absolute start-3.5 top-1/2 -translate-y-1/2 text-muted" />
-      <input key={find} type="search" name="find" defaultValue={find} aria-label="دور على مريض أو كود" placeholder={lab ? "اسم المريض أو كود العينة" : "اسم المريض أو رقم الطلب"} maxLength={60} className="field min-h-11 ps-10 text-[16px]" />
+      <input key={find} type="search" name="find" defaultValue={find} aria-label="دوّر على مريض أو كود" placeholder={lab ? "اسم المريض أو كود العينة" : "اسم المريض أو رقم الطلب"} maxLength={60} className="field min-h-11 ps-10 text-[16px]" />
     </form>
   );
 

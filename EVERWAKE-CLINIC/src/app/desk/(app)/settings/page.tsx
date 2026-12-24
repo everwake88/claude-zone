@@ -23,7 +23,7 @@ export default async function SettingsPage() {
   const [{ data: clinic, error }, { data: doctors }] = await Promise.all([
     db.from("clinics").select("settings").eq("id", owner.clinic.id)
       .single<{ settings: { reminder_hours?: number[]; doctor_schedule_time?: string; queue_messages?: boolean; assistant?: boolean; follow_up_days?: number; follow_up_fee_days?: number } }>(),
-    db.from("doctors").select("id, name, fee, follow_up_fee, profiles(id, phone, active)").eq("active", true).order("sort").returns<Doctor[]>(),
+    db.from("doctors").select("id, name, fee, follow_up_fee, profiles(id, phone, active)").eq("active", true).order("sort").order("name").returns<Doctor[]>(),
   ]);
   if (error) throw new Error(`clinics: ${error.message}`);
   const hours = clinic.settings.reminder_hours ?? [24, 2];

@@ -173,7 +173,7 @@ export const replies = {
   change: (f: Facts, site: string) => `اختار الميعاد الجديد من هنا، بياناتك موجودة: ${site}/${pagePath.change(f)}`,
   away: (f: Facts, site: string) =>
     `بنعتذرلك يا ${firstName(f.patient)}، ميعادك مع ${f.doctor} يوم ${whenText(f.starts_at, f.clinic.timezone)} مش هنقدر نستقبلك فيه. اختار ميعاد تاني من هنا، بياناتك موجودة: ${site}/${pagePath.change(f)}`,
-  wasCancelled: (f: Facts, site: string) => `الحجز ده اتلغى قبل كده. لو حابب تحجز ميعاد جديد: ${site}/${pagePath.home(f)}`,
+  wasCancelled: (f: Facts, site: string) => `الحجز ده اتلغى قبل كده. لو حبيت تحجز ميعاد جديد: ${site}/${pagePath.home(f)}`,
   // On the day itself, after the booked time: the doctor is running late, not they.
   inLine: (f: Facts, place: Place, site: string) =>
     `${placeText(place, f.clinic.timezone)}. الدكتور: ${f.doctor}. تابع دورك من هنا: ${site}/${pagePath.booking(f)}\nولو مش هتقدر تيجي اكتبلنا هنا.`,

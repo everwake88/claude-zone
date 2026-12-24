@@ -59,7 +59,7 @@ export function ClinicFile() {
         {result?.at === "problems" && <Problems {...result} />}
         {review && (
           <div className="mt-5 border-t border-line pt-5">
-            <h3 className="text-[18px] font-bold">{review.moved ? "في حاجة اتغيّرت وإنت بتراجع. بص عليها تاني" : "ده اللي هيتغيّر"}</h3>
+            <h3 className="text-[18px] font-bold">{review.moved ? "فيه حاجة اتغيّرت وإنت بتراجع. بص عليها تاني" : "ده اللي هيتغيّر"}</h3>
             <div className="mt-3 space-y-5">{review.changes.map((c) => <Part key={c.tab} change={c} />)}</div>
             {review.calls.length > 0 && <div className="mt-5 rounded-control bg-caution-wash px-4 py-3"><Calls calls={review.calls} /></div>}
             <div className="mt-6 flex flex-wrap gap-2">
@@ -77,7 +77,7 @@ function Calls({ calls }: { calls: { doctor: string; n: number }[] }) {
   if (!calls.length) return null;
   return (
     <p>
-      في حجوزات جاية برا المواعيد الجديدة: {calls.map((c) => `${count(c.n, BOOKINGS)} مع ${c.doctor}`).join("، ")}. هتفضل زي ما هي،
+      فيه حجوزات جاية برا المواعيد الجديدة: {calls.map((c) => `${count(c.n, BOOKINGS)} مع ${c.doctor}`).join("، ")}. هتفضل زي ما هي،
       فكلّموا المرضى يختاروا ميعاد تاني من <Link href="/desk/appointments" className="link font-semibold">المواعيد</Link>.
     </p>
   );
@@ -103,7 +103,7 @@ function Problems({ problems, more }: Extract<FileResult, { at: "problems" }>) {
           </ul>
         </section>
       ))}
-      {more > 0 && <p className="mt-3 text-muted">وفي {toArabicDigits(more)} تاني، هيظهروا لما تصلّح دول.</p>}
+      {more > 0 && <p className="mt-3 text-muted">وفيه {toArabicDigits(more)} تاني، هيظهروا لما تصلّح دول.</p>}
     </div>
   );
 }

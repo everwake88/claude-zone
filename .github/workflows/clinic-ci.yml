@@ -49,5 +49,7 @@ jobs:
           cache: npm
           cache-dependency-path: EVERWAKE-CLINIC/package-lock.json
       - run: npm ci
-      - run: npx supabase db start
+      - run: npx supabase start -x realtime,imgproxy,mailpit,studio,edge-runtime,logflare,vector,supavisor
       - run: npm run db:test
+      - name: a backup goes back exactly as it was
+        run: backup/drill.sh

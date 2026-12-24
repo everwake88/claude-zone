@@ -14,9 +14,9 @@ items 1–3; everything else is mocked until it arrives.
 | 7 | Instagram professional account + Facebook Page linked to the same Meta app; App Review for messaging permissions, Human Agent and Business Asset User Profile Access | Instagram/Messenger inbox and agent | n8n credentials | 3 |
 | 8 | **Soniox API key**, allowed to make temporary keys (final pick after the bake-off) | Live consultation typing | Vercel env | 5 |
 | 9 | DNS access for everwake.tech (e.g. `book.` and `desk.` subdomains) | Clean URLs | Vercel domains | any |
-| 10 | **Pilot clinic data**: doctors, specialties, weekly schedules, fees, procedures + prices, lab tests with prices, prep instructions, turnaround times and which are sensitive, FAQs, clinic logo | Real content for booking, agent and lab | Spreadsheet → seed/import | 1–6 |
+| 10 | **Pilot clinic data**: doctors, specialties, weekly schedules, fees, procedures + prices, lab tests with prices, prep instructions, turnaround times and which are sensitive, FAQs, clinic logo | Real content for booking, agent and lab | The clinic's Excel file (step 9), **never in git** | 1–6 |
 
-## Going live with phases 0 to 7
+## Going live
 
 Supabase and Vercel run in the cloud. n8n runs on the VPS through Coolify; the Postgres next to it is
 n8n's own storage and never holds clinic data.
@@ -32,12 +32,14 @@ This app takes over the address of an older clinic app, which is being retired. 
 - If you already ran an earlier version of `setup.sql`, don't run it again. Paste the files from `supabase/migrations/`
   that came after it, one at a time and in this order:
   - after phase 1: `20261223000100_messages.sql`, `20261223000200_waitlist.sql`, `20261224000100_inbox.sql`,
-    `20261225000100_queue.sql`, `20261226000100_visits.sql`, `20261227000100_lab.sql`, `20261228000100_follow_ups.sql`;
-  - after phase 2: the last five of those;
-  - after phase 3: the last four;
-  - after phase 4: the last three;
-  - after phase 5: the last two;
-  - after phase 6: only `20261228000100_follow_ups.sql`.
+    `20261225000100_queue.sql`, `20261226000100_visits.sql`, `20261227000100_lab.sql`, `20261228000100_follow_ups.sql`,
+    `20261229000100_clinic_data.sql`, `20261229000200_days_off.sql`, `20261229000300_speed.sql`;
+  - after phase 2: the last eight of those;
+  - after phase 3: the last seven;
+  - after phase 4: the last six;
+  - after phase 5: the last five;
+  - after phase 6: the last four;
+  - after phase 7: the last three.
 - Authentication → Sign In / Providers: turn **off** "Allow new users to sign up". Accounts are made
   by the clinic owner from the desk.
 - Authentication → URL Configuration: Site URL = the Vercel address, and add
@@ -75,6 +77,7 @@ replaces only the sample patients' bookings.
 - Desk → الإعدادات: each doctor's own WhatsApp number, for the morning list.
 
 Submit the templates only when the app has its final address: the address is part of the buttons Meta approves.
+**Read every text first**, in `docs/MESSAGES.md`: changing one after it is approved means asking Meta again.
 `result_link_code`, the one-time code for a lab result, is an *authentication* template, because Meta
 [takes one-time codes on no other kind](https://developers.facebook.com/documentation/business-messaging/whatsapp/templates/template-categorization).
 Meta writes its words itself, and may ask for the business to be verified first. We could not check beforehand that it accepts `ar_EG` for this kind:
@@ -126,6 +129,56 @@ For real patients:
 - Preparation instructions: they go to the patient word for word.
 - Tick «تحليل حساس» on every sensitive test. Those results are never sent, and never named in a message.
 - Labels are 50 by 25 mm, one per page: pick that size once in the label printer's settings. An ordinary printer works for trying.
+
+**9. The pilot clinic's own data.** The demo clinic stays for demos; a real one is opened beside it.
+
+- `npm run clinic -- --slug shifa --name "مركز الشفا" --owner "د. سمير عادل" --email owner@…`, with the project's address and service-role key
+  in the environment. It prints the owner's one-time password once.
+- The owner signs in and opens الإعدادات ← بيانات العيادة ← «نزّل الملف». The Excel file has a page for each kind of thing: specialties, doctors, their
+  weekly hours, prices, lab tests with their normal ranges, and questions with their answers. The second line of each page says what goes where.
+- Upload it again. Mistakes are listed with their page and line, and nothing changes. When it is clean, the page shows everything that is going to change,
+  and saves only after «احفظ التغييرات». Later changes go the same way, or one by one from the desk.
+- On the same page: the logo and the doctors' photos. Then `/desk/staff` for everyone's accounts.
+- Holidays and leave: `/desk/appointments` → «أيام الإجازة». Patients already booked get an apology with a link to pick another time.
+- **Don't put the filled-in file in this folder.** The repo is public.
+
+**10. Backups.** Before the first real patient, both of these:
+
+- **The Pro plan at Supabase.** On the free plan
+  [a quiet project is paused after a week](https://supabase.com/docs/guides/platform/free-project-pausing) and there are
+  [no backups to download](https://supabase.com/docs/guides/deployment/going-into-prod). Pro backs the database up every day and
+  [keeps seven](https://supabase.com/docs/guides/platform/backups). Those backups don't include stored files, which here means the lab's PDFs and the
+  photos, and deleting the project deletes them too.
+- **A copy of our own, every night, on the VPS.** `backup/` is a small container that takes all of it at 3:30 in the morning Cairo time: every row, the staff accounts, the PDFs
+  and the photos. It locks them with a password, reads the copy back before counting it, and keeps the last 14 nights and the first of each month for a year. In Coolify:
+  1. New → Public repository, this repo and its branch. Build pack **Dockerfile**, Base Directory `/EVERWAKE-CLINIC`, Dockerfile Location `/backup/Dockerfile`. No domain.
+  2. Environment variables, as runtime only, not for the build: `DATABASE_URL` (Supabase → Connect → **Session pooler**, with the database password in it), `SUPABASE_URL`,
+     `SUPABASE_SERVICE_ROLE_KEY`, and `BACKUP_PASSWORD`, 20 characters or more.
+  3. Persistent storage: a volume with the destination `/backups`. **Without it every redeploy starts from nothing.**
+  4. Healthcheck: leave Coolify's own one off, so that ours counts. The container is unhealthy when the newest backup is more than 26 hours old.
+     Look at the resource once a week, or choose the container events under Coolify's Notifications.
+  5. Deploy. The log says `… rows and … files` within a minute.
+- **Keep `BACKUP_PASSWORD` somewhere else too**, on paper or in a password manager. Without it nobody can open a backup, us included. Whoever has both the password and
+  the folder can read everything, the consultations too, so only the owner should.
+- The VPS is one machine. Copy the folder to a second place now and then; the files are locked, so any storage will do.
+
+**Putting a backup back.** Only into a new, empty Supabase project: it refuses one that has anything in it. Stop first and look: if someone deleted something yesterday, a restore also
+undoes everything since. In the container's terminal in Coolify:
+
+```bash
+node backup/backup.mjs list
+```
+
+```bash
+TO_DATABASE_URL='…' TO_SUPABASE_URL='…' TO_SUPABASE_SERVICE_ROLE_KEY='…' node backup/backup.mjs restore 2027-01-15T013000Z
+```
+
+It checks that every file opens, puts back the tables, the permissions, the rows and the files, and counts them. Don't run `setup.sql` first. Then repeat the Authentication settings of step 1 in the
+new project, and give Vercel and n8n its address and keys. Everyone signs in again with the same password.
+**Rehearse it once before the pilot**, with a second project that you delete afterwards.
+
+**11. Before opening day.** `npm run load -- --site https://… --clinic alnoor` sends a crowd to the live site: people looking at times, and people booking at once. It books only in the demo clinic,
+as sample patients, so nobody gets a message.
 
 ## Retiring the older clinic app
 

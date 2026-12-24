@@ -32,7 +32,7 @@ export default async function SheetPage({ params }: PageProps<"/desk/lab/[order]
         <div className="flex max-w-3xl flex-wrap items-start justify-between gap-x-6 gap-y-3">
           <div className="max-w-prose">
             <h1 className="text-[26px] font-bold">ورقة النتيجة</h1>
-            {missing > 0 && <p className="text-caution">في {missing === 1 ? "تحليل" : "تحاليل"} لسه متعتمدش، فمش مكتوب هنا.</p>}
+            {missing > 0 && <p className="text-caution">فيه {missing === 1 ? "تحليل" : "تحاليل"} لسه متعتمدش، فمش مكتوب هنا.</p>}
             {files.length > 0 && <p className="text-muted">{files.map((i) => i.name).join("، ")}: النتيجة في ملف لوحده، افتحه واطبعه من صفحة الطلب.</p>}
           </div>
           {done.length > 0 && <PrintButton>اطبع الورقة</PrintButton>}

@@ -56,7 +56,7 @@ export function BookingForm({ clinic, doctor, at: firstAt, request, source, forD
         <Field label="رقم الموبايل" hint="اللي عليه واتساب" {...field("phone")} type="tel" inputMode="tel" autoComplete={forDesk ? "off" : "tel"} dir="ltr" maxLength={20} />
         <Field label="السن" hint="بالسنين" {...field("age")} inputMode="numeric" autoComplete="off" maxLength={3} />
       </div>
-      <Field label={forDesk ? "الشكوى (اختياري)" : "حابب تحكي عن الشكوى؟ (اختياري)"} hint={forDesk ? undefined : "الدكتور بس اللي هيقراها"}
+      <Field label={forDesk ? "الشكوى (اختياري)" : "تحب تحكي عن الشكوى؟ (اختياري)"} hint={forDesk ? undefined : "الدكتور بس اللي هيقراها"}
         {...field("complaint")} multiline maxLength={1000} />
 
       <Consent checked={values.consent} error={errors.consent} onChange={(consent) => setValues((v) => ({ ...v, consent }))}>

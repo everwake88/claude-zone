@@ -32,7 +32,7 @@ export function Chat({ chat, back, staff, owner, assistantOn, sends, sendsItself
   const send = (from: "staff" | "patient", action: (text: string) => Promise<{ problem: string } | null>) => (text: string) =>
     new Promise<boolean>((done) => start(async () => {
       const last = chat.items.at(-1);
-      add({ id: "sending", at: "", day: last?.day ?? "", dayLabel: "النهارده", time: "", from, by: from === "staff" ? "انت" : null, text, file: null, status: "queued", error: null });
+      add({ id: "sending", at: "", day: last?.day ?? "", dayLabel: "النهارده", time: "", from, by: from === "staff" ? "إنت" : null, text, file: null, status: "queued", error: null });
       const failed = await action(text);
       setProblem(failed?.problem);
       done(!failed);

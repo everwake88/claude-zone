@@ -166,7 +166,7 @@ export async function loadChat(staff: Staff, id: string): Promise<Chat | null> {
     ...shown.map((m): ChatItem => ({
       id: m.id, ...at(m.created_at), status: m.status, error: reasons.get(m.id) ?? null, text: m.body,
       from: m.author === "patient" ? "patient" : m.author === "bot" ? "assistant" : "staff",
-      by: m.author === "staff" ? (m.staff_id === staff.id ? "انت" : m.staff_id ? (names.get(m.staff_id) ?? "العيادة") : "من تطبيق إنستجرام أو ماسنجر") : null,
+      by: m.author === "staff" ? (m.staff_id === staff.id ? "إنت" : m.staff_id ? (names.get(m.staff_id) ?? "العيادة") : "من تطبيق إنستجرام أو ماسنجر") : null,
       file: m.media && !["button", "interactive"].includes(m.media.type)
         ? { label: kindText(m.media.type), href: m.media.id || m.media.url ? `/desk/media/${m.id}` : null } : null,
     })),

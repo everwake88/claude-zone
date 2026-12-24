@@ -15,7 +15,7 @@ export default async function ClinicDataPage() {
   const db = await staffClient();
   const [{ data: clinic, error }, { data: doctors }, specialties, tests, services, faqs] = await Promise.all([
     db.from("clinics").select("logo_url").eq("id", owner.clinic.id).single<{ logo_url: string | null }>(),
-    db.from("doctors").select("id, name, photo_url").eq("active", true).order("sort").returns<{ id: string; name: string; photo_url: string | null }[]>(),
+    db.from("doctors").select("id, name, photo_url").eq("active", true).order("sort").order("name").returns<{ id: string; name: string; photo_url: string | null }[]>(),
     db.from("specialties").select("id", { count: "exact", head: true }).eq("active", true),
     db.from("lab_tests").select("id", { count: "exact", head: true }).eq("active", true),
     db.from("services").select("id", { count: "exact", head: true }).eq("active", true),

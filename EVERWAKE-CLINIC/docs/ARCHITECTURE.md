@@ -209,6 +209,22 @@ of the lab tests that were approved; it is what the work was worth, not what the
 is over. Someone never marked at all counts as neither, and the page asks for that day to be closed. The share who didn't come is out of those marked, one way or the other.
 There is no name, complaint, diagnosis or test in what it returns, and nothing about who opened which file.
 
+## Ready for a real clinic, as built in phase 8
+
+**The clinic's data.** One Excel file, both ways: `clinic_data()` fills it, `src/lib/clinic-file/` reads it back and lists the problems by page and line, and `import_clinic()` saves it, all or nothing,
+only if the data is still what the owner was shown. A doctor, a specialty or a test is never deleted by leaving its line out, because bookings and results hang on them; hours, services and answers are
+what the file says. Pictures are made smaller in the browser and kept in a public bucket, `clinic-media`.
+
+**Days off.** A closed day is a row in `schedule_exceptions`, for one doctor or the whole clinic. Its bookings are not cancelled: each patient gets `doctor_away`, once, with a link to choose another
+time, and the desk lists who hasn't yet. Opening the day again names the patients who were already told. The reason a secretary writes is never sent.
+
+**Speed.** Measured with three clinics and 90,000 bookings each (`scripts/load/`), on one machine: the desk's pages open in 0.2 seconds or less, and of 50 people pressing the same time at the same
+moment exactly one gets it. `private.next_free()` looks three days ahead first, because that is where a free time usually is.
+
+**Backups** (`backup/`). A nightly container on the clinic's own server: `pg_dump` of the rows and the staff accounts, and every stored file once, each locked with AES-256-GCM under a key made from
+`BACKUP_PASSWORD`. Beside each one is a small open list: when, how many rows in each table, and the files' random names. The tables and permissions are not in the backup; a restore builds them from `supabase/migrations/`,
+so it can also bring an older backup up to today's version. `backup/drill.sh` empties a local database, restores it and compares every row, permission, function and file, on every push.
+
 ## n8n workflows
 
 All twelve rows are built, as the six files in `n8n/workflows/`. The database webhooks and cron queries the table names
@@ -236,7 +252,7 @@ Export every workflow to `n8n/workflows/` so it's versioned and importable.
 - Business-initiated messages (reminders, queue, results, schedules) need **Meta-approved templates**.
   Free-form replies are only allowed within 24 h of the patient's last message. Submit templates early:
   booking_confirmed, reminder_24h, reminder_2h, queue_update, your_turn_next, doctor_day_schedule,
-  lab_prep, lab_result_ready, result_link_code, waitlist_slot_offer, follow_up_reminder, follow_up_open. The full list is `TEMPLATES` in `src/lib/adapters/whatsapp.ts`.
+  lab_prep, lab_result_ready, result_link_code, waitlist_slot_offer, follow_up_reminder, follow_up_open, doctor_away. The full list is `TEMPLATES` in `src/lib/adapters/whatsapp.ts`, readable in `docs/MESSAGES.md`.
 - The clinic's WhatsApp number must be registered on the Cloud API (it can't stay on the normal WhatsApp app).
 - Instagram/Messenger messaging permissions need Meta App Review before going live for real clinics.
 
@@ -258,7 +274,7 @@ Export every workflow to `n8n/workflows/` so it's versioned and importable.
 5. Consultation: «ابدأ» history (F11), live STT with phone pairing (F12), report organizer + patient summary (F13).
 6. Lab: orders + prep (F14), board, approval, notifications, secure link (F15).
 7. Follow-up reminders (F16) + owner dashboard (F17).
-8. Pilot hardening: real-clinic data import, Arabic copy review, load test, backups.
+8. Pilot hardening: real-clinic data import, days off, Arabic copy review, load test, backups.
 
 Work that needs external accounts (Meta, STT) runs against a mock adapter until the keys exist, so phases
 never block on approvals.

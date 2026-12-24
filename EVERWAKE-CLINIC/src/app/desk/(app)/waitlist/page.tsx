@@ -28,7 +28,7 @@ export default async function WaitlistPage() {
       .eq("status", "waiting").gte("to_date", today).order("created_at").limit(200).returns<Row[]>(),
     db.from("waitlist_offers").select("id", { count: "exact", head: true })
       .eq("status", "accepted").gt("answered_at", startOfDay(addDays(today, -30), tz)),
-    db.from("doctors").select("id, name").eq("active", true).order("sort").returns<{ id: string; name: string }[]>(),
+    db.from("doctors").select("id, name").eq("active", true).order("sort").order("name").returns<{ id: string; name: string }[]>(),
   ]);
   if (error) throw new Error(`waitlist: ${error.message}`);
 

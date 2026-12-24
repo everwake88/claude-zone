@@ -17,7 +17,7 @@ export function Offers({ clinic, token, times, held }: {
       {taken && (
         <p role="alert" className="mt-5 rounded-panel bg-caution-wash p-4">
           <b className="block text-[18px]">الميعاد ده حد سبقك وخده</b>
-          اسمك لسه في القايمة، وهنبلّغك باللي بعده.
+          اسمك لسه في القايمة، وهنبلغك باللي بعده.
         </p>
       )}
       {times.map((t) => <Offer key={t.opening} clinic={clinic} token={token} freed={t} held={held} onTaken={() => setTaken(true)} />)}

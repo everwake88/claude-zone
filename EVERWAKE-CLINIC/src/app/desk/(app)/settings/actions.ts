@@ -27,7 +27,7 @@ const pounds = (typed: FormDataEntryValue | null) => {
 export async function savePrices(_: Saved, data: FormData): Promise<Saved> {
   await requireStaff("owner");
   const prices = data.getAll("doctor").map((doctor) => ({ doctor, fee: pounds(data.get(`fee-${doctor}`)), follow_up: pounds(data.get(`back-${doctor}`)) }));
-  if (prices.some((p) => p.fee === null || Number.isNaN(p.fee) || Number.isNaN(p.follow_up))) return { problem: "في سعر مش مظبوط. اكتب الرقم بالجنيه، زي 300." };
+  if (prices.some((p) => p.fee === null || Number.isNaN(p.fee) || Number.isNaN(p.follow_up))) return { problem: "فيه سعر مش مظبوط. اكتب الرقم بالجنيه، زي 300." };
   const { data: result, error } = await (await staffClient()).rpc("save_prices", { p_prices: prices, p_days: Number(data.get("days")) });
   revalidatePath("/desk/settings");
   return !error && result.ok ? { ok: true } : { problem: "الأسعار متسجلتش. جرب تاني." };

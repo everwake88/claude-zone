@@ -49,7 +49,7 @@ export function OrderTests({ visit, named, picked, onPick }: { visit: Visit; nam
         {heard.length > 0 && <p className="text-[15px] text-muted">اخترنالك اللي مكتوب في التقرير. راجعهم قبل ما تطلب.</p>}
         <div className="relative mt-3">
           <Search aria-hidden size={18} className="pointer-events-none absolute start-3.5 top-1/2 -translate-y-1/2 text-muted" />
-          <input type="search" value={find} onChange={(e) => setFind(e.target.value)} aria-label="دور على تحليل" placeholder="اسم التحليل أو كوده" className="field min-h-11 ps-10 text-[16px]" />
+          <input type="search" value={find} onChange={(e) => setFind(e.target.value)} aria-label="دوّر على تحليل" placeholder="اسم التحليل أو كوده" className="field min-h-11 ps-10 text-[16px]" />
         </div>
         <ul className="relative mt-3 max-h-[340px] overflow-y-auto rounded-control border border-line">
           {shown.map((t) => (

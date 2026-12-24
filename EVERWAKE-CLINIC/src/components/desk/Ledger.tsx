@@ -114,7 +114,7 @@ function Line({ r, first, frontDesk, showDoctor, isToday, isFuture, lead }: {
             <div><dt>اتحجز</dt><dd>{dayMonth(r.bookedOn)} {r.bookedTime}</dd></div>
           </dl>
 
-          {r.away && <p className="font-semibold">اليوم ده اتقفل بعد ما {r.patient} حجز. {frontDesk ? "لسه مختارش ميعاد تاني." : "الاستقبال بيشوفله ميعاد تاني."}</p>}
+          {r.away && <p className="font-semibold">اليوم ده اتقفل بعد الحجز ده. {frontDesk ? "اختار ميعاد تاني مع المريض." : "الاستقبال بيشوف ميعاد تاني."}</p>}
           {frontDesk && r.messages.length > 0 && (
             <div>
               <h3 className="text-[15px] font-semibold text-muted">رسايل واتساب</h3>

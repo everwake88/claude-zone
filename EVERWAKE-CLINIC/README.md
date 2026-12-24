@@ -5,7 +5,7 @@ Egyptian clinics with labs. Next.js + Supabase + Vercel + n8n.
 
 Start with `CLAUDE.md`, then `docs/SPEC.md`. Accounts and keys: `docs/SETUP.md`.
 
-## What works now (phases 0 to 7)
+## What works now (phases 0 to 8)
 
 | Try | Where |
 |---|---|
@@ -41,6 +41,10 @@ Start with `CLAUDE.md`, then `docs/SPEC.md`. Accounts and keys: `docs/SETUP.md`.
 | Message times | `/desk/settings` as the owner: when reminders and the doctors' morning lists go out, whether patients hear about their turn, and each doctor's WhatsApp |
 | Booking cards | `/desk/qr`: one code per place, and a sheet of ten cards to print |
 | Accounts | `/desk/staff` as the owner: one-time passwords, stop and start |
+| The clinic's own data | `/desk/settings/clinic` as the owner: «نزّل الملف», change a price or add a doctor in Excel, upload it. It lists what is going to change, and what is wrong with its line, before anything is saved. The logo and the photos are beside it |
+| A day off | `/desk/appointments` → «أيام الإجازة» as the secretary: close tomorrow for one doctor. It says who is booked, the day disappears from the booking page, and their apologies are on `/desk/messages` |
+| A new clinic | `npm run clinic -- --slug … --name … --owner … --email …`: its page, its owner's account, and an empty Excel file to fill in |
+| Every message, on one page | `docs/MESSAGES.md` |
 
 Mocked until the keys arrive: WhatsApp, Instagram, Messenger and n8n (every message is written on the messages page,
 marked «تجربة، متبعتتش»), speech-to-text and the consultation report. The lab needs no key of its own. A written conversation is only ever shown for a sample
@@ -64,4 +68,5 @@ npm run demo          # accounts and sample bookings; copy the passwords it prin
 npm run dev
 ```
 
-Checks: `npm run typecheck`, `npm run lint`, `npm test`, `npm run db:test`.
+Checks: `npm run typecheck`, `npm run lint`, `npm test`, `npm run db:test`, and `npm run backup:drill`, which backs up the local
+database, empties it, puts it back and compares everything. A crowd: `scripts/load/`, first `fill.sql` for two years of bookings, then `npm run load`.

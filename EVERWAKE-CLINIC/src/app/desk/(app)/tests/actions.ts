@@ -24,7 +24,7 @@ const test = z.object({
 export type TestInput = { name: string; code: string; price: string; hours: string; prep: string; sensitive: boolean; fields: Field[] };
 const OFFLINE = "متحفظش. اتأكد من النت وجرب تاني.";
 const PROBLEMS: Record<string, string> = {
-  same_code: "في تحليل تاني بنفس الكود. غيّر الكود.", invalid: "في خانة مش مظبوطة. راجعها وجرب تاني.", not_allowed: "تعديل التحاليل لصاحب العيادة ودكتور المعمل بس.",
+  same_code: "فيه تحليل تاني بنفس الكود. غيّر الكود.", invalid: "فيه خانة مش مظبوطة. راجعها وجرب تاني.", not_allowed: "تعديل التحاليل لصاحب العيادة ودكتور المعمل بس.",
 };
 
 export async function saveTest(id: string | null, input: TestInput): Promise<string | null> {

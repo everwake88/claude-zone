@@ -156,7 +156,7 @@ export async function standIn(c: Context): Promise<string | null> {
 
   async function times(d: (typeof k.doctors)[number]): Promise<string> {
     const free = await openings(k.clinic.id, d.id);
-    if (!free.length) return `${d.name} مفيش عنده مواعيد فاضية قريب. تقدر تسيب اسمك في قايمة الانتظار من هنا:\n${siteLinks(k.clinic, site).book}`;
+    if (!free.length) return `مفيش مواعيد فاضية قريب مع ${d.name}. تقدر تسيب اسمك في قايمة الانتظار من هنا:\n${siteLinks(k.clinic, site).book}`;
     const some = free.slice(0, 3).map((o) => whenText(o.times[Math.floor(o.times.length / 3)]!, tz));
     return `الدكتور: ${d.name}\nالكشف ${toArabicDigits(d.fee)} جنيه، وأقرب المواعيد:\n${numbered(some)}\nأنهي واحد يناسبك؟`;
   }

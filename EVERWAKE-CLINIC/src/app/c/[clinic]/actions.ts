@@ -49,7 +49,7 @@ const target = z.object({
 
 const PROBLEMS: Record<string, string> = {
   too_many_bookings: "الرقم ده عليه ٥ حجوزات جاية. الغي واحد منهم أو كلم العيادة.",
-  too_many_attempts: "في محاولات كتير من نفس الشبكة. استنى شوية وجرب تاني.",
+  too_many_attempts: "فيه محاولات كتير من نفس الشبكة. جرب كمان شوية، أو كلم العيادة تحجزلك.",
 };
 
 export async function book(_previous: BookState, data: FormData): Promise<BookState> {

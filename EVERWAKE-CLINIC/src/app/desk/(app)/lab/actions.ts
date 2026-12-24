@@ -14,7 +14,7 @@ const PROBLEMS: Record<string, string> = {
   changed: "حد تاني سبقك وغيّر حالة العينة. الصفحة اتحدثت، بص عليها وكمّل.",
   not_allowed: "الخطوة دي مش من صلاحيات حسابك.",
   empty: "النتيجة فاضية. اكتب قيمة واحدة على الأقل، أو ارفع ملف PDF.",
-  invalid: "في سطر مكتوب بشكل مش مظبوط. راجع القيم وجرب تاني.",
+  invalid: "فيه سطر مكتوب بشكل مش مظبوط. راجع القيم وجرب تاني.",
   no_file: "الملف موصلش. ارفعه تاني.",
 };
 type Done = { ok: boolean; code?: string; ready?: boolean; files?: string[]; replaced?: string | null };
