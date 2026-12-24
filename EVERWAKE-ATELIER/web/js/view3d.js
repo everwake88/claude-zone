@@ -103,7 +103,7 @@ vec3 sd = texture2D(uShade, vNormalMapUv).rgb; float far = smoothstep(0.35, 1.6,
         else diffuseColor.rgb *= uIn;
         diffuseColor.rgb *= 1.0 - 0.42 * (1.0 - smoothstep(0.0, 0.13, vEdge));
         if (uHeat > 0.5) { float h = clamp(vHeat, 0.0, 1.0) * 4.0; int i = int(min(3.0, floor(h))); vec3 a = i == 0 ? uRamp[0] : i == 1 ? uRamp[1] : i == 2 ? uRamp[2] : uRamp[3], b = i == 0 ? uRamp[1] : i == 1 ? uRamp[2] : i == 2 ? uRamp[3] : uRamp[4]; diffuseColor.rgb = mix(a, b, h - float(i)); }`)
-        .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n if (uSel > 0.5) { float fr = pow(1.0 - abs(dot(normalize(vNormal), normalize(vViewPosition))), 2.0); totalEmissiveRadiance += vec3(0.62, 0.42, 0.12) * (0.10 + 0.5 * fr + 0.6 * (1.0 - smoothstep(0.0, 0.35, vEdge))); }');
+        .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n if (uSel > 0.5) totalEmissiveRadiance += vec3(0.62, 0.42, 0.12) * (0.012 + 0.95 * (1.0 - smoothstep(0.15, 0.55, vEdge)));');
     };
     return m;
   }

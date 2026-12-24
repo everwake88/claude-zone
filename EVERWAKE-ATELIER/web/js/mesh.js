@@ -73,7 +73,18 @@ function meshPiece(p, div, h) {
     for (let i = first; i < xs.length; i++) if (n[i]) { coords[2 * i] = coords[2 * i] * 0.4 + sx[i] / n[i] * 0.6; coords[2 * i + 1] = coords[2 * i + 1] * 0.4 + sy[i] / n[i] * 0.6; }
     tri = triangulate();
   }
-  return { xy: coords, tri: new Uint32Array(tri), edge, nb };
+  turnCorners(tri, coords, cons); return { xy: coords, tri: new Uint32Array(tri), edge, nb };
+}
+
+// A corner cut off by one triangle cannot bend with the rest: turn the edge behind it so the corner is joined to the inside.
+function turnCorners(tri, xy, cons) {
+  const key = (a, b) => a < b ? a * 1048576 + b : b * 1048576 + a, fixed = new Set(cons.map(([a, b]) => key(a, b))), at = new Map(); for (let i = 0; i < tri.length; i++) { const t = i - i % 3, k = key(tri[i], tri[t + (i + 1) % 3]); at.has(k) ? at.get(k).push(t) : at.set(k, [t]); }
+  const turn = (a, b, c) => (xy[2 * b] - xy[2 * a]) * (xy[2 * c + 1] - xy[2 * a + 1]) - (xy[2 * c] - xy[2 * a]) * (xy[2 * b + 1] - xy[2 * a + 1]), used = new Set();
+  for (let t = 0; t < tri.length; t += 3) { if (used.has(t)) continue; let inner = -1, n = 0; for (let k = 0; k < 3; k++) if (at.get(key(tri[t + k], tri[t + (k + 1) % 3])).length > 1) { inner = k; n++; } if (n !== 1) continue;
+    const a = tri[t + inner], b = tri[t + (inner + 1) % 3], tip = tri[t + (inner + 2) % 3], o = at.get(key(a, b)).find(q => q !== t); if (fixed.has(key(a, b)) || o === undefined || used.has(o)) continue; const far = [0, 1, 2].map(k => tri[o + k]).find(v => v !== a && v !== b);
+    const A = turn(tip, a, far), B = turn(tip, far, b), whole = turn(tip, a, b) + Math.abs(turn(a, far, b)); if (A < whole * 0.12 || B < whole * 0.12) continue; tri.splice(t, 3, tip, a, far); tri.splice(o, 3, tip, far, b); used.add(t); used.add(o);
+    for (const [x, y] of [[a, b], [a, far], [b, far], [tip, far]]) at.delete(key(x, y)); for (const q of [t, o]) for (let k = 0; k < 3; k++) { const e = key(tri[q + k], tri[q + (k + 1) % 3]); if (!at.has(e)) at.set(e, [q]); else if (!at.get(e).includes(q)) at.get(e).push(q); } for (const [x, y] of [[a, far], [b, far]]) at.get(key(x, y)).push(-1);
+  }
 }
 
 // whole garment. h = particle distance in cm.
