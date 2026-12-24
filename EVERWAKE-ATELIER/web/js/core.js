@@ -100,7 +100,7 @@ export class Core {
       if (this.cloth.welded !== was) { was = this.cloth.welded; this.post({ t: 'weld', weld: weldMap(this.cloth, this.cloth.mesh) }); }
       if (this.waiting < 2 || st.stage === 'done') this.frame(st);
       if (st.stage === 'done') { this.job = null; this.finish(); break; }
-      await new Promise(r => { const c = new MessageChannel(); c.port1.onmessage = r; c.port2.postMessage(0); });
+      await new Promise(r => { const c = new MessageChannel(); c.port1.onmessage = () => { c.port1.close(); r(); }; c.port2.postMessage(0); });
     }
     if (bad) { this.job = null; this.cloth = null; this.post({ t: 'error', of: 'cloth', message: 'unstable' }); }
   }

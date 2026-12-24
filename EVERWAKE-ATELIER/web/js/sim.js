@@ -42,7 +42,8 @@ export class Cloth {
       const c02 = map[B[0]] === p ? cot(B[0], B[1], B[2]) : cot(B[1], B[0], B[2]), c04 = map[B[0]] === p ? cot(B[1], B[0], B[2]) : cot(B[0], B[1], B[2]);
       const Fa = fab[triPiece[A[3]]], Fb = fab[triPiece[B[3]]], du = uv[2 * A[1]] - uv[2 * A[0]], dv = uv[2 * A[1] + 1] - uv[2 * A[0] + 1], l2 = du * du + dv * dv, cu = du * du / l2; // cu: edge along weft -> bends along warp
       const kb = F => (F.bendWarp * cu + F.bendWeft * (1 - cu)) * 1e-6 * F.stiff, sewn = triPiece[A[3]] !== triPiece[B[3]] || A[0] !== B[1] && welded && (A[0] !== B[1] || A[1] !== B[0]);
-      const fold = folds.get(key); let k = 3 * (kb(Fa) + kb(Fb)) / 2 / (area[A[3]] + area[B[3]]) * (sewn ? 2.5 : 1), rest = 0;
+      // on an even mesh the squared folds over one area add up to exactly curvature² × area, so the rigidity goes in as it is (no factor 3)
+      const fold = folds.get(key); let k = (kb(Fa) + kb(Fb)) / 2 / (area[A[3]] + area[B[3]]) * (sewn ? 2.5 : 1), rest = 0;
       if (fold) { k *= fold.strength ?? 12; rest = 2 * Math.sin(fold.angle * Math.PI / 360) * Math.sqrt(l2); }
       E.push(p, q, map[A[2]], map[B[2]]); bend.push(c03 + c04, c01 + c02, -c01 - c03, -c02 - c04, k, rest, 0, 0);
     }

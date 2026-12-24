@@ -1,0 +1,9 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { sewer } from './help.mjs';
+const S = await sewer('female');
+for (const k of ['jeans', 'joggers', 'shorts', 'pencil', 'circle', 'dress']) test(`${k} stays up`, async () => { const r = await S.sew(await S.draft(k)); assert.ok(r.finite); assert.ok(r.hi > (k === 'dress' ? 1.25 : 0.9), `top at ${r.hi.toFixed(2)}`); assert.ok(r.strain90 < 0.08, `strain ${r.strain90}`); assert.ok(r.speed < 0.2); });
+
+const tube = (w, elastic) => { const pc = (id, at) => ({ id, name: { en: id, ar: id }, pts: [{ id: 'p0', x: -w / 2, y: 0 }, { id: 'p1', x: w / 2, y: 0 }, { id: 'p2', x: w / 2, y: 65, ...(elastic && { elastic }) }, { id: 'p3', x: -w / 2, y: 65 }], lines: [], grain: 0, fabric: 'main', layer: 0, place: { on: 'torso', at, x: 0, y: 65, ref: 'waist', dy: 0, gap: 2, group: 'own' + at } }); return { kind: 'blank', name: { en: 'x', ar: 'x' }, options: {}, buttons: [], studs: [], fabrics: { main: { base: 'poplin', color: '#ffffff' } }, pieces: [pc('a', 0), pc('b', 0.5)], seams: [{ id: 's1', a: ['a:p1'], b: ['-b:p3'], kind: 'seam' }, { id: 's2', a: ['a:p3'], b: ['-b:p1'], kind: 'seam' }] }; };
+test('a skirt of two drawn rectangles falls down without elastic and stays up with it', async () => { const loose = await S.sew(tube(56), 2), held = await S.sew(tube(56, { ratio: 0.58, force: 40 }), 2); assert.ok(loose.hi < 0.95, `without: top at ${loose.hi.toFixed(2)}`); assert.ok(held.hi > 1, `with: top at ${held.hi.toFixed(2)}`); });
+test('the same garment comes out the same after others were sewn', async () => { const g = await S.draft('aline'), a = await S.sew(g); await S.sew(await S.draft('tank')); const b = await S.sew(g); let d = 0; for (let i = 0; i < a.P.length; i++) d = Math.max(d, Math.abs(a.P[i] - b.P[i])); assert.ok(d < 1e-6, `${d} m apart`); });

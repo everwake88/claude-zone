@@ -17,6 +17,7 @@ EVERWAKE WEBSITE/        everything for the website
   docs/                  how to edit, publish and go live
 EVERWAKE-SALARY/         HR salary assistant on WhatsApp + the HR dashboard — see its README
 EVERWAKE-ORDERS/         WhatsApp ordering for restaurant chains — see its README
+EVERWAKE-ATELIER/        3D garment studio: patterns, sizes, cloth on the body, cutting files — see its README
   database/              the schema and every function the engine calls, with tests
   engine/                the n8n workflows, generated from src/ and prompts/
   dashboard/             the restaurant dashboard (Next.js + Supabase)

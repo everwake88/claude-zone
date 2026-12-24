@@ -7,7 +7,8 @@ export async function all() { try { return (await ask((await store('readonly')).
 export async function del(id) { try { await ask((await store('readwrite')).delete(id)); } catch { /* nothing to remove */ } }
 export const pref = { get(k) { try { return localStorage.getItem('atelier.' + k); } catch { return null; } }, set(k, v) { try { localStorage.setItem('atelier.' + k, v); } catch { /* private window */ } } };
 // a real download, through the page's host when it is published inside Claude
+const host = window.claude?.use ? window.claude.use('downloads').catch(() => null) : null; // asked for at once, so it is ready by the first save
 export async function save(name, data, type = 'application/octet-stream') {
-  const blob = data instanceof Blob ? data : new Blob([data], { type }); if (window.claude?.use) { const d = await Promise.race([window.claude.use('downloads'), new Promise(r => setTimeout(r, 4000, null))]); if (!d) throw new Error('noDownload'); await d.save({ filename: name, data: blob }); return; }
+  const blob = data instanceof Blob ? data : new Blob([data], { type }); if (host) { const d = await Promise.race([host, new Promise(r => setTimeout(r, 8000, null))]); if (!d) throw new Error('noDownload'); await d.save({ filename: name, data: blob }); return; }
   const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name; document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 30000);
 }
