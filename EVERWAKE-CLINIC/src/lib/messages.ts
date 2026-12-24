@@ -9,6 +9,8 @@ export type MessageClinic = { id: string; slug: string; name: string; timezone: 
 export type Facts = {
   clinic: MessageClinic;
   starts_at: string; doctor: string; patient: string; phone: string; is_demo: boolean; token: string;
+  /** The clinic closed that day after they had booked it (see close_days). */
+  away?: boolean;
   appointment_id?: string; status?: string; entry_id?: string; opening_id?: string;
   /** Their place in today's line, for the queue's messages. */
   ahead?: number; turn_at?: string;
@@ -68,6 +70,7 @@ export function write(type: BookingTemplate, f: Facts, now?: Date): Written {
     case "booking_confirmed": return fill(type, [patient, clinic.name, doctor, when], [pagePath.booking(f)]);
     case "booking_moved": return fill(type, [patient, doctor, when], [pagePath.booking(f)]);
     case "booking_cancelled": return fill(type, [patient, doctor, when], [pagePath.home(f)]);
+    case "doctor_away": return fill(type, [patient, doctor, clinic.name, when], [pagePath.change(f)]);
     case "reminder_24h": return fill(type, [patient, clinic.name, doctor, soon], [f.token, f.token, f.token]);
     case "reminder_2h": return fill(type, [patient, doctor, soon, clinic.name], [f.token, f.token, f.token]);
     case "waitlist_slot_offer": return fill(type, [patient, doctor, soon], [offer, offer]);
@@ -156,8 +159,8 @@ export const writeReplyWaiting = (clinic: { name: string }, conversation: string
   fill("reply_waiting", [clinic.name], [conversation]);
 
 /** For the secretary's own WhatsApp, where there are no buttons: the link goes in the text. */
-export function bookingText(type: "booking_confirmed", f: Facts, siteUrl: string): string {
-  return `${write(type, f).body}\n${siteUrl}/${pagePath.booking(f)}`;
+export function bookingText(type: "booking_confirmed" | "doctor_away", f: Facts, siteUrl: string): string {
+  return `${write(type, f).body}\n${siteUrl}/${(type === "doctor_away" ? pagePath.change : pagePath.booking)(f)}`;
 }
 
 // ------------------------------------------------------------------ plain replies
@@ -168,6 +171,8 @@ export const replies = {
   cancelled: (f: Facts, site: string) =>
     `حجزك مع ${f.doctor} يوم ${whenText(f.starts_at, f.clinic.timezone)} اتلغى. ألف سلامة عليك، ولو احتجت ميعاد تاني: ${site}/${pagePath.home(f)}`,
   change: (f: Facts, site: string) => `اختار الميعاد الجديد من هنا، بياناتك موجودة: ${site}/${pagePath.change(f)}`,
+  away: (f: Facts, site: string) =>
+    `بنعتذرلك يا ${firstName(f.patient)}، ميعادك مع ${f.doctor} يوم ${whenText(f.starts_at, f.clinic.timezone)} مش هنقدر نستقبلك فيه. اختار ميعاد تاني من هنا، بياناتك موجودة: ${site}/${pagePath.change(f)}`,
   wasCancelled: (f: Facts, site: string) => `الحجز ده اتلغى قبل كده. لو حابب تحجز ميعاد جديد: ${site}/${pagePath.home(f)}`,
   // On the day itself, after the booked time: the doctor is running late, not they.
   inLine: (f: Facts, place: Place, site: string) =>

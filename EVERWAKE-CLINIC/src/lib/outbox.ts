@@ -84,7 +84,7 @@ type Due = Waiting & (
   | ({ type: "doctor_day_schedule" } & DoctorDay));
 
 /**
- * Whatever is due now: reminders, the doctors' morning lists, waitlist offers, places in today's
+ * Whatever is due now: reminders, days that were closed, the doctors' morning lists, waitlist offers, places in today's
  * line, follow-ups. n8n asks every five minutes, and it also runs right after a cancellation, so the freed time
  * is offered at once, and after every step of a line.
  */
@@ -190,7 +190,8 @@ async function act(code: string, site: string): Promise<{ facts: Facts; body: st
     return { facts: before, body: open ? replies.change(before, site) : await lateAnswer(before, token, site) };
   }
   const done = await rpc<Result>(action === "confirm" ? "confirm_booking_by_token" : "cancel_booking_by_token", { p_token: token });
-  if (!done.ok) return { facts: before, body: await lateAnswer(before, token, site) };
+  // An old reminder's button, tapped after the clinic closed that day.
+  if (!done.ok) return { facts: before, body: before.away ? replies.away(before, site) : await lateAnswer(before, token, site) };
   return { facts: before, body: (action === "confirm" ? replies.confirmed : replies.cancelled)(before, site) };
 }
 

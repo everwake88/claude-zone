@@ -1,6 +1,7 @@
 import { MapPin } from "lucide-react";
 import { notFound } from "next/navigation";
 import { SpecialtyFinder, type Entry } from "@/components/booking/SpecialtyFinder";
+import { Logo } from "@/components/Logo";
 import { bookingHref, getClinic, readSource } from "@/lib/booking";
 import { dateOf, formatTime, relativeDay } from "@/lib/time";
 
@@ -35,6 +36,7 @@ export default async function ClinicPage({ params, searchParams }: PageProps<"/c
 
   return (
     <SpecialtyFinder entries={entries}>
+      {clinic.logo_url && <Logo src={clinic.logo_url} className="mb-3 h-14 min-w-14" />}
       <p className="text-[19px] font-semibold">{clinic.name}</p>
       {clinic.address && (
         <p className="mt-1 flex items-start gap-1.5 text-[15px] text-on-navy">

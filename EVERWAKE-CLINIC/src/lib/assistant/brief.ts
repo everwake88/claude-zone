@@ -137,6 +137,7 @@ export function turnText(turn: Turn, site: string, now = new Date()): string {
     return `[${SPEAKERS[s.from]}, ${day === today ? "" : `${longDate(day)} `}${formatTime(s.at, tz)}] ${spoken(s)}`;
   }).join("\n");
   const state = (b: Turn["bookings"][number]) => b.status === "arrived" ? "they are at the clinic now"
+    : b.away && b.open ? "the clinic can no longer see them at this time and is sorry about it; they are to choose another time from the page, and nothing is booked for them until they do"
     : `${b.status === "confirmed" ? "confirmed" : "waiting for the clinic to confirm"}${b.open ? "" : ", its time has passed and it can no longer be changed"}`;
   const booked = bookings.map((b) =>
     `- ${b.patient}, ${b.doctor}, ${longDate(dateOf(b.starts_at, tz))} الساعة ${formatTime(b.starts_at, tz)} (${state(b)}). ${b.open ? "Page to change or cancel" : "Page"}: ${siteLinks(v.clinic, site).manage(b.token)}${b.turn ? `\n  Their turn right now: "${placeText(b.turn, tz, now)}"` : ""}`);

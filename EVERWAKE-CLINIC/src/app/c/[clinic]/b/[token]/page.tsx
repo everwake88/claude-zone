@@ -32,6 +32,9 @@ function headline(b: Booking, moved: boolean, live: boolean): { title: string; d
   if (b.turn && b.turn.ahead === null) {
     return { title: `ميعادك عدى يا ${name}`, detail: "لو جاي، بلّغ الاستقبال أول ما توصل وهندخلك في أقرب دور." };
   }
+  if (b.away && isOpen(b)) {
+    return { title: `بنعتذرلك يا ${name}`, detail: "الميعاد ده مش هنقدر نستقبلك فيه. اختار ميعاد تاني يناسبك، بياناتك موجودة." };
+  }
   if (moved && isOpen(b)) return { title: `تمام يا ${name}، ميعادك اتنقل`, detail: "ده ميعادك الجديد، والقديم اتلغى." };
   switch (b.status) {
     case "booked":
@@ -67,7 +70,8 @@ export default async function BookingPage({ params, searchParams }: PageProps<"/
   const live = livePlace(booking);
   const { title, detail } = headline(booking, query.moved === "1", live !== null);
   const active = isOpen(booking);
-  const crossed = status === "cancelled" ? "crossed !text-on-navy" : "";
+  const away = active && booking.away;
+  const crossed = status === "cancelled" || away ? "crossed !text-on-navy" : "";
   const isNew = query.new === "1" || query.moved === "1";
   const tellMe = async () => { "use server"; return waitWithBooking(slug, token); };
 
@@ -81,8 +85,8 @@ export default async function BookingPage({ params, searchParams }: PageProps<"/
         <div className="flex items-baseline justify-between gap-3">
           <p className="text-[17px] font-semibold">{clinic.name}</p>
           {active && (
-            <p className={`shrink-0 text-[15px] ${status === "confirmed" ? "text-white" : "text-gold-bright"}`}>
-              {status === "confirmed" ? "متأكد" : "مستني التأكيد"}
+            <p className={`shrink-0 text-[15px] ${status === "confirmed" && !away ? "text-white" : "text-gold-bright"}`}>
+              {away ? "محتاج ميعاد تاني" : status === "confirmed" ? "متأكد" : "مستني التأكيد"}
             </p>
           )}
         </div>
@@ -107,7 +111,13 @@ export default async function BookingPage({ params, searchParams }: PageProps<"/
         )}
       </section>
 
-      {active ? (
+      {away ? (
+        <div className="mt-5 space-y-3">
+          <Link href={`/c/${slug}/b/${token}/change`} prefetch={false} className="btn btn-gold min-h-13 w-full"><CalendarClock aria-hidden size={20} /> اختار ميعاد تاني</Link>
+          {clinic.phone && <a href={`tel:${clinic.phone}`} className="btn btn-plain min-h-13 w-full"><Phone aria-hidden size={19} /> كلم العيادة</a>}
+          <CancelBooking clinic={slug} token={token} away />
+        </div>
+      ) : active ? (
         <div className="mt-5 space-y-3">
           <div className="grid grid-cols-2 gap-3">
             <Link href={`/c/${slug}/b/${token}/change`} prefetch={false} className="btn btn-plain min-h-13 px-2">

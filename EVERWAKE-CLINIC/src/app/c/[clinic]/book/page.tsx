@@ -52,14 +52,14 @@ export default async function BookPage({ params, searchParams }: PageProps<"/c/[
           <ConfirmTime
             {...time} run={move}
             from={{
-              label: forDesk ? "الميعاد دلوقتي" : "ميعادك دلوقتي",
+              label: booking.away ? "بدل الميعاد ده" : forDesk ? "الميعاد دلوقتي" : "ميعادك دلوقتي",
               text: `${longDate(dateOf(booking.starts_at, clinic.timezone))}، ${formatTime(booking.starts_at, clinic.timezone)} مع ${booking.doctor.name}`,
             }}
             keep={forDesk
-              ? { href: `/desk/appointments?day=${dateOf(booking.starts_at, clinic.timezone)}`, label: "لا، سيب الميعاد القديم" }
-              : { href: `/c/${slug}/b/${change}`, label: "لا، سيب ميعادي القديم" }}
+              ? { href: `/desk/appointments?day=${dateOf(booking.starts_at, clinic.timezone)}`, label: booking.away ? "ارجع للحجز" : "لا، سيب الميعاد القديم" }
+              : { href: `/c/${slug}/b/${change}`, label: booking.away ? "ارجع لحجزي" : "لا، سيب ميعادي القديم" }}
             words={{
-              time: "الميعاد الجديد", picked: "تمام، ده الميعاد الجديد", lost: "الميعاد القديم لسه زي ما هو. اختار ميعاد تاني من نفس اليوم.",
+              time: "الميعاد الجديد", picked: "تمام، ده الميعاد الجديد", lost: booking.away ? "اختار ميعاد تاني من نفس اليوم." : "الميعاد القديم لسه زي ما هو. اختار ميعاد تاني من نفس اليوم.",
               next: "دوس «انقل الميعاد» عشان نثبته.", go: "انقل الميعاد", going: "بننقل الميعاد…",
             }}
           />

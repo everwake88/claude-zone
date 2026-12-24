@@ -9,7 +9,7 @@ import { Unsaved } from "@/components/visit/Unsaved";
 import { KeepFresh } from "@/components/KeepFresh";
 import { sendsForReal } from "@/lib/adapters/automation";
 import { count, toArabicDigits } from "@/lib/arabic";
-import { loadAwaiting, loadDay } from "@/lib/desk";
+import { loadAwaiting, loadDay, loadOff } from "@/lib/desk";
 import { requireStaff } from "@/lib/session";
 import { addDays, dateOf, isIsoDate, longDate } from "@/lib/time";
 import { loadNewResults, loadUnsaved } from "@/lib/visit/load";
@@ -23,14 +23,15 @@ export default async function AppointmentsPage({ searchParams }: PageProps<"/des
   const today = dateOf(new Date(), staff.clinic.timezone);
   const day = isIsoDate(query.day) ? query.day : today;
 
-  const [all, awaiting, unsaved, results] = await Promise.all([
-    loadDay(staff, day), frontDesk ? loadAwaiting(staff) : null, frontDesk ? null : loadUnsaved(), frontDesk ? null : loadNewResults(),
+  const [all, off, awaiting, unsaved, results] = await Promise.all([
+    loadDay(staff, day), loadOff(staff, day), frontDesk ? loadAwaiting(staff) : null, frontDesk ? null : loadUnsaved(), frontDesk ? null : loadNewResults(),
   ]);
   const doctors = [...new Map(all.map((a) => [a.doctorId, a.doctor])).entries()];
   const doctor = doctors.some(([id]) => id === query.doctor) ? String(query.doctor) : null;
   const rows = doctor ? all.filter((a) => a.doctorId === doctor) : all;
   const live = all.filter((a) => a.status !== "cancelled");
-  const waiting = live.filter((a) => a.status === "booked").length;
+  const waiting = live.filter((a) => a.status === "booked" && !a.away).length;
+  const away = live.filter((a) => a.away).length;
 
   const href = (d: string, doc: string | null = null) =>
     `/desk/appointments?${new URLSearchParams({ day: d, ...(doc && { doctor: doc }) })}`;
@@ -48,8 +49,14 @@ export default async function AppointmentsPage({ searchParams }: PageProps<"/des
           <p className="text-muted">
             {live.length === 0
               ? "مفيش حجوزات في اليوم ده."
-              : `${count(live.length, BOOKINGS)}${waiting ? `، ${toArabicDigits(waiting)} لسه مستني تأكيد` : "، كلهم متأكدين"}.`}
+              : `${count(live.length, BOOKINGS)}${away ? `، ${toArabicDigits(away)} محتاج ميعاد تاني` : ""}${waiting ? `، ${toArabicDigits(waiting)} لسه مستني تأكيد` : away ? "" : "، كلهم متأكدين"}.`}
           </p>
+          {off.text && <p className="font-semibold">{off.text}</p>}
+          {frontDesk && (
+            <p><Link href="/desk/appointments/days-off" className="link">أيام الإجازة</Link>
+              {off.waiting > 0 && <span className="font-semibold text-caution">: {count(off.waiting, ["مريض", "مريضين", "مرضى"])} {off.waiting === 1 ? "محتاج" : "محتاجين"} ميعاد تاني</span>}
+            </p>
+          )}
         </div>
         <div className="flex flex-wrap items-center gap-2">
           <Link href={href(addDays(day, -1))} aria-label="اليوم اللي قبله" className="btn btn-plain px-2.5"><ChevronRight aria-hidden size={20} /></Link>
@@ -82,7 +89,7 @@ export default async function AppointmentsPage({ searchParams }: PageProps<"/des
               })}
             </nav>
           )}
-          <Ledger rows={rows} frontDesk={frontDesk} showDoctor={frontDesk && !doctor} isToday={day === today} isFuture={day > today} />
+          <Ledger rows={rows} frontDesk={frontDesk} showDoctor={frontDesk && !doctor} isToday={day === today} isFuture={day > today} closed={off.clinic} />
         </section>
         {unsaved && results && (unsaved.length > 0 || results.length > 0) && (
           // On a phone, what is new comes before the day's list.

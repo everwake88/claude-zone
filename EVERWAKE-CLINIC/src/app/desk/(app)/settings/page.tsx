@@ -1,3 +1,4 @@
+import { ChevronLeft, FileSpreadsheet } from "lucide-react";
 import Link from "next/link";
 import { DoctorPhone, PriceSettings, ReminderSettings } from "@/components/desk/MessageSettings";
 import { ActionButton } from "@/components/booking/ActionButton";
@@ -35,6 +36,14 @@ export default async function SettingsPage() {
   return (
     <>
       <h1 className="text-[26px] font-bold">الإعدادات</h1>
+      <Link href="/desk/settings/clinic" className="mt-5 flex max-w-5xl items-center gap-3 rounded-panel bg-white px-5 py-4 hover:bg-gold-wash">
+        <FileSpreadsheet aria-hidden size={22} strokeWidth={1.8} className="shrink-0 text-muted" />
+        <span className="min-w-0">
+          <span className="block text-[18px] font-bold">بيانات العيادة</span>
+          <span className="block text-muted">الدكاترة ومواعيدهم والأسعار والتحاليل من ملف Excel، واللوجو والصور.</span>
+        </span>
+        <ChevronLeft aria-hidden size={20} className="ms-auto shrink-0 text-muted" />
+      </Link>
       <div className="mt-6 grid max-w-5xl items-start gap-6 lg:grid-cols-2">
         <section aria-labelledby="channels" className="rounded-panel bg-white p-5">
           <h2 id="channels" className="text-[18px] font-bold">منين بتيجي الرسايل</h2>

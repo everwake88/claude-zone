@@ -22,6 +22,8 @@ export type Turn = {
     starts_at: string; doctor: string; patient: string; status: string; token: string;
     /** Can still be changed or cancelled. */
     open: boolean;
+    /** The clinic closed that day since. */
+    away: boolean;
     /** On the day itself, until they have been in. */
     turn: Place | null;
   }[];

@@ -91,6 +91,8 @@ export async function standIn(c: Context): Promise<string | null> {
   }
 
   // ------------------------------------------------ a new question
+  const moved = (b: (typeof bookings)[number]) =>
+    `بنعتذرلك، ميعادك مع ${b.doctor}، ${whenText(b.starts_at, tz)}، مش هنقدر نستقبلك فيه. اختار ميعاد تاني من هنا، بياناتك موجودة:\n${siteLinks(k.clinic, site).manage(b.token)}`;
   const inLine = bookings.filter((b) => b.turn);
   const turns = () => inLine.map((b) => `${inLine.length > 1 ? `${b.patient}، ` : ""}${b.doctor}: ${placeText(b.turn!, tz)}.\nتابع الدور من هنا: ${siteLinks(k.clinic, site).manage(b.token)}`).join("\n");
   if (inLine.length && has(said, "دوري", "الدور", "قدامي", "قدامنا", "هستنى", "استنى قد ايه", "اتاخر", "متاخر", "فاضل", "اجي امتى")) return turns();
@@ -98,6 +100,7 @@ export async function standIn(c: Context): Promise<string | null> {
     if (!bookings.length) return handOver("unknown", `عايز يغيّر حجز مش باين من الرقم ده. كتب: ${said.slice(0, 200)}`);
     const b = bookings.find((x) => x.open);
     if (!b) return turns();
+    if (b.away) return moved(b);
     return `ميعادك مع ${b.doctor}، ${whenText(b.starts_at, tz)}. من هنا تقدر تغيّره أو تلغيه:\n${siteLinks(k.clinic, site).manage(b.token)}`;
   }
   const back = follow_ups[0];
@@ -105,6 +108,8 @@ export async function standIn(c: Context): Promise<string | null> {
     return `متابعتك مع ${back.doctor} يوم ${longDate(back.date)}. أكّدها أو اختار ميعاد تاني من هنا، بياناتك موجودة:\n${siteLinks(k.clinic, site).followUp(back.token)}`;
   }
   if (bookings.length && has(said, "ميعادي", "حجزي")) {
+    const off = bookings.find((b) => b.away && b.open);
+    if (off) return moved(off);
     return `${bookings.map((b) => `${b.patient}: ${b.doctor}، ${whenText(b.starts_at, tz)}`).join("\n")}\nمستنيينك.`;
   }
 

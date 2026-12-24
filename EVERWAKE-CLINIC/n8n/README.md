@@ -42,7 +42,7 @@ If you imported the three files of phase 2 before, delete those workflows first.
 the newest Opus. If the run then fails with a 400 on that model, this n8n is older than the model: update n8n, or
 pick the Opus before it.
 
-**4. Run "set up"** and read the last node of each row. All eighteen texts should say `PENDING` or `APPROVED`, and both connections
+**4. Run "set up"** and read the last node of each row. All nineteen texts should say `PENDING` or `APPROVED`, and both connections
 `success: true`. Meta usually approves texts in minutes, sometimes a day. A text is not delivered before it is approved.
 The Page row also shows the Instagram account's id for step 6.
 If you ran it before phase 4, run it again: `queue_update` and `your_turn_next` are new.

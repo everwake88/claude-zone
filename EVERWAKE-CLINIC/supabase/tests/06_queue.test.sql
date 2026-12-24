@@ -212,7 +212,7 @@ select is(public.booking_by_token('token-p') -> 'turn', 'null'::jsonb, 'nor once
 insert into public.conversations (clinic_id, channel, external_thread_id, phone) select t.id('t-queue'), 'whatsapp', p.phone, p.phone
   from public.patients p join public.appointments a on a.patient_id = p.id where a.id in (t.id('b'), t.id('a'));
 select is((select (private.chat_bookings(v) #> '{0}') - '{token,starts_at,doctor}'::text[] #- '{turn,at}' from public.conversations v join public.patients p on p.phone = v.phone and p.clinic_id = v.clinic_id
-    where p.name = 'b'), '{"open": false, "patient": "b", "status": "arrived", "turn": {"ahead": 3, "next": false, "running": true}}',
+    where p.name = 'b'), '{"open": false, "patient": "b", "status": "arrived", "away": false, "turn": {"ahead": 3, "next": false, "running": true}}',
   'the assistant knows it too, after the booked time has passed');
 select is((select private.chat_bookings(v) from public.conversations v join public.patients p on p.phone = v.phone and p.clinic_id = v.clinic_id where p.name = 'a'), '[]',
   'until they are in');

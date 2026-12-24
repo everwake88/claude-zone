@@ -12,6 +12,7 @@ const PROBLEMS: Record<string, string> = {
   too_early: "لسه بدري: الميعاد مجاش.",
   not_possible: "الحجز ده حالته اتغيرت. الصفحة اتحدثت.",
   slot_taken: "الميعاد ده بقى مع مريض تاني.",
+  away: "اليوم ده مقفول. اختار للمريض ميعاد تاني الأول.",
 };
 
 export async function setStatus(id: string, status: DeskStatus): Promise<string | null> {

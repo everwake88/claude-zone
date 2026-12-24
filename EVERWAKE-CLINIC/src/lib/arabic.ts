@@ -39,7 +39,7 @@ export function matchesQuery(text: string, query: string): boolean {
  * count(3, ["ميعاد", "ميعادين", "مواعيد"]) → "٣ مواعيد"
  */
 export function count(n: number, [one, two, few]: readonly [string, string, string]): string {
-  if (n === 1) return `${one} واحد`;
+  if (n === 1) return `${one} ${one.endsWith("ة") ? "واحدة" : "واحد"}`;
   if (n === 2) return two;
   const rest = n % 100;
   return `${toArabicDigits(n)} ${rest >= 3 && rest <= 10 ? few : one}`;

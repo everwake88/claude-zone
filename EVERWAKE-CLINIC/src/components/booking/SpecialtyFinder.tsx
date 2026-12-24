@@ -34,7 +34,7 @@ export function SpecialtyFinder({ entries, children }: { entries: Entry[]; child
       </header>
 
       <main className="mx-auto -mt-13 w-full max-w-2xl px-5">
-        <div className="relative">
+        <div className="relative" hidden={entries.length === 0}>
           <Search aria-hidden size={22} className="pointer-events-none absolute start-4 top-1/2 -translate-y-1/2 text-muted" />
           <input
             ref={input}
@@ -58,7 +58,13 @@ export function SpecialtyFinder({ entries, children }: { entries: Entry[]; child
           {searching && (nothing ? "مفيش نتايج" : `النتايج: ${specialties.length + doctors.length}`)}
         </p>
 
-        {nothing && (
+        {entries.length === 0 && (
+          <div className="mt-24">
+            <h2 className="text-[20px] font-bold">الحجز من هنا لسه مفتحش</h2>
+            <p className="mt-1 text-muted">بنجهّز مواعيد الدكاترة. جرب تاني قريب.</p>
+          </div>
+        )}
+        {nothing && entries.length > 0 && (
           <div className="mt-10">
             <h2 className="text-[20px] font-bold">ملقيناش «{query.trim()}»</h2>
             <p className="mt-1 text-muted">جرب كلمة تانية زي «ضغط» أو «ركبة»، أو شوف كل التخصصات.</p>

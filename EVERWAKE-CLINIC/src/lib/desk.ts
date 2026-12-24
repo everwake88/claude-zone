@@ -17,6 +17,8 @@ export type DeskRow = {
   day: IsoDate;
   past: boolean;
   status: Status;
+  /** The day was closed after they booked it, and they have not chosen another. */
+  away: boolean;
   source: string;
   bookedOn: IsoDate;
   bookedTime: string;
@@ -37,14 +39,14 @@ export type DeskRow = {
 };
 
 type Row = {
-  id: string; starts_at: string; status: Status; source: string; created_at: string;
+  id: string; starts_at: string; status: Status; source: string; created_at: string; away_at: string | null;
   doctors: { id: string; name: string };
   patients: { name: string; phone: string; birth_year: number | null; is_demo: boolean };
   appointment_complaints: { complaint: string } | null;
   notifications: { id: string; body: string; status: string; error: string | null; created_at: string }[];
 };
 
-const COLUMNS = `id, starts_at, status, source, created_at,
+const COLUMNS = `id, starts_at, status, source, created_at, away_at,
   doctors(id, name), patients(name, phone, birth_year, is_demo),
   appointment_complaints(complaint), notifications(id, body, status, error, created_at)`;
 
@@ -64,6 +66,7 @@ async function toRows(staff: Staff, rows: Row[]): Promise<DeskRow[]> {
     day: dateOf(r.starts_at, tz),
     past: Date.parse(r.starts_at) <= now,
     status: r.status,
+    away: r.away_at !== null && (r.status === "booked" || r.status === "confirmed"),
     source: r.source,
     bookedOn: dateOf(r.created_at, tz),
     bookedTime: formatTime(r.created_at, tz),
@@ -119,9 +122,27 @@ export async function loadDay(staff: Staff, day: IsoDate): Promise<DeskRow[]> {
 }
 
 /** Coming bookings nobody has confirmed yet, soonest first, whatever day they are on. `total` counts them all. */
+/** Who is off on that day, as the desk says it. RLS shows a doctor the same lines; only their own matter to them. */
+export async function loadOff(staff: Staff, day: IsoDate): Promise<{ clinic: boolean; text: string | null; waiting: number }> {
+  const db = await staffClient();
+  const front = staff.role !== "doctor";
+  const [{ data, error }, { count }] = await Promise.all([
+    db.from("schedule_exceptions").select("doctor_id, reason, doctors(name, profile_id)").eq("date", day).eq("closed", true)
+      .returns<{ doctor_id: string | null; reason: string | null; doctors: { name: string; profile_id: string | null } | null }[]>(),
+    front ? db.from("appointments").select("id", { count: "exact", head: true }).not("away_at", "is", null).in("status", ["booked", "confirmed"]).gt("starts_at", new Date().toISOString())
+      : { count: 0 },
+  ]);
+  if (error) throw new Error(`schedule_exceptions: ${error.message}`);
+  const clinic = data.find((e) => !e.doctor_id);
+  const note = (e: { reason: string | null }) => (e.reason ? ` (${e.reason})` : "");
+  const off = clinic ? `العيادة إجازة${note(clinic)}.`
+    : data.filter((e) => front || e.doctors?.profile_id === staff.id).map((e) => `${front ? `${e.doctors!.name} إجازة` : "إنت إجازة"}${note(e)}.`).join(" ");
+  return { clinic: Boolean(clinic), text: off || null, waiting: count ?? 0 };
+}
+
 export async function loadAwaiting(staff: Staff): Promise<{ items: DeskRow[]; total: number }> {
   const { data, count, error } = await (await staffClient()).from("appointments").select(COLUMNS, { count: "exact" })
-    .eq("status", "booked").gt("starts_at", new Date().toISOString())
+    .eq("status", "booked").is("away_at", null).gt("starts_at", new Date().toISOString())
     .order("starts_at").limit(30).returns<Row[]>();
   if (error) throw new Error(`awaiting: ${error.message}`);
   return { items: await toRows(staff, data), total: count ?? data.length };

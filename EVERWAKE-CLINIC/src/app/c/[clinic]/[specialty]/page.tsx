@@ -50,10 +50,10 @@ export default async function DayPage(props: Props) {
       <KeepFresh seconds={45} />
       {moving ? (
         <BookingBar back={source === "desk" ? `/desk/appointments?day=${dateOf(moving.starts_at, clinic.timezone)}` : `/c/${clinic.slug}/b/${change}`}
-          backLabel={source === "desk" ? "سيب الميعاد زي ما هو" : "سيب ميعادي زي ما هو"} clinic={clinic.name}>
+          backLabel={moving.away ? "ارجع للحجز" : source === "desk" ? "سيب الميعاد زي ما هو" : "سيب ميعادي زي ما هو"} clinic={clinic.name}>
           <h1 className="text-[28px] font-bold sm:text-[34px]">اختار الميعاد الجديد</h1>
           <p className="mt-1 text-[16px]">
-            {source === "desk" ? `${moving.patient.name}: ` : "ميعادك دلوقتي "}
+            {source === "desk" ? `${moving.patient.name}: ` : moving.away ? "بدل ميعادك " : "ميعادك دلوقتي "}
             {longDate(dateOf(moving.starts_at, clinic.timezone))}، {formatTime(moving.starts_at, clinic.timezone)} مع {moving.doctor.name}.
           </p>
         </BookingBar>

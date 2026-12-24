@@ -43,6 +43,14 @@ export default async function DashboardPage({ searchParams }: PageProps<"/desk/d
         </nav>
       </header>
 
+      {n.doctors.length === 0 && now.bookings === 0 && (
+        <section aria-labelledby="start" className="mt-5 rounded-panel bg-white p-5">
+          <h2 id="start" className="text-[18px] font-bold">ابدأ من بيانات العيادة</h2>
+          <p className="mt-1 max-w-prose">الدكاترة ومواعيدهم والأسعار في ملف Excel واحد. أول ما ترفعه الحجز يفتح للمرضى، والأرقام هنا تبدأ تتحرك.</p>
+          <Link href="/desk/settings/clinic" className="btn btn-gold mt-4">بيانات العيادة</Link>
+        </section>
+      )}
+
       <dl className="mt-5 grid gap-px grid-cols-2 overflow-hidden rounded-panel bg-line xl:grid-cols-4">
         <Stat label="الحجوزات" value={thousands(now.bookings)} change={before && growth(now.bookings, before.bookings, period.before)}
           note={now.cancelled ? `غير اللي اتلغى: ${thousands(now.cancelled)}` : "مفيش حجز اتلغى"} />

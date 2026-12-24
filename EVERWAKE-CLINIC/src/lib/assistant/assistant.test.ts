@@ -221,7 +221,7 @@ describe("the stand-in, until the real one is connected", () => {
     expect(r[1]).toBeNull();
     expect(handed[0]![0]).toBe("confused");
   });
-  const mine: Turn["bookings"] = [{ starts_at: TIMES[0]!, doctor: "د. أحمد سامي", patient: "محمد علي", status: "booked", token: "T".repeat(24), open: true, turn: null }];
+  const mine: Turn["bookings"] = [{ starts_at: TIMES[0]!, doctor: "د. أحمد سامي", patient: "محمد علي", status: "booked", token: "T".repeat(24), open: true, away: false, turn: null }];
   it("gives the link of a booking it may talk about, and hands over one it can't see", async () => {
     expect((await chat(["عايز الغي الميعاد"], {}, mine))[0]).toContain(`/b/${"T".repeat(24)}`);
     expect(await chat(["عايز الغي الميعاد"])).toEqual([null]);
@@ -237,6 +237,18 @@ describe("the stand-in, until the real one is connected", () => {
     expect(text).toContain("can no longer be changed");
     expect(turnText({ conversation, history: [], bookings: mine, follow_ups: [] }, SITE)).not.toContain("Their turn right now");
     expect(text).not.toContain("Follow-ups");
+  });
+  it("does not call a time good on a day the clinic has closed since", async () => {
+    const off = [{ ...mine[0]!, away: true }];
+    for (const line of ["ميعادي امتى؟", "عايز اغير الميعاد"]) {
+      const [reply] = await chat([line], {}, off);
+      expect(reply).toMatch(/^بنعتذرلك[^]*\/b\/T{24}/);
+      expect(reply).not.toContain("مستنيينك");
+    }
+    expect((await chat(["ميعادي امتى؟"], {}, mine))[0]).toContain("مستنيينك");
+    const text = turnText({ conversation, history: [], bookings: off, follow_ups: [] }, SITE);
+    expect(text).toContain("can no longer see them at this time");
+    expect(text).not.toContain("waiting for the clinic to confirm");
   });
   it("knows a follow-up that is waiting for an answer, and leaves its day to the doctor", async () => {
     const back: Turn["follow_ups"] = [{ patient: "محمد علي", doctor: "د. أحمد سامي", date: "2026-12-30", token: "F".repeat(24), slot_at: "2026-12-30T15:20:00Z" }];

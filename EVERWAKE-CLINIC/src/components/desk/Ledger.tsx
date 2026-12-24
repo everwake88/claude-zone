@@ -9,18 +9,20 @@ import { toArabicDigits } from "@/lib/arabic";
 import type { DeskRow } from "@/lib/desk";
 import { formatPhone } from "@/lib/phone";
 import { dayMonth } from "@/lib/time";
-import { messageFate, SOURCES, STATUS } from "./words";
+import { AWAY, messageFate, SOURCES, STATUS } from "./words";
 
 const COLUMNS = "grid grid-cols-[74px_1fr_auto] items-center gap-x-3 sm:grid-cols-[84px_1fr_auto_28px]";
 
 /** The day as the clinic's appointment book: in time order, cancelled lines crossed out. */
-export function Ledger({ rows, frontDesk, showDoctor, isToday, isFuture }: {
+export function Ledger({ rows, frontDesk, showDoctor, isToday, isFuture, closed }: {
   rows: DeskRow[]; frontDesk: boolean; showDoctor: boolean; isToday: boolean; isFuture: boolean;
+  /** The whole clinic is off that day. */
+  closed: boolean;
 }) {
   if (rows.length === 0) {
     return (
       <p className="rounded-panel bg-white p-6 text-muted">
-        {frontDesk ? "اليوم ده فاضي. دوس «حجز جديد» لو مريض كلمك في التليفون." : "مفيش مواعيد عندك في اليوم ده."}
+        {closed ? "العيادة إجازة اليوم ده." : frontDesk ? "اليوم ده فاضي. دوس «حجز جديد» لو مريض كلمك في التليفون." : "مفيش مواعيد عندك في اليوم ده."}
       </p>
     );
   }
@@ -80,7 +82,7 @@ function Line({ r, first, frontDesk, showDoctor, isToday, isFuture, lead }: {
           </p>
         </div>
         <div className="relative flex items-center gap-2">
-          <span className={`rounded-md px-2 py-0.5 text-[14px] whitespace-nowrap ${STATUS[r.status].look} ${(startHere && waiting) || written ? "max-sm:hidden" : ""}`}>{STATUS[r.status].label}</span>
+          <span className={`rounded-md px-2 py-0.5 text-[14px] whitespace-nowrap ${(r.away ? AWAY : STATUS[r.status]).look} ${(startHere && waiting) || written ? "max-sm:hidden" : ""}`}>{(r.away ? AWAY : STATUS[r.status]).label}</span>
           {startHere && (
             <button type="button" disabled={pending} onClick={begin} aria-label={`${r.patient}: ${r.visit ? "ارجع للكشف" : "ابدأ"}`} className={`btn btn-sm ${lead ? "btn-gold" : "btn-plain"}`}>
               {pending ? "بنفتح…" : r.visit && r.status === "in_consultation" ? "ارجع للكشف" : "ابدأ"}
@@ -89,7 +91,7 @@ function Line({ r, first, frontDesk, showDoctor, isToday, isFuture, lead }: {
           {written && (
             <Link href={`/desk/visit/${written.id}`} aria-label={`تقرير ${r.patient}`} className={`btn btn-sm ${written.saved ? "btn-quiet" : "btn-plain"}`}>{written.saved ? "التقرير" : "راجع التقرير"}</Link>
           )}
-          {frontDesk && r.status === "confirmed" && !isFuture && (
+          {frontDesk && r.status === "confirmed" && !r.away && !isFuture && (
             <button type="button" disabled={pending} onClick={() => move("arrived")} className="btn btn-plain btn-sm">وصل</button>
           )}
         </div>
@@ -112,6 +114,7 @@ function Line({ r, first, frontDesk, showDoctor, isToday, isFuture, lead }: {
             <div><dt>اتحجز</dt><dd>{dayMonth(r.bookedOn)} {r.bookedTime}</dd></div>
           </dl>
 
+          {r.away && <p className="font-semibold">اليوم ده اتقفل بعد ما {r.patient} حجز. {frontDesk ? "لسه مختارش ميعاد تاني." : "الاستقبال بيشوفله ميعاد تاني."}</p>}
           {frontDesk && r.messages.length > 0 && (
             <div>
               <h3 className="text-[15px] font-semibold text-muted">رسايل واتساب</h3>
@@ -136,13 +139,14 @@ function Line({ r, first, frontDesk, showDoctor, isToday, isFuture, lead }: {
                 </>
               ) : (
                 <>
-                  {r.status === "booked" && <button type="button" disabled={pending} onClick={() => move("confirmed")} className="btn btn-gold btn-sm">أكّد الحجز</button>}
-                  {!isFuture && r.status !== "arrived" && r.status !== "confirmed" && <button type="button" disabled={pending} onClick={() => move("arrived")} className="btn btn-plain btn-sm">وصل</button>}
+                  {r.away && r.changeLink && <Link href={r.changeLink} prefetch={false} className="btn btn-gold btn-sm">اختارله ميعاد تاني</Link>}
+                  {r.status === "booked" && !r.away && <button type="button" disabled={pending} onClick={() => move("confirmed")} className="btn btn-gold btn-sm">أكّد الحجز</button>}
+                  {!isFuture && r.status !== "arrived" && (r.away || r.status !== "confirmed") && <button type="button" disabled={pending} onClick={() => move("arrived")} className="btn btn-plain btn-sm">وصل</button>}
                   {r.status === "arrived" && <button type="button" disabled={pending} onClick={() => move("confirmed")} className="btn btn-plain btn-sm">رجّعه: لسه موصلش</button>}
-                  {r.past && r.status !== "no_show" && <button type="button" disabled={pending} onClick={() => move("no_show")} className="btn btn-plain btn-sm">مجاش</button>}
+                  {r.past && !r.away && r.status !== "no_show" && <button type="button" disabled={pending} onClick={() => move("no_show")} className="btn btn-plain btn-sm">مجاش</button>}
                   {!r.demo && <a href={`tel:${r.phone}`} className="btn btn-plain btn-sm"><Phone aria-hidden size={16} /> اتصل</a>}
-                  {r.confirmLink && <a href={r.confirmLink} target="_blank" rel="noreferrer" className="btn btn-plain btn-sm">افتح واتساب</a>}
-                  {r.changeLink && <Link href={r.changeLink} prefetch={false} className="btn btn-plain btn-sm">غيّر الميعاد</Link>}
+                  {r.confirmLink && !r.away && <a href={r.confirmLink} target="_blank" rel="noreferrer" className="btn btn-plain btn-sm">افتح واتساب</a>}
+                  {r.changeLink && !r.away && <Link href={r.changeLink} prefetch={false} className="btn btn-plain btn-sm">غيّر الميعاد</Link>}
                   {waiting && <button type="button" onClick={() => setAsking(true)} className="btn btn-quiet btn-sm text-critical">إلغاء الحجز</button>}
                 </>
               )}

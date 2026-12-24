@@ -3,7 +3,7 @@
 import { useState, useTransition } from "react";
 import { cancelBooking } from "@/app/c/[clinic]/actions";
 
-export function CancelBooking({ clinic, token }: { clinic: string; token: string }) {
+export function CancelBooking({ clinic, token, away }: { clinic: string; token: string; away?: boolean }) {
   const [asking, setAsking] = useState(false);
   const [problem, setProblem] = useState<string>();
   const [pending, start] = useTransition();
@@ -14,7 +14,7 @@ export function CancelBooking({ clinic, token }: { clinic: string; token: string
   return (
     <div className="rounded-panel bg-white p-4">
       <p className="font-semibold">تلغي الحجز؟</p>
-      <p className="text-[16px] text-muted">الميعاد هيفضى لمريض تاني على طول.</p>
+      <p className="text-[16px] text-muted">{away ? "ولو احتجت ميعاد بعد كده، احجز في أي وقت." : "الميعاد هيفضى لمريض تاني على طول."}</p>
       <div className="mt-3 flex gap-2">
         <button type="button" disabled={pending} className="btn btn-critical flex-1"
           onClick={() => start(async () => setProblem((await cancelBooking(clinic, token))?.problem))}>

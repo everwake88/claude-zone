@@ -20,7 +20,7 @@ export const MESSAGES: Record<string, string> = {
   booking_received: "الحجز وصل", booking_confirmed: "تأكيد الحجز", booking_moved: "تغيير الميعاد", booking_cancelled: "إلغاء الحجز",
   reminder_24h: "التذكير الأول", reminder_2h: "التذكير الأخير", waitlist_slot_offer: "ميعاد فضي", waitlist_slot_taken: "الميعاد اتاخد",
   queue_update: "مكانه في الدور", your_turn_next: "دوره الجاي", doctor_day_schedule: "جدول الدكتور",
-  follow_up_reminder: "تذكير المتابعة", follow_up_open: "يختار ميعاد المتابعة",
+  doctor_away: "الميعاد محتاج يتغير", follow_up_reminder: "تذكير المتابعة", follow_up_open: "يختار ميعاد المتابعة",
   lab_prep: "تحضير التحاليل", lab_result_ready: "النتيجة جاهزة", result_link_code: "كود النتيجة", reply: "رد على المريض", reply_waiting: "طلب يكمّل المحادثة",
 };
 
@@ -40,6 +40,7 @@ export function messageFate(status: string, error: string | null): { text: strin
 const SKIPPED: Record<string, string> = {
   booking_changed: "متبعتتش، الميعاد اتغير", slot_taken: "متبعتتش، الميعاد اتاخد", too_late: "متبعتتش، فات وقتها", turn_passed: "متبعتتش، دوره عدى",
   order_changed: "متبعتتش، الدكتور غيّر التحاليل", result_changed: "متبعتتش، المعمل بيراجع النتيجة", follow_up_changed: "متبعتتش، الدكتور غيّر المتابعة",
+  day_closed: "متبعتتش، اليوم اتقفل",
 };
 /** Meta's error numbers that a secretary can do something about. */
 const FAILED: Record<string, string> = {
@@ -51,6 +52,9 @@ export const SOURCES: Record<string, string> = {
   web: "لينك الحجز", qr: "كارت العيادة", instagram: "إنستجرام", facebook: "فيسبوك", whatsapp: "واتساب",
   messenger: "ماسنجر", agent: "المساعد", desk: "الديسك", follow_up: "متابعة",
 };
+
+/** Instead of booked or confirmed, once their day was closed. */
+export const AWAY = { label: "محتاج ميعاد تاني", look: "bg-caution-wash text-caution" };
 
 export const STATUS: Record<Status, { label: string; look: string }> = {
   booked: { label: "مستني تأكيد", look: "bg-caution-wash text-caution" },

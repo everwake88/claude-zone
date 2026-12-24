@@ -42,6 +42,8 @@ export type Booking = {
   starts_at: string; ends_at: string; fee: number; upcoming: boolean;
   /** On the day itself, until they have been in. */
   turn: Place | null;
+  /** The clinic closed that day after they had booked it: they are to choose another time. */
+  away: boolean;
   today: IsoDate;
   clinic: Clinic;
   specialty: { slug: string; name: string };

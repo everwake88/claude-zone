@@ -17,6 +17,7 @@
     "db:reset": "supabase db reset",
     "db:test": "supabase test db",
     "demo": "node --env-file-if-exists=.env.local scripts/demo.mjs",
+    "clinic": "node --env-file-if-exists=.env.local scripts/clinic.mjs",
     "db:bundle": "node scripts/db.mjs bundle",
     "db:push": "node --env-file-if-exists=.env.local scripts/db.mjs push"
   },
@@ -24,11 +25,13 @@
     "@anthropic-ai/sdk": "^1.25.0",
     "@supabase/ssr": "^0.12.7",
     "@supabase/supabase-js": "^2.121.0",
+    "fflate": "0.8.3",
     "lucide-react": "^1.95.0",
     "next": "^16.5.3",
     "qrcode": "^1.5.4",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
+    "saxen": "11.2.0",
     "server-only": "^0.0.1",
     "zod": "^4.6.7"
   },
