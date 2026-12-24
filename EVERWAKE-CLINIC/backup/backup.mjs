@@ -149,6 +149,7 @@ const place = (f) => { const h = createHash("sha256").update(`${f.bucket}/${f.pa
 // ---------------------------------------------------------------- backup
 const all = () => (existsSync(DIR) ? readdirSync(DIR) : []).filter((f) => f.endsWith(".json") && NAME.test(f.slice(0, -5))).map((f) => f.slice(0, -5)).sort();
 const about = (name) => JSON.parse(readFileSync(join(DIR, `${name}.json`), "utf8"));
+const stale = () => { const last = all().at(-1); return !last || Date.now() - timeOf(last) > 26 * 3_600_000; };
 const timeOf = (name) => Date.parse(name.replace(/T(\d\d)(\d\d)(\d\d)Z/, "T$1:$2:$3Z"));
 
 async function backup() {
@@ -201,6 +202,20 @@ function tidy() {
   }
 }
 
+/**
+ * Every night, and again every half hour while it doesn't work. After a day of trying it stops itself:
+ * the server starts it again, and that restart is what Coolify tells people about. It says nothing
+ * about a container that is only unhealthy.
+ */
+async function daily() {
+  console.log("A backup every night at 3:30, Cairo time.");
+  for (;;) {
+    let wait = 5;
+    if (!all().some((n) => timeOf(n) >= lastNight())) await backup().catch((e) => { wait = 30; console.error(`${new Date().toISOString()} ${e.message} Trying again in half an hour.`); });
+    if (process.uptime() > 86_400 && stale()) throw new Stop("No backup for more than a day. Stopping, so that somebody is told.");
+    await new Promise((r) => setTimeout(r, wait * 60_000));
+  }
+}
 /** Half past three in the morning in Cairo, whatever the clocks do. */
 const lastNight = () => {
   const cairo = new Date(new Date().toLocaleString("en-US", { timeZone: "Africa/Cairo" })), due = new Date(cairo);
@@ -208,14 +223,6 @@ const lastNight = () => {
   if (due > cairo) due.setDate(due.getDate() - 1);
   return Date.now() - (cairo - due);
 };
-async function daily() {
-  console.log("A backup every night at 3:30, Cairo time.");
-  for (;;) {
-    let wait = 5;
-    if (!all().some((n) => timeOf(n) >= lastNight())) await backup().catch((e) => { wait = 30; console.error(`${new Date().toISOString()} ${e.message} Trying again in half an hour.`); });
-    await new Promise((r) => setTimeout(r, wait * 60_000));
-  }
-}
 
 // ---------------------------------------------------------------- restore
 async function restore(name) {
@@ -280,6 +287,6 @@ try {
   else if (what === "daily") await daily();
   else if (what === "restore") await restore(name);
   else if (what === "list") for (const n of all()) { const b = about(n); console.log(`${n}  ${mb(statSync(join(DIR, `${n}.db`)).size)}  ${b.rows["public.appointments"]} bookings, ${b.files.length} files`); }
-  else if (what === "check") { const last = all().at(-1); if (!last || Date.now() - timeOf(last) > 26 * 3_600_000) throw new Stop(last ? `The last backup is from ${last}.` : "There is no backup yet."); console.log(`Fine: ${last}.`); }
+  else if (what === "check") { const last = all().at(-1); if (stale()) throw new Stop(last ? `The last backup is from ${last}.` : "There is no backup yet."); console.log(`Fine: ${last}.`); }
   else throw new Stop("Use: node backup.mjs [daily | list | check | restore <name>]");
 } catch (e) { console.error(e instanceof Stop ? e.message : e); process.exit(1); }

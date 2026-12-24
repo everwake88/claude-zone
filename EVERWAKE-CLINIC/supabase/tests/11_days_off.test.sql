@@ -176,7 +176,7 @@ select t.book('i', 9, 'd_one', 5, '17:00', 'booked');
 select ok(not t.away('i'), 'a booking that slipped in while the day was being closed');
 do $$ begin perform public.due_messages(); end $$;
 select ok(t.away('i'), 'is found with the next messages');
-update public.appointments set starts_at = now() - interval '4 hours', ends_at = now() - interval '3 hours 40 minutes' where id = t.id('i');
+update public.appointments set starts_at = now() - interval '1 day 4 hours', ends_at = now() - interval '1 day 3 hours 40 minutes' where id = t.id('i');
 update public.appointments set away_at = now() - interval '2 days' where id = t.id('i');
 do $$ begin perform public.due_messages(); end $$;
 select ok((select status from public.appointments where id = t.id('i')) = 'cancelled', 'the day went by: cancelled, and never a no-show');

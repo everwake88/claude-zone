@@ -152,11 +152,12 @@ For real patients:
 - **A copy of our own, every night, on the VPS.** `backup/` is a small container that takes all of it at 3:30 in the morning Cairo time: every row, the staff accounts, the PDFs
   and the photos. It locks them with a password, reads the copy back before counting it, and keeps the last 14 nights and the first of each month for a year. In Coolify:
   1. New → Public repository, this repo and its branch. Build pack **Dockerfile**, Base Directory `/EVERWAKE-CLINIC`, Dockerfile Location `/backup/Dockerfile`. No domain.
-  2. Environment variables, as runtime only, not for the build: `DATABASE_URL` (Supabase → Connect → **Session pooler**, with the database password in it), `SUPABASE_URL`,
+  2. Environment variables (needed when it runs, not when it is built): `DATABASE_URL` (Supabase → Connect → **Session pooler**, with the database password in it), `SUPABASE_URL`,
      `SUPABASE_SERVICE_ROLE_KEY`, and `BACKUP_PASSWORD`, 20 characters or more.
   3. Persistent storage: a volume with the destination `/backups`. **Without it every redeploy starts from nothing.**
-  4. Healthcheck: leave Coolify's own one off, so that ours counts. The container is unhealthy when the newest backup is more than 26 hours old.
-     Look at the resource once a week, or choose the container events under Coolify's Notifications.
+  4. Healthcheck: leave Coolify's own one off, so that ours counts. The container shows as unhealthy when the newest backup is more than 26 hours old.
+     To be told: [Coolify → Notifications](https://coolify.io/docs/core/notifications/events), a channel such as email or Telegram, and the event **Resource status changes**. Coolify reports a container that
+     stops, not one that is unhealthy, so after a day without a backup this one stops itself and is started again.
   5. Deploy. The log says `… rows and … files` within a minute.
 - **Keep `BACKUP_PASSWORD` somewhere else too**, on paper or in a password manager. Without it nobody can open a backup, us included. Whoever has both the password and
   the folder can read everything, the consultations too, so only the owner should.
