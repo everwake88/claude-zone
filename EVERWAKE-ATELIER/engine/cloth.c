@@ -25,6 +25,7 @@ static inline f32 mx(f32 a, f32 b) { return a > b ? a : b; }
 static inline i32 fl(f32 x) { i32 i = (i32)x; return i - (x < (f32)i); }
 
 /* ---- memory ---- */
+void *memset(void *d, int c, unsigned long n);
 extern u8 __heap_base; static u32 top_ = 0;
 EXPORT(reset) void reset(void) { top_ = ((u32)&__heap_base + 15) & ~15u; }
 EXPORT(alloc) u32 alloc(u32 bytes) {
@@ -32,9 +33,10 @@ EXPORT(alloc) u32 alloc(u32 bytes) {
   u32 p = top_; top_ = (top_ + bytes + 31) & ~15u;
   u32 have = __builtin_wasm_memory_size(0) * 65536u;
   if (top_ > have && __builtin_wasm_memory_grow(0, (top_ - have + 65535u) / 65536u) == (unsigned long)-1) return 0;
+  __builtin_memset((void *)p, 0, top_ - p); /* a new garment must not see the last one */
   return p;
 }
-void *memset(void *d, int c, unsigned long n) { u8 *p = d; while (n--) *p++ = (u8)c; return d; }
+void *memset(void *d, int c, unsigned long n) { __asm__ volatile("local.get %0\nlocal.get %1\nlocal.get %2\nmemory.fill 0" : : "r"(d), "r"(c), "r"(n) : "memory"); return d; }
 void *memcpy(void *d, const void *s, unsigned long n) { u8 *a = d; const u8 *b = s; while (n--) *a++ = *b++; return d; }
 
 /* ---- world ---- */

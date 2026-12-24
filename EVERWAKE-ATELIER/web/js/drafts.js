@@ -330,7 +330,7 @@ export const GARMENTS = {
   },
   bomber: {
     name: N('Bomber jacket', 'جاكيت بومبر'), group: OUTER, gender: 'both',
-    options: [O.ease(28), lenOpt(0, 0, 100), opt('sleeve', 'Sleeve length', 'طول الكم', 0, 74, 0), O.sleeveW(6), O.drop(3), O.neckDrop(8), O.neckW(3), opt('zip', 'Zip closed (%)', 'إغلاق السحاب (٪)', 0, 100, 60, 5)],
+    options: [O.ease(28), lenOpt(0, 0, 100), opt('sleeve', 'Sleeve length', 'طول الكم', 0, 74, 0), O.sleeveW(6), O.drop(3), O.neckDrop(8), O.neckW(3), opt('zip', 'Zip closed (%)', 'إغلاق السحاب (%)', 0, 100, 60, 5)],
     fabrics: { main: F1('nylon', '#3f4a3c', { props: { gsm: 210, bendWarp: 28, bendWeft: 24, thick: 0.9 } }), trim: F1('rib', '#2f382d') },
     draft(m, o) {
       const g = top(m, { ...o, sleeve: (o.sleeve || longSleeve(m) + 1) - 6 }, { length: m => m.height * (m.gender === 'male' ? 0.385 : 0.355) - 6, cuffW: m => m.wrist + 13, arm: 9, sleeveSA: 1, hemSA: 1, gap: 3.2, sleeveGap: 2.4 });
@@ -341,7 +341,7 @@ export const GARMENTS = {
   },
   puffer: {
     name: N('Puffer vest', 'صديري منفوخ'), group: OUTER, gender: 'both',
-    options: [O.ease(26), lenOpt(0, 0, 100), O.neckDrop(6), O.neckW(4), opt('step', 'Quilting distance', 'مسافة التنجيد', 5, 16, 9), opt('fill', 'Filling (Pa)', 'قوة الحشو (باسكال)', 0, 60, 24, 2), opt('zip', 'Zip closed (%)', 'إغلاق السحاب (٪)', 0, 100, 100, 5)],
+    options: [O.ease(26), lenOpt(0, 0, 100), O.neckDrop(6), O.neckW(4), opt('step', 'Quilting distance', 'مسافة التنجيد', 5, 16, 9), opt('fill', 'Filling (Pa)', 'قوة الحشو (باسكال)', 0, 60, 24, 2), opt('zip', 'Zip closed (%)', 'إغلاق السحاب (%)', 0, 100, 100, 5)],
     fabrics: { main: F1('nylon', '#c2552d'), lining: F1('nylon', '#2b2f33') },
     draft(m, o) {
       const g = top({ ...m, shoulder: m.shoulder - 3 }, { ...o, sleeve: 0 }, { length: m => m.height * (m.gender === 'male' ? 0.385 : 0.36), depth: 2.5, gap: 3.4, hemSA: 1 }); openFront(g, 0, 'zip', { closed: o.zip / 100 });

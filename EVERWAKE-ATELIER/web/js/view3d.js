@@ -1,0 +1,189 @@
+// The fitting room: avatar, cloth, trims, light, picking and high-quality pictures.
+import * as THREE from '../vendor/three.js';
+import { fabricOf } from './fabrics.js';
+import { flattenEdge, inside, outline, parseRef } from './pattern.js';
+import { weave, printTile, texture, loadImage, RAMP, UNITS } from './textures.js';
+
+const V3 = THREE.Vector3, M4 = THREE.Matrix4;
+export const TONES = { porcelain: '#dcc8bc', sand: '#c9ab97', honey: '#a98468', chestnut: '#7a5644', espresso: '#4c372e', mannequin: '#d9dcdd' };
+
+export class View {
+  constructor(canvas, { small = false } = {}) {
+    this.canvas = canvas; this.small = small; const r = this.r = new THREE.WebGLRenderer({ canvas, antialias: true, preserveDrawingBuffer: false, powerPreference: 'high-performance' });
+    r.toneMapping = THREE.NeutralToneMapping; r.toneMappingExposure = 1.02; r.shadowMap.enabled = true; r.shadowMap.type = THREE.PCFShadowMap; r.setPixelRatio(Math.min(devicePixelRatio || 1, small ? 2 : 2));
+    this.aniso = Math.min(8, r.capabilities.getMaxAnisotropy());
+    const s = this.scene = new THREE.Scene(); s.background = new THREE.Color('#dfe4e6'); s.environment = studio(r); s.environmentIntensity = 0.4;
+    this.cam = new THREE.PerspectiveCamera(24, 1, 0.05, 60); this.cam.position.set(1.1, 1.25, 4.6); this.ctl = new THREE.OrbitControls(this.cam, canvas); Object.assign(this.ctl, { enableDamping: true, dampingFactor: 0.12, minDistance: 0.35, maxDistance: 9, zoomSpeed: 0.8, panSpeed: 0.8 }); this.ctl.target.set(0, 0.95, 0); this.ctl.addEventListener('change', () => this.dirty = true);
+    const key = this.key = new THREE.DirectionalLight('#fffaf4', 2.7); key.position.set(2.2, 4.3, 2.7); key.target.position.set(0, 0.9, 0); key.castShadow = true; key.shadow.mapSize.setScalar(small ? 1024 : 2048); Object.assign(key.shadow.camera, { left: -1.15, right: 1.15, top: 1.25, bottom: -1.25, near: 1, far: 9 }); key.shadow.bias = -0.0004; key.shadow.normalBias = 0.006; key.shadow.radius = 3;
+    const rim = this.rim = new THREE.DirectionalLight('#dfeaf5', 0.9); rim.position.set(-3, 2.6, -2.6); s.add(key, key.target, rim);
+    const fl = this.floor = new THREE.Mesh(new THREE.CircleGeometry(6, 64), new THREE.ShadowMaterial({ opacity: 0.16 })); fl.rotation.x = -Math.PI / 2; fl.receiveShadow = true; s.add(fl);
+    this.wearer = new THREE.Group(); s.add(this.wearer); this.garment = new THREE.Group(); s.add(this.garment); this.trims = new THREE.Group(); s.add(this.trims);
+    this.pieces = []; this.dirty = true; this.map = 'off'; this.heatRange = [0, 1]; this.tone = 'sand'; this.sel = null; this.show = { body: true, stitches: true }; this.ray = new THREE.Raycaster();
+    const loop = () => { this.raf = requestAnimationFrame(loop); if (document.hidden) return; this.tick?.(); this.play?.(); this.ctl.update(); if (this.dirty && !this.busy) { this.dirty = false; this.draw(); } }; loop();
+    new ResizeObserver(() => this.resize()).observe(canvas.parentElement); this.resize();
+  }
+  resize() { if (this.fixed) return; const b = this.canvas.parentElement.getBoundingClientRect(); if (b.width < 2 || b.height < 2) return; this.r.setSize(b.width, b.height, false); this.cam.aspect = b.width / b.height; this.cam.updateProjectionMatrix(); this.dirty = true; }
+  // the lamp turns with the camera, so the back of a garment is lit as well as the front
+  light(cam) { const c = this.ctl.target, a = Math.atan2(cam.position.x - c.x, cam.position.z - c.z), s = Math.sin(a), k = Math.cos(a); this.key.position.set(2.2 * k + 2.7 * s, 4.3, 2.7 * k - 2.2 * s); this.rim.position.set(-3 * k - 2.6 * s, 2.6, -2.6 * k + 3 * s); }
+  draw() { this.light(this.cam); this.r.render(this.scene, this.cam); }
+  look(name, ms = 380) {
+    const [c, d] = this.frameBox(), dirs = { front: [0, 0.04, 1], back: [0, 0.04, -1], left: [1, 0.04, 0], right: [-1, 0.04, 0], three: [0.42, 0.08, 1] }, v = new V3(...(dirs[name] || dirs.three)).normalize().multiplyScalar(d).add(c), p0 = this.cam.position.clone(), t0 = this.ctl.target.clone(), s0 = performance.now(), still = matchMedia('(prefers-reduced-motion: reduce)').matches || !ms;
+    // turn around the body, not through it
+    const a0 = Math.atan2(p0.x - t0.x, p0.z - t0.z), a1 = Math.atan2(v.x - c.x, v.z - c.z), da = ((a1 - a0 + Math.PI * 3) % (Math.PI * 2)) - Math.PI, r0 = Math.hypot(p0.x - t0.x, p0.z - t0.z), r1 = Math.hypot(v.x - c.x, v.z - c.z);
+    this.tick = () => { let k = still ? 1 : Math.min(1, (performance.now() - s0) / ms); const e = 1 - (1 - k) ** 3, a = a0 + da * e, r = r0 + (r1 - r0) * e; this.ctl.target.lerpVectors(t0, c, e); this.cam.position.set(this.ctl.target.x + Math.sin(a) * r, p0.y + (v.y - p0.y) * e, this.ctl.target.z + Math.cos(a) * r); this.dirty = true; if (k >= 1) this.tick = null; };
+  }
+  frameBox() { let y0 = 0, y1 = 1.8; const P = this.pos; if (P && this.zoomGarment) { y0 = 9; y1 = 0; for (let i = 1; i < P.length; i += 3) { y0 = Math.min(y0, P[i]); y1 = Math.max(y1, P[i]); } } else if (this.bodyTop) y1 = this.bodyTop; const h = (y1 - y0) * 1.12, t = Math.tan(this.cam.fov * Math.PI / 360), w = Math.max(0.75, h * 0.5); return [new V3(0, (y0 + y1) / 2, 0), Math.max(h / 2 / t, w / 2 / t / this.cam.aspect) + 0.2]; }
+
+  // ---- avatar ----
+  setBodyMesh(tris) {
+    const g = this.bg = new THREE.BufferGeometry(); g.setIndex(new THREE.BufferAttribute(tris, 1)); const m = this.skin = new THREE.MeshStandardMaterial({ color: TONES[this.tone], roughness: 0.62, envMapIntensity: 0.9 });
+    m.onBeforeCompile = sh => {
+      this.skinU = sh.uniforms; Object.assign(sh.uniforms, this.wearU ??= { uL: { value: new THREE.Vector4(1.3, 1.05, 0.9, 0.8) }, uF: { value: 1 }, uW: { value: new THREE.Color('#8d9aa0') } });
+      sh.vertexShader = 'attribute vec3 rest; attribute float trunk; varying vec3 vR; varying float vT;\n' + sh.vertexShader.replace('#include <project_vertex>', '#include <project_vertex>\n vR = rest; vT = trunk; vec4 back = mvPosition; back.z -= 0.0075; vec4 pb = projectionMatrix * back; gl_Position.z = pb.z / pb.w * gl_Position.w;');
+      sh.fragmentShader = 'varying vec3 vR; varying float vT; uniform vec4 uL; uniform float uF; uniform vec3 uW;\n' + sh.fragmentShader.replace('#include <color_fragment>', `#include <color_fragment>
+        float w = 0.0;
+        if (uF > 0.5) { float top = uL.x + 0.07, bot = uL.x - 0.095; w = max(w, step(0.5, vT) * smoothstep(bot - 0.0015, bot, vR.y) * (1.0 - smoothstep(top - 0.0015, top, vR.y))); }
+        float st = uL.z + 0.035, sb = uL.w - 0.085; w = max(w, smoothstep(sb - 0.0015, sb, vR.y) * (1.0 - smoothstep(st - 0.0015, st, vR.y)) * step(0.3, vT));
+        diffuseColor.rgb = mix(diffuseColor.rgb, uW, w);`);
+    };
+    this.bm = new THREE.Mesh(g, m); this.bm.castShadow = this.bm.receiveShadow = true; this.bm.frustumCulled = false; this.wearer.add(this.bm);
+  }
+  setBody(m, female) {
+    const g = this.bg; g.setAttribute('position', new THREE.BufferAttribute(m.pos, 3)); g.setAttribute('rest', new THREE.BufferAttribute(m.rest, 3)); g.setAttribute('trunk', new THREE.BufferAttribute(m.trunk, 1)); g.computeVertexNormals();
+    this.wearU ??= { uL: { value: new THREE.Vector4() }, uF: { value: 1 }, uW: { value: new THREE.Color('#8d9aa0') } }; this.wearU.uL.value.set(m.marks.bust, m.marks.waist, m.marks.hips, m.marks.crotch); this.wearU.uF.value = female ? 1 : 0; this.bodyTop = m.marks.top; this.setTone(this.tone); this.dirty = true;
+  }
+  moveBody(pos) { const a = this.bg.attributes.position; if (a.array.length === pos.length) { a.array.set(pos); a.needsUpdate = true; this.bg.computeVertexNormals(); this.dirty = true; } }
+  setTone(t) { this.tone = t; if (this.skin) { this.skin.color.set(TONES[t]); this.wearU?.uW.value.set(TONES[t]).lerp(new THREE.Color('#8f9ca3'), t === 'mannequin' ? 0.25 : 0.62); this.skin.roughness = t === 'mannequin' ? 0.5 : 0.62; } this.dirty = true; }
+
+  // ---- cloth ----
+  clear() { for (const p of this.pieces) { this.garment.remove(p.mesh); p.mesh.geometry.dispose(); p.mat.dispose(); } this.pieces = []; this.trims.clear(); this.stitch = this.lineSeg = null; this.fast = null; this.m = null; this.pos = null; this.dirty = true; }
+  setMesh(m, g) {
+    this.clear(); this.m = m; this.g = g; const nv = m.nv, P = this.P = new THREE.BufferAttribute(new Float32Array(nv * 6), 3), N = this.N = new THREE.BufferAttribute(new Float32Array(nv * 6), 3); P.setUsage(THREE.DynamicDrawUsage); N.setUsage(THREE.DynamicDrawUsage);
+    const uv = new Float32Array(nv * 4), xy = new Float32Array(nv * 4), side = new Float32Array(nv * 2), ed = new Float32Array(nv * 2).fill(9), hem = new Float32Array(nv * 2); this.H = new THREE.BufferAttribute(new Float32Array(nv * 2), 1);
+    uv.set(m.uv); uv.set(m.uv, nv * 2); xy.set(m.xy); xy.set(m.xy, nv * 2); side.fill(1, 0, nv); side.fill(-1, nv);
+    // distance to stitched edges and hems shapes seams and folded edges
+    m.parts.forEach((q, pi) => { const p = g.pieces[pi]; if (!p) return; const segs = []; p.pts.forEach((e, i) => { const f = flattenEdge(p.pts, i, true, 10), h = (e.sa ?? 1) >= 1.5 ? e.sa : 0; for (let k = 1; k < f.length; k++) segs.push([f[k - 1], f[k], h]); });
+      for (let i = q.v0; i < q.v0 + q.n; i++) { const x = m.xy[2 * i], y = m.xy[2 * i + 1]; let b = 9, hh = 0; for (const [a, c, h] of segs) { const dx = c[0] - a[0], dy = c[1] - a[1], L = dx * dx + dy * dy, t = L ? Math.max(0, Math.min(1, ((x - a[0]) * dx + (y - a[1]) * dy) / L)) : 0, d = Math.hypot(x - a[0] - t * dx, y - a[1] - t * dy); if (d < b) b = d; if (h && d < h + 0.05) hh = 1; } ed[i] = ed[i + nv] = b; hem[i] = hem[i + nv] = hh; } });
+    const at = { position: P, normal: N, uv: new THREE.BufferAttribute(uv, 2), aXY: new THREE.BufferAttribute(xy, 2), aSide: new THREE.BufferAttribute(side, 1), aEdge: new THREE.BufferAttribute(ed, 1), aHem: new THREE.BufferAttribute(hem, 1), aHeat: this.H }; this.at = at;
+    this.setWeld(m.weld);
+    m.parts.forEach((q, pi) => {
+      const geo = new THREE.BufferGeometry(); for (const k in at) geo.setAttribute(k, at[k]);
+      const T = m.tris.subarray(q.t0 * 3, (q.t0 + q.nt) * 3), cnt = new Map(), idx = []; for (let t = 0; t < T.length; t += 3) { const [a, b, c] = [T[t], T[t + 1], T[t + 2]]; idx.push(a, b, c, a + nv, c + nv, b + nv); for (const [i, j] of [[a, b], [b, c], [c, a]]) { const k = i < j ? i * nv + j : j * nv + i; cnt.set(k, cnt.has(k) ? null : [i, j]); } }
+      for (const e of cnt.values()) if (e) idx.push(e[0], e[0] + nv, e[1], e[1], e[0] + nv, e[1] + nv);
+      geo.setIndex(new THREE.BufferAttribute(new Uint32Array(idx), 1)); const mat = this.material(pi), mesh = new THREE.Mesh(geo, mat); mesh.castShadow = mesh.receiveShadow = true; mesh.frustumCulled = false; mesh.userData.piece = m.parts[pi].piece; this.garment.add(mesh); this.pieces.push({ id: q.piece, mesh, mat });
+    });
+    this.buildTrims(); this.move(m.pos); this.paint();
+  }
+  setWeld(w) { this.weld = w; this.acc = null; }
+  move(pos) {
+    if (!this.m || pos.length !== this.m.nv * 3) return; this.pos = pos; const nv = this.m.nv, P = this.P.array, N = this.N.array, T = this.m.tris, w = this.weld; P.set(pos); P.set(pos, nv * 3);
+    const A = this.acc ??= new Float32Array(nv * 3); A.fill(0);
+    for (let t = 0; t < T.length; t += 3) { const a = T[t] * 3, b = T[t + 1] * 3, c = T[t + 2] * 3, ux = pos[b] - pos[a], uy = pos[b + 1] - pos[a + 1], uz = pos[b + 2] - pos[a + 2], vx = pos[c] - pos[a], vy = pos[c + 1] - pos[a + 1], vz = pos[c + 2] - pos[a + 2], x = uy * vz - uz * vy, y = uz * vx - ux * vz, z = ux * vy - uy * vx; for (const q of [w[T[t]] * 3, w[T[t + 1]] * 3, w[T[t + 2]] * 3]) { A[q] += x; A[q + 1] += y; A[q + 2] += z; } }
+    for (let i = 0; i < nv; i++) { const q = w[i] * 3, l = 1 / (Math.hypot(A[q], A[q + 1], A[q + 2]) || 1), o = i * 3, e = o + nv * 3; N[o] = A[q] * l; N[o + 1] = A[q + 1] * l; N[o + 2] = A[q + 2] * l; N[e] = -N[o]; N[e + 1] = -N[o + 1]; N[e + 2] = -N[o + 2]; }
+    this.P.needsUpdate = this.N.needsUpdate = true; this.moveTrims(); this.dirty = true;
+  }
+
+  material(pi) {
+    const m = new THREE.MeshPhysicalMaterial({ side: THREE.FrontSide }); const u = m.userData.u = { uMap: { value: null }, uPrint: { value: 0 }, uPr: { value: new THREE.Matrix3() }, uIn: { value: 1 }, uTh: { value: 0.0006 }, uHemT: { value: 0.0006 }, uBias: { value: 0 }, uHeat: { value: 0 }, uSel: { value: 0 }, uShade: { value: null }, uWv: { value: 1 }, uRamp: { value: RAMP.map(c => new V3(...c)) }, uD: { value: [null, null, null] }, uDm: { value: [new THREE.Matrix3(), new THREE.Matrix3(), new THREE.Matrix3()] }, uDn: { value: 0 }, uNP: { value: new THREE.Matrix3() } };
+    void pi; m.onBeforeCompile = sh => {
+      Object.assign(sh.uniforms, u);
+      sh.vertexShader = 'attribute vec2 aXY; attribute float aSide, aEdge, aHem, aHeat; varying vec2 vXY; varying float vSide, vEdge, vHeat; uniform float uTh, uHemT, uBias;\n' + sh.vertexShader
+        .replace('#include <begin_vertex>', '#include <begin_vertex>\n float puff = smoothstep(0.0, 0.55, aEdge); transformed += objectNormal * (uTh * (0.55 + 0.45 * puff) + uHemT * aHem);\n vXY = aXY; vSide = aSide; vEdge = aEdge; vHeat = aHeat;')
+        .replace('#include <project_vertex>', '#include <project_vertex>\n if (uBias != 0.0) { vec4 bk = mvPosition; bk.z += uBias; vec4 pb = projectionMatrix * bk; gl_Position.z = pb.z / pb.w * gl_Position.w; }');
+      sh.fragmentShader = `varying vec2 vXY; varying float vSide, vEdge, vHeat; uniform sampler2D uMap, uShade; uniform float uPrint, uIn, uHeat, uSel, uWv; uniform mat3 uPr; uniform vec3 uRamp[5]; uniform sampler2D uD[3]; uniform mat3 uDm[3]; uniform int uDn;
+        vec4 dec(sampler2D s, mat3 m, vec4 c) { vec2 q = (m * vec3(vXY, 1.0)).xy; vec4 t = texture2D(s, q); float in1 = step(0.0, q.x) * step(q.x, 1.0) * step(0.0, q.y) * step(q.y, 1.0); return vec4(mix(c.rgb, t.rgb, t.a * in1), max(c.a, t.a * in1)); }\n` + sh.fragmentShader
+        .replace('#include <map_fragment>', `
+        if (uPrint > 0.5) { vec3 pr = texture2D(uMap, (uPr * vec3(vXY, 1.0)).xy).rgb; diffuseColor.rgb = vSide > 0.0 ? pr : mix(diffuseColor.rgb, pr, 0.45); }
+        
+#ifdef USE_NORMALMAP
+vec3 sd = texture2D(uShade, vNormalMapUv).rgb; float far = smoothstep(0.35, 1.6, fwidth(vNormalMapUv.x) * 40.0); diffuseColor.rgb *= mix(sd * 1.1, vec3(0.97), far);
+#endif
+
+        if (vSide > 0.0) { if (uDn > 0) diffuseColor = dec(uD[0], uDm[0], diffuseColor); if (uDn > 1) diffuseColor = dec(uD[1], uDm[1], diffuseColor); if (uDn > 2) diffuseColor = dec(uD[2], uDm[2], diffuseColor); }
+        else diffuseColor.rgb *= uIn;
+        diffuseColor.rgb *= 1.0 - 0.42 * (1.0 - smoothstep(0.0, 0.13, vEdge));
+        if (uHeat > 0.5) { float h = clamp(vHeat, 0.0, 1.0) * 4.0; int i = int(min(3.0, floor(h))); vec3 a = i == 0 ? uRamp[0] : i == 1 ? uRamp[1] : i == 2 ? uRamp[2] : uRamp[3], b = i == 0 ? uRamp[1] : i == 1 ? uRamp[2] : i == 2 ? uRamp[3] : uRamp[4]; diffuseColor.rgb = mix(a, b, h - float(i)); }`)
+        .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n if (uSel > 0.5) { float fr = pow(1.0 - abs(dot(normalize(vNormal), normalize(vViewPosition))), 2.0); totalEmissiveRadiance += vec3(0.62, 0.42, 0.12) * (0.10 + 0.5 * fr + 0.6 * (1.0 - smoothstep(0.0, 0.35, vEdge))); }');
+    };
+    return m;
+  }
+  async paint(g = this.g) {
+    this.g = g; if (!this.m) return; const job = this.paintJob = (this.paintJob || 0) + 1;
+    for (const [i, q] of this.pieces.entries()) {
+      const p = g.pieces.find(x => x.id === q.id); if (!p) continue; const f = fabricOf(g, p.fabric), m = q.mat, u = m.userData.u, w = weave(f.weave, this.aniso), tile = UNITS * f.repeat / 1000, col = new THREE.Color(f.color || '#cccccc'); void i;
+      m.color.copy(col); if (!m.normalMap) m.needsUpdate = true; const near = 1 / tile; w.normal.repeat.setScalar(1); m.normalMap = w.normal.clone(); m.normalMap.repeat.setScalar(near); m.normalMap.needsUpdate = true; m.normalScale.setScalar((f.bump ?? 1) * 0.75); u.uShade.value = w.shade; m.roughness = f.rough; m.metalness = 0; m.sheen = f.sheen || 0; m.sheenRoughness = f.weave === 'velvet' ? 0.3 : 0.55; m.sheenColor.copy(col).lerp(new THREE.Color('#ffffff'), 0.35);
+      if (f.weave === 'satin') { m.anisotropy = 0.6; m.specularIntensity = 1; } if (f.weave === 'leather') { m.clearcoat = 0.25; m.clearcoatRoughness = 0.45; }
+      m.transparent = (f.opacity ?? 1) < 1; m.opacity = f.opacity ?? 1; m.depthWrite = true; if (m.transparent) { m.forceSinglePass = false; }
+      const t = Math.max(0.0005, f.thick / 1000 * 0.5); u.uTh.value = t; u.uHemT.value = t * 1.1; u.uBias.value = (p.layer || 0) * 0.0012; u.uIn.value = 0.86; u.uSel.value = this.sel === q.id ? 1 : 0; u.uHeat.value = this.map === 'off' ? 0 : 1; q.mesh.visible = !p.hidden;
+      // print and placed graphics, measured in centimetres on the pattern
+      u.uPrint.value = 0; const pr = f.print; if (pr && pr.type !== 'solid') { let img; try { img = pr.type === 'image' && pr.src ? await loadImage(pr.src) : null; } catch { img = null; } if (job !== this.paintJob) return; const tx = texture(printTile(pr, f.color, img, this.small ? 256 : 512), true, this.aniso); u.uMap.value?.dispose?.(); u.uMap.value = tx; const s = 1 / (pr.scale || 5), a = (pr.angle || 0) * Math.PI / 180, c = Math.cos(a) * s, n = Math.sin(a) * s; u.uPr.value.set(c, n, 0, -n, c, 0, 0, 0, 1); u.uPrint.value = 1; }
+      const D = (p.decals || []).slice(0, 3); let k = 0; for (const d of D) { let img; try { img = await loadImage(d.src); } catch { continue; } if (job !== this.paintJob) return; const cv = document.createElement('canvas'), z = Math.min(1024, Math.max(img.width, img.height) * 2) / Math.max(img.width, img.height); cv.width = Math.round(img.width * z); cv.height = Math.round(img.height * z); const cx = cv.getContext('2d'); cx.drawImage(img, 0, 0, cv.width, cv.height); if (d.tint) { cx.globalCompositeOperation = 'source-in'; cx.fillStyle = d.tint; cx.fillRect(0, 0, cv.width, cv.height); } const tx = texture(cv, false, this.aniso), hgt = d.w * img.height / img.width, a = (d.rot || 0) * Math.PI / 180, c = Math.cos(a), n = Math.sin(a); u.uD.value[k] = tx; u.uDm.value[k].set(c / d.w, n / d.w, 0.5 - (c * d.x + n * d.y) / d.w, -n / hgt, c / hgt, 0.5 - (-n * d.x + c * d.y) / hgt, 0, 0, 1); k++; }
+      for (let j = k; j < 3; j++) u.uD.value[j] ??= blank(); u.uDn.value = k; u.uMap.value ??= blank(); m.needsUpdate = m.needsUpdate || false; m.needsUpdate = true; this.dirty = true;
+    }
+    this.colorTrims();
+  }
+  select(id) { this.sel = id; for (const q of this.pieces) q.mat.userData.u.uSel.value = id && q.id === id ? 1 : 0; this.dirty = true; }
+  heat(kind, values, lo, hi) { this.map = kind; for (const q of this.pieces) q.mat.userData.u.uHeat.value = kind === 'off' ? 0 : 1; if (values && this.H && values.length * 2 === this.H.array.length) { const n = values.length, A = this.H.array; for (let i = 0; i < n; i++) A[i] = A[i + n] = (values[i] - lo) / (hi - lo); this.H.needsUpdate = true; } this.trims.visible = kind === 'off'; this.dirty = true; }
+
+  // ---- stitches, buttons, zips ----
+  locate(pi, x, y) { // triangle and weights of a pattern position
+    const q = this.m.parts[pi], T = this.m.tris, X = this.m.xy; const G = (this.grids ??= new Map()).get(pi) || (() => { const o = new Map(), c = this.m.h * 1.2; for (let t = q.t0; t < q.t0 + q.nt; t++) { const v = [T[3 * t], T[3 * t + 1], T[3 * t + 2]], x0 = Math.min(...v.map(i => X[2 * i])), x1 = Math.max(...v.map(i => X[2 * i])), y0 = Math.min(...v.map(i => X[2 * i + 1])), y1 = Math.max(...v.map(i => X[2 * i + 1])); for (let i = Math.floor(x0 / c); i <= Math.floor(x1 / c); i++) for (let j = Math.floor(y0 / c); j <= Math.floor(y1 / c); j++) { const k = i + ',' + j; (o.get(k) || o.set(k, []).get(k)).push(t); } } this.grids.set(pi, o); return o; })(), c = this.m.h * 1.2;
+    let b = null, bs = -0.35; for (const t of G.get(Math.floor(x / c) + ',' + Math.floor(y / c)) || []) { const i = T[3 * t], j = T[3 * t + 1], k = T[3 * t + 2], ax = X[2 * i], ay = X[2 * i + 1], bx = X[2 * j] - ax, by = X[2 * j + 1] - ay, cx = X[2 * k] - ax, cy = X[2 * k + 1] - ay, D = bx * cy - cx * by, u = ((x - ax) * cy - cx * (y - ay)) / D, w = (bx * (y - ay) - (x - ax) * by) / D, s = Math.min(u, w, 1 - u - w); if (s > bs) { bs = s; b = [i, j, k, 1 - u - w, u, w]; } }
+    return b;
+  }
+  point(b, out, lift = 0) { const P = this.pos, N = this.N.array; for (let c = 0; c < 3; c++) out.setComponent(c, P[3 * b[0] + c] * b[3] + P[3 * b[1] + c] * b[4] + P[3 * b[2] + c] * b[5] + lift * (N[3 * b[0] + c] * b[3] + N[3 * b[1] + c] * b[4] + N[3 * b[2] + c] * b[5])); return out; }
+  normal(b, out) { const N = this.N.array; for (let c = 0; c < 3; c++) out.setComponent(c, N[3 * b[0] + c] * b[3] + N[3 * b[1] + c] * b[4] + N[3 * b[2] + c] * b[5]); return out.normalize(); }
+  buildTrims() {
+    this.trims.clear(); this.grids = new Map(); const g = this.g, st = []; g.pieces.forEach((p, pi) => { if (p.hidden || p.liningOf) return; const f = fabricOf(g, p.fabric), th = f.thick / 1000; for (const s of stitchPaths(g, p)) for (const [a, b] of s.dashes) { const A = this.locate(pi, a[0], a[1]), B = this.locate(pi, b[0], b[1]); if (A && B) st.push({ a: A, b: B, pi, th: th * (s.hem ? 1.05 : 0.55) + 0.00025 }); } });
+    this.stitches = st; if (st.length) { const geo = new THREE.CapsuleGeometry(0.00028, 1, 2, 5); geo.rotateZ(Math.PI / 2); this.stitch = new THREE.InstancedMesh(geo, new THREE.MeshStandardMaterial({ roughness: 0.6 }), st.length); this.stitch.frustumCulled = false; this.stitch.receiveShadow = true; this.trims.add(this.stitch); } else this.stitch = null;
+    const B = []; for (const b of g.buttons || []) { const pi = g.pieces.findIndex(p => p.id === b.a.piece); if (pi < 0) continue; const l = this.locate(pi, b.a.x, b.a.y); if (l) B.push({ l, size: b.size || 1.1, th: fabricOf(g, g.pieces[pi].fabric).thick / 1000 }); } for (const b of g.studs || []) { const pi = g.pieces.findIndex(p => p.id === b.piece); if (pi < 0) continue; const l = this.locate(pi, b.x, b.y); if (l) B.push({ l, size: b.size || 1.1, th: fabricOf(g, g.pieces[pi].fabric).thick / 1000 }); }
+    this.buttons = B; if (B.length) { this.button = new THREE.InstancedMesh(buttonGeo(), new THREE.MeshPhysicalMaterial({ color: g.buttonColor || '#e9e6df', roughness: 0.28, clearcoat: 0.5 }), B.length); this.button.castShadow = true; this.button.frustumCulled = false; this.trims.add(this.button); } else this.button = null;
+    const Z = []; for (const s of g.seams) if (s.kind === 'zip') for (const [side, refs] of [['a', s.a], ['b', s.b]]) for (const r of refs) { const q = parseRef(r), pi = g.pieces.findIndex(p => p.id === q.piece), p = g.pieces[pi]; if (!p) continue; const i = p.pts.findIndex(e => e.id === q.edge); let f = flattenEdge(p.pts, i, true, 8); if (q.rev) f = f.slice().reverse(); const inn = q.rev ? -1 : 1; for (const [x, y, nx, ny] of walk(f, 0.42)) { const l = this.locate(pi, x + nx * inn * 0.02, y + ny * inn * 0.02), l2 = this.locate(pi, x + nx * inn * 0.6, y + ny * inn * 0.6); if (l && l2) Z.push({ l, l2, side }); } }
+    this.zips = Z; if (Z.length) { this.zip = new THREE.InstancedMesh(new THREE.BoxGeometry(0.0052, 0.0019, 0.0022), new THREE.MeshStandardMaterial({ color: g.zipColor || '#b9bcbe', metalness: 0.9, roughness: 0.32 }), Z.length); this.zip.castShadow = true; this.zip.frustumCulled = false; this.trims.add(this.zip); } else this.zip = null;
+    this.colorTrims();
+  }
+  colorTrims() { if (!this.stitch || !this.g) return; const c = new THREE.Color(), cs = this.g.pieces.map(p => { const f = fabricOf(this.g, p.fabric), h = {}; c.set(f.color || '#ccc').getHSL(h); return this.g.thread ? new THREE.Color(this.g.thread) : new THREE.Color().setHSL(h.h, h.s * 0.8, h.l > 0.5 ? h.l * 0.8 : Math.min(1, h.l * 1.25 + 0.06)); }); this.stitches.forEach((s, i) => this.stitch.setColorAt(i, cs[s.pi])); if (this.stitch.instanceColor) this.stitch.instanceColor.needsUpdate = true; if (this.button && this.g.buttonColor) this.button.material.color.set(this.g.buttonColor); if (this.zip && this.g.zipColor) this.zip.material.color.set(this.g.zipColor); this.dirty = true; }
+  moveTrims() {
+    const a = new V3(), b = new V3(), n = new V3(), x = new V3(), z = new V3(), m = new M4();
+    if (this.stitch) { this.stitches.forEach((s, i) => { this.point(s.a, a, s.th); this.point(s.b, b, s.th); x.subVectors(b, a); const l = x.length() || 1e-6; x.multiplyScalar(1 / l); this.normal(s.a, n); z.crossVectors(x, n).normalize(); n.crossVectors(z, x); m.makeBasis(x.multiplyScalar(l * 0.92), n, z).setPosition(a.add(b).multiplyScalar(0.5)); this.stitch.setMatrixAt(i, m); }); this.stitch.instanceMatrix.needsUpdate = true; }
+    if (this.button) { this.buttons.forEach((q, i) => { this.point(q.l, a, q.th + 0.0018); this.normal(q.l, n); x.set(1, 0, 0); if (Math.abs(n.x) > 0.8) x.set(0, 1, 0); z.crossVectors(x, n).normalize(); x.crossVectors(n, z).normalize(); const s = q.size / 100; m.makeBasis(x.multiplyScalar(s), n.multiplyScalar(s), z.multiplyScalar(s)).setPosition(a); this.button.setMatrixAt(i, m); }); this.button.instanceMatrix.needsUpdate = true; }
+    if (this.zip) { this.zips.forEach((q, i) => { this.point(q.l, a, 0.0006); this.point(q.l2, b, 0.0006); this.normal(q.l, n); x.subVectors(b, a).normalize(); z.crossVectors(x, n).normalize(); n.crossVectors(z, x); m.makeBasis(x, z, n).setPosition(a.addScaledVector(x, 0.0008)); this.zip.setMatrixAt(i, m); }); this.zip.instanceMatrix.needsUpdate = true; }
+  }
+
+  // ---- picking ----
+  pick(cx, cy) { if (!this.pieces.length) return null; const r = this.canvas.getBoundingClientRect(); this.ray.setFromCamera(new THREE.Vector2((cx - r.left) / r.width * 2 - 1, 1 - (cy - r.top) / r.height * 2), this.cam); let best = null; for (const q of this.pieces) { if (!q.mesh.visible) continue; q.mesh.geometry.boundingSphere = new THREE.Sphere(new V3(0, 1, 0), 3); const h = this.ray.intersectObject(q.mesh, false)[0]; if (h && (!best || h.distance < best.distance)) best = { distance: h.distance, point: h.point, piece: q.id, face: h.face }; } if (best && this.bm.visible) { this.bg.boundingSphere = new THREE.Sphere(new V3(0, 1, 0), 3); const b = this.ray.intersectObject(this.bm, false)[0]; if (b && b.distance < best.distance - 0.02) return null; } if (best) { const nv = this.m.nv, { a, b, c } = best.face, q = [a, b, c].map(i => i % nv), A = new V3().fromArray(this.pos, q[0] * 3), B = new V3().fromArray(this.pos, q[1] * 3), C = new V3().fromArray(this.pos, q[2] * 3), w = THREE.Triangle.getBarycoord(best.point, A, B, C, new V3()) || new V3(1, 0, 0), X = this.m.xy; best.xy = [0, 1].map(k => X[2 * q[0] + k] * w.x + X[2 * q[1] + k] * w.y + X[2 * q[2] + k] * w.z); } return best; }
+  onPlane(cx, cy, p) { const r = this.canvas.getBoundingClientRect(); this.ray.setFromCamera(new THREE.Vector2((cx - r.left) / r.width * 2 - 1, 1 - (cy - r.top) / r.height * 2), this.cam); const n = this.cam.getWorldDirection(new V3()), o = new V3(); return this.ray.ray.intersectPlane(new THREE.Plane().setFromNormalAndCoplanarPoint(n, p), o); }
+
+  // ---- pictures: many soft-light passes averaged ----
+  async photo({ w = 1600, h = 2000, passes = 40, bg = null, onStep } = {}) {
+    const r = this.r, T = THREE.HalfFloatType, tgt = new THREE.WebGLRenderTarget(w, h, { type: T, samples: 0 }), sum = new THREE.WebGLRenderTarget(w, h, { type: THREE.FloatType }), sum2 = sum.clone(), cam = this.cam.clone(); cam.aspect = w / h; if (this.cam.aspect > cam.aspect) cam.fov = 2 * Math.atan(Math.tan(this.cam.fov * Math.PI / 360) * Math.min(this.cam.aspect / cam.aspect, 1.0)) * 180 / Math.PI; cam.updateProjectionMatrix();
+    const quad = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), new THREE.ShaderMaterial({ uniforms: { a: { value: null }, b: { value: null }, k: { value: 0 } }, vertexShader: 'varying vec2 v; void main(){ v = uv; gl_Position = vec4(position.xy, 0., 1.); }', fragmentShader: 'varying vec2 v; uniform sampler2D a, b; uniform float k; void main(){ gl_FragColor = mix(texture2D(a, v), texture2D(b, v), k); }', depthTest: false, depthWrite: false })), qs = new THREE.Scene(), qc = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1); qs.add(quad); quad.frustumCulled = false;
+    this.light(cam); const kp = this.key.position.clone(), bg0 = this.scene.background; if (bg) { this.scene.background = null; r.setClearColor(0, 0); } const halt = (b, k) => { let f = 1, x = 0; while (k > 0) { f /= b; x += f * (k % b); k = Math.floor(k / b); } return x; }; const shBias = this.key.shadow.radius; this.key.shadow.radius = 1; let A = sum, B = sum2; const tm = r.toneMapping; const sel = this.sel; this.select(null); this.busy = true;
+    try { for (let i = 0; i < passes; i++) { cam.setViewOffset(w, h, halt(2, i + 1) - 0.5, halt(3, i + 1) - 0.5, w, h); const a = halt(2, i + 1) * Math.PI * 2, q = Math.sqrt(halt(5, i + 1)) * 0.75; this.key.position.set(kp.x + Math.cos(a) * q, kp.y + Math.sin(a) * q * 0.8, kp.z + Math.sin(a) * q * 0.4); r.toneMapping = THREE.NoToneMapping; r.setRenderTarget(tgt); r.render(this.scene, cam); quad.material.uniforms.a.value = A.texture; quad.material.uniforms.b.value = tgt.texture; quad.material.uniforms.k.value = 1 / (i + 1); r.setRenderTarget(B); r.render(qs, qc); [A, B] = [B, A]; if (i % 4 === 3) { onStep?.((i + 1) / passes); await new Promise(f => setTimeout(f)); } }
+      const out = new THREE.WebGLRenderTarget(w, h, { type: THREE.UnsignedByteType }), fin = new THREE.ShaderMaterial({ uniforms: { a: { value: A.texture }, e: { value: r.toneMappingExposure } }, vertexShader: quad.material.vertexShader, fragmentShader: `varying vec2 v; uniform sampler2D a; uniform float e;
+        vec3 neutral(vec3 c){ c *= e; float s = .8 - .04, d = .15; float x = min(c.r, min(c.g, c.b)); float o = x < .08 ? x - 6.25*x*x : .04; c -= o; float p = max(c.r, max(c.g, c.b)); if (p < s) return c; float q = 1. - s; float n = 1. - q*q/(p + q - s); c *= n/p; float g = 1. - 1./(d*(p - n) + 1.); return mix(c, vec3(n), g); }
+        void main(){ vec4 t = texture2D(a, v); vec3 c = neutral(t.a > .001 ? t.rgb / max(t.a, .001) : t.rgb); c = mix(c * 12.92, 1.055 * pow(max(c, vec3(0.)), vec3(1./2.4)) - .055, step(vec3(.0031308), c)); gl_FragColor = vec4(c, t.a); }`, depthTest: false }); quad.material = fin; r.setRenderTarget(out); r.render(qs, qc); const px = new Uint8Array(w * h * 4); r.readRenderTargetPixels(out, 0, 0, w, h, px); const c = document.createElement('canvas'); c.width = w; c.height = h; const x = c.getContext('2d'), id = x.createImageData(w, h); for (let y = 0; y < h; y++) id.data.set(px.subarray((h - 1 - y) * w * 4, (h - y) * w * 4), y * w * 4); x.putImageData(id, 0, 0); out.dispose(); if (bg && bg !== 'clear') { x.globalCompositeOperation = 'destination-over'; x.fillStyle = bg; x.fillRect(0, 0, w, h); } return c;
+    } finally { this.busy = false; r.setRenderTarget(null); r.toneMapping = tm; this.key.position.copy(kp); this.key.shadow.radius = shBias; this.scene.background = bg0; tgt.dispose(); sum.dispose(); sum2.dispose(); this.select(sel); this.dirty = true; }
+  }
+}
+
+let _b; const blank = () => _b ??= (() => { const t = new THREE.DataTexture(new Uint8Array([0, 0, 0, 0]), 1, 1); t.needsUpdate = true; return t; })();
+function studio(r) { // softboxes in a pale room
+  const s = new THREE.Scene(), box = (c, i, w, h, p) => { const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({ color: new THREE.Color(c).multiplyScalar(i), side: THREE.DoubleSide })); m.position.set(...p); m.lookAt(0, 0, 0); s.add(m); };
+  s.add(new THREE.Mesh(new THREE.SphereGeometry(12, 32, 16), new THREE.MeshBasicMaterial({ color: '#8b9296', side: THREE.BackSide }))); box('#fff7ee', 9, 4, 5, [5, 5, 6]); box('#eaf2fa', 5, 3, 6, [-7, 2.5, 2]); box('#ffffff', 6, 8, 3, [0, 8.5, 0]); box('#f3f7fb', 3, 3, 5, [2, 2, -8]); box('#6d7478', 1, 20, 20, [0, -4, 0]);
+  const p = new THREE.PMREMGenerator(r), t = p.fromScene(s, 0.03).texture; p.dispose(); return t;
+}
+function buttonGeo() { const s = new THREE.Shape(); s.absarc(0, 0, 0.5, 0, Math.PI * 2); for (const [x, y] of [[1, 1], [-1, 1], [-1, -1], [1, -1]]) { const h = new THREE.Path(); h.absarc(x * 0.11, y * 0.11, 0.055, 0, Math.PI * 2, true); s.holes.push(h); } const g = new THREE.ExtrudeGeometry(s, { depth: 0.1, bevelEnabled: true, bevelThickness: 0.06, bevelSize: 0.05, bevelOffset: -0.05, bevelSegments: 3, curveSegments: 20 }); g.translate(0, 0, -0.05); g.rotateX(-Math.PI / 2); return g; }
+function* walk(f, step, s0 = 0) { let s = s0; for (let i = 1; i < f.length; i++) { const a = f[i - 1], b = f[i], l = Math.hypot(b[0] - a[0], b[1] - a[1]); if (!l) continue; const tx = (b[0] - a[0]) / l, ty = (b[1] - a[1]) / l; while (s < l) { yield [a[0] + tx * s, a[1] + ty * s, -ty, tx]; s += step; } s -= l; } }
+
+// topstitch rows: set by hand on an edge, or the usual finish for that kind of edge
+export function edgeStitch(g, p, e) {
+  if (e.stitch) return e.stitch; if (g.autoStitch === false) return null; const f = fabricOf(g, p.fabric), knit = f.group === 'knit';
+  if ((e.sa ?? 1) >= 1.5) return { d: e.sa - 0.35, rows: knit ? 2 : 1, gap: 0.5, hem: true }; if (p.patchOf) return { d: 0.2, rows: 1 };
+  if (/^(stand|fall|cuff|waistband|collar)/.test(p.id.split('.').pop()) && (p.stiff || 1) >= 3) return { d: 0.5, rows: 1 }; return null;
+}
+export function stitchPaths(g, p) {
+  const out = [], poly = outline(p, 12); p.pts.forEach((e, i) => { const st = edgeStitch(g, p, e); if (!st || st.none) return; const f = flattenEdge(p.pts, i, true, 24), len = st.len || 0.3, gap = 0.1; for (let r = 0; r < (st.rows || 1); r++) { const d = st.d + r * (st.gap || 0.5), dashes = []; let prev = null, k = 0; for (const [x, y, nx, ny] of walk(f, (len + gap) / 2, d * 0.5)) { const q = [x + nx * d, y + ny * d]; if (k++ % 2 && prev) { if (inside(poly, ...q) && inside(poly, ...prev) && Math.hypot(q[0] - prev[0], q[1] - prev[1]) < len * 1.6) dashes.push([prev, [prev[0] + (q[0] - prev[0]) * 1.5, prev[1] + (q[1] - prev[1]) * 1.5]]); } prev = q; } out.push({ edge: e.id, dashes, hem: st.hem }); } });
+  for (const l of p.lines || []) if (l.stitch) l.pts.slice(0, l.closed ? undefined : -1).forEach((_, i) => { const f = flattenEdge(l.pts, i, !!l.closed, 24), dashes = []; let prev = null, k = 0; for (const [x, y] of walk(f, 0.2)) { const q = [x, y]; if (k++ % 2 && prev) dashes.push([prev, [prev[0] + (q[0] - prev[0]) * 1.5, prev[1] + (q[1] - prev[1]) * 1.5]]); prev = q; } out.push({ line: l.id, dashes }); });
+  return out;
+}

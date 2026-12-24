@@ -7,7 +7,7 @@
 const f = (en, ar, group, m, look) => ({ name: { en, ar }, group, ...m, ...look });
 export const FABRICS = {
   jersey: f('Cotton jersey', 'جيرسيه قطن', 'knit', { gsm: 180, thick: 0.6, warp: 260, weft: 130, shear: 60, bendWarp: 3, bendWeft: 2, limit: 0.32, friction: 0.35 }, { weave: 'jersey', rough: 0.92, sheen: 0.25, repeat: 1.4 }),
-  heavyJersey: f('Heavy jersey 240', 'جيرسيه ثقيل ٢٤٠', 'knit', { gsm: 240, thick: 0.85, warp: 420, weft: 240, shear: 95, bendWarp: 9, bendWeft: 7, limit: 0.24, friction: 0.38 }, { weave: 'jersey', rough: 0.94, sheen: 0.25, repeat: 1.7 }),
+  heavyJersey: f('Heavy jersey 240', 'جيرسيه ثقيل 240', 'knit', { gsm: 240, thick: 0.85, warp: 420, weft: 240, shear: 95, bendWarp: 9, bendWeft: 7, limit: 0.24, friction: 0.38 }, { weave: 'jersey', rough: 0.94, sheen: 0.25, repeat: 1.7 }),
   rib: f('Cotton rib', 'ريب قطن', 'knit', { gsm: 260, thick: 1.1, warp: 380, weft: 70, shear: 60, bendWarp: 10, bendWeft: 5, limit: 0.7, friction: 0.45 }, { weave: 'rib', rough: 0.93, sheen: 0.25, repeat: 3 }),
   pique: f('Piqué', 'بيكيه', 'knit', { gsm: 210, thick: 0.8, warp: 420, weft: 260, shear: 90, bendWarp: 8, bendWeft: 6, limit: 0.22, friction: 0.35 }, { weave: 'pique', rough: 0.9, sheen: 0.2, repeat: 2.2 }),
   fleece: f('Brushed fleece', 'فليس قطن', 'knit', { gsm: 330, thick: 1.9, warp: 620, weft: 380, shear: 150, bendWarp: 30, bendWeft: 24, limit: 0.2, friction: 0.45 }, { weave: 'fleece', rough: 0.97, sheen: 0.5, repeat: 2 }),
@@ -16,7 +16,7 @@ export const FABRICS = {
   oxford: f('Oxford', 'أكسفورد', 'woven', { gsm: 145, thick: 0.4, warp: 3400, weft: 2400, shear: 85, bendWarp: 14, bendWeft: 11, limit: 0.05, friction: 0.32 }, { weave: 'plain', rough: 0.85, sheen: 0.1, repeat: 1.4 }),
   linen: f('Linen', 'كتان', 'woven', { gsm: 170, thick: 0.45, warp: 4200, weft: 3600, shear: 60, bendWarp: 26, bendWeft: 20, limit: 0.03, friction: 0.3 }, { weave: 'linen', rough: 0.88, sheen: 0.08, repeat: 1.6 }),
   twill: f('Cotton twill', 'تويل قطن', 'woven', { gsm: 245, thick: 0.5, warp: 4800, weft: 3200, shear: 120, bendWarp: 32, bendWeft: 20, limit: 0.04, friction: 0.35 }, { weave: 'twill', rough: 0.82, sheen: 0.12, repeat: 1.2 }),
-  denim: f('Denim 12 oz', 'دنيم ١٢ أونصة', 'woven', { gsm: 407, thick: 0.85, warp: 6500, weft: 4200, shear: 230, bendWarp: 95, bendWeft: 55, limit: 0.035, friction: 0.42 }, { weave: 'denim', rough: 0.88, sheen: 0.08, repeat: 1.5 }),
+  denim: f('Denim 12 oz', 'دنيم 12 أونصة', 'woven', { gsm: 407, thick: 0.85, warp: 6500, weft: 4200, shear: 230, bendWarp: 95, bendWeft: 55, limit: 0.035, friction: 0.42 }, { weave: 'denim', rough: 0.88, sheen: 0.08, repeat: 1.5 }),
   suiting: f('Wool suiting', 'صوف بدل', 'woven', { gsm: 250, thick: 0.5, warp: 2400, weft: 1700, shear: 60, bendWarp: 15, bendWeft: 11, limit: 0.07, friction: 0.32 }, { weave: 'twill', rough: 0.8, sheen: 0.3, repeat: 0.9 }),
   crepe: f('Crêpe', 'كريب', 'woven', { gsm: 175, thick: 0.4, warp: 1300, weft: 900, shear: 32, bendWarp: 6, bendWeft: 4.5, limit: 0.1, friction: 0.3 }, { weave: 'crepe', rough: 0.76, sheen: 0.2, repeat: 1.2 }),
   nida: f('Nida (abaya)', 'ندى (عبايات)', 'woven', { gsm: 190, thick: 0.4, warp: 1500, weft: 1100, shear: 30, bendWarp: 5, bendWeft: 4, limit: 0.08, friction: 0.26 }, { weave: 'plain', rough: 0.62, sheen: 0.25, repeat: 0.7 }),
