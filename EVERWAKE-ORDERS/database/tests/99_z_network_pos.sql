@@ -187,8 +187,21 @@ begin
   assert j -> 0 ->> 'kind' = 'cancel' and j -> 0 ->> 'pos_ref' = 'f-10', j::text;
   -- something a retry can't fix: stops, and the branch hears about it
   update everwake.pos_jobs set kind = 'order' , order_id = (select min(id) from everwake.orders where tenant_id = t) where id = (j -> 0 ->> 'id')::bigint;
-  perform everwake.pos_result(jsonb_build_object('id', j -> 0 -> 'id', 'ok', false, 'final', true, 'error', 'Not matched: كفتة'));
+  perform everwake.pos_result(jsonb_build_object('id', j -> 0 -> 'id', 'ok', false, 'final', true, 'error', 'Not matched: x', 'error_ar', 'أصناف مش مربوطة: كفتة'));
   assert (select status from everwake.pos_jobs where id = (j -> 0 ->> 'id')::bigint) = 'failed';
+
+  assert exists (select 1 from everwake.outbox where tenant_id = t and body like '%مش مربوطة: كفتة%'), 'the branch reads why, in Arabic';
+
+  -- a look every five minutes; a notice from there brings it forward, but not a flood of them
+  update everwake.pos_connections set next_pull_at = now(), status = 'on', config = config || '{"reference": 7788}' where id = pc;
+  j := everwake.pos_pull_claim(5);
+  assert exists (select 1 from jsonb_array_elements(j) e where e ->> 'id' = pc::text and jsonb_typeof(e -> 'open_refs') = 'array'), j::text;
+  assert everwake.pos_nudge((select hook_token from everwake.pos_connections where id = pc)) = 0, 'just looked';
+  update everwake.pos_connections set next_pull_at = now() + interval '4 minutes' where id = pc;
+  assert everwake.pos_nudge('nobody') = 0 and everwake.pos_nudge(null) = 0 and everwake.pos_nudge('foodics', '1') = 0 and everwake.pos_nudge('foodics', null) = 0;
+  assert everwake.pos_nudge('foodics', '7788') = (select count(*) from everwake.pos_connections where id = pc and provider = 'foodics');
+  update everwake.pos_connections set next_pull_at = now() + interval '4 minutes' where id = pc;
+  assert everwake.pos_nudge((select hook_token from everwake.pos_connections where id = pc)) = 1;
 
   -- stock: the first look only remembers what is there; sold out there is sold out here, and back again;
   -- a dish the team switched off here stays off while nothing changes there
@@ -219,6 +232,7 @@ begin
   assert not has_table_privilege('authenticated', 'everwake.web_carts', 'select');
   assert not has_function_privilege('authenticated', 'everwake.pos_connection(uuid)', 'execute');
   assert not has_function_privilege('authenticated', 'everwake.pos_save(uuid, jsonb)', 'execute');
+  assert not has_function_privilege('authenticated', 'everwake.pos_nudge(text, text)', 'execute');
   assert not has_function_privilege('authenticated', 'everwake.online_checkout_create(jsonb)', 'execute');
   assert has_function_privilege('authenticated', 'everwake.pos_view(uuid)', 'execute');
 end $$;

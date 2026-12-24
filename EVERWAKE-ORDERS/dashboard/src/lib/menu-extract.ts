@@ -1,4 +1,5 @@
 import 'server-only';
+import { publicUrl } from './public-url';
 import { popupSiteMenu } from './menu-sites';
 import type { ExtractedMenu } from './types';
 
@@ -214,19 +215,6 @@ export function tidy(m: ExtractedMenu): ExtractedMenu {
 }
 
 // a web page → readable text for the model
-// only public web pages: never the server's own network
-function publicUrl(raw: string): URL {
-  let u: URL;
-  try { u = new URL(raw); } catch { throw new Error('That is not a valid link'); }
-  if (!['http:', 'https:'].includes(u.protocol)) throw new Error('Only http(s) links can be imported');
-  const h = u.hostname.toLowerCase();
-  if (h === 'localhost' || h.endsWith('.local') || h.endsWith('.internal') || h === '0.0.0.0' || h.startsWith('[') ||
-      /^(127\.|10\.|192\.168\.|169\.254\.|172\.(1[6-9]|2\d|3[01])\.|0\.)/.test(h) || /^\d+$/.test(h)) {
-    throw new Error('That link points to a private address');
-  }
-  return u;
-}
-
 // A restaurant's menu page → everything the AI can read from it:
 //  · the visible text
 //  · the data a modern site ships for its own JavaScript (JSON-LD, Next.js /

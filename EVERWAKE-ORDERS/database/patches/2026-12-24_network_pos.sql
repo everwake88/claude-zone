@@ -745,7 +745,7 @@ begin
   return v;
 end $$;
 
--- p: {id, ok, skip, pos_ref, pos_no, error, final}
+-- p: {id, ok, skip, pos_ref, pos_no, error, error_ar (for the branch's WhatsApp), final}
 create or replace function everwake.pos_result(p jsonb)
 returns void language plpgsql security definer set search_path = everwake, pg_temp as $$
 declare j everwake.pos_jobs%rowtype; o everwake.orders%rowtype; v_ok boolean := coalesce((p ->> 'ok')::boolean, false); v_dead boolean;
@@ -766,7 +766,7 @@ begin
   -- the branch must know: nobody at the cashier will see this order otherwise
   if v_dead and j.kind = 'order' then
     select * into o from everwake.orders where id = j.order_id;
-    perform everwake.queue_ops_ticket(o.tenant_id, o.branch_id, '⚠️ الطلب ' || o.order_no || ' موصلش لسيستم الكاشير، سجّلوه بإيديكم. السبب: ' || left(coalesce(p ->> 'error', '?'), 160));
+    perform everwake.queue_ops_ticket(o.tenant_id, o.branch_id, '⚠️ الطلب ' || o.order_no || ' موصلش لسيستم الكاشير، سجّلوه بإيديكم. السبب: ' || left(coalesce(p ->> 'error_ar', p ->> 'error', '?'), 160));
   end if;
 end $$;
 
@@ -790,11 +790,25 @@ begin
                 order by next_pull_at limit p_limit for update skip locked),
   u as (update everwake.pos_connections c set next_pull_at = now() + interval '5 minutes' from due where c.id = due.id returning c.*)
   select coalesce(jsonb_agg(everwake.pos_connection(u.id) || jsonb_build_object('open_refs', coalesce((
-           select jsonb_agg(j.pos_ref) from everwake.pos_jobs j join everwake.orders o on o.id = j.order_id
+           select jsonb_agg(jsonb_build_object('ref', j.pos_ref, 'delivery', o.delivery_method = 'delivery', 'paid', o.payment_status = 'paid'))
+             from everwake.pos_jobs j join everwake.orders o on o.id = j.order_id
             where j.connection_id = u.id and j.kind = 'order' and j.status = 'sent' and j.pos_ref is not null
               and o.status in ('placed', 'accepted', 'preparing', 'ready', 'out_for_delivery') and o.placed_at > now() - interval '1 day'), '[]'::jsonb))), '[]'::jsonb)
     into v from u;
   return v;
+end $$;
+
+-- "something changed there": look now instead of within five minutes, at most every ten seconds.
+-- By the connection's own token, or (Foodics has one address for all) by the account's reference.
+create or replace function everwake.pos_nudge(p_token text, p_reference text default null)
+returns int language plpgsql security definer set search_path = everwake, pg_temp as $$
+declare n int;
+begin
+  update everwake.pos_connections c set next_pull_at = now()
+   where c.status = 'on' and c.next_pull_at < now() + interval '4 minutes 50 seconds'
+     and case when p_token = 'foodics' then c.provider = 'foodics' and c.config ->> 'reference' = p_reference else c.hook_token::text = p_token end;
+  get diagnostics n = row_count;
+  return n;
 end $$;
 
 -- the POS said what is in stock. p_rows: [{pos_id, place: our branch id or null, available}]
