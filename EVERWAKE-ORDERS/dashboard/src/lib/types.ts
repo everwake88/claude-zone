@@ -53,6 +53,15 @@ export interface Settings {
   qr_ordering?: { cash?: boolean; card?: boolean };
   // guests who come back (019): Settings → Guests coming back
   retention?: Partial<RetentionSettings>;
+  // ordering online (020): Settings → Online ordering
+  network?: Partial<NetworkSettings>;
+}
+
+// tenants.settings.network, merged over everwake.default_network()
+export interface NetworkSettings {
+  on: boolean; listed: boolean; assistants: boolean;
+  about_ar: string; about_en: string; cuisines: string[]; cover_url: string;
+  delivery: boolean; pickup: boolean; card: boolean; cash: boolean; cash_confirm: 'whatsapp' | 'direct';
 }
 
 // tenants.settings.retention, merged over everwake.default_retention()
@@ -264,7 +273,7 @@ export interface Channel {
 }
 
 export interface MenuImport {
-  id: string; tenant_id: string; source_kind: 'pdf' | 'image' | 'url' | 'text' | 'csv'; source_url: string | null;
+  id: string; tenant_id: string; source_kind: 'pdf' | 'image' | 'url' | 'text' | 'csv' | 'pos'; source_url: string | null;
   files: { path: string; mime: string; name: string }[]; raw_text: string | null;
   status: 'uploaded' | 'extracting' | 'review' | 'published' | 'failed'; extracted: ExtractedMenu | null; error: string | null;
   created_at: string; published_at: string | null; branch_id: string | null;

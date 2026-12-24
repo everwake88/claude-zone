@@ -1,5 +1,5 @@
 'use client';
-import { Banknote, Bike, Check, ChefHat, Clock, Copy, CreditCard, MapPin, MessageCircle, Package, Phone, QrCode, Send, Store, UtensilsCrossed, X } from 'lucide-react';
+import { Banknote, Bike, Check, ChefHat, Clock, Copy, CreditCard, MapPin, MessageCircle, Package, Phone, Send, Store, UtensilsCrossed, X } from 'lucide-react';
 import Link from 'next/link';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Badge, Button, Drawer, Field, Input, Modal, PageHeader, Select, Spinner, Textarea, useAction, useToast } from '@/components/ui';
@@ -7,6 +7,7 @@ import { PageGuide } from '@/components/guide';
 import { useTenant } from '@/components/tenant';
 import { clock, cx, dateTime, displayName, money, qty, statusLabel, timeAgo } from '@/lib/format';
 import { useT } from '@/lib/i18n';
+import { isOnline, sourceIcon, sourceName, sourceSentence } from '@/lib/sources';
 import { sb } from '@/lib/supabase/client';
 import type { Branch, Driver, Order, OrderEvent, OrderStatus, Payment, PaymentStatus } from '@/lib/types';
 
@@ -151,12 +152,12 @@ export default function OrdersBoard() {
                           {o.delivery_method === 'dine_in' ? <><UtensilsCrossed className="size-3" /> {t('Table {n}', { n: o.table_label || '' })}</>
                             : o.delivery_method === 'pickup' ? <><Store className="size-3" /> {t('Pickup')}</> : <><Bike className="size-3" /> {t('Delivery')}</>}
                         </Badge>
-                        {o.source === 'qr' && <Badge><QrCode className="size-3" /> QR</Badge>}
+                        {(o.source === 'qr' || isOnline(o.source)) && <SourceBadge source={o.source} label={sourceName(o.source, t)} />}
                       </div>
                     </div>
                     <p className="mt-2 text-sm font-medium" dir="auto">{displayName(o.customer as never)}</p>
                     <ul className="mt-1 space-y-0.5 text-sm text-muted" dir="auto">
-                      {o.cart.items.slice(0, 4).map(i => <li key={i.line_id}>{i.display_name || i.item_name} {qty(i.quantity, i.unit)}{i.gift ? ' 🎁' : ''}</li>)}
+                      {o.cart.items.slice(0, 4).map((i, n) => <li key={i.line_id || n}>{i.display_name || i.item_name} {qty(i.quantity, i.unit)}{i.gift ? ' 🎁' : ''}</li>)}
                       {o.cart.items.length > 4 && <li>{t('+{n} more', { n: o.cart.items.length - 4 })}</li>}
                     </ul>
                     <div className="mt-2 flex items-center justify-between gap-2">
@@ -272,7 +273,7 @@ function OrderDrawer({ order, onClose, base, branchName, onCancel, onChanged }:
         <div className="flex flex-wrap gap-2">
           <Badge tone="gold">{statusLabel(order.status)}</Badge>
           <Badge>{order.delivery_method === 'dine_in' ? t('Table {n}', { n: order.table_label || '' }) : order.delivery_method === 'pickup' ? t('Pickup') : t('Delivery')}</Badge>
-          {order.source === 'qr' && <Badge><QrCode className="size-3" /> {t('Ordered from the QR code')}</Badge>}
+          {(order.source === 'qr' || isOnline(order.source)) && <SourceBadge source={order.source} label={sourceSentence(order.source, t)} />}
           {order.branch_id && <Badge><Store className="size-3" /> {branchName[order.branch_id]}</Badge>}
           <Badge><Clock className="size-3" /> {dateTime(order.placed_at, tenant.timezone)}</Badge>
           {order.eta_text && <Badge>{t('ETA {eta}', { eta: order.eta_text })}</Badge>}
@@ -328,8 +329,8 @@ function OrderDrawer({ order, onClose, base, branchName, onCancel, onChanged }:
         <section>
           <p className="label-caps mb-2">{t('Items')}</p>
           <ul className="divide-y divide-hairline rounded-lg border border-hairline">
-            {order.cart.items.map(i => (
-              <li key={i.line_id} className="flex justify-between gap-3 px-3 py-2">
+            {order.cart.items.map((i, n) => (
+              <li key={i.line_id || n} className="flex justify-between gap-3 px-3 py-2">
                 <div dir="auto">
                   <p className="font-medium">{i.display_name || i.item_name} <span className="text-muted">{qty(i.quantity, i.unit)}</span></p>
                   {i.choices?.length > 0 && <p className="text-xs text-muted">{i.choices.map(ch => ch.selected.map(s => s.name).join(' + ')).join(' · ')}</p>}
@@ -367,4 +368,9 @@ function OrderDrawer({ order, onClose, base, branchName, onCancel, onChanged }:
       </div>
     </Drawer>
   );
+}
+
+function SourceBadge({ source, label }: { source?: string; label: string }) {
+  const Icon = sourceIcon(source);
+  return <Badge><Icon className="size-3" aria-hidden /> {label}</Badge>;
 }

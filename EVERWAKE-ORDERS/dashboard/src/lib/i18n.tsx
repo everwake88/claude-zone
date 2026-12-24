@@ -26,14 +26,15 @@ export const useLang = () => useContext(LangCtx);
 export const useT = () => useContext(LangCtx).t;
 
 // the switch: shows the language you can switch to
-export function LangSwitch({ className = '' }: { className?: string }) {
+// compact: the icon alone on a phone, where the top bar is short of room
+export function LangSwitch({ className = '', compact }: { className?: string; compact?: boolean }) {
   const { lang, setLang } = useLang();
   return (
     <button type="button" onClick={() => setLang(lang === 'ar' ? 'en' : 'ar')}
-      className={`inline-flex items-center gap-1.5 rounded-full border border-hairline bg-white px-3 py-1.5 text-sm font-medium text-ink hover:bg-paper ${className}`}
+      className={`inline-flex items-center gap-1.5 rounded-full border border-hairline bg-white px-3 py-1.5 text-sm font-medium text-ink hover:bg-paper ${compact ? 'max-sm:size-10 max-sm:justify-center max-sm:p-0' : ''} ${className}`}
       aria-label={lang === 'ar' ? 'Switch to English' : 'التحويل للعربية'}>
       <Languages className="size-4" />
-      {lang === 'ar' ? 'English' : 'العربية'}
+      <span className={compact ? 'max-sm:hidden' : ''}>{lang === 'ar' ? 'English' : 'العربية'}</span>
     </button>
   );
 }

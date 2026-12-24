@@ -201,7 +201,7 @@ export function Shell({ children }: { children: ReactNode }) {
                 {bell > 0 && <span key={bell} className="ew-pop absolute -end-0.5 -top-0.5 flex h-5 min-w-5 items-center justify-center rounded-full bg-critical px-1 text-[11px] font-semibold text-white ring-2 ring-white">{bell}</span>}
               </Link>
               <ThemePicker dark={dark} />
-              <LangSwitch className="hidden sm:inline-flex" />
+              <LangSwitch compact />
               <AgentSwitch />
             </div>
           </header>

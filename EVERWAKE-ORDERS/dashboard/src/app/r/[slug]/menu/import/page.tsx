@@ -1,7 +1,7 @@
 'use client';
 import { ArrowLeft, Download, FileText, Link2, Loader2, Plus, Sheet, Sparkles, Trash2, Upload } from 'lucide-react';
 import Link from 'next/link';
-import { useSearchParams } from 'next/navigation';
+import { useRouter, useSearchParams } from 'next/navigation';
 import { useEffect, useRef, useState } from 'react';
 import { Badge, Button, Card, Checkbox, Field, Input, PageHeader, Select, Tabs, Textarea, useAction, useToast } from '@/components/ui';
 import { useTenant } from '@/components/tenant';
@@ -29,6 +29,8 @@ export default function ImportMenu() {
   const params = useSearchParams();
   const [branches, setBranches] = useState<Branch[]>([]);
   const [forBranch, setForBranch] = useState(params.get('branch') || '');
+  const [fromPos, setFromPos] = useState(false);          // the cashier system's products, not something the AI read
+  const router = useRouter();
   const pick = useRef<HTMLInputElement>(null);
   const { busy, run } = useAction();
   const t = useT();
@@ -40,6 +42,16 @@ export default function ImportMenu() {
     sb().from('branches').select('*').eq('tenant_id', tenant.id).eq('is_active', true).order('sort')
       .then(({ data }) => setBranches((data || []) as Branch[]));
   }, [tenant.id]);
+  const review = (m: MenuImport) => { if (m.status === 'review' && m.extracted) { setImportId(m.id); setMenu(m.extracted); setFromPos(m.source_kind === 'pos'); setMode('merge'); } };
+  // sent here to review one (the cashier system's products)
+  const open = params.get('import');
+  useEffect(() => {
+    if (!open) return;
+    sb().from('menu_imports').select('*').eq('id', open).eq('tenant_id', tenant.id).maybeSingle().then(({ data }) => {
+      const m = data as MenuImport | null;
+      if (m) review(m);
+    });
+  }, [open, tenant.id]);
   const target = branches.find(b => b.id === forBranch) || null;
   const targetName = target ? target.name_en || target.name_ar : '';
 
@@ -97,6 +109,13 @@ export default function ImportMenu() {
       : t('Published: {created} new, {updated} updated, {archived} archived. The agent uses it from the next message.', { created: r.items_created, updated: r.items_updated, archived: r.items_archived || 0 }));
     setMenu(null); setImportId(null); setFiles([]); setUrl(''); setText('');
     loadHistory();
+    if (fromPos) {
+      // each new dish finds the product it came from
+      const { data: on } = await sb().rpc('pos_view', { p_tenant: tenant.id });
+      for (const c of (on || []) as { id: string }[])
+        await fetch(`/api/pos/${c.id}`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ action: 'match' }) }).catch(() => null);
+      router.push(`${base}/settings/pos`);
+    }
   });
 
   const updItem = (ci: number, ii: number, patch: Partial<ExtractedItem>) =>
@@ -108,7 +127,8 @@ export default function ImportMenu() {
   return (
     <div className="space-y-5">
       <Link href={`${base}/menu`} className="inline-flex items-center gap-1 text-sm text-muted hover:text-ink"><ArrowLeft className="size-4 rtl:rotate-180" /> {t('Menu')}</Link>
-      <PageHeader title={t('Import a menu')} subtitle={t('Give us the menu you already have. The AI reads every dish, price, size and add-on; you check it, then publish.')} />
+      <PageHeader title={t('Import a menu')} subtitle={fromPos ? t('These products are in your cashier system and not on your menu. Remove what you don’t sell to customers, correct the names, then publish.')
+        : t('Give us the menu you already have. The AI reads every dish, price, size and add-on; you check it, then publish.')} />
 
       {!menu && (
         <Card>
@@ -152,8 +172,8 @@ export default function ImportMenu() {
 
       {menu && (
         <>
-          <Card title={t('Check what the AI found — {cats} categories, {dishes} dishes', { cats: menu.categories.length, dishes: total })}
-            action={<Button size="sm" variant="ghost" onClick={() => { setMenu(null); setImportId(null); }}>{t('Start over')}</Button>}>
+          <Card title={t(fromPos ? 'Check the menu from your cashier system: {cats} categories, {dishes} dishes' : 'Check what the AI found — {cats} categories, {dishes} dishes', { cats: menu.categories.length, dishes: total })}
+            action={<Button size="sm" variant="ghost" onClick={() => { setMenu(null); setImportId(null); setFromPos(false); }}>{t('Start over')}</Button>}>
             {menu.notes && <p className="mb-4 rounded-lg bg-caution-wash px-3 py-2 text-sm text-caution" dir="auto">{t('To check: {notes}', { notes: menu.notes })}</p>}
             <div className="space-y-6">
               {menu.categories.map((c, ci) => (
@@ -211,10 +231,10 @@ export default function ImportMenu() {
               </Field>
             )}
             <div className="flex flex-wrap items-center gap-4">
-              <Checkbox checked={mode === 'replace'} onChange={v => setMode(v ? 'replace' : 'merge')}
+              {!fromPos && <Checkbox checked={mode === 'replace'} onChange={v => setMode(v ? 'replace' : 'merge')}
                 label={target
                   ? <>{t('This is {branch}’s whole menu —', { branch: targetName })} <span className="text-muted">{t('take dishes that are not in it off its menu')}</span></>
-                  : <>{t('This is the whole menu —')} <span className="text-muted">{t('archive dishes that are not in it')}</span></>} />
+                  : <>{t('This is the whole menu —')} <span className="text-muted">{t('archive dishes that are not in it')}</span></>} />}
               <span className="flex-1" />
               <Button variant="gold" busy={busy} onClick={publish}>{t('Publish {n} dishes', { n: total })}</Button>
             </div>
@@ -230,11 +250,11 @@ export default function ImportMenu() {
           <ul className="divide-y divide-hairline text-sm">
             {history.map(h => (
               <li key={h.id} className="flex items-center justify-between gap-3 py-2">
-                <span>{dateTime(h.created_at, tenant.timezone)} · {t(h.source_kind)}{h.source_url ? ` · ${h.source_url}` : ''}</span>
+                <span>{dateTime(h.created_at, tenant.timezone)} · {h.source_kind === 'pos' ? t('Cashier system (POS)') : t(h.source_kind)}{h.source_url ? ` · ${h.source_url}` : ''}</span>
                 <span className="flex items-center gap-2">
                   {h.error && <span className="max-w-xs truncate text-xs text-critical" title={h.error}>{h.error}</span>}
                   <Badge tone={h.status === 'published' ? 'positive' : h.status === 'failed' ? 'critical' : h.status === 'review' ? 'gold' : 'neutral'}>{t(h.status)}</Badge>
-                  {h.status === 'review' && h.extracted && <Button size="sm" variant="outline" onClick={() => { setImportId(h.id); setMenu(h.extracted); }}>{t('Review')}</Button>}
+                  {h.status === 'review' && h.extracted && <Button size="sm" variant="outline" onClick={() => review(h)}>{t('Review')}</Button>}
                 </span>
               </li>
             ))}

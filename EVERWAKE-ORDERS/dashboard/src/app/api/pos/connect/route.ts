@@ -1,8 +1,12 @@
 import { NextResponse, type NextRequest } from 'next/server';
 import { connect, mayConnect, why } from '@/lib/pos/connect';
+import { foodicsConfigured } from '@/lib/pos/foodics';
 
 export const dynamic = 'force-dynamic';
 export const maxDuration = 60;
+
+// Foodics is offered once Everwake's own app there is set up (FOODICS_CLIENT_ID)
+export const GET = () => NextResponse.json({ foodics: foodicsConfigured() });
 
 // Odoo and Loyverse: the owner pastes a key made there. (Foodics signs in: ../foodics.)
 export async function POST(req: NextRequest) {

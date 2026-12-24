@@ -8,7 +8,8 @@ import { sb } from '@/lib/supabase/client';
 function LoginForm() {
   const router = useRouter();
   const t = useT();
-  const next = useSearchParams().get('next') || '/';
+  const asked = useSearchParams().get('next') || '/';
+  const next = /^\/(?![\/\\])/.test(asked) ? asked : '/';       // a page of this site, nowhere else
   const [mode, setMode] = useState<'signin' | 'signup' | 'link'>('signin');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -24,6 +25,7 @@ function LoginForm() {
       if (mode === 'signin') {
         const { error } = await db.auth.signInWithPassword({ email, password });
         if (error) throw error;
+        if (next.startsWith('/api/')) { window.location.assign(next); return; }
         router.replace(next);
         router.refresh();
       } else if (mode === 'signup') {

@@ -8,7 +8,8 @@ export const dynamic = 'force-dynamic';
 export const maxDuration = 60;
 
 // One connected cashier system, from its settings page:
-// save (branches, choices, on/off), refresh (its products and lists), menu (its products as a menu to review)
+// save (branches, choices, on/off), refresh (its products and lists), menu (its products as a menu to review),
+// match (dishes to products by name, once that menu is published)
 export async function POST(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
   const b = await req.json().catch(() => ({})) as { action?: string; branches?: Record<string, string>; options?: Options; status?: string };
@@ -18,9 +19,19 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
   if (!c || !await mayConnect(c.tenant_id)) return NextResponse.json({ error: 'Not found' }, { status: 404 });
   try {
     if (b.action === 'refresh') return NextResponse.json({ ok: true, ...await connect(c.tenant_id, c.provider, { origin: req.nextUrl.origin }) });
+    if (b.action === 'match') {
+      const { data: m, error } = await db.rpc('pos_match', { p_id: c.id });
+      if (error) throw new Error(error.message);
+      return NextResponse.json(m);
+    }
     if (b.action === 'menu') {
-      const menu = asMenu(c.catalog), count = menu.categories.reduce((n, x) => n + x.items.length, 0);
-      if (!count) return NextResponse.json({ error: 'It has no products with a price yet' }, { status: 400 });
+      // only what is not on the menu yet: a dish that is there keeps its section, unit and choices
+      const [{ data: items }, { data: dishes }] = await Promise.all([db.from('pos_items').select('item_code, pos_id').eq('connection_id', c.id),
+        db.from('menu_items').select('code').eq('tenant_id', c.tenant_id).eq('is_active', true)]);
+      const live = new Set(((dishes || []) as { code: string }[]).map(d => d.code));
+      const there = new Set(((items || []) as { item_code: string; pos_id: string }[]).filter(i => live.has(i.item_code)).map(i => i.pos_id));
+      const menu = asMenu(c.catalog.filter(p => !there.has(p.id) && p.id !== c.options.charge_id)), count = menu.categories.reduce((n, x) => n + x.items.length, 0);
+      if (!count) return NextResponse.json({ error: there.size ? 'Every product there is on your menu already' : 'It has no products with a price yet' }, { status: 400 });
       const mine = await serverClient();        // as the signed-in user, like any import
       const { data: imp, error } = await mine.from('menu_imports').insert({ tenant_id: c.tenant_id, source_kind: 'pos', status: 'review', extracted: menu }).select('id').single();
       if (error) throw new Error(error.message);

@@ -8,6 +8,7 @@ import { Badge, Button, Card, Spinner, Tabs, useAction } from '@/components/ui';
 import { useTenant } from '@/components/tenant';
 import { cx, money, timeAgo, displayName } from '@/lib/format';
 import { useLang } from '@/lib/i18n';
+import { sourceParts } from '@/lib/sources';
 import { sb } from '@/lib/supabase/client';
 import type { Checklist, Conversation, Order } from '@/lib/types';
 import { useCached } from '@/lib/use-cached';
@@ -173,9 +174,6 @@ export default function Overview() {
     return Array.from({ length: to - from + 1 }, (_, i) => from + i).map(h => ({ h, label: fmtHour(h), long: fmtHour(h), value: td.get(h) || 0, usual: us.get(h) || 0 }));
   })();
   const sources = span?.by_source || [];
-  const SRC: Record<string, { label: string; color: string }> = {
-    whatsapp: { label: t('WhatsApp agent'), color: 'var(--color-gold-ink)' }, qr: { label: t('QR in the branch'), color: 'var(--color-navy-soft)' },
-    team: { label: t('Added by the team'), color: 'var(--ui-tint-ink-4, #6b7c86)' } };
   const METHOD: Record<string, { label: string; color: string }> = {
     delivery: { label: t('Delivery'), color: 'var(--color-gold-ink)' }, pickup: { label: t('Pickup'), color: 'var(--color-navy-soft)' },
     dine_in: { label: t('Dine-in'), color: 'var(--ui-tint-ink-2, #6b7c86)' } };
@@ -285,7 +283,7 @@ export default function Overview() {
           <Card title={t('Where orders come from')}>
             {spanOrders === 0 ? <p className="text-sm text-muted">{t('No orders in the last two weeks yet.')}</p> : (
               <div className="space-y-6">
-                <Ring parts={sources.map(x => ({ label: SRC[x.source]?.label || x.source, value: Number(x.orders), color: SRC[x.source]?.color || 'var(--color-muted)' }))}
+                <Ring parts={sourceParts(sources, t).map(x => ({ label: x.label, value: x.orders, color: x.color }))}
                   center={<><span className="text-2xl font-bold tabular-nums text-ink">{spanOrders}</span><span className="text-xs text-muted">{t('orders')}</span></>} />
                 <div>
                   <p className="mb-2 text-sm font-medium text-ink">{t('How they were served')}</p>

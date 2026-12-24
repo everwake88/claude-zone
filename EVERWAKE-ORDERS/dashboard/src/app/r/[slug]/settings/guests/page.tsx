@@ -2,6 +2,7 @@
 import { BellRing, ChevronDown, Gift, MessageCircle, PhoneCall, RotateCcw, Star } from 'lucide-react';
 import Link from 'next/link';
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
+import { Choice, SaveBar, Tick } from '@/components/settings/controls';
 import { useTenantRow } from '@/components/settings/useTenantRow';
 import { Badge, Button, Card, Field, Input, Select, Spinner, Switch, Tabs, Textarea } from '@/components/ui';
 import { useTenant } from '@/components/tenant';
@@ -330,15 +331,8 @@ export default function GuestsSettings() {
       </Card>
 
       {/* one save for the whole page */}
-      {!ro && (dirty || (tried && problems.length > 0)) && (
-        <div className="ew-pop sticky bottom-[5.25rem] z-20 lg:bottom-4 flex flex-wrap items-center gap-3 rounded-2xl border border-hairline bg-white/95 p-3 ps-4 shadow-lg backdrop-blur">
-          <p className="min-w-0 flex-1 text-sm" role={tried && problems.length ? 'alert' : undefined}>
-            {tried && problems.length ? <span className="font-medium text-critical">{problems[0]}</span> : t('You have changes that are not saved.')}
-          </p>
-          <Button variant="ghost" onClick={() => { setR(JSON.parse(saved)); setTried(false); }}>{t('Undo')}</Button>
-          <Button variant="gold" busy={busy} onClick={store}>{t('Save')}</Button>
-        </div>
-      )}
+      {!ro && (dirty || (tried && problems.length > 0)) &&
+        <SaveBar problem={tried ? problems[0] : undefined} busy={busy} onUndo={() => { setR(JSON.parse(saved)); setTried(false); }} onSave={store} />}
     </div>
   );
 }
@@ -375,24 +369,6 @@ function Way({ icon: Icon, checked, disabled, onChange, title, text, badge }: {
         </span>
         <span className="mt-1 block text-xs leading-relaxed text-muted">{text}</span>
       </span>
-    </label>
-  );
-}
-
-function Choice({ checked, onChange, name, title, text }: { checked: boolean; onChange: () => void; name: string; title: string; text: string }) {
-  return (
-    <label className={cx('flex cursor-pointer gap-3 rounded-xl border p-3 transition-colors duration-150', checked ? 'border-navy/40 bg-paper' : 'border-hairline')}>
-      <input type="radio" name={name} checked={checked} onChange={onChange} className="mt-1 size-4 shrink-0 accent-[#0B222E]" />
-      <span><span className="block text-sm font-medium text-ink">{title}</span><span className="block text-xs text-muted">{text}</span></span>
-    </label>
-  );
-}
-
-function Tick({ checked, onChange, label, hint }: { checked: boolean; onChange: (v: boolean) => void; label: string; hint?: string }) {
-  return (
-    <label className="flex cursor-pointer gap-2.5 py-1">
-      <input type="checkbox" checked={checked} onChange={e => onChange(e.target.checked)} className="mt-0.5 size-4 shrink-0 accent-[#0B222E]" />
-      <span><span className="block text-sm text-ink">{label}</span>{hint && <span className="block text-xs text-muted">{hint}</span>}</span>
     </label>
   );
 }

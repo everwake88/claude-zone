@@ -10,5 +10,5 @@ export async function GET(request: NextRequest) {
     const db = await serverClient();
     await db.auth.exchangeCodeForSession(code);
   }
-  return NextResponse.redirect(new URL(next.startsWith('/') ? next : '/', url.origin));
+  return NextResponse.redirect(new URL(/^\/(?![\/\\])/.test(next) ? next : '/', url.origin));
 }

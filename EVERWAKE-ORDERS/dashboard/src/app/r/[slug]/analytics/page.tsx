@@ -11,6 +11,7 @@ import { Card, Empty, Input, Spinner, Tabs } from '@/components/ui';
 import { useTenant } from '@/components/tenant';
 import { clock, cx, money } from '@/lib/format';
 import { useLang } from '@/lib/i18n';
+import { sourceParts } from '@/lib/sources';
 import { sb } from '@/lib/supabase/client';
 import { useCached } from '@/lib/use-cached';
 import { dayKey, zonedDate, zonedMidnight } from '@/lib/zoned';
@@ -471,9 +472,6 @@ function CustomersRow({ t, cur, prev, vs, hourly, series, fmtDay, dayOfKey, n, m
 }
 
 function Shares({ t, cur, n, m }: { t: T; cur: Report; n: (v: number) => string; m: (v: number) => string }) {
-  const SRC: Record<string, { label: string; color: string }> = {
-    whatsapp: { label: t('WhatsApp agent'), color: 'var(--color-gold-ink)' }, qr: { label: t('QR in the branch'), color: 'var(--color-navy-soft)' },
-    team: { label: t('Added by the team'), color: 'var(--ui-tint-ink-4, #6b7c86)' } };
   const METHOD: Record<string, { label: string; color: string }> = {
     delivery: { label: t('Delivery'), color: 'var(--color-gold-ink)' }, pickup: { label: t('Pickup'), color: 'var(--color-navy-soft)' },
     dine_in: { label: t('Dine-in'), color: 'var(--ui-tint-ink-2, #6b7c86)' } };
@@ -484,7 +482,7 @@ function Shares({ t, cur, n, m }: { t: T; cur: Report; n: (v: number) => string;
     <>
       <Card title={t('Where orders come from')}>
         {cur.by_source ? (
-          <Ring parts={cur.by_source.map(x => ({ label: SRC[x.source]?.label || x.source, value: Number(x.orders), color: SRC[x.source]?.color || 'var(--color-muted)', note: n(Number(x.orders)) }))}
+          <Ring parts={sourceParts(cur.by_source, t).map(x => ({ label: x.label, value: x.orders, color: x.color, note: n(x.orders) }))}
             center={<><span className="text-2xl font-bold tabular-nums text-ink">{n(orders)}</span><span className="text-xs text-muted">{t('orders')}</span></>} />
         ) : <p className="text-sm text-muted">{t('Run the latest database update to see this.')}</p>}
       </Card>

@@ -58,6 +58,12 @@ You need:
 | `NEXT_PUBLIC_SITE_URL` | Optional: the dashboard's public address for the links sent to drivers (sign-in, "your orders") and customers (payment links, the QR codes). Without it, the address the page was opened on is used. Set it before printing QR cards: the address is in the code |
 | `KITCHEN_TRANSCRIBE_MODEL` | Optional; the kitchen screen's "hold and speak" button. Defaults to `gpt-transcribe` (uses `OPENAI_API_KEY`) |
 | `KITCHEN_AI_MODEL` | Optional; reads what the kitchen said ("123 ready", "the kofta is finished"). Defaults to `MENU_AI_MODEL` |
+| `NEXT_PUBLIC_VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY` | The phone notifications ("your order is ready"). Make the pair once with `npx web-push generate-vapid-keys` and keep it: a new pair cuts off everyone who allowed them |
+| `VAPID_SUBJECT` | Optional: a `mailto:` or web address the notification services can reach you at. Defaults to the site's address |
+| `SUPPORT_EMAIL` | The address on the public privacy, terms and help pages (`/legal/…`). Use a business address. Without it they point to everwake.tech |
+| `OPENAI_APPS_CHALLENGE` | Only while listing the ChatGPT app: the code OpenAI shows to prove the address is yours |
+| `FOODICS_CLIENT_ID`, `FOODICS_CLIENT_SECRET` | From Foodics, once they approve Everwake's app (see *Cashier systems*). Until then the dashboard says Foodics is coming |
+| `FOODICS_SANDBOX` | `1` while testing against Foodics' sandbox; leave it out in production |
 
 ### Hosting: Vercel
 
@@ -312,11 +318,72 @@ prepared and the numbers ready, with a chime.
 customer's 10th, 20th… order, on WhatsApp and QR alike. The agent and the
 waiting page say how close they are.
 
+## Ordering online: the restaurant's page, the directory, ChatGPT
+
+**Settings → Online ordering.** The restaurant switches on up to three places:
+
+- **Its own page**, `/eat/<restaurant>`: delivery and pickup, with the same
+  menu, prices, zones and offers as WhatsApp. No app, no account. The link goes
+  in the Instagram bio, the Facebook page and "Order online" on Google Maps.
+- **The Everwake directory**, `/eat`: every restaurant that switched it on, by
+  area and by dish.
+- **AI assistants**: ChatGPT, Claude and others find the dishes, fill the cart
+  and hand over the page to confirm and pay on. Listing the app with OpenAI is
+  one job for all restaurants: [assistant-app/README.md](../assistant-app/README.md).
+
+Card and wallet need Paymob connected. For cash the restaurant chooses: the
+customer confirms with a ready WhatsApp message first (stops fake orders, needs
+the number connected), or the order goes straight to the kitchen. The page lists
+what is missing before customers can order: a live restaurant, dishes with a
+price, a delivery zone or a branch that accepts pickup.
+
+Online orders are billed like WhatsApp ones: on the food after discounts.
+
+## Cashier systems: Foodics, Odoo, Loyverse
+
+**Settings → Cashier system (POS).** The owner connects it, checks which branch
+is which and that every dish has its product (same names are matched), and
+switches it on. Every order from WhatsApp, QR and online is then written there
+once. Nothing is sent twice: a retry first looks for the order it may have made.
+
+| | Foodics | Odoo | Loyverse |
+| --- | --- | --- | --- |
+| Connects with | Signing in to Foodics | Address, e-mail, API key | Access token |
+| Needs | Everwake's Foodics app (below) | Odoo 18 or newer on the Custom plan, Odoo.sh or own server | – |
+| An order goes there | When it is placed | When it is placed | When it is handed over (it only takes finished sales) |
+| Sold out there → here | Yes | If they count stock | If they count stock |
+| Progress there → here | Yes | Closed or cancelled at the till | – |
+
+- It needs the **Outbox + Housekeeping** workflow from `engine/dist/` (the one that calls
+  `/api/push/run` each minute): it retries what did not go through and reads
+  stock and progress. Import it again if yours is older than December 2026.
+- Keys are kept in Supabase Vault and never shown again.
+- **Odoo:** One App Free and Standard don't allow outside connections. In
+  Odoo 19 an API key lasts three months at most; the page says when it is
+  refused, and "Connect with a new key" keeps the branches and matches.
+- **The totals agree** when the delivery fee has its own item there (a charge in
+  Foodics, a product called "Delivery" in Odoo and Loyverse), chosen on the page.
+
+**Foodics, once, by you.** Write to support@foodics.com for a developer app and
+a sandbox account, and give them:
+
+- redirect address `https://YOUR-SITE/api/pos/foodics/callback`
+- webhook address `https://YOUR-SITE/api/pos/hook/foodics`
+- install address `https://YOUR-SITE/api/pos/foodics/start`
+- scopes: `general.read`, products, customers list and write,
+  `orders.limited.create`, orders list and read, order decline
+
+Put the client id and secret in the environment and redeploy. Try a real order
+in the sandbox (`FOODICS_SANDBOX=1`) before the first restaurant: Foodics and
+Loyverse were built from their documentation and tested against a stand-in,
+Odoo against real 18 and 19 servers.
+
 ## Connecting the restaurant's own system (POS, ERP, CRM)
 
 A restaurant that already runs a cashier system keeps it: Everwake sends every
 order there and that system can update Everwake back, so nobody types an order
-twice. **Settings → Your POS and systems**:
+twice. For Foodics, Odoo and Loyverse see *Cashier systems* below; for anything
+else, a developer uses **Settings → Other systems**:
 
 - **Webhooks out.** Add the system's address. Every order (`order.created`,
   `order.updated` for a status or payment change) and every stock switch
@@ -331,10 +398,7 @@ twice. **Settings → Your POS and systems**:
   - `POST /api/v1/orders/<order_no>/status` `{"status","note?"}` — the customer is told as from the board
   - `GET /api/v1/orders?since=<until>` — for a system that cannot receive webhooks
   - `GET /api/v1/menu?branch=<code>` — the item codes, to map once to the POS's own items
-- Odoo: an automation rule can call the API when a product or POS order changes;
-  receiving the orders needs a small module or n8n / Make in between. Foodics,
-  Loyverse and other cloud POS: n8n, Make or Zapier joins their API to these
-  webhooks. The page has the same notes for the restaurant's developer.
+Foodics, Odoo and Loyverse need none of this: they connect by themselves, below.
 
 ## Growth and reports
 

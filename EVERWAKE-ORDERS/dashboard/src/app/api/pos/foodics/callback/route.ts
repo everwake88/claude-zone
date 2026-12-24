@@ -11,7 +11,7 @@ export async function GET(req: NextRequest) {
   let was: { state?: string; tenant?: string; slug?: string } = {};
   try { was = JSON.parse(req.cookies.get('pos_connect')?.value || '{}'); } catch { /* not ours */ }
   const back = (q: string) => {
-    const res = NextResponse.redirect(new URL(was.slug ? `/r/${encodeURIComponent(was.slug)}/settings/pos?${q}` : '/?go=settings/pos', origin));
+    const res = NextResponse.redirect(new URL(was.slug ? `/r/${encodeURIComponent(was.slug)}/settings/pos?${q}` : `/?go=settings/pos&${q}`, origin));
     res.cookies.set('pos_connect', '', { path: '/api/pos/foodics', maxAge: 0 });
     return res;
   };

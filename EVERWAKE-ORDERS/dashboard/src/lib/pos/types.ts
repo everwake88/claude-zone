@@ -51,6 +51,7 @@ export async function call(url: string, init: RequestInit & { json?: unknown } =
   try { body = text ? JSON.parse(text) : {}; } catch { /* not JSON: a page or nothing */ }
   if (res.ok) return body;
   if (res.status === 401 || res.status === 403) throw keyRefused();
+  if (res.status === 402) throw new PosError('Your subscription there has ended. Renew it, then try again', 'اشتراك سيستم الكاشير خلص، جددوه', '', true);
   if (res.status === 429 || res.status >= 500 || (res.status >= 300 && res.status < 400)) throw new PosError('It did not answer. Trying again shortly', 'السيستم مش بيرد', String(res.status));
   const errs = (body.errors as { details?: string; message?: string }[] | undefined)?.map?.(e => e.details || e.message).filter(Boolean).join(' · ');
   throw refused(errs || String(body.message || '') || `${res.status}`);

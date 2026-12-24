@@ -1,5 +1,6 @@
 'use client';
 import { Copy, Eye, EyeOff, KeyRound, Plus, Send, Trash2, Webhook } from 'lucide-react';
+import Link from 'next/link';
 import { useCallback, useEffect, useState } from 'react';
 import { Badge, Button, Card, Checkbox, Field, Input, Modal, Spinner, Switch, useAction, useToast } from '@/components/ui';
 import { useTenant } from '@/components/tenant';
@@ -17,7 +18,7 @@ interface Delivery { id: number; endpoint_id: string; event: string; status: str
 // there as it happens (signed, retried), and that system can tell us back
 // what sold out and where an order is. Nobody types an order twice.
 export default function Integrations() {
-  const { tenant, can } = useTenant();
+  const { tenant, base, can } = useTenant();
   const t = useT();
   const toast = useToast();
   const { busy, run } = useAction();
@@ -97,8 +98,11 @@ export default function Integrations() {
 
   return (
     <div className="space-y-4">
+      <p className="rounded-xl border border-hairline bg-white px-4 py-3 text-sm text-ink">
+        {t('Using Foodics, Odoo or Loyverse? You don’t need a developer: connect it in')} <Link href={`${base}/settings/pos`} className="font-medium text-gold-ink underline underline-offset-2">{t('Cashier system (POS)')}</Link>
+      </p>
       <Card title={<span className="flex items-center gap-2"><Webhook className="size-4 text-gold-ink" /> {t('Send orders to your system')}</span>}>
-        <p className="mb-4 text-sm text-muted">{t('Every order from WhatsApp and from the QR codes is sent to the address you add, the moment it is placed and each time it moves. If your system is down, it is sent again (1, 2, 4… minutes), up to 7 tries.')}</p>
+        <p className="mb-4 text-sm text-muted">{t('Every order from WhatsApp, the QR codes and your online page is sent to the address you add, the moment it is placed and each time it moves. If your system is down, it is sent again (1, 2, 4… minutes), up to 7 tries.')}</p>
         <div className="space-y-3">
           {endpoints.map(e => (
             <div key={e.id} className="rounded-xl border border-hairline p-3">
@@ -195,14 +199,6 @@ const ok = 'sha256=' + crypto.createHmac('sha256', SECRET).update(rawBody).diges
 POST ${api}/orders/<order_no>/status  {"status":"ready","note":"…"}   accepted | preparing | ready | out_for_delivery | delivered | picked_up | rejected | cancelled
 GET  ${api}/orders?since=<until>      what changed since your last ask (for a system that cannot receive webhooks)
 GET  ${api}/menu?branch=<code>        item codes, names, prices and stock — map them to your own items once`}</pre>
-          </div>
-          <div dir="auto">
-            <p className="mb-1 font-medium">{t('Odoo, Foodics and others')}</p>
-            <ul className="list-disc space-y-1 ps-5 text-muted">
-              <li>{t('Odoo: an automation rule can call the stock and status addresses above when a product or a POS order changes; to receive orders, a small module or n8n / Make takes the webhook and creates the POS order.')}</li>
-              <li>{t('Foodics, Loyverse and other cloud POS: n8n, Make or Zapier joins the two — the webhook in, their API out — without code on either side.')}</li>
-              <li>{t('A POS on a computer in the shop that cannot receive anything from the internet: it asks every minute with “orders since”.')}</li>
-            </ul>
           </div>
         </div>
       </Card>

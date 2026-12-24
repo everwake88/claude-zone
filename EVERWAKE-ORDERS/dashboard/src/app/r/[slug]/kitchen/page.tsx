@@ -8,6 +8,7 @@ import { askNotificationPermission, chime } from '@/lib/alerts';
 import { cx, money, qty, statusLabel } from '@/lib/format';
 import { lalezarLazy as lalezar } from '@/lib/fonts';
 import { useLang } from '@/lib/i18n';
+import { sourceName } from '@/lib/sources';
 import { sb } from '@/lib/supabase/client';
 import type { Branch, Order, OrderStatus, QrCheckout } from '@/lib/types';
 
@@ -77,7 +78,7 @@ export default function Kitchen() {
       sb().from('orders').select('*').eq('tenant_id', tenant.id).eq('branch_id', branch)
         .in('status', ['placed', 'accepted', 'preparing', 'ready']).gte('placed_at', since).order('placed_at'),
       sb().from('qr_checkouts').select('*').eq('tenant_id', tenant.id).eq('branch_id', branch).eq('status', 'awaiting_payment')
-        .eq('payment_method', 'cash').gt('expires_at', new Date().toISOString()).order('created_at')
+        .eq('channel', 'qr').eq('payment_method', 'cash').gt('expires_at', new Date().toISOString()).order('created_at')
     ]);
     const list = (o.data || []) as Order[];
     // a new order rings and glows (not the ones already on screen when it opened)
@@ -383,7 +384,7 @@ export default function Kitchen() {
                         <Service className="size-3.5" aria-hidden />
                         {o.table_label ? t('Table {n}', { n: o.table_label }) : o.delivery_method === 'delivery' ? t('Delivery') : t('Pickup')}
                       </span>
-                      <span className="rounded-full bg-[#ECEBE7] px-2.5 py-0.5 text-[#6E6A64]">{o.source === 'qr' ? 'QR' : 'WhatsApp'}</span>
+                      <span className="rounded-full bg-[#ECEBE7] px-2.5 py-0.5 text-[#6E6A64]">{sourceName(o.source, t)}</span>
                     </div>
                     <ul className="mt-3 space-y-2" dir="auto">
                       {o.cart.items.map(i => (

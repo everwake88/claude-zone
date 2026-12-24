@@ -23,7 +23,7 @@ export async function GET(req: NextRequest) {
   ]);
   if (error || !data) return Response.json({ error: error?.message || 'not found' }, { status: error?.code === '42501' ? 403 : 400 });
   const st = data as { rule: { fee_percent: number; include_delivery_fee: boolean; include_vat: boolean };
-                       totals: { orders: number; sales: number; base: number; fee: number; net: number; whatsapp_orders: number; qr_orders: number };
+                       totals: { orders: number; sales: number; base: number; fee: number; net: number; whatsapp_orders: number; qr_orders: number; online_orders: number };
                        rows: Row[] };
   const t = tn as { slug: string; name_ar: string; name_en: string | null; timezone: string | null } | null;
   const tz = t?.timezone || 'Africa/Cairo';
@@ -31,15 +31,15 @@ export async function GET(req: NextRequest) {
   const L = ar ? {
     sheet: 'الطلبات', summary: 'الملخص', order: 'رقم الطلب', date: 'التاريخ', channel: 'القناة', customer: 'العميل', phone: 'الموبايل',
     address: 'العنوان', items: 'الأصناف', branch: 'الفرع', total: 'إجمالي الطلب', base: 'المبلغ المحسوبة عليه النسبة',
-    fee: 'نسبة Everwake (ج)', net: 'صافي المطعم (ج)', whatsapp: 'واتساب', qr: 'QR في الفرع', totals: 'الإجمالي',
+    fee: 'نسبة Everwake (ج)', net: 'صافي المطعم (ج)', whatsapp: 'واتساب', qr: 'QR في الفرع', web: 'أونلاين', assistant: 'مساعد ذكي', online: 'أونلاين ومساعدات ذكية', totals: 'الإجمالي',
     restaurant: 'المطعم', month: 'الشهر', rule: 'القاعدة', orders: 'عدد الطلبات', sales: 'إجمالي الطلبات', feeSum: 'نسبة Everwake',
-    netSum: 'صافي المطعم', ruleText: (r: typeof st.rule) => `${r.fee_percent}% من أكل طلبات الواتساب بعد الخصومات${r.include_delivery_fee ? ' + التوصيل' : ''}${r.include_vat ? ' + الضريبة' : ''}، و${r.fee_percent}% من إجمالي طلبات الـQR`
+    netSum: 'صافي المطعم', ruleText: (r: typeof st.rule) => `${r.fee_percent}% من أكل طلبات الواتساب والأونلاين بعد الخصومات${r.include_delivery_fee ? ' + التوصيل' : ''}${r.include_vat ? ' + الضريبة' : ''}، و${r.fee_percent}% من إجمالي طلبات الـQR`
   } : {
     sheet: 'Orders', summary: 'Summary', order: 'Order', date: 'Date', channel: 'Channel', customer: 'Customer', phone: 'Phone',
     address: 'Address', items: 'Items', branch: 'Branch', total: 'Order total', base: 'Amount the percent is on',
-    fee: 'Everwake fee (EGP)', net: 'Restaurant share (EGP)', whatsapp: 'WhatsApp', qr: 'QR in the branch', totals: 'Total',
+    fee: 'Everwake fee (EGP)', net: 'Restaurant share (EGP)', whatsapp: 'WhatsApp', qr: 'QR in the branch', web: 'Online', assistant: 'AI assistant', online: 'Online and AI assistants', totals: 'Total',
     restaurant: 'Restaurant', month: 'Month', rule: 'Rule', orders: 'Orders', sales: 'Order totals', feeSum: 'Everwake fee',
-    netSum: 'Restaurant share', ruleText: (r: typeof st.rule) => `${r.fee_percent}% of WhatsApp orders' food after discounts${r.include_delivery_fee ? ' + delivery fee' : ''}${r.include_vat ? ' + VAT' : ''}; ${r.fee_percent}% of QR orders' total`
+    netSum: 'Restaurant share', ruleText: (r: typeof st.rule) => `${r.fee_percent}% of WhatsApp and online orders' food after discounts${r.include_delivery_fee ? ' + delivery fee' : ''}${r.include_vat ? ' + VAT' : ''}; ${r.fee_percent}% of QR orders' total`
   };
 
   const wb = new ExcelJS.Workbook();
@@ -53,7 +53,7 @@ export async function GET(req: NextRequest) {
   ];
   const dateOf = (iso: string) => new Intl.DateTimeFormat('en-GB', { dateStyle: 'short', timeStyle: 'short', timeZone: tz }).format(new Date(iso));
   for (const r of st.rows) {
-    ws.addRow({ order_no: r.order_no, date: dateOf(r.placed_at), channel: r.channel === 'qr' ? L.qr : L.whatsapp, name: r.name || '', phone: r.phone || '',
+    ws.addRow({ order_no: r.order_no, date: dateOf(r.placed_at), channel: ({ qr: L.qr, web: L.web, assistant: L.assistant, chatgpt: 'ChatGPT', claude: 'Claude', gemini: 'Gemini' } as Record<string, string>)[r.channel] || L.whatsapp, name: r.name || '', phone: r.phone || '',
                 address: r.address || '', items: r.items || '', branch: r.branch || '', total: Number(r.total), base: Number(r.base),
                 fee: Number(r.fee), net: Number(r.net) });
   }
@@ -72,7 +72,7 @@ export async function GET(req: NextRequest) {
   const sum = wb.addWorksheet(L.summary, { views: [{ rightToLeft: ar }] });
   sum.columns = [{ width: 26 }, { width: 60 }];
   [[L.restaurant, name], [L.month, month], [L.rule, L.ruleText(st.rule)], [L.orders, Number(st.totals.orders)],
-   [L.whatsapp, Number(st.totals.whatsapp_orders)], [L.qr, Number(st.totals.qr_orders)], [L.sales, Number(st.totals.sales)],
+   [L.whatsapp, Number(st.totals.whatsapp_orders)], [L.qr, Number(st.totals.qr_orders)], [L.online, Number(st.totals.online_orders)], [L.sales, Number(st.totals.sales)],
    [L.base, Number(st.totals.base)], [L.feeSum, Number(st.totals.fee)], [L.netSum, Number(st.totals.net)]]
     .forEach(([k, v], i) => { const row = sum.addRow([k, v]); row.getCell(1).font = { bold: true }; if (i >= 6) row.getCell(2).numFmt = '#,##0.00'; });
 

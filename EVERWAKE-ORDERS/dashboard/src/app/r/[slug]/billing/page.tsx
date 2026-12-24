@@ -1,24 +1,25 @@
 'use client';
-import { ChevronLeft, ChevronRight, Download, QrCode, Receipt, MessageCircle } from 'lucide-react';
+import { ChevronLeft, ChevronRight, Download, Receipt } from 'lucide-react';
 import { useMemo, useState } from 'react';
 import { Button, Card, Empty, Spinner } from '@/components/ui';
 import { useTenant } from '@/components/tenant';
 import { cx, money } from '@/lib/format';
 import { useLang } from '@/lib/i18n';
+import { sourceIcon, sourceName } from '@/lib/sources';
 import { sb } from '@/lib/supabase/client';
 import { useCached } from '@/lib/use-cached';
 import { dayKey, zonedDate } from '@/lib/zoned';
 
-interface Row { order_no: string; placed_at: string; channel: 'whatsapp' | 'qr'; name: string | null; phone: string | null; address: string | null;
+interface Row { order_no: string; placed_at: string; channel: string; name: string | null; phone: string | null; address: string | null;
   items: string | null; branch: string | null; total: number; base: number; fee: number; net: number }
 interface Statement {
   rule: { fee_percent: number; include_delivery_fee: boolean; include_vat: boolean; starts_on: string | null };
-  totals: { orders: number; sales: number; base: number; fee: number; net: number; whatsapp_orders: number; qr_orders: number };
+  totals: { orders: number; sales: number; base: number; fee: number; net: number; whatsapp_orders: number; qr_orders: number; online_orders?: number };
   rows: Row[];
 }
 
-// What the restaurant owes Everwake for a month: every order that came through Everwake (WhatsApp
-// and QR), Everwake's percent on each, and the restaurant's share — and the same as an Excel sheet.
+// What the restaurant owes Everwake for a month: every order that came through Everwake (WhatsApp,
+// QR and online), Everwake's percent on each, and the restaurant's share — and the same as an Excel sheet.
 export default function BillingPage() {
   const { tenant, can } = useTenant();
   const { t, lang } = useLang();
@@ -48,7 +49,7 @@ export default function BillingPage() {
   const when = (iso: string) => new Intl.DateTimeFormat(locale, { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit', timeZone: tz }).format(new Date(iso));
   const r = data?.rule;
   const pct = r ? `${Number(r.fee_percent)}%` : '';
-  const ruleText = r ? t('Everwake takes {p} of each WhatsApp order’s food after discounts{delivery}{vat}, and {p} of each QR order’s total.', {
+  const ruleText = r ? t('Everwake takes {p} of the food in each WhatsApp and online order, after discounts{delivery}{vat}, and {p} of each QR order’s total.', {
     p: pct, delivery: r.include_delivery_fee ? t(', with the delivery fee') : t(', without the delivery fee'),
     vat: r.include_vat ? t(' and with VAT') : t(' and without VAT') }) : '';
   const href = `/api/billing/export?tenant=${tenant.id}&from=${encodeURIComponent(span.from.toISOString())}&to=${encodeURIComponent(span.to.toISOString())}&month=${month}&lang=${lang}`;
@@ -78,7 +79,7 @@ export default function BillingPage() {
         <>
           <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
             {[
-              { label: t('Orders through Everwake'), value: String(data.totals.orders), note: t('{a} on WhatsApp · {b} by QR', { a: data.totals.whatsapp_orders, b: data.totals.qr_orders }), tint: 1 },
+              { label: t('Orders through Everwake'), value: String(data.totals.orders), note: [data.totals.whatsapp_orders && t('{n} on WhatsApp', { n: data.totals.whatsapp_orders }), data.totals.qr_orders && t('{n} by QR', { n: data.totals.qr_orders }), data.totals.online_orders && t('{n} online', { n: data.totals.online_orders })].filter(Boolean).join(' · ') || t('none yet'), tint: 1 },
               { label: t('Order totals'), value: m(Number(data.totals.sales)), note: t('what customers paid'), tint: 2 },
               { label: t('Everwake’s fee'), value: m(Number(data.totals.fee)), note: t('{p} of {v}', { p: pct, v: m(Number(data.totals.base)) }), tint: 3 },
               { label: t('Your share'), value: m(Number(data.totals.net)), note: t('order totals minus the fee'), tint: 4 }
@@ -92,7 +93,7 @@ export default function BillingPage() {
           </div>
 
           {data.rows.length === 0 ? (
-            <Empty title={t('No orders through Everwake in {month}.', { month: monthName })}>{t('Orders placed on WhatsApp or by a QR code in the branch appear here.')}</Empty>
+            <Empty title={t('No orders through Everwake in {month}.', { month: monthName })}>{t('Orders placed on WhatsApp, by a QR code in the branch or on your online page appear here.')}</Empty>
           ) : (
             <Card title={t('Every order, {month}', { month: monthName })} className="overflow-hidden">
               <div className="-m-5 overflow-x-auto">
@@ -109,7 +110,7 @@ export default function BillingPage() {
                       <tr key={o.order_no} className="align-top transition-colors hover:bg-paper/60">
                         <td className="whitespace-nowrap px-4 py-3">
                           <span className="flex items-center gap-1.5 font-semibold text-ink">
-                            {o.channel === 'qr' ? <QrCode className="size-3.5 text-muted" aria-label="QR" /> : <MessageCircle className="size-3.5 text-muted" aria-label="WhatsApp" />}
+                            <From source={o.channel} label={sourceName(o.channel, t)} />
                             <bdi>{o.order_no}</bdi>
                           </span>
                           <span className="block text-xs text-muted">{when(o.placed_at)}</span>
@@ -142,4 +143,9 @@ export default function BillingPage() {
       )}
     </div>
   );
+}
+
+function From({ source, label }: { source: string; label: string }) {
+  const Icon = sourceIcon(source);
+  return <Icon className="size-3.5 text-muted" role="img" aria-label={label} />;
 }

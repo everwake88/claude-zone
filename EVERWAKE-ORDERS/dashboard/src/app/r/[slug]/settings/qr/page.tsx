@@ -47,7 +47,7 @@ export default function QrSettings() {
   const load = useCallback(async () => {
     const [b, c] = await Promise.all([
       sb().from('branches').select('*').eq('tenant_id', tenant.id).eq('is_active', true).order('sort'),
-      sb().from('qr_codes').select('*').eq('tenant_id', tenant.id).order('created_at')
+      sb().from('qr_codes').select('*').eq('tenant_id', tenant.id).eq('kind', 'branch').order('created_at')
     ]);
     setBranches((b.data || []) as Branch[]);
     setCodes((c.data || []) as Code[]);

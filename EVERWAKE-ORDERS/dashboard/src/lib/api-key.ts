@@ -3,7 +3,7 @@ import { NextResponse, type NextRequest } from 'next/server';
 import { adminClient } from './supabase/server';
 
 // The restaurant's own system (POS, ERP, CRM) calls with the key made in
-// Settings → Your POS and systems: "Authorization: Bearer ew_…". The key
+// Settings → Other systems: "Authorization: Bearer ew_…". The key
 // names the restaurant; nothing else in the call can.
 export async function apiTenant(req: NextRequest): Promise<{ tenant: string } | { error: NextResponse }> {
   const key = (req.headers.get('authorization') || '').replace(/^Bearer\s+/i, '').trim();

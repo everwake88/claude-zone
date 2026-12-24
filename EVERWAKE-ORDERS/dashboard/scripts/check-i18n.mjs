@@ -20,6 +20,11 @@ for (const f of files) {
     if (!(key in AR)) problems.push(`${f.replace(src, 'src/')}: no Arabic for "${key}"`);
     else if (ph(key) !== ph(AR[key])) problems.push(`${f.replace(src, 'src/')}: placeholders differ for "${key}"`);
   }
+  // texts that reach t() from somewhere else: a choice of two, the settings list, and what a cashier system answered
+  const via = [...s.matchAll(/\bt\([^'"()]*\? '((?:[^'\\]|\\.)*)' : '((?:[^'\\]|\\.)*)'/g)].flatMap(m => [m[1], m[2]]);
+  if (f.endsWith('settings/sections.ts')) via.push(...[...s.matchAll(/(?:group|label|about): '((?:[^'\\]|\\.)*)'/g)].map(m => m[1]));
+  if (/lib\/pos\/|api\/pos\/|settings\/pos\//.test(f)) via.push(...[...s.matchAll(/(?:PosError\(|\berror: |new Error\([^'"]*|\|\| |, e\), )'([A-Z](?:[^'\\]|\\.)* (?:[^'\\]|\\.)*)'/g)].map(m => m[1]));
+  for (const key of via) if (!(key in AR)) problems.push(`${f.replace(src, 'src/')}: no Arabic for "${key}"`);
 }
 if (problems.length) { console.error(problems.join('\n')); process.exit(1); }
 console.log(`i18n ok: ${Object.keys(AR).length} Arabic texts, every t() key covered`);
