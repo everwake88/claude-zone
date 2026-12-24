@@ -87,7 +87,7 @@ export class Core {
 
   sendMesh() {
     const { mesh } = this.cloth, f = this.cloth.view; void f; Object.assign(this.cloth.o, this.opts);
-    this.post({ t: 'mesh', nv: mesh.nv, h: mesh.h, tris: mesh.tris.slice(), xy: mesh.xy.slice(), uv: mesh.uv.slice(), pieceOf: mesh.pieceOf.slice(), weld: weldMap(this.cloth, mesh), parts: mesh.parts.map(p => ({ piece: p.piece, v0: p.v0, n: p.n, t0: p.t0, nt: p.tri.length / 3, edge: [...p.edge].map(([k, v]) => [k, Array.from(v)]) })), pos: this.cloth.positions(), warnings: mesh.warnings });
+    this.post({ t: 'mesh', fresh: !this.cloth.welded, nv: mesh.nv, h: mesh.h, tris: mesh.tris.slice(), xy: mesh.xy.slice(), uv: mesh.uv.slice(), pieceOf: mesh.pieceOf.slice(), weld: weldMap(this.cloth, mesh), parts: mesh.parts.map(p => ({ piece: p.piece, v0: p.v0, n: p.n, t0: p.t0, nt: p.tri.length / 3, edge: [...p.edge].map(([k, v]) => [k, Array.from(v)]) })), pos: this.cloth.positions(), warnings: mesh.warnings });
   }
   frame(st) { const pos = this.cloth.positions(), m = { t: 'frame', pos, stage: st.stage, k: st.t, gap: this.cloth.welded ? 0 : this.cloth.seamGap() }, tr = [pos.buffer]; if (this.job?.moves || st.stage === 'sew' && !this.sentPose || st.stage === 'pose') { const b = (this.job?.posed || this.posed)?.positions?.slice(); if (b) { m.body = b; tr.push(b.buffer); } } this.sentPose = st.stage === 'sew'; this.waiting++; this.post(m, tr); }
   ack() { this.waiting = Math.max(0, this.waiting - 1); }

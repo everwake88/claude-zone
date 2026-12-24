@@ -100,6 +100,8 @@ export class Body {
     this.smoothTorso(p);
     this.softenFlank(p);
     this.fit(p, spec);
+    this.fillThighs(p); // then back to the tape, so the thigh keeps its girth
+    this.fit(p, spec);
     this.rest = p;
     this.restMeasures = this.measure(p);
     return this;
@@ -130,6 +132,24 @@ export class Body {
       }
     }
     p.set(q);
+  }
+
+  // Smoothing the crotch also eats into the top of the inner thighs. Real thighs are fullest there
+  // and part slowly further down, so the inner half of each leg is moved back to that line.
+  fillThighs(p) {
+    this.lockY = null;
+    const { nv } = this.d, c = this.landmarks(p).crotch, step = 0.005, n = 40, cut = [];
+    for (let k = 0; k <= n; k++) { let m = 9; for (const q of this.slice(p, c - 0.002 - k * step)) m = Math.min(m, Math.abs(q[0])); cut.push(m); }
+    const want = h => (0.005 + 0.15 * h + 0.7 * h * h) / 2; // half the gap, h metres under the crotch
+    let d = cut.map((m, k) => m > 1 ? 0 : Math.max(0, m - want(k * step)) * smooth((0.17 - k * step) / 0.06));
+    for (let it = 0; it < 6; it++) d = d.map((v, k) => k && k < n ? (d[k - 1] + 2 * v + d[k + 1]) / 4 : v);
+    const xa = Math.abs(this.joint('hipL', p)[0]), at = (a, f) => { const i = clamp(Math.floor(f), 0, n - 1); return lerp(a[i], a[i + 1], clamp(f - i, 0, 1)); }, near = [];
+    for (let v = 0; v < nv; v++) {
+      const h = c - p[v * 3 + 1], x = Math.abs(p[v * 3]); if (h < -0.03 || h > n * step || x > xa || this.armW.L[v] + this.armW.R[v] > 0.1) continue;
+      const f = Math.max(0, h - 0.002) / step, xi = Math.min(at(cut, f), xa * 0.8), w = smooth((xa - x) / (xa - xi)) * smooth(x / Math.max(0.004, xi * 0.7)) * smooth((h + 0.03) / 0.03);
+      p[v * 3] = Math.sign(p[v * 3]) * Math.max(Math.min(x, 0.002), x - at(d, f) * w); if (w > 0.02 && h > -0.02) near.push([v, Math.min(1, w * 1.2) * smooth((0.19 - h) / 0.05)]);
+    }
+    for (let it = 0; it < 4; it++) for (const [v, w] of near) for (let k = 1; k < 3; k++) { let a = 0; for (const u of this.nb[v]) a += p[u * 3 + k]; p[v * 3 + k] = lerp(p[v * 3 + k], a / this.nb[v].length, w * 0.35); }
   }
 
   // evens out the hip-bone ridge that slim shapes show between waist and hip
@@ -197,8 +217,13 @@ export class Body {
     return this.points(p, L);
   }
 
+  // the lowest point between the legs on the centre line of the body
   crotchY(p, floor, top) {
-    let c = 9; for (let v = 0; v < this.d.nv; v++) if (Math.abs(p[v * 3]) < 0.012 && this.legW.L[v] + this.legW.R[v] < 0.8 && p[v * 3 + 1] > floor + (top - floor) * 0.3) c = Math.min(c, p[v * 3 + 1]);
+    const { tris } = this.d, min = floor + (top - floor) * 0.3, lw = v => this.legW.L[v] + this.legW.R[v]; let c = 9;
+    for (let t = 0; t < tris.length; t += 3) for (let k = 0; k < 3; k++) {
+      const a = tris[t + k], b = tris[t + (k + 1) % 3], xa = p[a * 3], xb = p[b * 3]; if ((xa > 0) === (xb > 0) && Math.abs(xa) > 1e-5) continue;
+      const f = Math.abs(xa) <= 1e-5 ? 0 : xa / (xa - xb), y = lerp(p[a * 3 + 1], p[b * 3 + 1], f); if (y > min && y < c && lerp(lw(a), lw(b), f) < 0.9) c = y;
+    }
     return c;
   }
 

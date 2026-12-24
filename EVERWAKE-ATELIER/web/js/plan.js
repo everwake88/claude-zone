@@ -29,7 +29,7 @@ export class Plan {
     for (const q of boxes.sort((a, b) => (a.p.liningOf ? 1 : 0) - (b.p.liningOf ? 1 : 0) || Math.round((b.b.h - a.b.h) / 12))) { if (row.length && x + q.b.w > W) flush(); row.push(q); x += q.b.w + 5; h = Math.max(h, q.b.h); } flush();
   }
   extent() { const e = { x0: 1e9, y0: 1e9, x1: -1e9, y1: -1e9 }; for (const p of this.g.pieces) for (const q of allowanceOutline(p)) { const [x, y] = this.toW(p, q[0], q[1]); e.x0 = Math.min(e.x0, x); e.x1 = Math.max(e.x1, x); e.y0 = Math.min(e.y0, y); e.y1 = Math.max(e.y1, y); } return e; }
-  fit(pad = 34) { if (!this.g || !this.w) { this.unfit = true; return; } this.unfit = false; const e = this.extent(), tb = this.insets || { top: 0, bottom: 0 }; const H = this.hgt - tb.top - tb.bottom; this.z = Math.min((this.w - pad * 2) / (e.x1 - e.x0), (H - pad * 2) / (e.y1 - e.y0)); this.ox = this.w / 2 - (e.x0 + e.x1) / 2 * this.z; this.oy = tb.top + H / 2 + (e.y0 + e.y1) / 2 * this.z; this.draw(); }
+  fit(pad = 34) { if (!this.g || !this.w) { this.unfit = true; return; } this.unfit = false; const e = this.g.pieces.length ? this.extent() : { x0: 0, y0: 0, x1: 130, y1: 110 }, tb = this.insets || { top: 0, bottom: 0 }; const H = this.hgt - tb.top - tb.bottom; this.z = Math.max(0.6, Math.min(24, (this.w - pad * 2) / (e.x1 - e.x0), (H - pad * 2) / (e.y1 - e.y0))); this.ox = this.w / 2 - (e.x0 + e.x1) / 2 * this.z; this.oy = tb.top + H / 2 + (e.y0 + e.y1) / 2 * this.z; this.draw(); }
   toW(p, x, y) { const a = p.at, [u, v] = rot(x, y, (a.r || 0) * Math.PI / 180); return [u + a.x, v + a.y]; }
   toP(p, x, y) { const a = p.at; return rot(x - a.x, y - a.y, -(a.r || 0) * Math.PI / 180); }
   S(x, y) { return [this.ox + x * this.z, this.oy - y * this.z]; }

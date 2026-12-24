@@ -53,7 +53,7 @@ export class View {
     this.wearU ??= { uL: { value: new THREE.Vector4() }, uF: { value: 1 }, uW: { value: new THREE.Color('#8d9aa0') } }; this.wearU.uL.value.set(m.marks.bust, m.marks.waist, m.marks.hips, m.marks.crotch); this.wearU.uF.value = female ? 1 : 0; this.bodyTop = m.marks.top; this.setTone(this.tone); this.dirty = true;
   }
   moveBody(pos) { const a = this.bg.attributes.position; if (a.array.length === pos.length) { a.array.set(pos); a.needsUpdate = true; this.bg.computeVertexNormals(); this.dirty = true; } }
-  setTone(t) { this.tone = t; if (this.skin) { this.skin.color.set(TONES[t]); this.wearU?.uW.value.set(TONES[t]).lerp(new THREE.Color('#8f9ca3'), t === 'mannequin' ? 0.25 : 0.62); this.skin.roughness = t === 'mannequin' ? 0.5 : 0.62; } this.dirty = true; }
+  setTone(t) { this.tone = t; if (this.skin) { this.skin.color.set(TONES[t]); this.wearU?.uW.value.set(TONES[t]).lerp(new THREE.Color('#74828a'), t === 'mannequin' ? 0.45 : 0.9); this.skin.roughness = t === 'mannequin' ? 0.5 : 0.62; } this.dirty = true; }
 
   // ---- cloth ----
   clear() { for (const p of this.pieces) { this.garment.remove(p.mesh); p.mesh.geometry.dispose(); p.mat.dispose(); } this.pieces = []; this.trims.clear(); this.stitch = this.lineSeg = null; this.fast = null; this.m = null; this.pos = null; this.dirty = true; }

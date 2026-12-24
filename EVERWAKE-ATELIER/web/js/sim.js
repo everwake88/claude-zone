@@ -29,6 +29,8 @@ export class Cloth {
       const m = area[t] * F.gsm / 1000 / 3; mass[map[a]] += m; mass[map[b]] += m; mass[map[c]] += m;
       for (const [i, j, k] of [[a, b, c], [b, c, a], [c, a, b]]) { const p = map[i], q = map[j], key = p < q ? p * 1048576 + q : q * 1048576 + p; const e = em.get(key); if (e) { if (e.length < 2) e.push([i, j, k, t]); } else em.set(key, [[i, j, k, t]]); }
     }
+    // the tape itself, about 18 g a metre: without its weight it could not hold a garment up
+    for (const p of g.pieces) for (const [id, e] of [...p.pts.map(q => [`${p.id}:${q.id}`, q.elastic]), ...(p.lines || []).flatMap(l => l.elastic ? l.pts.map((_, i) => [`${p.id}/${l.id}:${i}`, l.elastic]) : [])]) if (e) { const ids = mesh.ids(id); for (let i = 1; i < ids.length; i++) { const a = ids[i - 1], b = ids[i], m = 0.009 * Math.hypot(uv[2 * a] - uv[2 * b], uv[2 * a + 1] - uv[2 * b + 1]); mass[map[a]] += m; mass[map[b]] += m; } }
     const folds = this.foldEdges(g, mesh, map);
     const nb = Array.from({ length: n }, () => []);
     for (const [key, e] of em) {
@@ -69,11 +71,15 @@ export class Cloth {
     this.mass = mass; this.area = area;
     // triangles
     const T = v('T'), TB = v('TB'), TK = v('TK'), TP = v('TP'), order = this.sorted ? sortedBy(nt, t => -(pos[3 * tris[3 * t] + 1] + pos[3 * tris[3 * t + 1] + 1] + pos[3 * tris[3 * t + 2] + 1])) : shuffled(nt);
-    this.order = order;
+    this.order = order; const gathers = this.gathers(g, mesh);
     order.forEach((t, o) => {
       const [i, j, k] = tris.subarray(3 * t, 3 * t + 3), f = fab[triPiece[t]], ax = uv[2 * i], ay = uv[2 * i + 1], bx = uv[2 * j] - ax, by = uv[2 * j + 1] - ay, cx = uv[2 * k] - ax, cy = uv[2 * k + 1] - ay, D = bx * cy - cx * by || 1e-12;
       const u1 = cy / D, u2 = -by / D, v1 = -cx / D, v2 = bx / D; T.set([map[i], map[j], map[k], triPiece[t]], 4 * o); TB.set([-u1 - u2, u1, u2, 0, -v1 - v2, v1, v2, 0], 8 * o);
       const A = area[t], st = Math.min(4, Math.sqrt(f.stiff)); TK.set([f.weft * A * st, f.warp * A * st, f.shear * A * st, f.limit, f.limit, f.shrinkU, f.shrinkV, A], 8 * o); TP[o] = f.press;
+      const G = gathers.get(triPiece[t]); if (G) { // cloth beside elastic folds up finer than the mesh can show, so there it narrows freely
+        const mx = ax + (bx + cx) / 3, my = ay + (by + cy) / 3; let best = 9, e; for (const q of G) { const d = Math.hypot(q[0] - mx, q[1] - my); if (d < best) { best = d; e = q; } }
+        if (best < G.reach) { const near = 1 - best / G.reach, w = near * near * (3 - 2 * near), k = Math.max(0.02, 0.4 - w * 1.2); for (let c = 0; c < 2; c++) { const a2 = e[2 + c] ** 2, r = 1 - (1 - e[4]) * w * a2; TK[8 * o + 5 + c] *= r; TK[8 * o + 3 + c] += 1 - r; TK[8 * o + c] *= 1 - (1 - k) * a2; } }
+      }
     });
     const eo = shuffled(ne), Ev = v('E'), Ek = v('EK'); eo.forEach((e, o) => { for (let k = 0; k < 4; k++) Ev[4 * o + k] = E[4 * e + k]; for (let k = 0; k < 8; k++) Ek[8 * o + k] = bend[8 * e + k]; });
     v('S').set(S); const SR = v('SR'); for (let k = 0; k < ns; k++) SR[k] = this.dist(S[2 * k], S[2 * k + 1]);
@@ -92,6 +98,14 @@ export class Cloth {
     for (const p of g.pieces) for (const l of p.lines || []) if (l.kind === 'fold' && l.angle != null) l.pts.forEach((_, i) => put(mesh.ids(`${p.id}/${l.id}:${i}`), l));
     for (const s of g.seams) if (s.angle != null) for (const r of s.a) put(mesh.ids(r), s);
     return o;
+  }
+  // points along every elastic edge: [x, y, direction x, y, ratio] by piece
+  gathers(g, mesh) {
+    const o = new Map(), uv = mesh.uv; g.pieces.forEach((p, pi) => {
+      const list = [], put = (ids, r) => { for (let i = 1; i < ids.length; i++) { const a = ids[i - 1], b = ids[i], dx = uv[2 * b] - uv[2 * a], dy = uv[2 * b + 1] - uv[2 * a + 1], l = Math.hypot(dx, dy) || 1; list.push([(uv[2 * a] + uv[2 * b]) / 2, (uv[2 * a + 1] + uv[2 * b + 1]) / 2, dx / l, dy / l, r]); list.step = l; } };
+      p.pts.forEach(q => { if (q.elastic) put(mesh.ids(`${p.id}:${q.id}`), q.elastic.ratio); }); for (const l of p.lines || []) if (l.elastic) l.pts.forEach((_, i) => put(mesh.ids(`${p.id}/${l.id}:${i}`), l.elastic.ratio));
+      if (list.length) { list.reach = Math.max(0.05, list.step * 2.8); o.set(pi, list); }
+    }); return o;
   }
   // elastic, buttons and zips: [particle, particle, rest length m, stiffness N/m]
   lines(g, mesh, map) {
