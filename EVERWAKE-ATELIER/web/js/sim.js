@@ -1,0 +1,142 @@
+// JavaScript side of the cloth solver: loads a sewn mesh into WebAssembly and runs it.
+import wasm from './cloth.wasm.js';
+import { fabricOf } from './fabrics.js';
+import { weld } from './mesh.js';
+
+export async function createEngine() {
+  const bin = Uint8Array.from(atob(wasm), c => c.charCodeAt(0));
+  const { instance } = await WebAssembly.instantiate(bin, {});
+  return instance.exports;
+}
+
+export const DEFAULTS = { substeps: 24, relax: 1.4, gravity: 9.81, damping: 1.2, viscosity: 0.012, maxSpeed: 4, compress: 0.35, stiffen: 12, grip: 1, push: 0.006, air: 1.2, wind: [0, 0, 0], self: true, skin: 0.0025, selfFriction: 0.25, dt: 1 / 60 };
+
+export class Cloth {
+  constructor(engine) { this.x = engine; this.o = { ...DEFAULTS }; this.seamT = 0; this.frames = 0; }
+
+  // pos: vertex positions in metres. welded: sewn vertices become shared particles.
+  load(g, mesh, pos, body, { welded = false, vel } = {}) {
+    const X = this.x, { nv, nt, tris, uv, triPiece, pieceOf } = mesh; this.g = g; this.mesh = mesh; this.welded = welded; this.body = body;
+    X.reset();
+    const W = welded ? weld(mesh, ['seam']) : { map: Int32Array.from({ length: nv }, (_, i) => i), n: nv }, map = this.map = W.map, n = this.n = W.n;
+    const fab = this.fab = g.pieces.map(p => ({ ...fabricOf(g, p.fabric), stiff: p.stiff || 1, grip: p.grip || 1, shrinkU: p.shrinkU ?? 1, shrinkV: p.shrinkV ?? 1, press: p.pressure || 0, layer: p.layer || 0, still: !!p.freeze, off: !!p.hidden }));
+    // edges shared by two triangles bend
+    const em = new Map(), E = [], bend = []; const area = new Float32Array(nt), mass = new Float32Array(n);
+    const cot = (a, b, c) => { const ux = uv[2 * b] - uv[2 * a], uy = uv[2 * b + 1] - uv[2 * a + 1], vx = uv[2 * c] - uv[2 * a], vy = uv[2 * c + 1] - uv[2 * a + 1]; return (ux * vx + uy * vy) / Math.max(1e-9, Math.abs(ux * vy - uy * vx)); }; // at corner a
+    for (let t = 0; t < nt; t++) {
+      const [a, b, c] = tris.subarray(3 * t, 3 * t + 3), F = fab[triPiece[t]];
+      area[t] = Math.abs((uv[2 * b] - uv[2 * a]) * (uv[2 * c + 1] - uv[2 * a + 1]) - (uv[2 * c] - uv[2 * a]) * (uv[2 * b + 1] - uv[2 * a + 1])) / 2;
+      const m = area[t] * F.gsm / 1000 / 3; mass[map[a]] += m; mass[map[b]] += m; mass[map[c]] += m;
+      for (const [i, j, k] of [[a, b, c], [b, c, a], [c, a, b]]) { const p = map[i], q = map[j], key = p < q ? p * 1048576 + q : q * 1048576 + p; const e = em.get(key); if (e) { if (e.length < 2) e.push([i, j, k, t]); } else em.set(key, [[i, j, k, t]]); }
+    }
+    const folds = this.foldEdges(g, mesh, map);
+    const nb = Array.from({ length: n }, () => []);
+    for (const [key, e] of em) {
+      const p = Math.floor(key / 1048576), q = key % 1048576; nb[p].push(q); nb[q].push(p);
+      if (e.length < 2) continue;
+      // first triangle has the edge as p->q, second as q->p
+      let [A, B] = e; if (map[A[0]] !== p) [A, B] = [B, A];
+      const c01 = map[A[0]] === p ? cot(A[0], A[1], A[2]) : cot(A[1], A[0], A[2]), c03 = map[A[0]] === p ? cot(A[1], A[0], A[2]) : cot(A[0], A[1], A[2]);
+      const c02 = map[B[0]] === p ? cot(B[0], B[1], B[2]) : cot(B[1], B[0], B[2]), c04 = map[B[0]] === p ? cot(B[1], B[0], B[2]) : cot(B[0], B[1], B[2]);
+      const Fa = fab[triPiece[A[3]]], Fb = fab[triPiece[B[3]]], du = uv[2 * A[1]] - uv[2 * A[0]], dv = uv[2 * A[1] + 1] - uv[2 * A[0] + 1], l2 = du * du + dv * dv, cu = du * du / l2; // cu: edge along weft -> bends along warp
+      const kb = F => (F.bendWarp * cu + F.bendWeft * (1 - cu)) * 1e-6 * F.stiff, sewn = triPiece[A[3]] !== triPiece[B[3]] || A[0] !== B[1] && welded && (A[0] !== B[1] || A[1] !== B[0]);
+      const fold = folds.get(key); let k = 3 * (kb(Fa) + kb(Fb)) / 2 / (area[A[3]] + area[B[3]]) * (sewn ? 2.5 : 1), rest = 0;
+      if (fold) { k *= fold.strength ?? 12; rest = 2 * Math.sin(fold.angle * Math.PI / 360) * Math.sqrt(l2); }
+      E.push(p, q, map[A[2]], map[B[2]]); bend.push(c03 + c04, c01 + c02, -c01 - c03, -c02 - c04, k, rest, 0, 0);
+    }
+    const ne = E.length / 4, lines = this.lines(g, mesh, map), nl = lines.length / 4;
+    const S = []; if (!welded) for (const s of mesh.seams) if (s.kind === 'seam' || (s.kind === 'zip' && !s.spec.open)) for (let i = 0; i < s.pairs.length; i += 2) if (map[s.pairs[i]] !== map[s.pairs[i + 1]]) S.push(map[s.pairs[i]], map[s.pairs[i + 1]]);
+    const ns = S.length / 2, bd = body.d, nbt = bd.tris.length / 3, nbv = bd.nv;
+    if (!bd.vt) { // body adjacency, built once
+      const vt = Array.from({ length: nbv }, () => []); for (let t = 0; t < nbt; t++) for (let k = 0; k < 3; k++) vt[bd.tris[3 * t + k]].push(t);
+      const vn = vt.map((l, v) => { const s = new Set(); for (const t of l) for (let k = 0; k < 3; k++) if (bd.tris[3 * t + k] !== v) s.add(bd.tris[3 * t + k]); return [...s]; }); bd.vt = csr(vt); bd.vn = csr(vn);
+    }
+    const nbc = csr(nb), al = (T, len) => { const p = X.alloc(Math.max(16, len * 4)); if (!p) throw new Error('out of memory'); return { p, T, len }; };
+    const F = Float32Array, I = Int32Array, a = {
+      P: al(F, n * 4), X: al(F, n * 4), V: al(F, n * 4), T: al(I, nt * 4), TB: al(F, nt * 8), TK: al(F, nt * 8), E: al(I, ne * 4), EK: al(F, ne * 8), S: al(I, ns * 2), SR: al(F, ns), L: al(I, nl * 2), LK: al(F, nl * 4),
+      D: al(I, 64), DT: al(F, 256), B0: al(F, nbv * 4), B1: al(F, nbv * 4), BN: al(F, nbv * 4), BT: al(I, nbt * 3), BO: al(I, nbv + 1), BI: al(I, bd.vt.i.length), BNO: al(I, nbv + 1), BNI: al(I, bd.vn.i.length),
+      TH: al(F, n), FR: al(F, n), PR: al(F, n), LY: al(I, n), TP: al(F, nt), NO: al(I, n + 1), NI: al(I, nbc.i.length), VN: al(F, n * 4), world: al(I, X.world_words()), opt: al(F, 32),
+    };
+    this.a = a; const v = k => this.view(k);
+    const words = [n, nt, ne, ns, nl, 0, nbv, nbt]; for (const k of ['P', 'X', 'V', 'T', 'TB', 'TK', 'E', 'EK', 'S', 'SR', 'L', 'LK', 'D', 'DT', 'B0', 'B1', 'BN', 'BT', 'BO', 'BI', 'BNO', 'BNI', 'TH', 'FR', 'PR', 'LY', 'TP', 'NO', 'NI', 'VN']) words.push(a[k].p);
+    X.setup((v('world').set(words), a.world.p)); this.words = words; X.work();
+    // particles
+    const P = v('P'), cnt = new Uint16Array(n), TH = v('TH'), FR = v('FR'), LY = v('LY'), Vv = v('V'); LY.fill(-1000); P.fill(0); v('PR').fill(0);
+    for (let i = 0; i < nv; i++) { const p = map[i], f = fab[pieceOf[i]]; P[4 * p] += pos[3 * i]; P[4 * p + 1] += pos[3 * i + 1]; P[4 * p + 2] += pos[3 * i + 2]; cnt[p]++; TH[p] = Math.max(TH[p], Math.max(0.0018, f.thick / 1000 + 0.0008)); FR[p] = Math.max(FR[p], f.friction * f.grip); LY[p] = Math.max(LY[p], f.layer); }
+    this.free = new Float32Array(n); for (let p = 0; p < n; p++) { const c = cnt[p] || 1; P[4 * p] /= c; P[4 * p + 1] /= c; P[4 * p + 2] /= c; this.free[p] = P[4 * p + 3] = mass[p] > 0 ? 1 / mass[p] : 0; }
+    for (let i = 0; i < nv; i++) if (fab[pieceOf[i]].still) P[4 * map[i] + 3] = 0;
+    if (vel) for (let i = 0; i < nv; i++) for (let c = 0; c < 3; c++) Vv[4 * map[i] + c] = vel[3 * i + c]; else Vv.fill(0);
+    this.mass = mass; this.area = area;
+    // triangles
+    const T = v('T'), TB = v('TB'), TK = v('TK'), TP = v('TP'), order = this.sorted ? sortedBy(nt, t => -(pos[3 * tris[3 * t] + 1] + pos[3 * tris[3 * t + 1] + 1] + pos[3 * tris[3 * t + 2] + 1])) : shuffled(nt);
+    this.order = order;
+    order.forEach((t, o) => {
+      const [i, j, k] = tris.subarray(3 * t, 3 * t + 3), f = fab[triPiece[t]], ax = uv[2 * i], ay = uv[2 * i + 1], bx = uv[2 * j] - ax, by = uv[2 * j + 1] - ay, cx = uv[2 * k] - ax, cy = uv[2 * k + 1] - ay, D = bx * cy - cx * by || 1e-12;
+      const u1 = cy / D, u2 = -by / D, v1 = -cx / D, v2 = bx / D; T.set([map[i], map[j], map[k], triPiece[t]], 4 * o); TB.set([-u1 - u2, u1, u2, 0, -v1 - v2, v1, v2, 0], 8 * o);
+      const A = area[t], st = Math.min(4, Math.sqrt(f.stiff)); TK.set([f.weft * A * st, f.warp * A * st, f.shear * A * st, f.limit, f.limit, f.shrinkU, f.shrinkV, A], 8 * o); TP[o] = f.press;
+    });
+    const eo = shuffled(ne), Ev = v('E'), Ek = v('EK'); eo.forEach((e, o) => { for (let k = 0; k < 4; k++) Ev[4 * o + k] = E[4 * e + k]; for (let k = 0; k < 8; k++) Ek[8 * o + k] = bend[8 * e + k]; });
+    v('S').set(S); const SR = v('SR'); for (let k = 0; k < ns; k++) SR[k] = this.dist(S[2 * k], S[2 * k + 1]);
+    const Lv = v('L'), Lk = v('LK'); for (let k = 0; k < nl; k++) { Lv[2 * k] = lines[4 * k]; Lv[2 * k + 1] = lines[4 * k + 1]; Lk[4 * k] = lines[4 * k + 2]; Lk[4 * k + 1] = lines[4 * k + 3]; Lk[4 * k + 2] = lines[4 * k + 2] < 0.004 ? 1 : 0; }
+    v('BT').set(bd.tris); v('BO').set(bd.vt.o); v('BI').set(bd.vt.i); v('BNO').set(bd.vn.o); v('BNI').set(bd.vn.i); v('NO').set(nbc.o); v('NI').set(nbc.i);
+    this.setBody(this.bodyPos || body.lastPose, true);
+    this.edgeMean = Math.sqrt(area.reduce((s, x) => s + x, 0) / nt * 2.31); this.seamT = 0; this.drag = null; this.nd = 0;
+    return this;
+  }
+
+  dist(i, j) { const P = this.view('P'); return Math.hypot(P[4 * i] - P[4 * j], P[4 * i + 1] - P[4 * j + 1], P[4 * i + 2] - P[4 * j + 2]); }
+  view(k) { const a = this.a[k]; return new a.T(this.x.memory.buffer, a.p, a.len); }
+
+  foldEdges(g, mesh, map) {
+    const o = new Map(), put = (ids, f) => { for (let i = 1; i < ids.length; i++) { const p = map[ids[i - 1]], q = map[ids[i]]; o.set(p < q ? p * 1048576 + q : q * 1048576 + p, f); } };
+    for (const p of g.pieces) for (const l of p.lines || []) if (l.kind === 'fold' && l.angle != null) l.pts.forEach((_, i) => put(mesh.ids(`${p.id}/${l.id}:${i}`), l));
+    for (const s of g.seams) if (s.angle != null) for (const r of s.a) put(mesh.ids(r), s);
+    return o;
+  }
+  // elastic, buttons and zips: [particle, particle, rest length m, stiffness N/m]
+  lines(g, mesh, map) {
+    const o = [], uv = mesh.uv, len = (a, b) => Math.hypot(uv[2 * a] - uv[2 * b], uv[2 * a + 1] - uv[2 * b + 1]);
+    const elastic = (ids, e) => { for (let i = 1; i < ids.length; i++) { const l = len(ids[i - 1], ids[i]); if (l > 0) o.push(map[ids[i - 1]], map[ids[i]], l * e.ratio, (e.force ?? 14) / l); } };
+    for (const p of g.pieces) { p.pts.forEach(q => { if (q.elastic) elastic(mesh.ids(`${p.id}:${q.id}`), q.elastic); }); for (const l of p.lines || []) if (l.elastic) l.pts.forEach((_, i) => elastic(mesh.ids(`${p.id}/${l.id}:${i}`), l.elastic)); }
+    if (this.welded) for (const s of mesh.seams) if (s.kind === 'zip' && !s.spec.open) { const n = s.pairs.length / 2, k0 = Math.floor(n * (1 - (s.spec.closed ?? 1))); for (let i = 0; i < n; i++) if (!s.spec.fromTop || i >= k0) o.push(map[s.pairs[2 * i]], map[s.pairs[2 * i + 1]], 0.003, 900); }
+    for (const b of g.buttons || []) if (b.on !== false) { const a = nearestV(mesh, g, b.a), c = nearestV(mesh, g, b.b); if (a >= 0 && c >= 0) o.push(map[a], map[c], 0.0025, 900); }
+    return o;
+  }
+
+  setBody(p, still = false) { this.bodyPos = p; const n = this.body.d.nv, B0 = this.view('B0'), B1 = this.view('B1'); if (still) for (let i = 0; i < n; i++) { B0[4 * i] = B1[4 * i] = p[3 * i]; B0[4 * i + 1] = B1[4 * i + 1] = p[3 * i + 1]; B0[4 * i + 2] = B1[4 * i + 2] = p[3 * i + 2]; } else { B0.set(B1); for (let i = 0; i < n; i++) { B1[4 * i] = p[3 * i]; B1[4 * i + 1] = p[3 * i + 1]; B1[4 * i + 2] = p[3 * i + 2]; } } this.x.body_moved(); this.still = still; }
+
+  // one frame. opts override the defaults
+  step(over = {}) {
+    const o = { ...this.o, ...over }, O = this.view('opt');
+    O.set([o.dt, o.substeps, o.gravity, o.damping, o.viscosity, o.maxSpeed, o.compress, this.seamT, o.seamPull ?? 0.6, o.body === false ? 0 : 1, o.self ? 1 : 0, Math.max(0.008, this.edgeMean * 1.15), Math.max(0.005, this.edgeMean * 0.45), o.wind[0], o.wind[1], o.wind[2], o.stiffen, o.grip, o.push, o.air, o.selfFriction, o.skin, o.seamStep ?? 0.001, o.relax ?? 1, 0, o.fill ?? 1]);
+    this.x.step(this.a.opt.p); if (!this.still) this.settleBody(); this.frames++;
+  }
+  settleBody() { this.view('B0').set(this.view('B1')); this.still = true; }
+
+  // pull the cloth by hand: particles near p follow the target
+  grab(p, radius = 0.03) { const P = this.view('P'), l = []; let bi = -1, b = 1e9; for (let i = 0; i < this.n; i++) { const d = Math.hypot(P[4 * i] - p[0], P[4 * i + 1] - p[1], P[4 * i + 2] - p[2]); if (d < b) { b = d; bi = i; } } if (bi < 0 || b > 0.08) return false; const c = [P[4 * bi], P[4 * bi + 1], P[4 * bi + 2]]; for (let i = 0; i < this.n && l.length < 60; i++) { const d = Math.hypot(P[4 * i] - c[0], P[4 * i + 1] - c[1], P[4 * i + 2] - c[2]); if (d < radius) l.push({ i, o: [P[4 * i] - c[0], P[4 * i + 1] - c[1], P[4 * i + 2] - c[2]], w: 0.35 * (1 - d / radius) + 0.05 }); } this.drag = l; this.pull(c); return true; }
+  pull(t) { if (!this.drag) return; const D = this.view('D'), DT = this.view('DT'); this.drag.forEach((d, k) => { D[k] = d.i; DT.set([t[0] + d.o[0], t[1] + d.o[1], t[2] + d.o[2], d.w], 4 * k); }); this.setCount(this.drag.length); }
+  release() { this.drag = null; this.setCount(0); }
+  setCount(n) { this.words[5] = n; this.view('world').set(this.words); this.x.setup(this.a.world.p); }
+
+  // per pattern vertex, metres
+  positions(out = new Float32Array(this.mesh.nv * 3)) { const P = this.view('P'), m = this.map; for (let i = 0; i < m.length; i++) { const p = 4 * m[i]; out[3 * i] = P[p]; out[3 * i + 1] = P[p + 1]; out[3 * i + 2] = P[p + 2]; } return out; }
+  velocities(out = new Float32Array(this.mesh.nv * 3)) { const P = this.view('V'), m = this.map; for (let i = 0; i < m.length; i++) { const p = 4 * m[i]; out[3 * i] = P[p]; out[3 * i + 1] = P[p + 1]; out[3 * i + 2] = P[p + 2]; } return out; }
+  speed() { const V = this.view('V'); let s = 0; for (let i = 0; i < this.n; i++) s += V[4 * i] ** 2 + V[4 * i + 1] ** 2 + V[4 * i + 2] ** 2; return Math.sqrt(s / this.n); }
+  worstSeams() { const S = this.view('S'), o = []; let k = 0; for (const s of this.mesh.seams) { if (s.kind !== 'seam') continue; let m = 0, at = 0; for (let i = 0; i < s.pairs.length; i += 2) { const d = this.dist(this.map[s.pairs[i]], this.map[s.pairs[i + 1]]); if (d > m) { m = d; at = i / s.pairs.length; } } o.push([s.id, +(m * 1000).toFixed(1), +at.toFixed(2)]); k++; } void S; return o.sort((a, b) => b[1] - a[1]); }
+  seamGap() { if (this.welded) return 0; const S = this.view('S'); let m = 0; for (let k = 0; k < S.length; k += 2) m = Math.max(m, this.dist(S[k], S[k + 1])); return S.length ? m : 0; }
+
+  // stretch (fraction), tension (N/m) and pressure on the body (kPa), per pattern vertex
+  analyse() {
+    const { mesh } = this, { nv, nt, tris, triPiece } = mesh, P = this.view('P'), TB = this.view('TB'), strain = new Float32Array(nv), stress = new Float32Array(nv), w = new Float32Array(nv), PR = this.view('PR'), press = new Float32Array(nv);
+    this.order.forEach((t, o) => { const f = this.fab[triPiece[t]], B = TB.subarray(8 * o, 8 * o + 8), v = [0, 1, 2].map(k => 4 * this.map[tris[3 * t + k]]); const F = [0, 0, 0, 0, 0, 0]; for (let k = 0; k < 3; k++) for (let c = 0; c < 3; c++) { F[c] += B[k] * P[v[k] + c]; F[3 + c] += B[4 + k] * P[v[k] + c]; } const u = Math.hypot(F[0], F[1], F[2]) - 1, q = Math.hypot(F[3], F[4], F[5]) - 1, e = Math.max(u, q), s = Math.max(0, u) * f.weft + Math.max(0, q) * f.warp, A = this.area[t]; for (let k = 0; k < 3; k++) { const i = tris[3 * t + k]; strain[i] += e * A; stress[i] += s * A; w[i] += A; } });
+    for (let i = 0; i < nv; i++) { if (w[i]) { strain[i] /= w[i]; stress[i] /= w[i]; } const p = this.map[i], a = this.mass[p] / (this.fab[mesh.pieceOf[i]].gsm / 1000); press[i] = PR[p] / Math.max(a, 1e-6) / 1000; }
+    // seams share their value
+    const acc = new Float32Array(this.n * 3), c = new Uint16Array(this.n); for (let i = 0; i < nv; i++) { const p = this.map[i]; acc[3 * p] += strain[i]; acc[3 * p + 1] += stress[i]; acc[3 * p + 2] += press[i]; c[p]++; } for (let i = 0; i < nv; i++) { const p = this.map[i]; strain[i] = acc[3 * p] / c[p]; stress[i] = acc[3 * p + 1] / c[p]; press[i] = acc[3 * p + 2] / c[p]; }
+    return { strain, stress, press };
+  }
+}
+export function nearestV(mesh, g, q) { const i = g.pieces.findIndex(p => p.id === q.piece); if (i < 0) return -1; const m = mesh.parts[i]; let b = 1e9, r = -1; for (let k = 0; k < m.n; k++) { const d = (m.xy[2 * k] - q.x) ** 2 + (m.xy[2 * k + 1] - q.y) ** 2; if (d < b) { b = d; r = k + m.v0; } } return r; }
+function csr(l) { const o = new Int32Array(l.length + 1); let n = 0; l.forEach((a, i) => { o[i] = n; n += a.length; }); o[l.length] = n; const i = new Int32Array(n); n = 0; for (const a of l) for (const v of a) i[n++] = v; return { o, i }; }
+function sortedBy(n, f) { const k = Float32Array.from({ length: n }, (_, i) => f(i)); return Array.from({ length: n }, (_, i) => i).sort((a, b) => k[a] - k[b]); }
+function shuffled(n) { const a = Array.from({ length: n }, (_, i) => i); let s = 12345; for (let i = n - 1; i > 0; i--) { s = (s * 1664525 + 1013904223) >>> 0; const j = s % (i + 1); [a[i], a[j]] = [a[j], a[i]]; } return a; }
