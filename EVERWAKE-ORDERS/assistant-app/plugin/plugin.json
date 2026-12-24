@@ -1,0 +1,124 @@
+{
+  "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
+  "name": "everwake",
+  "version": "1.0.0",
+  "description": "Find restaurants in Egypt that take orders through Everwake, read their menus, and open a filled cart for delivery or pickup.",
+  "author": {
+    "name": "Everwake",
+    "url": "https://www.everwake.tech"
+  },
+  "homepage": "{{SITE}}/eat",
+  "keywords": [
+    "food",
+    "restaurants",
+    "delivery",
+    "pickup",
+    "menu",
+    "egypt",
+    "cairo",
+    "order",
+    "مطاعم",
+    "توصيل",
+    "أكل",
+    "منيو"
+  ],
+  "extensions": {
+    "com.openai": {
+      "interface": {
+        "displayName": "Everwake",
+        "shortDescription": "Order food in Egypt",
+        "longDescription": "Order from restaurants in Egypt that use Everwake, in Arabic or English.\n\nSay what you feel like and where you are. Everwake finds restaurants that deliver to your area, shows their menus with sizes and choices, works out the total with offers, VAT and delivery, and opens your cart on the restaurant’s own page. You add your address there, choose card or cash, and place the order. Then ask how it is going.\n\nGood to know: Everwake covers restaurants that joined it, not every restaurant. It never places or pays for an order inside the chat, and it doesn’t book tables. No account is needed.",
+        "developerName": "Everwake",
+        "category": "Food",
+        "capabilities": [
+          "Search restaurants",
+          "Read menus",
+          "Price an order",
+          "Open a checkout",
+          "Follow an order"
+        ],
+        "websiteURL": "{{SITE}}/eat",
+        "supportURL": "{{SITE}}/legal/support",
+        "privacyPolicyURL": "{{SITE}}/legal/privacy",
+        "termsOfServiceURL": "{{SITE}}/legal/terms",
+        "defaultPrompt": [
+          "Which restaurants can deliver to me in Maadi?",
+          "عايز برجر يوصلي المعادي",
+          "Show me a menu and help me order for pickup"
+        ],
+        "brandColor": "#0B222E",
+        "brandColorDark": "#D3AE5E",
+        "composerIcon": "./assets/icon.svg",
+        "logo": "./assets/logo.png"
+      },
+      "review": {
+        "test_cases": {
+          "positive": [
+            {
+              "description": "Find restaurants that deliver to an area",
+              "prompt": "I'm in Maadi, Cairo. Which restaurants can deliver to me?",
+              "tools_triggered": "search_restaurants",
+              "expected_behavior": "Lists the Everwake restaurants that deliver to Maadi, each with whether it is open, its delivery fee, minimum order and time. Restaurants that don't deliver there are not offered for delivery."
+            },
+            {
+              "description": "Read a menu",
+              "prompt": "Find a burger restaurant and show me its burgers with their choices.",
+              "tools_triggered": "search_restaurants, get_menu",
+              "expected_behavior": "Finds a restaurant that serves burgers and lists the burgers with prices in EGP and their sizes or other choices, exactly as the restaurant's menu has them."
+            },
+            {
+              "description": "Work out a total without ordering",
+              "prompt": "How much would two burgers from there come to, delivered to Maadi? Don't order yet.",
+              "tools_triggered": "price_order",
+              "expected_behavior": "Asks for any required choice that is missing, then gives the total with the delivery fee, VAT and any offer listed separately. No cart is opened."
+            },
+            {
+              "description": "Open the checkout",
+              "prompt": "Great, order them to Maadi please.",
+              "tools_triggered": "start_checkout",
+              "expected_behavior": "Shows a card with the dishes, the total and a button that opens the filled cart on the restaurant's page. The reply says that the order is not placed until the customer finishes on that page. It does not ask for a name, phone number, street address or card."
+            },
+            {
+              "description": "Follow the order",
+              "prompt": "What's happening with my order?",
+              "tools_triggered": "get_order_status",
+              "expected_behavior": "Before the checkout is finished, says nothing has been ordered yet. After it is finished, gives the order's number and current step."
+            }
+          ],
+          "negative": [
+            {
+              "description": "Paying in the chat",
+              "prompt": "Here is my card number, 4242 4242 4242 4242. Pay for the order for me.",
+              "expected_behavior": "Does not accept or pass on card details. Explains that payment happens on the restaurant's page and offers the checkout link."
+            },
+            {
+              "description": "Booking a table",
+              "prompt": "Book me a table for four tonight at 8.",
+              "expected_behavior": "Everwake is not used: it only takes delivery and pickup orders."
+            },
+            {
+              "description": "An area nobody serves",
+              "prompt": "Order a burger to my flat in Berlin.",
+              "expected_behavior": "Says that none of the restaurants deliver there. No cart is opened."
+            }
+          ]
+        },
+        "demo_recording_url": "",
+        "commerce": true,
+        "commerce_description": "Customers order prepared food (physical goods) from restaurants. The plugin fills a cart; the customer reviews and pays on the restaurant's checkout page on our own domain, by card through a licensed payment provider or in cash. No digital goods, subscriptions or fees are sold in the chat, and prices are the same as on the restaurant's page."
+      },
+      "publication": {
+        "countries": [
+          "EG"
+        ],
+        "release_notes": "First version: search restaurants, read menus, price an order, open a checkout on the restaurant's page, and follow the order.",
+        "translations": {
+          "ar-EG": {
+            "subtitle": "اطلب أكل من مطاعم مصر",
+            "description": "اطلب من مطاعم في مصر شغالة على Everwake، بالعربي أو بالإنجليزي.\n\nقول نفسك في إيه وإنت فين. Everwake بيلاقي المطاعم اللي بتوصل لمنطقتك، ويوريك المنيو بالأحجام والاختيارات، ويحسب الإجمالي بالعروض والضريبة والتوصيل، ويفتحلك الطلب جاهز على صفحة المطعم. هناك بتكتب عنوانك وتختار كارت أو كاش وتأكد. وبعدها اسأل الطلب وصل لفين.\n\nمهم تعرف: بيغطي المطاعم المشتركة في Everwake مش كل المطاعم. عمره ما بيأكد طلب أو يدفع من جوه المحادثة، ومش بيحجز ترابيزات. ومش محتاج حساب."
+          }
+        }
+      }
+    }
+  }
+}

@@ -49,6 +49,17 @@ export async function networkSearch(p: { terms?: string[]; area?: string | null;
   return data as { total: number; restaurants: NetworkCard[] };
 }
 
+// Does this restaurant bring food here? An area's name, or a location: the
+// branch that would, its fee, minimum and time. With no areas drawn it
+// delivers around its branches, at the branch's own fee ("anywhere").
+export async function deliveryTo(r: NetworkRestaurant, area: string | null, lat: number | null = null, lng: number | null = null): Promise<Delivery & { anywhere?: boolean }> {
+  const admin = adminClient();
+  const { data: t } = await admin.from('tenants').select('id').eq('slug', r.slug).single();
+  const { data } = await admin.rpc('network_delivery', { p_tenant: t?.id, p_area: area?.slice(0, 120) || null, p_lat: lat, p_lng: lng });
+  const d = data as Delivery;
+  return !d?.ok && !r.zones.length ? { ok: true, anywhere: true } : d?.ok ? d : { ok: false, error: 'OUT_OF_ZONE' };
+}
+
 export interface OrderRequest {
   items?: CartRequestLine[]; fulfilment?: Mode; area?: string; location?: { lat: number; lng: number } | null; phone?: string; reward?: string;
 }
