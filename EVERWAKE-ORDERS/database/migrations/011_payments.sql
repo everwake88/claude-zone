@@ -105,7 +105,7 @@ begin
     perform vault.update_secret(v_id, p_value);
     return v_id;
   end if;
-  return vault.create_secret(p_value, p_name, 'Everwake Orders — a restaurant''s payment secret');
+  return vault.create_secret(p_value, p_name, 'Everwake Orders — a restaurant''s secret');
 end $$;
 
 -- a secret back from Vault (the dashboard's server only)
@@ -113,8 +113,9 @@ create or replace function everwake.vault_get(p_id uuid)
 returns text language plpgsql stable security definer set search_path = everwake, pg_temp as $$
 begin
   if p_id is null or to_regnamespace('vault') is null then return null; end if;
-  -- only the secrets of a restaurant's payment account, nothing else kept in Vault
-  if not exists (select 1 from everwake.payment_accounts a where p_id in (a.secret_key_id, a.hmac_secret_id)) then return null; end if;
+  -- only a restaurant's own secrets (its payment account, its POS connections: 020), nothing else kept in Vault
+  if not exists (select 1 from everwake.payment_accounts a where p_id in (a.secret_key_id, a.hmac_secret_id))
+     and not exists (select 1 from everwake.pos_connections c where c.secret_id = p_id) then return null; end if;
   return (select s.decrypted_secret from vault.decrypted_secrets s where s.id = p_id);
 end $$;
 

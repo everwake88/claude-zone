@@ -84,7 +84,7 @@ begin
     'conversations', (select n from conv),
     -- of the people who wrote, how many ordered (an order from a QR code never came from a chat)
     'conversion_percent', (select case when (select n from conv) = 0 then 0
-                                       else round(100.0 * count(distinct wa_id) filter (where source is distinct from 'qr') / (select n from conv), 1) end from good),
+                                       else round(100.0 * count(distinct wa_id) filter (where everwake.from_chat(source)) / (select n from conv), 1) end from good),
     'new_customers', (select count(*) from everwake.customers where tenant_id = p_tenant and first_seen_at >= p_from and first_seen_at < p_to),
     'returning_orders', (select count(*) from seen where came_back),
     'commission_percent', v_comm,
@@ -92,9 +92,9 @@ begin
     'by_day', coalesce((select jsonb_agg(jsonb_build_object('day', d, 'orders', n, 'revenue', r) order by d)
                           from (select (placed_at at time zone t.timezone)::date as d, count(*) as n, sum(total) as r
                                   from good group by 1) x), '[]'::jsonb),
-    -- where the orders came from (the WhatsApp agent, a QR code in the branch, the team) and how they were served
+    -- where the orders came from (the WhatsApp agent, a QR code in the branch, online: 020, the team) and how they were served
     'by_source', coalesce((select jsonb_agg(jsonb_build_object('source', k, 'orders', n, 'revenue', r) order by n desc)
-                             from (select case when source = 'qr' then 'qr' when source like 'whatsapp%' then 'whatsapp' else 'team' end as k,
+                             from (select case when source = 'qr' or everwake.is_online(source) then source when source like 'whatsapp%' then 'whatsapp' else 'team' end as k,
                                           count(*) as n, sum(total) as r
                                      from good group by 1) x), '[]'::jsonb),
     'by_method', coalesce((select jsonb_agg(jsonb_build_object('method', k, 'orders', n) order by n desc)
@@ -143,10 +143,10 @@ begin
                  from (select (select n from conv) as w,
                               greatest((select count(distinct wa_id) from everwake.orders
                                          where tenant_id = p_tenant and created_at >= p_from and created_at < p_to
-                                           and source is distinct from 'qr'),
-                                       (select count(distinct wa_id) from good where source is distinct from 'qr')) as c,
-                              (select count(distinct wa_id) from good where source is distinct from 'qr') as od,
-                              (select count(distinct wa_id) from good where source is distinct from 'qr'
+                                           and everwake.from_chat(source)),
+                                       (select count(distinct wa_id) from good where everwake.from_chat(source))) as c,
+                              (select count(distinct wa_id) from good where everwake.from_chat(source)) as od,
+                              (select count(distinct wa_id) from good where everwake.from_chat(source)
                                  and status in ('delivered', 'picked_up')) as rc) f),
     'customers_by_day', coalesce((select jsonb_agg(jsonb_build_object('day', d, 'new', nw, 'returning', rt) order by d)
                                     from (select (placed_at at time zone t.timezone)::date as d,

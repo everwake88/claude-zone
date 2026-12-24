@@ -528,12 +528,17 @@ end $$;
 
 -- which dashboards have pushes waiting (n8n's minute job wakes each one: /api/push/run)
 create or replace function everwake.push_due_origins()
-returns jsonb language sql stable as $$
-  select coalesce(jsonb_agg(distinct q.origin), '[]'::jsonb)
-    from everwake.push_queue q
-   where q.sent_at is null and q.not_before <= now() and q.attempts < 3 and q.origin is not null
-     and q.created_at > now() - interval '30 minutes'
-$$;
+returns jsonb language plpgsql stable as $$
+begin
+  -- + the dashboards with orders to send to a cashier system (020)
+  return (select coalesce(jsonb_agg(distinct x.origin), '[]'::jsonb) from (
+    select q.origin
+      from everwake.push_queue q
+     where q.sent_at is null and q.not_before <= now() and q.attempts < 3 and q.origin is not null
+       and q.created_at > now() - interval '30 minutes'
+    union all
+    select jsonb_array_elements_text(everwake.pos_due_origins())) x);
+end $$;
 
 -- how it went: sent (to at least one phone), or the error; phones that are gone are forgotten
 create or replace function everwake.push_done(p_id bigint, p_ok boolean, p_error text default null, p_gone text[] default '{}')
@@ -894,11 +899,14 @@ begin
      or not exists (select 1 from everwake.offers where id = v_friend and tenant_id = t.id and is_active) then
     return jsonb_build_object('ok', false, 'error', 'OFF');
   end if;
-  -- the friend is not at this table: the branch's counter code when there is one
-  select * into q from everwake.qr_codes where branch_id = c.branch_id and table_label is null and is_active
+  -- the friend is not at this table: the restaurant's own ordering page when it has one (020), or the
+  -- branch's counter code
+  select * into q from everwake.qr_codes x where branch_id = c.branch_id and table_label is null and is_active
+     and coalesce(to_jsonb(x) ->> 'kind', 'branch') = 'branch'
    order by created_at limit 1;
   if not found then select * into q from everwake.qr_codes where id = c.qr_code_id; end if;
   return jsonb_build_object('ok', true, 'ref', everwake.referral_code_for(t.id, c.customer_id), 'qr', q.code,
+    'path', case when (t.settings -> 'network' ->> 'on')::boolean then '/eat/' || t.slug else '/q/' || q.code end,
     'you_get_ar', everwake.offer_words(v_offer, 'ar'), 'you_get_en', everwake.offer_words(v_offer, 'en'),
     'friend_gets_ar', everwake.offer_words(v_friend, 'ar'), 'friend_gets_en', everwake.offer_words(v_friend, 'en'));
 end $$;
@@ -1021,8 +1029,13 @@ begin
        and nullif(rs ->> 'site_url', '') is not null then
       v_offer := coalesce(nullif(rs -> 'referral' ->> 'offer_id', '')::uuid, nullif(rs -> 'welcome' ->> 'offer_id', '')::uuid);
       v_friend := coalesce(nullif(rs -> 'referral' ->> 'friend_offer_id', '')::uuid, nullif(rs -> 'welcome' ->> 'offer_id', '')::uuid);
-      select q.code into v_qr from everwake.qr_codes q where q.tenant_id = t.id and q.is_active
-       order by (q.table_label is null) desc, q.created_at limit 1;
+      -- the friend opens the restaurant's own ordering page when it has one (020), or a branch's menu
+      if (t.settings -> 'network' ->> 'on')::boolean then v_qr := '/eat/' || t.slug;
+      else
+        select '/q/' || q.code into v_qr from everwake.qr_codes q where q.tenant_id = t.id and q.is_active
+           and coalesce(to_jsonb(q) ->> 'kind', 'branch') = 'branch'
+         order by (q.table_label is null) desc, q.created_at limit 1;
+      end if;
       if v_qr is not null and exists (select 1 from everwake.offers where id = v_offer and tenant_id = t.id and is_active)
          and exists (select 1 from everwake.offers where id = v_friend and tenant_id = t.id and is_active) then
         for rw in select c.id from everwake.customers c
@@ -1036,7 +1049,7 @@ begin
           continue when not everwake.can_text(t.id, rw.id, true);
           select * into cu from everwake.customers where id = rw.id;
           v_lang := everwake.guest_lang(cu.id);
-          v_link := rtrim(rs ->> 'site_url', '/') || '/q/' || v_qr || '?ref=' || everwake.referral_code_for(t.id, cu.id);
+          v_link := rtrim(rs ->> 'site_url', '/') || v_qr || '?ref=' || everwake.referral_code_for(t.id, cu.id);
           v_body := everwake.retention_text(rs, fu -> 'referral' ->> ('text_' || v_lang), v_lang, jsonb_build_object(
             'name', everwake.first_name(cu.full_name, cu.display_name),
             'restaurant', case when v_lang = 'en' then coalesce(nullif(t.name_en, ''), t.name_ar) else t.name_ar end,

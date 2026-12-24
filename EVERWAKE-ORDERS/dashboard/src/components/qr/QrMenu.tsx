@@ -1,9 +1,11 @@
 'use client';
-import { Banknote, Check, Clock, CreditCard, Gift, Languages, Minus, Plus, ShoppingBag, Star, Ticket, Trash2, UtensilsCrossed, X } from 'lucide-react';
-import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react';
+import { ArrowRight, Banknote, Bike, Check, Clock, CreditCard, Gift, Languages, Minus, Plus, MapPin, Phone, ShoppingBag, Star, Ticket, Trash2, UtensilsCrossed, X } from 'lucide-react';
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { lalezar, readex } from '@/lib/fonts';
-import { inkOf, mix, onColor } from '@/lib/menu-art';
+import { cuisineList, moneySign } from '@/lib/cuisines';
+import { brandVars } from './brand';
 import { kgText } from './kg';
+import { DetailsFields, OW, WhereSheet, WhereTicket, areaLabel, emptyAddress, goBranch, useWhere, type Address, type OnlineInfo, type Where } from './OnlineOrder';
 import { GiftCoupon, loadReward, rewardKey, usableNow, WelcomeSheet, type FriendLink, type Retention, type SavedReward } from './QrWelcome';
 
 // The branch's menu on the customer's phone, from a QR code on the counter
@@ -23,7 +25,7 @@ export interface QrItem {
 }
 export interface QrMenuData {
   ok: boolean; error?: string;
-  restaurant: { name_ar: string; name_en: string | null; currency_symbol: string; language: string; logo_url: string | null; color: string | null };
+  restaurant: { name_ar: string; name_en: string | null; currency_symbol: string; currency?: string; language: string; logo_url: string | null; color: string | null };
   branch: { id: string; code: string; name_ar: string; name_en: string | null; state: string; busy_reason: string | null; hours_text_ar: string | null;
             prep_minutes: number; vat_percent: number | null; price_note_ar: string | null };
   table: string | null;
@@ -39,6 +41,7 @@ interface Quote {
   offers: { id: string; title: string; amount: number }[]; gifts: { name: string; quantity: number; unit: string }[];
   reward?: { ok: boolean; code: string; error?: string; title_ar?: string; title_en?: string | null; min_subtotal?: number | null;
              usable_on?: string; expired_on?: string } | null;
+  delivery?: { fee: number | null; known: boolean; min_order: number | null; out: boolean } | null;   // an online order brought to them
 }
 
 // Arabic counts the way they are said: صنف واحد، صنفين، 3 أصناف، 11 صنف
@@ -113,20 +116,24 @@ function useTween(value: number, ms = 450) {
   return Math.abs(v - value) < 0.005 ? value : Math.round(v);
 }
 
-export function brandVars(color: string | null): CSSProperties {
-  const brand = color || '#0B222E';
-  return { '--brand': brand, '--brand-on': onColor(brand), '--brand-wash': mix(brand, '#FFFFFF', 0.9), '--brand-deep': inkOf(brand) } as CSSProperties;
-}
+export { brandVars };
 
-export function QrMenu({ data, code, initialLang }: { data: QrMenuData; code: string; initialLang?: 'ar' | 'en' }) {
+// With `online` it is the restaurant's own ordering page (020): the same menu
+// and cart, brought to an address or collected from the branch.
+export function QrMenu({ data, code, initialLang, online, rating }: { data: QrMenuData; code: string; initialLang?: 'ar' | 'en'; online?: OnlineInfo;
+                                                               rating?: { stars: number; count: number } | null }) {
   const [lang, setLangState] = useState<'ar' | 'en'>(initialLang || (data.restaurant.language === 'en' ? 'en' : 'ar'));
   // remembered for the order page too (its alerts, rating and friend card), and the next visit
   const setLang = (l: 'ar' | 'en') => {
     setLangState(l);
-    try { document.cookie = `qr_lang=${l}; path=/q; max-age=31536000; samesite=lax`; } catch { /* cookies off */ }
+    try { for (const p of ['/q', '/eat']) document.cookie = `qr_lang=${l}; path=${p}; max-age=31536000; samesite=lax`; } catch { /* cookies off */ }
   };
   const w = W[lang];
-  const sym = data.restaurant.currency_symbol || 'ج';
+  const o = OW[lang];
+  const { where, look } = useWhere(online);
+  const [whereOpen, setWhereOpen] = useState(false);
+  const [notice, setNotice] = useState('');
+  const sym = moneySign(data.restaurant.currency_symbol, data.restaurant.currency, lang);
   const items = useMemo(() => new Map(data.categories.flatMap(c => c.items).map(i => [i.code, i])), [data]);
   const [lines, setLines] = useState<Line[]>([]);
   const [open, setOpen] = useState<QrItem | null>(null);
@@ -141,9 +148,27 @@ export function QrMenu({ data, code, initialLang }: { data: QrMenuData; code: st
   const busy = data.branch.state === 'busy';
   const nameOf = (i: { name: string; name_en: string | null }) => (lang === 'en' && i.name_en) || i.name;
 
-  // the cart survives a refresh (this phone only)
-  useEffect(() => { try { const s = localStorage.getItem('qr-cart-' + code); if (s) setLines(JSON.parse(s)); } catch { /* private mode */ } }, [code]);
-  useEffect(() => { try { localStorage.setItem('qr-cart-' + code, JSON.stringify(lines)); } catch { /* private mode */ } }, [lines, code]);
+  // the cart survives a refresh (this phone only); online it also follows them to another branch of the
+  // restaurant, and an assistant's cart opens straight away. A dish this branch doesn't have is left out, and said.
+  const cartKey = online ? 'eat-cart-' + online.slug : 'qr-cart-' + code;
+  const [loaded, setLoaded] = useState(false);
+  useEffect(() => {
+    let kept: Line[] = [];
+    try { kept = JSON.parse(localStorage.getItem(cartKey) || '[]') || []; } catch { /* private mode */ }
+    const token = online?.start.cart;
+    let first = false;
+    if (token) {
+      try { first = sessionStorage.getItem('eat-opened') !== token; sessionStorage.setItem('eat-opened', token); } catch { first = true; }
+      if (first) kept = online.start.lines.map(l => ({ key: crypto.randomUUID(), code: l.code, quantity: l.quantity, choices: l.choices || [], notes: l.notes || '' }));
+    }
+    const here = online ? kept.filter(l => items.get(l.code)?.available) : kept;
+    setLines(here);
+    setLoaded(true);
+    if (online && here.length < kept.length) setNotice(o.gone);
+    if (first && here.length) { setNotice(here.length < kept.length ? `${o.from_ai} ${o.gone}` : o.from_ai); setCartOpen(true); }
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [cartKey]);
+  useEffect(() => { if (loaded) try { localStorage.setItem(cartKey, JSON.stringify(lines)); } catch { /* private mode */ } }, [lines, cartKey, loaded]);
 
   // the welcome gift: the guest's code if this phone has one; the gift (or a
   // friend's, from their link) before the menu if not — once per visit
@@ -162,9 +187,9 @@ export function QrMenu({ data, code, initialLang }: { data: QrMenuData; code: st
     if (ref && !mine) {
       fetch(`/api/q/${code}/welcome?ref=${encodeURIComponent(ref)}`).then(r => r.json()).then((f: FriendLink) => {
         if (gone) return;
-        if (f?.ok) { setFriend(f); setWelcomeOpen(true); } else if (welcome && !later) setWelcomeOpen(true);
+        if (f?.ok) { setFriend(f); setWelcomeOpen(true); } else if (welcome && !later && !online) setWelcomeOpen(true);
       }).catch(() => null);
-    } else if (welcome && !mine && !later) {
+    } else if (welcome && !mine && !later && !online) {   // online the gift waits as a coupon above the menu
       const t = setTimeout(() => !gone && setWelcomeOpen(true), 500);
       return () => { gone = true; clearTimeout(t); };
     }
@@ -175,9 +200,9 @@ export function QrMenu({ data, code, initialLang }: { data: QrMenuData; code: st
 
   // a sheet open: the page behind stays still
   useEffect(() => {
-    document.body.style.overflow = open || cartOpen || welcomeOpen ? 'hidden' : '';
+    document.body.style.overflow = open || cartOpen || welcomeOpen || whereOpen ? 'hidden' : '';
     return () => { document.body.style.overflow = ''; };
-  }, [open, cartOpen, welcomeOpen]);
+  }, [open, cartOpen, welcomeOpen, whereOpen]);
   // the suggestion steps aside by itself
   useEffect(() => { if (!suggest) return; const t = setTimeout(() => setSuggest(null), 9000); return () => clearTimeout(t); }, [suggest]);
 
@@ -272,24 +297,87 @@ export function QrMenu({ data, code, initialLang }: { data: QrMenuData; code: st
 
   return (
     <div dir={lang === 'ar' ? 'rtl' : 'ltr'} style={brandVars(data.restaurant.color)}
-         className={`qr-root ${lalezar.variable} ${readex.variable} min-h-screen pb-32`}>
-      <div className="mx-auto max-w-lg">
+         className={`qr-root ${lalezar.variable} ${readex.variable} min-h-screen pb-32 ${online ? 'lg:pb-16' : ''}`}>
+      <div className={`mx-auto max-w-lg ${online ? 'lg:max-w-none' : ''}`}>
         {/* the restaurant, and the stub: where they sit and when it will be ready */}
-        <header className="bg-[var(--brand)] px-5 pb-16 pt-5 text-[var(--brand-on)]">
-          <div className="flex items-center justify-between">
-            {data.restaurant.logo_url
-              ? <img src={data.restaurant.logo_url} alt="" className="size-14 rounded-2xl bg-white object-cover shadow-[0_6px_16px_rgba(0,0,0,.18)]" />
-              : <span />}
-            <button onClick={() => setLang(lang === 'ar' ? 'en' : 'ar')}
-              className="flex h-10 items-center gap-1.5 rounded-full bg-black/15 px-4 text-sm font-medium focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-current">
-              <Languages className="size-4" aria-hidden /> {w.langSwitch}
-            </button>
-          </div>
-          <h1 className="board mt-5 text-[44px]">{(lang === 'en' && data.restaurant.name_en) || data.restaurant.name_ar}</h1>
-          <p className="mt-1 text-[15px] opacity-85">{(lang === 'en' && data.branch.name_en) || data.branch.name_ar}</p>
-        </header>
+        {online ? (
+          <header className="relative overflow-hidden bg-[var(--brand-deep)] text-white">
+            {online.cover_url && <img src={online.cover_url} alt="" className="absolute inset-0 size-full object-cover" />}
+            {online.cover_url && <span aria-hidden className="absolute inset-0 bg-[linear-gradient(to_top,rgba(16,15,14,.86),rgba(16,15,14,.5)_55%,rgba(16,15,14,.42))]" />}
+            <div className="relative mx-auto max-w-6xl px-5 pb-16 pt-4 lg:px-8 lg:pb-20">
+              <div className="flex items-center justify-between gap-3">
+                {online.listed
+                  ? <a href="/eat" className="flex h-11 items-center gap-1.5 rounded-full text-sm font-medium focus-visible:outline-2 focus-visible:outline-current">
+                      <ArrowRight className="size-4 ltr:rotate-180" aria-hidden /> {o.all}
+                    </a>
+                  : <span />}
+                <button type="button" onClick={() => setLang(lang === 'ar' ? 'en' : 'ar')}
+                  className="flex h-11 items-center gap-1.5 rounded-full bg-black/35 px-4 text-sm font-medium focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-current">
+                  <Languages className="size-4" aria-hidden /> {w.langSwitch}
+                </button>
+              </div>
+              <div className="mt-10 flex items-end gap-4 lg:mt-24">
+                {data.restaurant.logo_url && <img src={data.restaurant.logo_url} alt="" className="size-16 shrink-0 rounded-2xl bg-white object-cover lg:size-24" />}
+                <div className="min-w-0">
+                  <h1 className="board text-[44px] lg:text-[72px]">{(lang === 'en' && data.restaurant.name_en) || data.restaurant.name_ar}</h1>
+                  <p className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-[15px]">
+                    {rating && <span className="flex items-center gap-1 font-semibold"><Star className="size-4 fill-current" aria-hidden /> {rating.stars} <span className="font-normal opacity-85">({rating.count})</span></span>}
+                    {online.cuisines.length > 0 && <span>{cuisineList(online.cuisines, lang)}</span>}
+                  </p>
+                </div>
+              </div>
+              {((lang === 'en' && online.about_en) || online.about_ar) && (
+                <p className="mt-3 max-w-[60ch] leading-relaxed" dir="auto">{(lang === 'en' && online.about_en) || online.about_ar}</p>
+              )}
+            </div>
+          </header>
+        ) : (
+          <header className="bg-[var(--brand)] px-5 pb-16 pt-5 text-[var(--brand-on)]">
+            <div className="flex items-center justify-between">
+              {data.restaurant.logo_url
+                ? <img src={data.restaurant.logo_url} alt="" className="size-14 rounded-2xl bg-white object-cover shadow-[0_6px_16px_rgba(0,0,0,.18)]" />
+                : <span />}
+              <button onClick={() => setLang(lang === 'ar' ? 'en' : 'ar')}
+                className="flex h-10 items-center gap-1.5 rounded-full bg-black/15 px-4 text-sm font-medium focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-current">
+                <Languages className="size-4" aria-hidden /> {w.langSwitch}
+              </button>
+            </div>
+            <h1 className="board mt-5 text-[44px]">{(lang === 'en' && data.restaurant.name_en) || data.restaurant.name_ar}</h1>
+            <p className="mt-1 text-[15px] opacity-85">{(lang === 'en' && data.branch.name_en) || data.branch.name_ar}</p>
+          </header>
+        )}
 
-        <div className="relative z-[1] -mt-11 px-4">
+        <div className={online ? 'mx-auto max-w-6xl lg:grid lg:grid-cols-[minmax(0,1fr)_22rem] lg:gap-8 lg:px-8' : 'contents'}>
+        <div className={online ? 'relative z-[1] -mt-11 min-w-0 px-4 lg:col-start-2 lg:row-start-1 lg:-mt-12 lg:px-0' : 'relative z-[1] -mt-11 px-4'}>
+          {online ? (
+            <div className="lg:sticky lg:top-6 lg:space-y-4">
+              <WhereTicket where={where} online={online} lang={lang} sym={sym} fmt={fmt} prep={data.branch.prep_minutes || 20} onOpen={() => setWhereOpen(true)}
+                onMode={m => { look(m, where.area, where.at); if (m === 'delivery' && !where.area && !where.at) setWhereOpen(true); }}
+                blocked={closed || busy ? <>
+                  <p className="font-semibold text-[#B4232A]">{closed ? w.closed : w.busy}</p>
+                  {closed && data.branch.hours_text_ar && <p className="mt-1 text-sm text-[#6E6A64]">{data.branch.hours_text_ar}</p>}
+                </> : null} />
+              {/* on a computer the order stays beside the menu */}
+              <section aria-label={w.yourOrder} className="hidden rounded-2xl bg-white p-5 lg:block">
+                <h2 className="board text-[28px]">{w.yourOrder}</h2>
+                {lines.length === 0 ? <p className="mt-3 text-[#6E6A64]">{w.empty}</p> : <>
+                  <ul className="mt-3 max-h-[38vh] space-y-2.5 overflow-y-auto">
+                    {lines.map(l => { const i = items.get(l.code); return i && (
+                      <li key={l.key} className="flex items-start gap-2.5 text-[15px]">
+                        <span className="min-w-7 font-semibold tabular-nums text-[var(--brand-deep)]">{i.unit === 'kg' ? kgText(l.quantity, lang) : `${l.quantity}×`}</span>
+                        <span className="min-w-0 flex-1">{nameOf(i)}{l.choices.length > 0 && <span className="block text-sm text-[#6E6A64]">{l.choices.flatMap(c => c.selected).join('، ')}</span>}</span>
+                        <span className="shrink-0 tabular-nums">{fmt(linePrice(l))}&nbsp;{sym}</span>
+                      </li>
+                    ); })}
+                  </ul>
+                  <button type="button" onClick={() => { setCartOpen(true); setSuggest(null); }}
+                    className="mt-5 flex h-14 w-full items-center justify-between rounded-[18px] bg-[var(--brand)] px-5 font-semibold text-[var(--brand-on)] transition-transform duration-150 ease-out active:scale-[.98]">
+                    <span>{w.see}</span><span className="board text-2xl">{fmt(shownTotal)}<span className="ms-1 font-[family-name:var(--font-qr)] text-sm">{sym}</span></span>
+                  </button>
+                </>}
+              </section>
+            </div>
+          ) : (
           <div className="ticket flex items-stretch rounded-2xl bg-white shadow-[0_10px_30px_rgba(29,28,26,.12)]">
             <div className="flex w-28 shrink-0 flex-col items-center justify-center px-3 py-4 text-[var(--brand-deep)]">
               {data.table
@@ -315,11 +403,13 @@ export function QrMenu({ data, code, initialLang }: { data: QrMenuData; code: st
               )}
             </div>
           </div>
+          )}
         </div>
 
+        <div className={online ? 'min-w-0 lg:col-start-1 lg:row-start-1 lg:-mx-4' : 'contents'}>
         {/* offers, as coupons — the guest's own gift first */}
         {(data.offers.length > 0 || reward || (welcome && !reward)) && (
-          <div className="no-bar mt-5 flex snap-x gap-3 overflow-x-auto px-4">
+          <div className="no-bar mt-5 flex snap-x scroll-px-4 gap-3 overflow-x-auto px-4">
             {reward && <GiftCoupon reward={reward} lang={lang} onOpen={lines.length ? () => { setCartOpen(true); setSuggest(null); } : undefined} />}
             {welcome && !reward && (
               <button type="button" onClick={() => setWelcomeOpen(true)}
@@ -363,7 +453,7 @@ export function QrMenu({ data, code, initialLang }: { data: QrMenuData; code: st
           {favourites.length >= 2 && allCount > 6 && (
             <section className="pt-3">
               <h2 className="board text-[28px]">{w.favourites}</h2>
-              <div className="no-bar -mx-4 mt-3 flex snap-x gap-3 overflow-x-auto px-4 pb-1">
+              <div className="no-bar -mx-4 mt-3 flex snap-x scroll-px-4 gap-3 overflow-x-auto px-4 pb-1">
                 {favourites.map(i => (
                   <div key={i.code} role="button" tabIndex={0} onClick={() => setOpen(i)} onKeyDown={e => e.key === 'Enter' && setOpen(i)}
                     className="relative h-64 w-52 shrink-0 snap-start overflow-hidden rounded-[22px] bg-[var(--brand-deep)] text-white transition-transform duration-150 active:scale-[.98]">
@@ -375,7 +465,7 @@ export function QrMenu({ data, code, initialLang }: { data: QrMenuData; code: st
                       <span className="board block text-[24px] drop-shadow">{nameOf(i)}</span>
                       <span className="mt-1.5 flex items-center justify-between">
                         {priceTag(i, 'text-[22px]')}
-                        <AddControl item={i} w={w} qty={plainLine(i.code)?.quantity || 0} simple={isSimple(i)} inCart={inCart(i.code)}
+                        <AddControl name={nameOf(i)} w={w} qty={plainLine(i.code)?.quantity || 0} simple={isSimple(i)} inCart={inCart(i.code)}
                           onAdd={el => tapAdd(i, el)} onLess={() => quickLess(i)} light />
                       </span>
                     </span>
@@ -391,7 +481,7 @@ export function QrMenu({ data, code, initialLang }: { data: QrMenuData; code: st
                 <h2 className="board text-[30px]">{(lang === 'en' && c.name_en) || c.name_ar}</h2>
                 <span className="text-sm text-[#6E6A64]">{w.items(c.items.length)}</span>
               </div>
-              <div className="mt-3 space-y-3">
+              <div className={online ? 'mt-3 grid gap-3 xl:grid-cols-2' : 'mt-3 space-y-3'}>
                 {c.items.map(i => (
                   <div key={i.code} role="button" tabIndex={i.available ? 0 : -1} aria-disabled={!i.available}
                     onClick={() => i.available && setOpen(i)} onKeyDown={e => e.key === 'Enter' && i.available && setOpen(i)}
@@ -416,7 +506,7 @@ export function QrMenu({ data, code, initialLang }: { data: QrMenuData; code: st
                       {i.desc && <span className="mt-1 line-clamp-2 text-[13px] leading-relaxed text-[#6E6A64]">{i.desc}</span>}
                       <span className="mt-auto flex items-end justify-between pt-2">
                         {priceTag(i)}
-                        {i.available && <AddControl item={i} w={w} qty={plainLine(i.code)?.quantity || 0} simple={isSimple(i)} inCart={inCart(i.code)}
+                        {i.available && <AddControl name={nameOf(i)} w={w} qty={plainLine(i.code)?.quantity || 0} simple={isSimple(i)} inCart={inCart(i.code)}
                                           onAdd={el => tapAdd(i, el)} onLess={() => quickLess(i)} />}
                       </span>
                     </span>
@@ -426,12 +516,37 @@ export function QrMenu({ data, code, initialLang }: { data: QrMenuData; code: st
             </section>
           ))}
           {data.branch.vat_percent != null && <p className="pt-8 text-center text-xs text-[#6E6A64]">{w.vat(data.branch.vat_percent)}</p>}
+          {online && (
+            <section className="pt-12">
+              <h2 className="board text-[30px]">{o.branches}</h2>
+              <ul className="mt-3 grid gap-3 xl:grid-cols-2">
+                {online.branches.map(b => (
+                  <li key={b.code} className="rounded-[22px] bg-white p-4">
+                    <p className="font-semibold">{(lang === 'en' && b.name_en) || b.name_ar}</p>
+                    {(b.address_ar || b.address_en) && <p className="mt-1 text-sm leading-relaxed" dir="auto">{(lang === 'en' && b.address_en) || b.address_ar}</p>}
+                    {b.hours_text_ar && <p className="mt-1 text-sm text-[#6E6A64]" dir="auto">{b.hours_text_ar}</p>}
+                    <p className="mt-2 flex flex-wrap gap-x-5 text-sm font-semibold text-[var(--brand-deep)]">
+                      {b.maps_url && <a href={b.maps_url} target="_blank" rel="noreferrer" className="flex min-h-11 items-center gap-1.5 underline underline-offset-4"><MapPin className="size-4" aria-hidden /> {o.map}</a>}
+                      {b.phone && <a href={`tel:${b.phone}`} dir="ltr" className="flex min-h-11 items-center gap-1.5 underline underline-offset-4"><Phone className="size-4" aria-hidden /> {b.phone}</a>}
+                    </p>
+                  </li>
+                ))}
+              </ul>
+              <p className="flex flex-wrap items-center gap-x-5 pt-10 text-sm text-[#6E6A64]">
+                <span>{o.by}</span>
+                <a href="/legal/privacy" className="flex min-h-11 items-center underline underline-offset-4">{o.legal}</a>
+                <a href="/legal/terms" className="flex min-h-11 items-center underline underline-offset-4">{o.terms}</a>
+              </p>
+            </section>
+          )}
         </main>
+        </div>
+        </div>
       </div>
 
       {/* the order bar: what is in it and what it costs, always within thumb reach */}
       <div inert={!lines.length || cartOpen}
-           className={`fixed inset-x-0 bottom-0 z-20 mx-auto max-w-lg px-3 pb-[max(12px,env(safe-area-inset-bottom))] transition-transform duration-300
+           className={`fixed inset-x-0 bottom-0 z-20 mx-auto max-w-lg px-3 ${online ? 'lg:hidden' : ''} pb-[max(12px,env(safe-area-inset-bottom))] transition-transform duration-300
                        ${lines.length && !cartOpen ? 'translate-y-0' : 'pointer-events-none translate-y-[140%]'}`}>
         {suggest && !open && (
           <div className="qr-rise mb-2 flex items-center gap-3 rounded-2xl bg-white p-2.5 shadow-[0_10px_30px_rgba(29,28,26,.18)]">
@@ -444,7 +559,7 @@ export function QrMenu({ data, code, initialLang }: { data: QrMenuData; code: st
             </span>
             <button onClick={e => { const s = suggest; setSuggest(null); if (isSimple(s)) quickAdd(s, e.currentTarget); else setOpen(s); }}
               className="h-10 rounded-full bg-[var(--brand)] px-4 text-sm font-semibold text-[var(--brand-on)]">
-              {w.addIt} {suggest.price != null && <>· {fmt(suggest.price)}{sym}</>}
+              {w.addIt} {suggest.price != null && <>· {fmt(suggest.price)}&nbsp;{sym}</>}
             </button>
             <button onClick={() => setSuggest(null)} aria-label={w.close} className="flex size-10 items-center justify-center text-[#6E6A64]"><X className="size-4" /></button>
           </div>
@@ -464,8 +579,10 @@ export function QrMenu({ data, code, initialLang }: { data: QrMenuData; code: st
                           onAdd={(l, el) => { setOpen(null); addLine(l, el); }} />}
       {cartOpen && (
         <CartSheet data={data} code={code} w={w} lang={lang} lines={lines} setLines={setLines} items={items} linePrice={linePrice}
-                   total={total} sym={sym} blocked={closed || busy} onClose={() => setCartOpen(false)} reward={reward} />
+                   total={total} sym={sym} blocked={closed || busy} onClose={() => { setCartOpen(false); setNotice(''); }} reward={reward}
+                   online={online} where={where} onWhere={() => setWhereOpen(true)} onMode={m => look(m, where.area, where.at)} notice={notice} cartKey={cartKey} />
       )}
+      {online && whereOpen && <WhereSheet Sheet={Sheet} where={where} online={online} lang={lang} sym={sym} fmt={fmt} onClose={() => setWhereOpen(false)} look={look} />}
       {welcomeOpen && (welcome || friend) && (
         <WelcomeSheet Sheet={Sheet} lang={lang} code={code} branchId={data.branch.id} gift={welcome} friend={friend}
                       onClose={closeWelcome} onClaimed={r => setReward(r)} />
@@ -475,8 +592,8 @@ export function QrMenu({ data, code, initialLang }: { data: QrMenuData; code: st
 }
 
 // "+" on a dish; for a dish with nothing to choose it becomes − 2 + in place
-function AddControl({ item, w, qty, simple, inCart, onAdd, onLess, light }: {
-  item: QrItem; w: Words; qty: number; simple: boolean; inCart: number; onAdd: (el: Element) => void; onLess: () => void; light?: boolean;
+function AddControl({ name, w, qty, simple, inCart, onAdd, onLess, light }: {
+  name: string; w: Words; qty: number; simple: boolean; inCart: number; onAdd: (el: Element) => void; onLess: () => void; light?: boolean;
 }) {
   const stop = (e: React.SyntheticEvent) => e.stopPropagation();
   if (simple && qty > 0) {
@@ -489,7 +606,7 @@ function AddControl({ item, w, qty, simple, inCart, onAdd, onLess, light }: {
     );
   }
   return (
-    <button onClick={e => { stop(e); onAdd(e.currentTarget); }} aria-label={`+ ${item.name}`}
+    <button onClick={e => { stop(e); onAdd(e.currentTarget); }} aria-label={`+ ${name}`}
       className={`flex size-10 shrink-0 items-center justify-center rounded-full transition-transform duration-150 active:scale-90
         ${light ? 'bg-white text-[#1D1C1A]' : 'bg-[var(--brand)] text-[var(--brand-on)]'} ${inCart && !simple ? 'ring-2 ring-[var(--brand)] ring-offset-2' : ''}`}>
       <Plus className="size-5" />
@@ -504,9 +621,9 @@ function Sheet({ children, onClose, footer, label }: { children: ReactNode; onCl
     return () => window.removeEventListener('keydown', esc);
   }, [onClose]);
   return (
-    <div className="fixed inset-0 z-30 flex items-end justify-center" role="dialog" aria-modal="true" aria-label={label}>
+    <div className="fixed inset-0 z-30 flex items-end justify-center lg:items-center" role="dialog" aria-modal="true" aria-label={label}>
       <div className="qr-backdrop absolute inset-0 bg-[#1D1C1A]/55" onClick={onClose} />
-      <div className="qr-sheet relative flex max-h-[94vh] w-full max-w-lg flex-col overflow-hidden rounded-t-[28px] bg-[#F1F2EF]">
+      <div className="qr-sheet relative flex max-h-[94vh] w-full max-w-lg flex-col overflow-hidden rounded-t-[28px] bg-[#F1F2EF] lg:max-h-[88vh] lg:rounded-[28px]">
         <div className="flex-1 overflow-y-auto overscroll-contain">{children}</div>
         {footer && <div className="border-t border-[#E2E1DC] bg-white px-4 pb-[max(14px,env(safe-area-inset-bottom))] pt-3">{footer}</div>}
       </div>
@@ -606,7 +723,7 @@ function ItemSheet({ item, w, lang, sym, onClose, onAdd }:
                         {on && <Check className="qr-pop size-4" strokeWidth={3} />}
                       </span>
                       <span className="flex-1">{(lang === 'en' && o.name_en) || o.name}</span>
-                      {!!o.price && <span className="text-sm font-medium text-[#6E6A64]">+{fmt(o.price)}{sym}</span>}
+                      {!!o.price && <span className="text-sm font-medium text-[#6E6A64]">+{fmt(o.price)}&nbsp;{sym}</span>}
                     </button>
                   );
                 })}
@@ -624,9 +741,17 @@ function ItemSheet({ item, w, lang, sym, onClose, onAdd }:
   );
 }
 
-function CartSheet({ data, code, w, lang, lines, setLines, items, linePrice, total, sym, blocked, onClose, reward }: {
+function CartSheet({ data, code, w, lang, lines, setLines, items, linePrice, total, sym, blocked, onClose, reward, online, where, onWhere, notice, cartKey }: {
   data: QrMenuData; code: string; w: Words; lang: 'ar' | 'en'; lines: Line[]; setLines: (f: (l: Line[]) => Line[]) => void; items: Map<string, QrItem>;
-  linePrice: (l: Line) => number; total: number; sym: string; blocked: boolean; onClose: () => void; reward: SavedReward | null }) {
+  linePrice: (l: Line) => number; total: number; sym: string; blocked: boolean; onClose: () => void; reward: SavedReward | null;
+  online?: OnlineInfo; where: Where; onWhere: () => void; onMode: (m: 'delivery' | 'pickup') => void; notice: string; cartKey: string }) {
+  const o = OW[lang];
+  const delivering = !!online && where.mode === 'delivery';
+  const [address, setAddress] = useState<Address>(emptyAddress);
+  const [tried, setTried] = useState(false);
+  const [note, setNote] = useState('');
+  const endpoint = online ? `/api/eat/${code}/checkout` : `/api/q/${code}/checkout`;
+  const going = online ? { fulfilment: where.mode, address: { area: areaLabel(where, online, lang), ...address }, location: where.at, cart: online.start.cart || undefined, notes: note } : {};
   const [name, setName] = useState('');
   const [phone, setPhone] = useState('');
   const [method, setMethod] = useState<'card' | 'cash' | null>(data.pay.card && !data.pay.cash ? 'card' : data.pay.cash && !data.pay.card ? 'cash' : null);
@@ -638,20 +763,22 @@ function CartSheet({ data, code, w, lang, lines, setLines, items, linePrice, tot
   const [giftOpen, setGiftOpen] = useState(false);
   const [giftInput, setGiftInput] = useState('');
   const [giftCode, setGiftCode] = useState('');
-  useEffect(() => { try { setName(localStorage.getItem('qr-name') || ''); setPhone(localStorage.getItem('qr-phone') || ''); } catch { /* private mode */ } }, []);
+  useEffect(() => { try { setName(localStorage.getItem('qr-name') || ''); setPhone(localStorage.getItem('qr-phone') || '');
+    setAddress({ ...emptyAddress, ...JSON.parse(localStorage.getItem('eat-address') || '{}') }); } catch { /* private mode */ } }, []);
   useEffect(() => {
     if (reward && usableNow(reward)) { setGiftOpen(true); setGiftInput(reward.code); setGiftCode(reward.code); }
   }, [reward]);
   const request = lines.map(l => ({ code: l.code, quantity: l.quantity, choices: l.choices, notes: l.notes }));
-  const asked = JSON.stringify(request) + phone + '|' + giftCode;
-  const errorText = (j: { error?: string; detail?: string }) => (w.errors[j.error || ''] || w.errors.default) + (j.detail && w.errors[j.error || ''] ? j.detail : '');
+  const asked = JSON.stringify(request) + phone + '|' + giftCode + (online ? `|${where.mode}|${where.area}|${where.at?.lat ?? ''}|${where.found?.ok ?? ''}` : '');
+  const errorText = (j: { error?: string; detail?: string; min_order?: number }) => online && j.error === 'BELOW_MINIMUM' ? o.min(`${fmt(j.min_order || 0)} ${sym}`)
+    : online && o.errors[j.error || ''] ? o.errors[j.error || ''] : (w.errors[j.error || ''] || w.errors.default) + (j.detail && w.errors[j.error || ''] ? j.detail : '');
   // the server's price for this cart (offers, loyalty, VAT): what the button charges
   useEffect(() => {
     if (!lines.length) { setQuote(null); return; }
     const ctl = new AbortController();
     const timer = setTimeout(() => {
-      fetch(`/api/q/${code}/checkout`, { method: 'POST', headers: { 'content-type': 'application/json' }, signal: ctl.signal,
-        body: JSON.stringify({ items: request, phone, quote: true, reward: giftCode || undefined }) })
+      fetch(endpoint, { method: 'POST', headers: { 'content-type': 'application/json' }, signal: ctl.signal,
+        body: JSON.stringify({ items: request, phone, quote: true, reward: giftCode || undefined, ...going }) })
         .then(r => r.json()).then((j: Quote) => { setQuote(j.ok ? j : null); setErr(j.ok ? '' : errorText(j)); })
         .catch(() => null);
     }, 350);
@@ -659,8 +786,30 @@ function CartSheet({ data, code, w, lang, lines, setLines, items, linePrice, tot
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [asked, code]);
   const charge = useTween(quote?.total ?? total);
+  const least = delivering && quote?.delivery?.min_order != null && quote.subtotal < Number(quote.delivery.min_order) ? Number(quote.delivery.min_order) : null;
+
+  // what is still missing from the details; marked once they have tried, and unmarked as it is filled
+  const empty = online ? [
+    ...(delivering ? [!going.address?.area && 'area', !address.street.trim() && 'street', !address.building.trim() && 'building'] : []),
+    !name.trim() && 'name', phone.replace(/\D/g, '').length < 10 && 'phone'
+  ].filter(Boolean) as string[] : [];
+  const bad = new Set(tried ? empty : []);
+  const complete = !empty.length;
+  useEffect(() => { if (complete && tried) setErr(''); }, [complete, tried]);
 
   const place = async () => {
+    if (online) {
+      setTried(true);
+      if (empty.length) {
+        const el = document.getElementById('eat-' + empty[0]);
+        el?.scrollIntoView({ behavior: reduced() ? 'auto' : 'smooth', block: 'center' });
+        el?.focus({ preventScroll: true });
+        buzz(30); setErr(empty.length === 1 && empty[0] === 'phone' && phone ? o.errors.PHONE : o.missing);
+        return;
+      }
+      if (delivering && where.found && !where.found.ok) { setErr(o.errors.OUT_OF_ZONE); onWhere(); return; }
+      if (least != null) { setErr(o.min(`${fmt(least)} ${sym}`)); return; }
+    }
     if (!method) {
       payRef.current?.scrollIntoView({ behavior: reduced() ? 'auto' : 'smooth', block: 'center' });
       if (!reduced()) payRef.current?.animate([{ transform: 'none' }, { transform: 'translateX(-6px)' }, { transform: 'translateX(6px)' }, { transform: 'none' }], { duration: 380 });
@@ -668,13 +817,17 @@ function CartSheet({ data, code, w, lang, lines, setLines, items, linePrice, tot
       return;
     }
     setBusy(true); setErr('');
-    try { localStorage.setItem('qr-name', name); localStorage.setItem('qr-phone', phone); } catch { /* private mode */ }
-    const res = await fetch(`/api/q/${code}/checkout`, { method: 'POST', headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({ items: request, method, name, phone, reward: giftCode || undefined }) });
-    const j = await res.json().catch(() => ({})) as { ok?: boolean; token?: string; pay_url?: string; pay_error?: string; error?: string; detail?: string };
-    if (!j.ok || !j.token) { setErr(errorText(j)); setBusy(false); return; }
+    try { localStorage.setItem('qr-name', name); localStorage.setItem('qr-phone', phone); if (delivering) localStorage.setItem('eat-address', JSON.stringify(address)); } catch { /* private mode */ }
+    const res = await fetch(endpoint, { method: 'POST', headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ items: request, method, name, phone, reward: giftCode || undefined, ...going }) }).catch(() => null);
+    const j = await res?.json().catch(() => ({})) as { min_order?: number; branch?: string; ok?: boolean; token?: string; pay_url?: string; pay_error?: string; error?: string; detail?: string };
+    if (!j?.ok || !j.token) {
+      setErr(errorText(j || {})); setBusy(false);
+      if (online && j?.error === 'OTHER_BRANCH' && j.branch) setTimeout(() => goBranch(online.slug, j.branch!), 1400);
+      return;
+    }
     try {
-      localStorage.removeItem('qr-cart-' + code);
+      localStorage.removeItem(cartKey);
       // the gift went into this order: it is used (cancelled, it comes back on its own)
       if (quote?.reward?.ok && reward && quote.reward.code === reward.code) localStorage.removeItem(rewardKey(data.branch.id));
     } catch { /* private mode */ }
@@ -687,8 +840,8 @@ function CartSheet({ data, code, w, lang, lines, setLines, items, linePrice, tot
     return { ...x, quantity: Math.max(step, Math.round((x.quantity + d * step) * 100) / 100) };
   })); };
   const methods = [
-    data.pay.card && { key: 'card' as const, icon: CreditCard, title: w.card, sub: w.cardSub },
-    data.pay.cash && { key: 'cash' as const, icon: Banknote, title: w.cash, sub: w.cashSub }
+    data.pay.card && { key: 'card' as const, icon: CreditCard, title: w.card, sub: online ? o.cardSub : w.cardSub },
+    data.pay.cash && { key: 'cash' as const, icon: Banknote, title: online ? o.cash : w.cash, sub: online ? (online.confirm === 'whatsapp' ? o.cashConfirm : o.cashDirect) : w.cashSub }
   ].filter(Boolean) as { key: 'card' | 'cash'; icon: typeof CreditCard; title: string; sub: string }[];
   const field = 'h-12 w-full rounded-2xl border-2 border-[#ECEBE7] bg-white px-3.5 text-[15px] outline-none focus:border-[var(--brand)]';
 
@@ -696,7 +849,7 @@ function CartSheet({ data, code, w, lang, lines, setLines, items, linePrice, tot
     <Sheet onClose={onClose} label={w.yourOrder} footer={lines.length > 0 && (
       <button onClick={place} disabled={busy || blocked}
         className="flex h-16 w-full items-center justify-between rounded-[20px] bg-[var(--brand)] px-5 text-[var(--brand-on)] disabled:opacity-50">
-        <span className="text-lg font-semibold">{blocked ? (data.branch.state === 'busy' ? w.busy : w.closed) : busy ? w.sending : w.place}</span>
+        <span className="text-lg font-semibold">{blocked ? (data.branch.state === 'busy' ? w.busy : w.closed) : busy ? w.sending : !online ? w.place : method === 'card' ? o.placeCard : method === 'cash' && online.confirm === 'whatsapp' ? o.placeConfirm : o.place}</span>
         <span className="board text-[28px]">{fmt(charge)}<span className="ms-1 font-[family-name:var(--font-qr)] text-sm">{sym}</span></span>
       </button>
     )}>
@@ -704,6 +857,8 @@ function CartSheet({ data, code, w, lang, lines, setLines, items, linePrice, tot
         <h3 className="board text-[34px]">{w.yourOrder}</h3>
         <button onClick={onClose} aria-label={w.close} className="flex size-11 items-center justify-center rounded-full bg-white"><X className="size-5" /></button>
       </div>
+
+      {notice && <p className="mx-4 mb-3 rounded-2xl bg-[var(--brand-wash)] px-4 py-3 text-[15px] leading-relaxed text-[var(--brand-deep)]">{notice}</p>}
 
       {/* the receipt */}
       <div className="mx-4 rounded-b-[20px] bg-white pb-4 pt-5 torn">
@@ -724,7 +879,7 @@ function CartSheet({ data, code, w, lang, lines, setLines, items, linePrice, tot
                     {names.length > 0 && <span className="block text-sm text-[#6E6A64]">{names.join('، ')}</span>}
                     {l.notes && <span className="block text-sm italic text-[#6E6A64]" dir="auto">{l.notes}</span>}
                   </span>
-                  <span className="shrink-0 font-semibold">{fmt(linePrice(l))}{sym}</span>
+                  <span className="shrink-0 font-semibold">{fmt(linePrice(l))}&nbsp;{sym}</span>
                 </div>
                 <div className="mt-2 flex items-center justify-end gap-1">
                   <button onClick={() => { buzz(10); setLines(ls => ls.filter(x => x.key !== l.key)); }} aria-label={w.remove}
@@ -741,19 +896,27 @@ function CartSheet({ data, code, w, lang, lines, setLines, items, linePrice, tot
         </ul>
         {quote && lines.length > 0 && (
           <dl className="mx-4 mt-1 space-y-1.5 border-t-2 border-dashed border-[#E2E1DC] pt-3 text-[15px]">
-            {(quote.discount_total > 0 || quote.vat != null || quote.gifts.length > 0) && (
-              <div className="flex justify-between"><dt className="text-[#6E6A64]">{w.subtotal}</dt><dd>{fmt(quote.subtotal)}{sym}</dd></div>
+            {(quote.discount_total > 0 || quote.vat != null || quote.gifts.length > 0 || delivering) && (
+              <div className="flex justify-between"><dt className="text-[#6E6A64]">{w.subtotal}</dt><dd>{fmt(quote.subtotal)}&nbsp;{sym}</dd></div>
             )}
             {quote.offers.filter(o => o.amount > 0).map(o => (
-              <div key={o.id} className="flex justify-between gap-3 text-[#1F7A52]"><dt className="flex items-center gap-1.5"><Ticket className="size-4 shrink-0" aria-hidden /> {o.title}</dt><dd>−{fmt(o.amount)}{sym}</dd></div>
+              <div key={o.id} className="flex justify-between gap-3 text-[#1F7A52]"><dt className="flex items-center gap-1.5"><Ticket className="size-4 shrink-0" aria-hidden /> {o.title}</dt><dd>−{fmt(o.amount)}&nbsp;{sym}</dd></div>
             ))}
             {quote.gifts.map(g => (
               <div key={g.name} className="flex justify-between gap-3 text-[#1F7A52]"><dt className="flex items-center gap-1.5"><Gift className="size-4 shrink-0" aria-hidden /> {g.name}</dt><dd>{w.gift}</dd></div>
             ))}
-            {quote.vat != null && <div className="flex justify-between"><dt className="text-[#6E6A64]">{w.vatLine} {data.branch.vat_percent}%</dt><dd>{fmt(quote.vat)}{sym}</dd></div>}
+            {quote.vat != null && <div className="flex justify-between"><dt className="text-[#6E6A64]">{w.vatLine} {data.branch.vat_percent}%</dt><dd>{fmt(quote.vat)}&nbsp;{sym}</dd></div>}
+            {delivering && (
+              <div className="flex justify-between gap-3">
+                <dt className="flex items-center gap-1.5 text-[#6E6A64]"><Bike className="size-4 shrink-0" aria-hidden /> {o.deliveryLine}</dt>
+                <dd>{quote.delivery?.fee == null ? <span className="text-sm text-[#6E6A64]">{going.address?.area || where.at ? o.feeLater : o.chooseSub}</span>
+                     : Number(quote.delivery.fee) === 0 ? <span className="text-[#1F7A52]">{o.free}</span> : <>{fmt(Number(quote.delivery.fee))}&nbsp;{sym}</>}</dd>
+              </div>
+            )}
             <div className="flex items-baseline justify-between pt-1"><dt className="font-semibold">{w.total}</dt><dd className="board text-[28px]">{fmt(quote.total)}<span className="ms-1 font-[family-name:var(--font-qr)] text-sm">{sym}</span></dd></div>
           </dl>
         )}
+        {least != null && <p className="mx-4 mt-3 rounded-2xl bg-[#FBF2E2] px-4 py-3 text-sm font-medium text-[#7A5310]">{o.min(`${fmt(least)} ${sym}`)}</p>}
       </div>
 
       {lines.length > 0 && (
@@ -791,6 +954,13 @@ function CartSheet({ data, code, w, lang, lines, setLines, items, linePrice, tot
               </div>
             );
           })()}
+          {online ? <>
+            <DetailsFields where={where} online={online} lang={lang} address={address} setAddress={setAddress} name={name} setName={setName} phone={phone} setPhone={setPhone} bad={bad} onWhere={onWhere} />
+            <label className="block">
+              <span className="mb-1.5 block text-sm font-medium">{o.note} <span className="font-normal text-[#6E6A64]">({o.optional})</span></span>
+              <input value={note} onChange={e => setNote(e.target.value)} dir="auto" maxLength={300} className={field} />
+            </label>
+          </> : (
           <div className="grid gap-3 sm:grid-cols-2">
             <label className="block">
               <span className="mb-1.5 block text-sm font-medium">{w.name} <span className="font-normal text-[#6E6A64]">({w.optionalField})</span></span>
@@ -802,6 +972,7 @@ function CartSheet({ data, code, w, lang, lines, setLines, items, linePrice, tot
               <span className="mt-1 block text-xs text-[#6E6A64]">{w.phoneHint}</span>
             </label>
           </div>
+          )}
           <fieldset ref={payRef}>
             <legend className="mb-2 text-[17px] font-semibold">{w.pay}</legend>
             <div className={`grid gap-3 ${methods.length > 1 ? 'grid-cols-2' : ''}`}>

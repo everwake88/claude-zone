@@ -585,11 +585,13 @@ begin
   n_fu := everwake.retention_followups();
   delete from everwake.push_queue where created_at < now() - interval '2 days';
   delete from everwake.push_subscriptions where created_at < now() - interval '2 days';
+  -- carts an assistant made (020), a week later
+  delete from everwake.web_carts where created_at < now() - interval '7 days';
 
   return jsonb_build_object('takeovers_released', n_release, 'locks_cleared', n_locks, 'outbox_requeued', n_stuck,
                             'buffer_cleared', n_buf, 'busy_cleared', n_busy, 'snapshots_rebuilt', n_snap,
                             'reports_queued', n_rep, 'payments_due', n_pay, 'qr_payments_expired', n_qr,
                             'followups_queued', n_fu,
-                            -- dashboards with "ready" pushes waiting: the outbox workflow wakes them (019)
+                            -- dashboards with "ready" pushes (019) or cashier-system work (020) waiting: the outbox workflow wakes them
                             'push_origins', everwake.push_due_origins());
 end $$;

@@ -133,7 +133,7 @@ export function FeedbackCard({ token, lang, low }: { token: string; lang: Lang; 
   );
 }
 
-interface Referral { ok: boolean; ref: string; qr: string; you_get_ar: string; you_get_en: string; friend_gets_ar: string; friend_gets_en: string }
+interface Referral { ok: boolean; ref: string; qr: string; path?: string; you_get_ar: string; you_get_en: string; friend_gets_ar: string; friend_gets_en: string }
 
 export function ReferralCard({ token, lang, restaurant }: { token: string; lang: Lang; restaurant: string }) {
   const t = T[lang];
@@ -149,7 +149,7 @@ export function ReferralCard({ token, lang, restaurant }: { token: string; lang:
 
   const friend = lang === 'en' ? r.friend_gets_en : r.friend_gets_ar;
   const you = lang === 'en' ? r.you_get_en : r.you_get_ar;
-  const link = `${window.location.origin}/q/${r.qr}?ref=${r.ref}`;
+  const link = `${window.location.origin}${r.path || `/q/${r.qr}`}?ref=${r.ref}`;
   const msg = t.msg(restaurant, friend, link);
   const share = async () => {
     if (navigator.share) { try { await navigator.share({ text: msg }); } catch { /* closed */ } return; }

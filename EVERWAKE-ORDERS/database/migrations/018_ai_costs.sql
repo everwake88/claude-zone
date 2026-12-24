@@ -366,8 +366,8 @@ returns jsonb language sql stable security definer set search_path = everwake, p
 $$;
 
 -- every order that came through Everwake in the period: WhatsApp (on the food after discounts,
--- plus the delivery fee and VAT when ticked) and QR (on the total the customer saw); not the
--- orders the team typed in, not the cancelled or rejected ones
+-- plus the delivery fee and VAT when ticked; online orders the same way: 020) and QR (on the total
+-- the customer saw); not the orders the team typed in, not the cancelled or rejected ones
 create or replace function everwake.bill_statement(p_tenant uuid, p_from timestamptz, p_to timestamptz)
 returns jsonb language plpgsql stable security definer set search_path = everwake, pg_temp as $$
 declare r jsonb; v jsonb;
@@ -375,7 +375,7 @@ begin
   perform everwake.require_role(p_tenant, array['owner', 'manager']);
   r := everwake.bill_rule(p_tenant);
   with o as (
-    select o.*, (o.source = 'qr') as is_qr,
+    select o.*, (o.source = 'qr') as is_qr, everwake.is_online(o.source) as is_online,
            case when o.source = 'qr' then o.total
                 else greatest(o.subtotal - coalesce(o.discount_total, 0), 0)
                      + case when (r ->> 'include_delivery_fee')::boolean then coalesce(o.delivery_fee, 0) else 0 end
@@ -383,10 +383,10 @@ begin
       from everwake.orders o
      where o.tenant_id = p_tenant and o.placed_at >= p_from and o.placed_at < p_to
        and o.status not in ('draft', 'rejected', 'cancelled')
-       and (o.source = 'qr' or o.source like 'whatsapp%')
+       and (o.source = 'qr' or o.source like 'whatsapp%' or everwake.is_online(o.source))
        and (r ->> 'starts_on' is null or o.placed_at >= (r ->> 'starts_on')::date)
   ), rows as (
-    select o.id, o.order_no, o.placed_at, o.is_qr, o.total, o.base,
+    select o.id, o.order_no, o.placed_at, o.is_qr, o.is_online, o.source, o.total, o.base,
            round(o.base * (r ->> 'fee_percent')::numeric / 100, 2) as fee,
            coalesce(nullif(o.customer ->> 'full_name', ''), c.full_name, c.display_name) as name,
            coalesce(nullif(o.customer ->> 'phone', ''), case when c.phone_hidden then null else c.phone end) as phone,
@@ -406,10 +406,11 @@ begin
     'rule', r,
     'totals', (select jsonb_build_object('orders', count(*), 'sales', coalesce(sum(total), 0), 'base', coalesce(sum(base), 0),
                                          'fee', coalesce(sum(fee), 0), 'net', coalesce(sum(total - fee), 0),
-                                         'whatsapp_orders', count(*) filter (where not is_qr), 'qr_orders', count(*) filter (where is_qr))
+                                         'whatsapp_orders', count(*) filter (where not is_qr and not is_online),
+                                         'qr_orders', count(*) filter (where is_qr), 'online_orders', count(*) filter (where is_online))
                  from rows),
     'rows', coalesce((select jsonb_agg(jsonb_build_object(
-               'order_no', order_no, 'placed_at', placed_at, 'channel', case when is_qr then 'qr' else 'whatsapp' end,
+               'order_no', order_no, 'placed_at', placed_at, 'channel', case when is_qr then 'qr' when is_online then source else 'whatsapp' end,
                'name', name, 'phone', phone, 'address', address, 'items', items, 'branch', branch,
                'total', total, 'base', base, 'fee', fee, 'net', total - fee) order by placed_at) from rows), '[]'::jsonb))
   into v;

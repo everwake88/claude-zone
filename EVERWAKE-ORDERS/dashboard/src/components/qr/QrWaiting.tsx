@@ -1,5 +1,6 @@
 'use client';
-import { Bell, BellOff, BellRing, Check, ChefHat, CreditCard, Gift, MessageCircle, Share, SquarePlus, XCircle } from 'lucide-react';
+import { moneySign } from '@/lib/cuisines';
+import { Bell, BellOff, BellRing, Bike, Check, ChefHat, CreditCard, Gift, MapPin, MessageCircle, Phone, Share, SquarePlus, XCircle } from 'lucide-react';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { lalezar, readex } from '@/lib/fonts';
 import { enablePush, markSeen, pushState, type PushState } from '@/lib/push-client';
@@ -33,6 +34,12 @@ export interface QrStatus {
   pushed?: boolean;
   feedback?: { on: boolean; stars: number | null; low: number } | null;
   can_refer?: boolean;
+  // ordered online (020): brought to an address or collected, in place of a table
+  online?: {
+    fulfilment: 'delivery' | 'pickup'; address: string | null; delivery_fee: number | null; fee_known: boolean; subtotal: number; discount_total: number;
+    vat: number | null; eta: string | null; slug: string; confirm: boolean; paid: boolean;
+    branch: { address_ar: string | null; address_en: string | null; maps_url: string | null; phone: string | null };
+  } | null;
 }
 
 const W = {
@@ -47,7 +54,14 @@ const W = {
     denied: 'الإشعارات مقفولة للموقع ده', deniedSub: 'افتحها من إعدادات المتصفح للموقع، أو سيب الصفحة دي مفتوحة وهنرن',
     wa: 'ابعتلي على واتساب لما يجهز', waOn: 'هيوصلك على واتساب كمان', waText: '🔔 نبهني لما طلبي يجهز', total: 'الإجمالي',
     loyalty: (n: number, of: number) => n === of ? 'الطلب ده عليه المكافأة' : `فاضلك ${of - n} ${of - n === 1 ? 'طلب' : 'طلبات'} على المكافأة`,
-    payFailed: 'الدفع بالكارت مكملش — تقدر تدفع كاش عند الكاشير وتقوله رقمك', table: 'ترابيزة', gift: 'هدية', collected: 'بالهنا والشفا'
+    payFailed: 'الدفع بالكارت مكملش — تقدر تدفع كاش عند الكاشير وتقوله رقمك', table: 'ترابيزة', gift: 'هدية', collected: 'بالهنا والشفا',
+    on: {
+      confirmTitle: 'فاضل خطوة واحدة', confirmSub: 'ابعت الرسالة دي على واتساب من رقمك، وطلبك يروح للمطبخ على طول', confirmBtn: 'أكد الطلب على واتساب', confirmText: 'أكدوا طلبي',
+      confirmLeft: 'الطلب مستنيك', cardFailed: 'الدفع مكملش. جرّب تاني، أو ابدأ طلب جديد واختار كاش.', again: 'اطلب تاني من المنيو',
+      out_for_delivery: 'في الطريق', delivered: 'وصل', wayBig: 'طلبك في الطريق', waySub: 'خلي موبايلك جنبك، المندوب هيكلمك', readyPickup: 'اتفضل استلمه من الفرع',
+      ring: 'رنّ موبايلي لما يخرج للتوصيل', wa: 'ابعتلي على واتساب لما يخرج', to: 'التوصيل لـ', from: 'الاستلام من', payCash: (t: string) => `هتدفع ${t} كاش`, paid: 'مدفوع', subtotal: 'الأصناف', discount: 'الخصم', vat: 'ضريبة',
+      fee: 'التوصيل', free: 'مجاني', feeLater: 'الفرع هيأكده', map: 'الخريطة', call: 'كلم الفرع'
+    }
   },
   en: {
     ticket: 'Your number at the counter', payCashier: 'Pay at the counter and tell them this number', payCard: 'Complete payment', waitingPay: 'Waiting for the payment',
@@ -60,11 +74,19 @@ const W = {
     denied: 'Notifications are blocked for this site', deniedSub: 'Allow them in your browser’s site settings, or keep this page open and we’ll ring',
     wa: 'Message me on WhatsApp when ready', waOn: 'WhatsApp will tell you too', waText: '🔔 Tell me when my order is ready', total: 'Total',
     loyalty: (n: number, of: number) => n === of ? 'This order earns the reward' : `${of - n} more ${of - n === 1 ? 'order' : 'orders'} to your reward`,
-    payFailed: 'The card payment did not go through — you can pay cash at the counter with your number', table: 'Table', gift: 'Free', collected: 'Enjoy your meal'
+    payFailed: 'The card payment did not go through — you can pay cash at the counter with your number', table: 'Table', gift: 'Free', collected: 'Enjoy your meal',
+    on: {
+      confirmTitle: 'One step left', confirmSub: 'Send this message on WhatsApp from your number and the order goes straight to the kitchen', confirmBtn: 'Confirm on WhatsApp', confirmText: 'Please confirm my order',
+      confirmLeft: 'We hold the order for', cardFailed: 'The payment did not go through. Try again, or start a new order and choose cash.', again: 'Order again from the menu',
+      out_for_delivery: 'On its way', delivered: 'Delivered', wayBig: 'Your order is on its way', waySub: 'Keep your phone close, the driver will call you', readyPickup: 'Collect it from the branch',
+      ring: 'Ring my phone when it leaves', wa: 'Message me on WhatsApp when it leaves', to: 'Delivering to', from: 'Collect from', payCash: (t: string) => `You pay ${t} in cash`, paid: 'Paid', subtotal: 'Items', discount: 'Discount', vat: 'VAT',
+      fee: 'Delivery', free: 'Free', feeLater: 'The branch confirms it', map: 'Map', call: 'Call the branch'
+    }
   }
 };
 const mmss = (ms: number) => { const s = Math.max(0, Math.floor(ms / 1000)); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`; };
 
+type Step = 'placed' | 'preparing' | 'ready' | 'out_for_delivery' | 'delivered';
 export function QrWaiting({ token, initial, payFailed, lang }: { token: string; initial: QrStatus; payFailed: boolean; lang: 'ar' | 'en' }) {
   const [s, setS] = useState<QrStatus>(initial);
   const [now, setNow] = useState(Date.now());
@@ -77,7 +99,9 @@ export function QrWaiting({ token, initial, payFailed, lang }: { token: string; 
   const lock = useRef<{ release: () => void } | null>(null);
   const seenNotes = useRef(initial.notes.length);
   const w = W[lang];
-  const sym = s.restaurant.currency_symbol || 'ج';
+  const sym = moneySign(s.restaurant.currency_symbol, null, lang);
+  const online = s.online || null;
+  const delivering = online?.fulfilment === 'delivery';
 
   // every few seconds while it matters
   useEffect(() => {
@@ -136,7 +160,10 @@ export function QrWaiting({ token, initial, payFailed, lang }: { token: string; 
     return () => { gone = true; };
   }, [pushOffered, token, lang, initial.pushed]);
 
-  const ready = s.order?.status === 'ready';
+  // what they are waiting for: ready to collect, or on its way to them
+  const ready = s.order?.status === (delivering ? 'out_for_delivery' : 'ready');
+  const bigText = delivering ? w.on.wayBig : w.readyBig;
+  const bigSub = delivering ? w.on.waySub : online ? w.on.readyPickup : s.table ? w.readyTable : w.readyPickup;
   // they are looking at "ready" on the page: no reminder push a minute later
   const seenSent = useRef(false);
   useEffect(() => {
@@ -150,27 +177,29 @@ export function QrWaiting({ token, initial, payFailed, lang }: { token: string; 
     if (!ready || ack) return;
     setRinging(true);
     try { navigator.vibrate?.([400, 200, 400, 200, 800]); } catch { /* none */ }
-    try { if ('Notification' in window && Notification.permission === 'granted') new Notification(w.readyBig, { body: s.table ? w.readyTable : w.readyPickup }); } catch { /* none */ }
+    try { if ('Notification' in window && Notification.permission === 'granted') new Notification(bigText, { body: bigSub }); } catch { /* none */ }
     chime();
     const id = setInterval(() => { chime(); try { navigator.vibrate?.([400, 200, 400]); } catch { /* none */ } }, 2000);
     const t0 = document.title; let flip = false;
-    const tid = setInterval(() => { document.title = (flip = !flip) ? '🔔 ' + w.readyBig : t0; }, 1000);
+    const tid = setInterval(() => { document.title = (flip = !flip) ? '🔔 ' + bigText : t0; }, 1000);
     return () => { clearInterval(id); clearInterval(tid); document.title = t0; };
-  }, [ready, ack, chime, s.table, w.readyBig, w.readyPickup, w.readyTable]);
+  }, [ready, ack, chime, bigText, bigSub]);
   // a new note from the kitchen: one chime
   useEffect(() => { if (s.notes.length > seenNotes.current) { seenNotes.current = s.notes.length; chime(); try { navigator.vibrate?.(300); } catch { /* none */ } } }, [s.notes.length, chime]);
   useEffect(() => () => { try { lock.current?.release(); } catch { /* gone */ } }, []);
 
-  const steps = ['placed', 'preparing', 'ready'] as const;
-  const at = s.order ? (s.order.status === 'accepted' ? 'placed' : s.order.status === 'picked_up' ? 'ready' : s.order.status) : null;
-  const atIdx = at ? steps.indexOf(at as typeof steps[number]) : -1;
+  const steps: Step[] = delivering ? ['placed', 'preparing', 'out_for_delivery', 'delivered'] : ['placed', 'preparing', 'ready'];
+  const over = ['picked_up', 'delivered'].includes(s.order?.status || '');
+  const at = !s.order ? null : s.order.status === 'accepted' ? 'placed' : delivering ? (s.order.status === 'ready' ? 'preparing' : s.order.status) : over ? 'ready' : s.order.status;
+  const atIdx = at ? steps.indexOf(at as Step) : -1;
+  const stepName = (st: Step) => st === 'out_for_delivery' || st === 'delivered' ? w.on[st] : w[st];
   const placed = s.order ? new Date(s.order.placed_at).getTime() : 0;
   const due = s.order?.ready_by ? new Date(s.order.ready_by).getTime() : 0;
   const leftMin = due ? Math.ceil((due - now) / 60000) : null;
-  const frac = ready || s.order?.status === 'picked_up' ? 1 : due && due > placed ? Math.min(0.97, Math.max(0.03, (now - placed) / (due - placed))) : 0.05;
-  const waLink = s.whatsapp.number ? `https://wa.me/${s.whatsapp.number}?text=${encodeURIComponent(`${w.waText} (${s.whatsapp.code})`)}` : null;
-  const live = s.status !== 'cancelled' && s.status !== 'expired' && s.order?.status !== 'picked_up';
-  const served = !!s.order && (['picked_up', 'delivered'].includes(s.order.status) || (ready && ack));
+  const frac = ready || over ? 1 : due && due > placed ? Math.min(0.97, Math.max(0.03, (now - placed) / (due - placed))) : 0.05;
+  const waLink = s.whatsapp.number ? `https://wa.me/${s.whatsapp.number}?text=${encodeURIComponent(`${online?.confirm ? w.on.confirmText : w.waText} (${s.whatsapp.code})`)}` : null;
+  const live = s.status !== 'cancelled' && s.status !== 'expired' && !over && !['rejected', 'cancelled'].includes(s.order?.status || '') && !(online && !s.order);
+  const served = !!s.order && (over || (ready && ack && !delivering));
   const restaurantName = (lang === 'en' && s.restaurant.name_en) || s.restaurant.name_ar;
   const R = 96, C = 2 * Math.PI * R;
 
@@ -185,15 +214,15 @@ export function QrWaiting({ token, initial, payFailed, lang }: { token: string; 
             <span className="qr-ripple absolute inset-0 rounded-full bg-white/30 [animation-delay:.6s]" />
             <span className="relative flex size-32 items-center justify-center rounded-full bg-white text-[#1F7A52]"><BellRing className="qr-breathe size-16" /></span>
           </span>
-          <p className="board text-[56px]">{w.readyBig}</p>
+          <p className="board text-[56px]">{bigText}</p>
           <p className="board text-[40px] opacity-90"><bdi>{s.order?.order_no}</bdi></p>
-          <p className="text-xl">{s.table ? `${w.readyTable} · ${w.table} ${s.table}` : w.readyPickup}</p>
+          <p className="text-xl">{s.table ? `${w.readyTable} · ${w.table} ${s.table}` : bigSub}</p>
           <span className="mt-8 flex h-16 min-w-48 items-center justify-center rounded-full bg-white px-10 text-xl font-semibold text-[#1F7A52]">{w.ok}</span>
         </button>
       )}
 
-      <div className="mx-auto max-w-md">
-        <header className="flex items-center gap-3 bg-[var(--brand)] px-5 pb-14 pt-5 text-[var(--brand-on)]">
+      <div className="bg-[var(--brand)]">
+        <header className="mx-auto flex max-w-md items-center gap-3 px-5 pb-14 pt-5 text-[var(--brand-on)]">
           {s.restaurant.logo_url && <img src={s.restaurant.logo_url} alt="" className="size-12 rounded-xl bg-white object-cover" />}
           <div className="min-w-0 flex-1">
             <p className="board truncate text-[28px]">{restaurantName}</p>
@@ -201,13 +230,25 @@ export function QrWaiting({ token, initial, payFailed, lang }: { token: string; 
           </div>
           {s.table && <span className="rounded-full bg-black/15 px-3 py-1.5 text-sm font-medium">{w.table} {s.table}</span>}
         </header>
+      </div>
 
-        <main className="relative z-[1] -mt-10 space-y-4 px-4">
-          {payFailed && s.status === 'awaiting_payment' && <p className="rounded-2xl bg-[#FBF0DD] px-4 py-3 text-sm font-medium text-[#8A5A12]">{w.payFailed}</p>}
+        <main className="relative z-[1] mx-auto -mt-10 max-w-md space-y-4 px-4">
+          {payFailed && s.status === 'awaiting_payment' && <p role="alert" className="rounded-2xl bg-[#FBF0DD] px-4 py-3 text-sm font-medium text-[#7A4E0C]">{online ? w.on.cardFailed : w.payFailed}</p>}
 
           {/* waiting for the money: the ticket to show the cashier */}
           {s.status === 'awaiting_payment' && !s.order && (
-            s.payment_method === 'cash' || payFailed ? (
+            online?.confirm ? (
+              <div className="qr-rise rounded-3xl bg-white p-6 shadow-[0_14px_36px_rgba(29,28,26,.14)]">
+                <h1 className="board text-[34px]">{w.on.confirmTitle}</h1>
+                <p className="mt-2 leading-relaxed">{w.on.confirmSub}</p>
+                {waLink && (
+                  <a href={waLink} className="mt-5 flex h-16 items-center justify-center gap-2.5 rounded-[20px] bg-[#25D366] px-5 text-lg font-semibold text-[#0B3B1F] transition-transform duration-150 ease-out active:scale-[.98]">
+                    <MessageCircle className="size-6" aria-hidden /> {w.on.confirmBtn}
+                  </a>
+                )}
+                <p className="mt-4 text-sm text-[#6E6A64]">{w.on.confirmLeft} <bdi suppressHydrationWarning className="font-semibold tabular-nums">{mmss(new Date(s.expires_at).getTime() - now)}</bdi></p>
+              </div>
+            ) : !online && (s.payment_method === 'cash' || payFailed) ? (
               <div className="ticket qr-rise rounded-3xl bg-white px-6 pb-6 pt-7 text-center shadow-[0_14px_36px_rgba(29,28,26,.14)]">
                 <p className="text-sm font-medium text-[#6E6A64]">{w.ticket}</p>
                 <p className="board mt-1 text-[132px] leading-none text-[var(--brand-deep)]">{s.ticket}</p>
@@ -225,9 +266,10 @@ export function QrWaiting({ token, initial, payFailed, lang }: { token: string; 
                 <p className="mt-3 text-lg font-semibold">{w.waitingPay}</p>
                 {s.pay_url && (
                   <a href={s.pay_url} className="mt-5 flex h-14 items-center justify-between rounded-[18px] bg-[var(--brand)] px-5 font-semibold text-[var(--brand-on)]">
-                    <span>{w.payCard}</span><span className="board text-2xl">{s.total}{sym}</span>
+                    <span>{w.payCard}</span><span className="board text-2xl">{s.total}&nbsp;{sym}</span>
                   </a>
                 )}
+                {online && (payFailed || !s.pay_url) && <a href={`/eat/${online.slug}`} className="mt-3 flex min-h-11 items-center justify-center font-semibold text-[var(--brand-deep)] underline underline-offset-4">{w.on.again}</a>}
               </div>
             )
           )}
@@ -236,6 +278,7 @@ export function QrWaiting({ token, initial, payFailed, lang }: { token: string; 
               <XCircle className="mx-auto size-12 text-[#B4232A]" />
               <p className="mt-3 text-lg font-semibold">{s.status === 'expired' ? w.expired : w.cancelled}</p>
               {s.cancel_reason && <p className="mt-1 text-sm text-[#6E6A64]">{s.cancel_reason}</p>}
+              {online && <a href={`/eat/${online.slug}`} className="mt-5 flex h-14 items-center justify-center rounded-[18px] bg-[var(--brand)] px-5 font-semibold text-[var(--brand-on)]">{w.on.again}</a>}
             </div>
           )}
 
@@ -250,8 +293,11 @@ export function QrWaiting({ token, initial, payFailed, lang }: { token: string; 
                           strokeDasharray={C} strokeDashoffset={C * (1 - frac)} style={{ transition: 'stroke-dashoffset 1s linear, stroke .4s' }} />
                 </svg>
                 <div className="absolute inset-0 flex flex-col items-center justify-center">
-                  {ready || s.order.status === 'picked_up' ? (
-                    <><Check className="size-14 text-[#1F7A52]" strokeWidth={3} /><span className="board mt-1 text-[30px] text-[#1F7A52]">{s.order.status === 'picked_up' ? w.collected : w.ready}</span></>
+                  {['rejected', 'cancelled'].includes(s.order.status) ? (
+                    <><XCircle className="size-14 text-[#B4232A]" aria-hidden /><span className="board mt-1 px-8 text-[26px] text-[#B4232A]">{w.cancelled}</span></>
+                  ) : ready || over ? (
+                    <>{delivering && !over ? <Bike className="size-14 text-[#1F7A52]" aria-hidden /> : <Check className="size-14 text-[#1F7A52]" strokeWidth={3} aria-hidden />}
+                      <span className="board mt-1 text-[30px] text-[#1F7A52]">{over ? w.collected : delivering ? w.on.out_for_delivery : w.ready}</span></>
                   ) : leftMin !== null && leftMin > 1 ? (
                     <><span className="text-sm text-[#6E6A64]">{w.left}</span><span suppressHydrationWarning className="board text-[76px] leading-none">{leftMin}</span><span className="text-sm text-[#6E6A64]">{w.min}</span></>
                   ) : (
@@ -263,21 +309,42 @@ export function QrWaiting({ token, initial, payFailed, lang }: { token: string; 
               <ol className="relative mt-5 flex justify-between">
                 <span className="absolute inset-x-8 top-5 h-1 rounded-full bg-[#ECEBE7]" aria-hidden />
                 <span className="absolute start-8 top-5 h-1 rounded-full bg-[var(--brand)] transition-all duration-700" aria-hidden
-                      style={{ width: `calc((100% - 4rem) * ${Math.max(0, atIdx) / 2})` }} />
+                      style={{ width: `calc((100% - 4rem) * ${Math.max(0, atIdx) / (steps.length - 1)})` }} />
                 {steps.map((st, i) => {
                   const done = atIdx >= i, current = atIdx === i && !ready;
-                  const Icon = st === 'placed' ? Check : st === 'preparing' ? ChefHat : Bell;
+                  const Icon = st === 'placed' || st === 'delivered' ? Check : st === 'preparing' ? ChefHat : st === 'out_for_delivery' ? Bike : Bell;
                   return (
                     <li key={st} className="relative flex w-16 flex-col items-center gap-1.5" aria-current={atIdx === i ? 'step' : undefined}>
                       <span className={`flex size-11 items-center justify-center rounded-full border-4 border-white
                         ${done ? 'bg-[var(--brand)] text-[var(--brand-on)]' : 'bg-[#ECEBE7] text-[#9A968F]'} ${current ? 'qr-breathe' : ''}`}>
                         <Icon className="size-5" />
                       </span>
-                      <span className={`text-sm ${done ? 'font-semibold' : 'text-[#6E6A64]'}`}>{w[st]}</span>
+                      <span className={`text-sm ${done ? 'font-semibold' : 'text-[#6E6A64]'}`}>{stepName(st)}</span>
                     </li>
                   );
                 })}
               </ol>
+            </div>
+          )}
+
+          {/* where it goes, and what is left to pay */}
+          {online && (
+            <div className="space-y-3 rounded-3xl bg-white p-5">
+              <div className="flex items-start gap-3">
+                <span className="flex size-11 shrink-0 items-center justify-center rounded-full bg-[var(--brand-wash)] text-[var(--brand-deep)]">{delivering ? <Bike className="size-5" aria-hidden /> : <MapPin className="size-5" aria-hidden />}</span>
+                <div className="min-w-0 flex-1">
+                  <p className="text-sm text-[#6E6A64]">{delivering ? w.on.to : w.on.from}</p>
+                  <p className="font-semibold leading-snug" dir="auto">{delivering ? online.address : (lang === 'en' && s.branch.name_en) || s.branch.name_ar}</p>
+                  {!delivering && (online.branch.address_ar || online.branch.address_en) && <p className="mt-0.5 text-sm" dir="auto">{(lang === 'en' && online.branch.address_en) || online.branch.address_ar}</p>}
+                </div>
+              </div>
+              {s.order && !['rejected', 'cancelled'].includes(s.order.status) && <p className={`font-medium ${online.paid ? 'text-[#1F7A52]' : ''}`}>{online.paid ? w.on.paid : w.on.payCash(`${s.total}${online.fee_known ? '' : '+'} ${sym}`)}</p>}
+              {(online.branch.phone || (!delivering && online.branch.maps_url)) && (
+                <p className="flex gap-6 text-sm font-semibold text-[var(--brand-deep)]">
+                  {!delivering && online.branch.maps_url && <a href={online.branch.maps_url} target="_blank" rel="noreferrer" className="flex min-h-11 items-center gap-1.5 underline underline-offset-4"><MapPin className="size-4" aria-hidden /> {w.on.map}</a>}
+                  {online.branch.phone && <a href={`tel:${online.branch.phone}`} className="flex min-h-11 items-center gap-1.5 underline underline-offset-4"><Phone className="size-4" aria-hidden /> {w.on.call}</a>}
+                </p>
+              )}
             </div>
           )}
 
@@ -306,7 +373,7 @@ export function QrWaiting({ token, initial, payFailed, lang }: { token: string; 
                     <BellRing className={`size-7 ${pushBusy ? 'qr-breathe' : ''}`} aria-hidden />
                   </span>
                   <span className="min-w-0 flex-1">
-                    <span className="block text-lg font-semibold leading-snug">{pushBusy ? w.wait : w.ring}</span>
+                    <span className="block text-lg font-semibold leading-snug">{pushBusy ? w.wait : delivering ? w.on.ring : w.ring}</span>
                     <span className="mt-0.5 block text-sm opacity-85">{w.ringSub}</span>
                   </span>
                 </button>
@@ -358,7 +425,7 @@ export function QrWaiting({ token, initial, payFailed, lang }: { token: string; 
               {waLink && s.alerts?.whatsapp !== false && (s.whatsapp.linked
                 ? <p className="flex items-center justify-center gap-2 text-sm font-medium text-[#1F7A52]"><MessageCircle className="size-4" aria-hidden /> {w.waOn}</p>
                 : <a href={waLink} className="flex h-14 w-full items-center justify-center gap-2 rounded-[18px] bg-[#25D366] font-semibold text-[#0B3B1F] transition-transform duration-150 ease-out active:scale-[.97]">
-                    <MessageCircle className="size-5" aria-hidden /> {w.wa}</a>)}
+                    <MessageCircle className="size-5" aria-hidden /> {delivering ? w.on.wa : w.wa}</a>)}
             </div>
           )}
 
@@ -394,22 +461,29 @@ export function QrWaiting({ token, initial, payFailed, lang }: { token: string; 
           <div className="torn rounded-b-3xl bg-white px-5 pb-5 pt-6">
             <ul className="space-y-2">
               {s.items.map((i, k) => (
-                <li key={k} className="flex items-start justify-between gap-3" dir="auto">
+                <li key={k} className="flex items-start justify-between gap-3">
                   <span className="flex gap-2">
                     <span className="board min-w-8 text-xl text-[var(--brand-deep)]">{i.unit === 'kg' ? '' : `${i.quantity}×`}</span>
-                    <span>{i.unit === 'kg' ? `${kgText(Number(i.quantity), lang)} ` : ''}{i.name}</span>
+                    <span>{i.unit === 'kg' ? `${kgText(Number(i.quantity), lang)} ` : ''}<bdi>{i.name}</bdi></span>
                   </span>
-                  <span className="shrink-0 text-[#6E6A64]">{i.gift ? <span className="flex items-center gap-1 text-[#1F7A52]"><Gift className="size-4" /> {w.gift}</span> : `${i.line_total}${sym}`}</span>
+                  <span className="shrink-0 text-[#6E6A64]">{i.gift ? <span className="flex items-center gap-1 text-[#1F7A52]"><Gift className="size-4" /> {w.gift}</span> : `${i.line_total}\u00a0${sym}`}</span>
                 </li>
               ))}
             </ul>
+            {online && (
+              <dl className="mt-3 space-y-1.5 border-t-2 border-dashed border-[#E2E1DC] pt-3 text-[15px]">
+                <div className="flex justify-between"><dt className="text-[#6E6A64]">{w.on.subtotal}</dt><dd>{online.subtotal}&nbsp;{sym}</dd></div>
+                {Number(online.discount_total) > 0 && <div className="flex justify-between text-[#1F7A52]"><dt>{w.on.discount}</dt><dd>−{online.discount_total}&nbsp;{sym}</dd></div>}
+                {online.vat != null && <div className="flex justify-between"><dt className="text-[#6E6A64]">{w.on.vat}</dt><dd>{online.vat}&nbsp;{sym}</dd></div>}
+                {delivering && <div className="flex justify-between"><dt className="text-[#6E6A64]">{w.on.fee}</dt><dd>{online.delivery_fee == null ? w.on.feeLater : Number(online.delivery_fee) === 0 ? w.on.free : `${online.delivery_fee}\u00a0${sym}`}</dd></div>}
+              </dl>
+            )}
             <div className="mt-3 flex items-baseline justify-between border-t-2 border-dashed border-[#E2E1DC] pt-3">
               <span className="font-semibold">{w.total}</span>
               <span className="board text-[28px]">{s.total}<span className="ms-1 font-[family-name:var(--font-qr)] text-sm">{sym}</span></span>
             </div>
           </div>
         </main>
-      </div>
     </div>
   );
 }

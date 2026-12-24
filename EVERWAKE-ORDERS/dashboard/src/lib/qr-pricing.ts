@@ -34,6 +34,9 @@ export interface PricedLine {
 export interface Priced {
   ok: boolean; error?: string; detail?: string;
   lines: PricedLine[]; subtotal: number; discount_total: number; applied_offers: Obj[]; vat: number | null; total: number;
+  // an online order brought to them (020): the fee before offers, and what a free-delivery offer takes off it.
+  // Everything above is the food's; the fee is added on top.
+  delivery_fee: number | null; delivery_discount: number;
 }
 
 const money = (n: number) => Math.round(n * 100) / 100;
@@ -63,12 +66,12 @@ function offerActiveNow(o: Obj, now: { day: number; minutes: number }, branchId:
 }
 
 function applyOffers(lines: PricedLine[], offers: Obj[], ctx: { now: { day: number; minutes: number }; branchId: string;
-                     ordersCount: number; items: Record<string, MenuEntry>; promoCodes: string[] }) {
+                     ordersCount: number; items: Record<string, MenuEntry>; promoCodes: string[]; deliveryFee: number }) {
   const codes = ctx.promoCodes.map(c => c.toUpperCase());
   const paid = lines.filter(l => !l.gift);
   const subtotal = paid.reduce((s, l) => s + l.line_total, 0);
   const results: { id: string; title: string; kind: string; amount: number; gift: { code: string; name: string; quantity: number; value: number; unit: string; item_id: string } | null;
-                   stackable: boolean; priority: number }[] = [];
+                   stackable: boolean; priority: number; free_delivery: boolean }[] = [];
   for (const o of offers) {
     if (!offerActiveNow(o, ctx.now, ctx.branchId)) continue;
     // an offer with a code applies only when its code came with the cart (a guest's reward code)
@@ -84,25 +87,28 @@ function applyOffers(lines: PricedLine[], offers: Obj[], ctx: { now: { day: numb
     const scopeQty = scoped.reduce((s, l) => s + (l.unit === 'kg' ? 1 : l.quantity), 0);
     let amount = 0;
     let gift = null;
+    let freeDelivery = false;
     if (o.kind === 'percent_off') amount = scopeTotal * Number(o.value || 0) / 100;
     else if (o.kind === 'amount_off') amount = o.scope === 'order' ? Number(o.value || 0) : Number(o.value || 0) * scopeQty;
     else if (o.kind === 'fixed_price') amount = scoped.reduce((s, l) => s + Math.max(0, l.unit_price - Number(o.value || 0)) * (l.unit === 'kg' ? 1 : l.quantity), 0);
+    else if (o.kind === 'free_delivery') { if (ctx.deliveryFee > 0) { amount = ctx.deliveryFee; freeDelivery = true; } }
     else if (o.kind === 'free_item' && o.free_item_code) {
       const e = ctx.items[String(o.free_item_code)];
       if (e && e.available !== false && e.orderable !== false)
         gift = { code: String(o.free_item_code), name: e.name, quantity: Number(o.free_item_qty || 1), value: Number(e.price || 0) * Number(o.free_item_qty || 1), unit: e.unit, item_id: e.id };
     }
     if (o.max_discount) amount = Math.min(amount, Number(o.max_discount));
-    amount = money(Math.min(amount, scopeTotal || subtotal));
+    amount = money(freeDelivery ? amount : Math.min(amount, scopeTotal || subtotal));
     if (amount <= 0 && !gift) continue;
-    results.push({ id: String(o.id), title: String(o.title_ar || ''), kind: String(o.kind), amount, gift, stackable: !!o.stackable, priority: Number(o.priority || 100) });
+    results.push({ id: String(o.id), title: String(o.title_ar || ''), kind: String(o.kind), amount, gift, stackable: !!o.stackable, priority: Number(o.priority || 100), free_delivery: freeDelivery });
   }
   const single = results.filter(r => !r.stackable)
     .sort((a, b) => (b.amount + (b.gift ? b.gift.value : 0)) - (a.amount + (a.gift ? a.gift.value : 0)) || a.priority - b.priority)[0];
   const applied = results.filter(r => r.stackable).concat(single ? [single] : []);
-  const itemDiscount = Math.min(applied.reduce((s, r) => s + r.amount, 0), subtotal);
+  const itemDiscount = Math.min(applied.filter(r => !r.free_delivery).reduce((s, r) => s + r.amount, 0), subtotal);
+  const deliveryDiscount = Math.min(applied.filter(r => r.free_delivery).reduce((s, r) => s + r.amount, 0), ctx.deliveryFee);
   return {
-    subtotal: money(subtotal), item_discount: money(itemDiscount),
+    subtotal: money(subtotal), item_discount: money(itemDiscount), delivery_discount: money(deliveryDiscount),
     applied: applied.map(r => ({ id: r.id, title: r.title, kind: r.kind, amount: r.amount,
                                  gift: r.gift ? { code: r.gift.code, name: r.gift.name, quantity: r.gift.quantity } : null })),
     gifts: applied.filter(r => r.gift).map(r => ({ ...r.gift!, offer_id: r.id, offer_title: r.title }))
@@ -110,9 +116,10 @@ function applyOffers(lines: PricedLine[], offers: Obj[], ctx: { now: { day: numb
 }
 
 // ---- the cart ------------------------------------------------------------------------
-export function priceCart(ctx: PricingContext, request: CartRequestLine[], promoCodes: string[] = []): Priced {
+// deliveryFee: the zone's fee for an online delivery; null = not known yet, or nothing to deliver
+export function priceCart(ctx: PricingContext, request: CartRequestLine[], promoCodes: string[] = [], deliveryFee: number | null = null): Priced {
   const fail = (error: string, detail?: string): Priced =>
-    ({ ok: false, error, detail, lines: [], subtotal: 0, discount_total: 0, applied_offers: [], vat: null, total: 0 });
+    ({ ok: false, error, detail, lines: [], subtotal: 0, discount_total: 0, applied_offers: [], vat: null, total: 0, delivery_fee: null, delivery_discount: 0 });
   if (!Array.isArray(request) || !request.length) return fail('EMPTY');
   if (request.length > 40) return fail('TOO_MANY');
   const items = ctx.items || {};
@@ -159,7 +166,7 @@ export function priceCart(ctx: PricingContext, request: CartRequestLine[], promo
     });
   }
   const offers = applyOffers(lines, (ctx.offers || []) as Obj[], {
-    now: localNow(ctx.timezone), branchId: ctx.branch_id, ordersCount: Number(ctx.orders_count || 0), items, promoCodes });
+    now: localNow(ctx.timezone), branchId: ctx.branch_id, ordersCount: Number(ctx.orders_count || 0), items, promoCodes, deliveryFee: Number(deliveryFee || 0) });
   let g = 0;
   for (const gift of offers.gifts) {
     lines.push({ line_id: 'G' + (++g), item_id: gift.item_id || null, code: gift.code, item_name: gift.name, display_name: gift.name,
@@ -168,5 +175,6 @@ export function priceCart(ctx: PricingContext, request: CartRequestLine[], promo
   }
   const vat = ctx.vat_percent == null ? null : money((offers.subtotal - offers.item_discount) * Number(ctx.vat_percent) / 100);
   return { ok: true, lines, subtotal: offers.subtotal, discount_total: offers.item_discount, applied_offers: offers.applied,
-           vat, total: money(offers.subtotal - offers.item_discount + (vat || 0)) };
+           vat, total: money(offers.subtotal - offers.item_discount + (vat || 0)),
+           delivery_fee: deliveryFee, delivery_discount: offers.delivery_discount };
 }

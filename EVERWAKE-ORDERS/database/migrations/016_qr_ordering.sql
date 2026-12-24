@@ -276,7 +276,8 @@ declare
   tot     jsonb := coalesce(p -> 'totals', '{}'::jsonb);
 begin
   select * into q from everwake.qr_codes where code = p ->> 'code' and is_active;
-  if not found then return jsonb_build_object('ok', false, 'error', 'NOT_FOUND'); end if;
+  -- a branch's online code has its own checkout, with an address and a delivery fee (020)
+  if not found or to_jsonb(q) ->> 'kind' = 'online' then return jsonb_build_object('ok', false, 'error', 'NOT_FOUND'); end if;
   select * into t from everwake.tenants where id = q.tenant_id;
   select * into b from everwake.branches where id = q.branch_id;
   v_state := everwake.branch_state(b.id);
@@ -338,6 +339,7 @@ declare
   v_load  int;
   v_min   int;
   v_lang  text;
+  v_fp    text;
 begin
   select * into c from everwake.qr_checkouts where id = p_checkout for update;
   if not found then return jsonb_build_object('ok', false, 'error', 'NOT_FOUND'); end if;
@@ -346,7 +348,8 @@ begin
     return jsonb_build_object('ok', true, 'order_id', o.id, 'order_no', o.order_no, 'already', true);
   end if;
   -- cash is taken only while the cart still waits; a card payment counts even after it expired (the money arrived)
-  if c.status = 'cancelled' or (p_method = 'cash' and c.status <> 'awaiting_payment') then
+  -- cod = an online order (020) to be paid in cash when it arrives or is collected
+  if c.status = 'cancelled' or (p_method in ('cash', 'cod') and c.status <> 'awaiting_payment') then
     return jsonb_build_object('ok', false, 'error', 'NOT_WAITING', 'status', c.status);
   end if;
   select * into t from everwake.tenants where id = c.tenant_id;
@@ -366,12 +369,15 @@ begin
   insert into everwake.orders (tenant_id, order_no, customer_id, conversation_id, wa_id, branch_id, status, source, cart,
                                currency, subtotal, discount_total, applied_offers, vat, delivery_fee, total, delivery_method,
                                payment_method, payment_status, paid_at, paid_amount, customer, address_text, notes, eta_text,
-                               placed_at, ready_by, qr_token, table_label, checkout_id)
-  values (t.id, v_no, c.customer_id, v_conv, v_wa, b.id, 'placed', 'qr', c.cart, c.currency, c.subtotal, c.discount_total,
-          c.applied_offers, c.vat, 0, c.total, case when c.table_label is null then 'pickup' else 'dine_in' end,
-          case when p_method = 'card' then 'online' else 'cash' end, 'paid', now(), c.total, c.customer,
-          case when c.table_label is not null then 'ترابيزة ' || c.table_label else 'استلام من الفرع' end,
-          c.notes, v_min || ' دقيقة', now(), now() + make_interval(mins => v_min), c.token, c.table_label, c.id)
+                               placed_at, ready_by, qr_token, table_label, checkout_id, address, location, zone_id)
+  values (t.id, v_no, c.customer_id, v_conv, v_wa, b.id, 'placed', c.channel, c.cart, c.currency, c.subtotal, c.discount_total,
+          c.applied_offers, c.vat, case when c.fulfilment = 'delivery' then c.delivery_fee else 0 end, c.total,
+          coalesce(c.fulfilment, case when c.table_label is null then 'pickup' else 'dine_in' end),
+          case when p_method = 'card' then 'online' else 'cash' end, case when p_method = 'cod' then 'none' else 'paid' end,
+          case when p_method <> 'cod' then now() end, case when p_method <> 'cod' then c.total end, c.customer,
+          case when c.table_label is not null then 'ترابيزة ' || c.table_label else coalesce(c.address_text, 'استلام من الفرع') end,
+          c.notes, coalesce(c.eta_text, v_min || ' دقيقة'), now(), now() + make_interval(mins => v_min), c.token, c.table_label, c.id,
+          c.address, c.location, c.zone_id)
   returning * into o;
 
   insert into everwake.order_items (tenant_id, order_id, line_no, item_id, item_code, name, unit, quantity,
@@ -383,9 +389,12 @@ begin
     from jsonb_array_elements(coalesce(c.cart -> 'items', '[]'::jsonb)) with ordinality as x(i, n);
 
   insert into everwake.order_events (tenant_id, order_id, status, by_role, by_user, note)
-  values (t.id, o.id, 'placed', 'system', null, 'QR' || coalesce(' · ' || nullif(c.table_label, '') , '')),
-         (t.id, o.id, 'payment_paid', case when p_user is null then 'system' else 'staff' end, p_user,
-          everwake.money_text(c.total, t.currency_symbol_ar) || case when p_method = 'cash' then ' · كاش' else ' · أونلاين' end);
+  values (t.id, o.id, 'placed', 'system', null, case when c.channel = 'qr' then 'QR' else c.channel end || coalesce(' · ' || nullif(c.table_label, '') , ''));
+  if p_method <> 'cod' then
+    insert into everwake.order_events (tenant_id, order_id, status, by_role, by_user, note)
+    values (t.id, o.id, 'payment_paid', case when p_user is null then 'system' else 'staff' end, p_user,
+            everwake.money_text(c.total, t.currency_symbol_ar) || case when p_method = 'cash' then ' · كاش' else ' · أونلاين' end);
+  end if;
 
   if c.customer_id is not null then
     update everwake.customers
@@ -393,12 +402,32 @@ begin
            full_name = coalesce(full_name, nullif(c.customer ->> 'full_name', ''))
      where id = c.customer_id;
   end if;
+  -- 'paid' here = on its way to the kitchen; cash on delivery shows as unpaid on the order itself
   update everwake.qr_checkouts set status = 'paid', paid_at = now(), order_id = o.id where id = c.id;
+
+  -- an online order (020): its address is remembered, and the branch's WhatsApp hears about it
+  if c.fulfilment = 'delivery' and c.address is not null and c.customer_id is not null then
+    v_fp := md5(everwake.norm(concat_ws('|', c.address ->> 'area', c.address ->> 'street', c.address ->> 'building',
+                                        c.address ->> 'floor', c.address ->> 'apartment')));
+    insert into everwake.customer_addresses as a
+      (tenant_id, customer_id, fingerprint, area, street, building, floor, apartment, landmark, lat, lng, maps_url, zone_id, branch_id, address_text)
+    values (t.id, c.customer_id, v_fp, c.address ->> 'area', c.address ->> 'street', c.address ->> 'building', c.address ->> 'floor',
+            c.address ->> 'apartment', c.address ->> 'landmark', (c.location ->> 'lat')::double precision,
+            (c.location ->> 'lng')::double precision, c.location ->> 'maps_url', c.zone_id, b.id, c.address_text)
+    on conflict (customer_id, fingerprint) do update
+      set use_count = a.use_count + 1, last_used_at = now(), lat = coalesce(excluded.lat, a.lat), lng = coalesce(excluded.lng, a.lng),
+          maps_url = coalesce(excluded.maps_url, a.maps_url), zone_id = coalesce(excluded.zone_id, a.zone_id),
+          landmark = coalesce(excluded.landmark, a.landmark), address_text = excluded.address_text;
+  end if;
+  if c.channel <> 'qr' then perform everwake.online_order_ticket(o); end if;
 
   -- they asked for WhatsApp before paying: the order number and the wait, there too
   if v_conv is not null then
     perform everwake.queue_customer_message(t.id, v_wa, 'order_status',
-      case when v_lang = 'en' then 'Your order ' || v_no || ' is in 👨‍🍳 Ready in about ' || v_min || ' minutes — we will message you here.'
+      case when c.fulfilment is not null then
+             case when v_lang = 'en' then 'Your order ' || v_no || ' is in 👨‍🍳 ' || case when c.fulfilment = 'delivery' then 'We are preparing it for delivery' else 'Ready to collect in about ' || v_min || ' minutes' end || ' — we will message you here.'
+                  else 'طلبك رقم ' || v_no || ' اتأكد 👨‍🍳 ' || case when c.fulfilment = 'delivery' then 'بنجهزه ونبعتهولك' else 'هيكون جاهز للاستلام خلال حوالي ' || v_min || ' دقيقة' end || '، وهنبعتلك هنا أول بأول.' end
+           when v_lang = 'en' then 'Your order ' || v_no || ' is in 👨‍🍳 Ready in about ' || v_min || ' minutes — we will message you here.'
            else 'طلبك رقم ' || v_no || ' اتأكد 👨‍🍳 هيكون جاهز خلال حوالي ' || v_min || ' دقيقة، وهنبعتلك هنا أول ما يجهز.' end);
   end if;
   return jsonb_build_object('ok', true, 'order_id', o.id, 'order_no', v_no, 'ready_by', o.ready_by, 'minutes', v_min);
@@ -415,6 +444,8 @@ begin
   if everwake.current_user_id() is not null and not everwake.can_see_branch(c.tenant_id, c.branch_id) then
     raise exception 'not allowed for this branch' using errcode = '42501';
   end if;
+  -- an online order (020) is paid by card or on delivery, never at the counter
+  if to_jsonb(c) ->> 'channel' <> 'qr' then return jsonb_build_object('ok', false, 'error', 'ONLINE'); end if;
   if c.status = 'awaiting_payment' and c.expires_at < now() then
     update everwake.qr_checkouts set status = 'expired' where id = c.id;
     return jsonb_build_object('ok', false, 'error', 'EXPIRED');
@@ -459,6 +490,12 @@ begin
                                      'language', t.default_language),
     'branch', jsonb_build_object('name_ar', b.name_ar, 'name_en', b.name_en),
     'ticket', c.ticket, 'table', c.table_label, 'payment_method', c.payment_method,
+    -- an online order (020): delivery or pickup, where to, and whether WhatsApp still has to confirm it
+    'online', case when c.fulfilment is not null then jsonb_build_object(
+                'fulfilment', c.fulfilment, 'address', c.address_text, 'delivery_fee', c.delivery_fee, 'fee_known', c.fulfilment = 'pickup' or c.delivery_fee is not null,
+                'subtotal', c.subtotal, 'discount_total', c.discount_total, 'vat', c.vat, 'eta', c.eta_text, 'slug', t.slug,
+                'confirm', c.payment_method = 'cash' and c.order_id is null, 'paid', o.payment_status = 'paid',
+                'branch', jsonb_build_object('address_ar', b.address_ar, 'address_en', b.address_en, 'maps_url', b.maps_url, 'phone', b.phone)) end,
     'status', case when c.status = 'awaiting_payment' and c.expires_at < now() then 'expired' else c.status end,
     'expires_at', c.expires_at, 'total', c.total, 'cancel_reason', c.cancel_reason,
     'items', (select jsonb_agg(jsonb_build_object('name', coalesce(i ->> 'display_name', i ->> 'item_name'), 'quantity', i -> 'quantity',
@@ -553,12 +590,34 @@ returns jsonb language plpgsql as $$
 declare
   c everwake.qr_checkouts%rowtype;
   o everwake.orders%rowtype;
+  r jsonb;
+  v_state text;
+  en boolean;
 begin
   select * into c from everwake.qr_checkouts
    where tenant_id = p_tenant and token like lower(substring(p_text from '[Qq]-([0-9a-fA-F]{10})')) || '%'
      and created_at > now() - interval '1 day'
    order by id desc limit 1;
   if not found then return null; end if;
+
+  -- an online order to pay in cash (020): this message, from their own WhatsApp, is what confirms it
+  if c.fulfilment is not null and c.payment_method = 'cash' and c.order_id is null then
+    en := (select default_language from everwake.tenants where id = p_tenant) = 'en';
+    v_state := everwake.branch_state(c.branch_id);
+    if c.status <> 'awaiting_payment' or c.expires_at < now() or v_state in ('closed', 'not_accepting') then
+      perform everwake.queue_customer_message(p_tenant, p_wa, 'order_status', case
+        when v_state in ('closed', 'not_accepting') and en then 'Sorry, the branch has just closed, so the order was not placed.'
+        when v_state in ('closed', 'not_accepting') then 'معلش، الفرع قفل فالطلب متبعتش.'
+        when en then 'That order timed out before it was confirmed. Please order again.'
+        else 'الطلب ده وقته خلص قبل ما يتأكد. اطلب من تاني وهنجهزهولك.' end);
+      return jsonb_build_object('route', 'qr_linked', 'order_no', null);
+    end if;
+    -- the order belongs to the number that confirmed it
+    update everwake.qr_checkouts set wa_id = p_wa, customer_id = coalesce(p_customer, customer_id) where id = c.id;
+    r := everwake.qr_checkout_paid(c.id, 'cod');
+    return jsonb_build_object('route', 'qr_linked', 'order_no', r ->> 'order_no');
+  end if;
+
   update everwake.qr_checkouts set wa_id = p_wa, customer_id = coalesce(customer_id, p_customer) where id = c.id;
   if c.order_id is not null then
     update everwake.orders set wa_id = p_wa, customer_id = coalesce(customer_id, p_customer), conversation_id = p_conversation
@@ -566,6 +625,7 @@ begin
   end if;
   perform everwake.queue_customer_message(p_tenant, p_wa, 'order_status',
     case when o.status = 'ready' then 'طلبك رقم ' || o.order_no || ' جاهز ✅ اتفضل استلمه'
+         when o.id is not null and c.fulfilment is not null then 'تمام 🔔 هبعتلك هنا كل جديد عن طلبك رقم ' || o.order_no || '.'
          when o.id is not null then 'تمام 🔔 هبعتلك هنا أول ما طلبك رقم ' || o.order_no || ' يجهز.'
          else 'تمام 🔔 أول ما طلبك يتأكد هبعتلك هنا لما يجهز.' end);
   return jsonb_build_object('route', 'qr_linked', 'order_no', o.order_no);
