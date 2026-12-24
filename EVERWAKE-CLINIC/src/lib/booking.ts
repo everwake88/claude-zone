@@ -88,6 +88,9 @@ async function call<T>(client: ReturnType<typeof publicClient>, fn: string, args
 
 export const getClinic = cache((slug: string) => call<ClinicHome>(publicClient(), "booking_clinic", { p_slug: slug }));
 
+/** Null for a clinic that isn't there. For titles; the front page asks for everything. */
+export const getClinicName = cache((slug: string) => call<string>(publicClient(), "clinic_name", { p_slug: slug }));
+
 /** @param follow a follow-up's token: only its doctor, its held time and its price. */
 export const getDay = cache((slug: string, specialty: string, date: IsoDate | null, follow: string | null = null) =>
   call<ClinicDay>(publicClient(), "booking_day", { p_slug: slug, p_specialty: specialty, p_date: date, p_follow: follow }));

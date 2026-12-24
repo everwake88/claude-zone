@@ -18,6 +18,7 @@
     "db:test": "supabase test db",
     "demo": "node --env-file-if-exists=.env.local scripts/demo.mjs",
     "clinic": "node --env-file-if-exists=.env.local scripts/clinic.mjs",
+    "load": "node --env-file-if-exists=.env.local scripts/load/run.mjs",
     "db:bundle": "node scripts/db.mjs bundle",
     "db:push": "node --env-file-if-exists=.env.local scripts/db.mjs push"
   },

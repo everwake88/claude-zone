@@ -1,15 +1,15 @@
 import type { Metadata } from "next";
 import { SetupNeeded } from "@/components/SetupNeeded";
-import { getClinic } from "@/lib/booking";
+import { getClinicName } from "@/lib/booking";
 import { missingEnv } from "@/lib/env";
 
 export async function generateMetadata({ params }: LayoutProps<"/c/[clinic]">): Promise<Metadata> {
   if (missingEnv().length) return {};
-  const home = await getClinic((await params).clinic);
-  if (!home) return {};
+  const name = await getClinicName((await params).clinic);
+  if (!name) return {};
   return {
-    title: { default: `احجز في ${home.clinic.name}`, template: `%s | ${home.clinic.name}` },
-    description: `اختار الدكتور والميعاد واحجز في ${home.clinic.name} في دقيقة.`,
+    title: { default: `احجز في ${name}`, template: `%s | ${name}` },
+    description: `اختار الدكتور والميعاد واحجز في ${name} في دقيقة.`,
   };
 }
 
