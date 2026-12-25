@@ -46,7 +46,7 @@ Do **not** load `database/seed/demo.sql` into the database your clients use.
 
 3. Deploy. Reading media takes up to 90 seconds and the connector clock up to 60;
    `vercel.json` asks for that, so use Fluid compute or a plan that allows it.
-   `vercel.json` also pins the region to Stockholm (`arn1`): change it to the one nearest
+   `vercel.json` also pins the region to Dublin (`dub1`): change it to the one nearest
    your database.
 
 ### On your own server
