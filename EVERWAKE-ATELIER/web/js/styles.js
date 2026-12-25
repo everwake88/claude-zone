@@ -1,5 +1,6 @@
 // More of the garment library: styles built on raglan, batwing, zip-neck, tiered, yoked and quilted blocks.
 import { F1, GROUP as G, N, O, S, WAIST, ankleRibs, batwing, belt, both, chainLength, collarRib, cuffs, elen, flap, flapPocket, fixBand, frontYokes, girth, hemBand, hemBandOpen, hood, joinTrousers, lapels, lenOpt, longSleeve, openFront, openNeck, opt, patch, patchPair, apart, piece, quarterZip, quilt, raglan, shirtCollar, side2, skirtPanel, skirtSides, dartSeams, SHOULDER_ROW, strip, tiers, top, trousers, vRib, waistband, yoke } from './blocks.js';
+import { INSIDE, tailor } from './inside.js';
 
 const fullSleeve = (d = 0) => opt('sleeve', 'Sleeve length', 'طول الكم', 0, 74, d), zipOpt = (d = 100) => opt('zip', 'Zip closed (%)', 'إغلاق السحاب (%)', 0, 100, d, 5);
 const hipEase = (d, a = -4, b = 44) => opt('ease', 'Hip ease', 'راحة الأرداف', a, b, d), inside = (d = 0, a = 0) => opt('length', 'Inside leg', 'طول الرجل الداخلي', a, 95, d), legHem = (d, a = 26, b = 110) => opt('hemW', 'Hem width', 'عرض الذيل', a, b, d), rise = d => opt('rise', 'Crotch ease', 'راحة الحجر', 0, 24, d), low = d => opt('low', 'Lower waist', 'خفض الوسط', 0, 14, d);
@@ -230,21 +231,23 @@ export const STYLES = {
   },
   blazer: {
     name: N('Blazer', 'بليزر'), group: G.outer, gender: 'both', rank: 3,
-    options: [O.ease(16), lenOpt(0, 0, 110), fullSleeve(), O.sleeveW(2), opt('waist', 'Waist shaping', 'تحديد الوسط', 0, 12, 5), opt('break', 'Lapel opening', 'فتحة الياقة', 18, 48, 34), opt('lapel', 'Lapel width', 'عرض الياقة', 5, 12, 8.6), opt('neckW', 'Neck width', 'عرض الرقبة', -2, 6, 1.5)],
-    fabrics: { main: F1('suiting', '#8d9499', { props: { gsm: 300, bendWarp: 26, bendWeft: 20 } }) },
+    options: [O.ease(16), lenOpt(0, 0, 110), fullSleeve(), O.sleeveW(2), opt('waist', 'Waist shaping', 'تحديد الوسط', 0, 12, 5), opt('break', 'Lapel opening', 'فتحة الياقة', 18, 48, 34), opt('lapel', 'Lapel width', 'عرض الياقة', 5, 12, 8.6), opt('neckW', 'Neck width', 'عرض الرقبة', -2, 6, 1.5), INSIDE.pads(1), INSIDE.lining(2), INSIDE.canvas(1)],
+    fabrics: { main: F1('suiting', '#8d9499', { props: { gsm: 300, bendWarp: 26, bendWeft: 20 } }), lining: F1('cupro', '#8a3b3f'), canvas: F1('hairCanvas', '#cdbfa3') },
     draft(m, o) {
-      const g = top(m, { ...o, drop: 0.5, neckDrop: 9, hem: -2, sleeve: o.sleeve || longSleeve(m) }, { length: m => m.height * (male(m) ? 0.43 : 0.41), cuffW: m => m.wrist + 11, arm: 6, hemSA: 3.5, sleeveSA: 3.5, gap: 2.8, sleeveGap: 2, waistW: (m.chest + o.ease) / 2 - o.waist }); openFront(g, 2, 'button', { n: 2 });
+      const g = top(m, { ...o, drop: 0.5, neckDrop: 9, hem: -2, sleeve: o.sleeve || longSleeve(m) }, { length: m => m.height * (male(m) ? 0.43 : 0.41), cuffW: m => m.wrist + 11, arm: 6, hemSA: 3.5, hemDrop: 1.8, sleeveSA: 3.5, gap: 2.8, sleeveGap: 2, waistW: (m.chest + o.ease) / 2 - o.waist, pads: o.pads }); openFront(g, 2, 'button', { n: 2 });
       lapels(g, { breakY: -o.break, width: o.lapel }); g.buttons = [0, 10.5].map((d, i) => ({ id: 'b' + i, a: { piece: 'frontL', x: 0, y: -o.break - 1.5 - d }, b: { piece: 'frontR', x: 0, y: -o.break - 1.5 - d }, size: 2 })); g.buttonColor = '#2f2a26'; g.thread = '#5b6166';
+      tailor(g, { hem: 6.8, lining: o.lining, canvas: o.canvas, pads: o.pads });
       const y = -m.backLength - 11; both((s, k) => flap(g, 'front' + s, 'flap' + s, s === 'L' ? N('Left pocket flap', 'غطاء الجيب الأيسر') : N('Right pocket flap', 'غطاء الجيب الأيمن'), [...side2(k, 8, 22), y, 5.5], { point: 0.2, stud: false, stiff: 2 })); return g;
     },
   },
   coat: {
     name: N('Wool coat', 'معطف صوف'), group: G.outer, gender: 'both', rank: 4,
-    options: [O.ease(28), lenOpt(0, 0, 140), O.hem(14), fullSleeve(), O.sleeveW(4), O.drop(2), opt('break', 'Lapel opening', 'فتحة الياقة', 16, 48, 27), opt('lapel', 'Lapel width', 'عرض الياقة', 6, 14, 9.5), opt('neckW', 'Neck width', 'عرض الرقبة', -2, 6, 2.5)],
-    fabrics: { main: F1('melton', '#a98a63') },
+    options: [O.ease(28), lenOpt(0, 0, 140), O.hem(14), fullSleeve(), O.sleeveW(4), O.drop(2), opt('break', 'Lapel opening', 'فتحة الياقة', 16, 48, 27), opt('lapel', 'Lapel width', 'عرض الياقة', 6, 14, 9.5), opt('neckW', 'Neck width', 'عرض الرقبة', -2, 6, 2.5), INSIDE.pads(0.8), INSIDE.lining(2), INSIDE.canvas(1)],
+    fabrics: { main: F1('melton', '#a98a63'), lining: F1('cupro', '#4c5a4a'), canvas: F1('hairCanvas', '#cdbfa3') },
     draft(m, o) {
-      const g = top(m, { ...o, neckDrop: 9, sleeve: o.sleeve || longSleeve(m) + 2 }, { length: m => m.height * 0.6, cuffW: m => m.wrist + 14, arm: 9, hemSA: 4, sleeveSA: 3.5, gap: 3.4, sleeveGap: 2.6 }); openFront(g, 3, 'button', { n: 3 });
-      lapels(g, { breakY: -o.break, width: o.lapel, stand: 3.4, fall: 5.8, end: 4.4, stitch: { d: 1, rows: 1 }, stiff: 1.2, stiffCollar: 1.3 }); g.buttons = [0, 13, 26].map((d, i) => ({ id: 'b' + i, a: { piece: 'frontL', x: 0, y: -o.break - 1.8 - d }, b: { piece: 'frontR', x: 0, y: -o.break - 1.8 - d }, size: 2.6 })); g.buttonColor = '#4a3a2a'; g.thread = '#7d6038';
+      const g = top(m, { ...o, neckDrop: 9, sleeve: o.sleeve || longSleeve(m) + 2 }, { length: m => m.height * 0.6, cuffW: m => m.wrist + 14, arm: 9, hemSA: 4, hemDrop: 2.6, sleeveSA: 3.5, gap: 3.4, sleeveGap: 2.6, pads: o.pads }); openFront(g, 3, 'button', { n: 3 });
+      lapels(g, { breakY: -o.break, width: o.lapel, stand: 3.4, fall: 5.8, end: 4.4, stitch: { d: 1, rows: 1 }, stiff: 1.2, stiffCollar: 5 }); g.buttons = [0, 13, 26].map((d, i) => ({ id: 'b' + i, a: { piece: 'frontL', x: 0, y: -o.break - 1.8 - d }, b: { piece: 'frontR', x: 0, y: -o.break - 1.8 - d }, size: 2.6 })); g.buttonColor = '#4a3a2a'; g.thread = '#7d6038';
+      tailor(g, { hem: 7, shoulder: 4.2, lining: o.lining, canvas: o.canvas, pads: o.pads, free: true, hemUp: 2.5 });
       const y = -m.backLength - 12; both((s, k) => flapPocket(g, 'front' + s, 'pocket' + s, s === 'L' ? [N('Left pocket', 'الجيب الأيسر'), N('Left pocket flap', 'غطاء الجيب الأيسر')] : [N('Right pocket', 'الجيب الأيمن'), N('Right pocket flap', 'غطاء الجيب الأيمن')], [...side2(k, 8.5, 25), y, 20], { flap: 7, stud: false, stiff: 1.5 })); return g;
     },
   },

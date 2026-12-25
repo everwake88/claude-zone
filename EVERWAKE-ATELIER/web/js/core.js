@@ -93,10 +93,11 @@ export class Core {
   ack() { this.waiting = Math.max(0, this.waiting - 1); }
 
   async loop() {
-    const mine = ++this.token; this.waiting = 0; let was = this.cloth.map, bad = 0;
+    const mine = ++this.token; this.waiting = 0; let was = this.cloth.map, cut = this.cloth.mesh, bad = 0;
     while (this.job && mine === this.token) {
       const j = this.job, st = j.next(); this.cloth = j.cloth; if (j.posed) this.posed = j.posed;
       if (!Number.isFinite(this.cloth.speed())) { bad = 1; break; }
+      if (this.cloth.mesh !== cut) { cut = this.cloth.mesh; was = this.cloth.map; this.sendMesh(); } // the lining has gone in
       if (this.cloth.map !== was) { was = this.cloth.map; this.post({ t: 'weld', weld: weldMap(this.cloth, this.cloth.mesh) }); }
       if (this.waiting < 2 || st.stage === 'done') this.frame(st);
       if (st.stage === 'done') { this.job = null; this.finish(); break; }

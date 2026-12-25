@@ -8,21 +8,23 @@ export function fittingPose(body, g) { const A = body.poseAngles('fitting'), low
 // returns a stepper: call next() until done. Progress goes 0..1.
 export function startDressing(engine, body, g, { h = 1.6, settle = 70, pose: target = 'stand', move = 40, phase } = {}) {
   const pose = fittingPose(body, g), posed = body.pose(pose); body.lastPose = posed.positions;
-  const mesh = buildMesh(g, h), pos = arrange(g, mesh, bodyFrame(body, posed)), cloth = new Cloth(engine);
-  cloth.bodyPos = posed.positions; const belts = g.pieces.some(p => p.place?.over); cloth.load(belts ? { ...g, pieces: g.pieces.map(p => p.place?.over ? { ...p, freeze: true } : p) } : g, mesh, pos, body);
+  // a lining waits until its garment is sewn, then goes in just inside it
+  const lined = g.pieces.some(p => p.liningOf), first = lined ? buildMesh(g, h, p => !p.liningOf) : buildMesh(g, h), mesh = lined ? buildMesh(g, h) : first, pos = arrange(g, first, bodyFrame(body, posed)), cloth = new Cloth(engine);
+  cloth.bodyPos = posed.positions; const belts = g.pieces.some(p => p.place?.over); cloth.load(belts ? { ...g, pieces: g.pieces.map(p => p.place?.over ? { ...p, freeze: true } : p) } : g, first, pos, body);
   const cone = g.pieces.some(p => p.place?.on === 'cone'), buttons = !!g.buttons?.some(b => b.on !== false), calm = belts ? 50 : buttons ? 40 : 24; let k = 0, stage = 'sew', fixed = 0; const SEW = 70, HOLD = 60;
   return {
-    cloth, mesh, posed, pose, get stage() { return stage; },
+    cloth, get mesh() { return cloth.mesh; }, posed, pose, get stage() { return stage; },
     next() {
       if (stage === 'sew') {
         k++; cloth.seamT = Math.min(1, k / SEW);
         cloth.step({ gravity: 0, damping: 9, self: false, grip: 0.1, maxSpeed: 1.2, push: 0.004, compress: 0.15, air: 0.5, substeps: 12, seamPull: 0.8, seamStep: 0.0009, fill: 0 });
         const gap = cloth.seamGap();
-        if ((k > SEW && gap < 0.004) || k > SEW + HOLD) { const p = cloth.positions(); cloth.gapAtWeld = gap; cloth.gaps = cloth.worstSeams().slice(0, 4); cloth.load(g, mesh, p, body, { welded: true, undone: buttons }); stage = 'relax'; fixed = 0; }
+        if ((k > SEW && gap < 0.004) || k > SEW + HOLD) { const p = cloth.positions(); cloth.gapAtWeld = gap; cloth.gaps = cloth.worstSeams().slice(0, 4); cloth.load(g, first, p, body, { welded: true, undone: buttons }); stage = 'relax'; fixed = 0; }
         return { stage, t: 0.5 * Math.min(1, k / (SEW + 14)) };
       }
       fixed++;
-      if (stage === 'relax') { cloth.step({ fill: fixed / 24, gravity: 2, damping: 8, self: belts || cloth.turned.length > 0 || fixed > 8, grip: 0.4, push: 0.006, maxSpeed: belts ? 0.8 : 2 }); if (fixed > calm) { if (buttons) cloth.load(g, mesh, cloth.positions(), body, { welded: true, vel: cloth.velocities() }); /* the fronts lie over each other now: button up */ stage = 'drape'; fixed = 0; } return { stage, t: 0.55 }; }
+      if (stage === 'relax') { cloth.step({ fill: fixed / 24, gravity: 2, damping: 8, self: belts || cloth.turned.length > 0 || fixed > 8, grip: 0.4, push: 0.006, maxSpeed: belts ? 0.8 : 2 }); if (fixed > calm) { if (lined) cloth.load(g, mesh, transfer(first, cloth.positions(), mesh, g).pos, body, { welded: true }); else if (buttons) cloth.load(g, first, cloth.positions(), body, { welded: true, vel: cloth.velocities() }); /* the fronts lie over each other now: button up */ stage = lined ? 'line' : 'drape'; fixed = 0; } return { stage, t: 0.55 }; }
+      if (stage === 'line') { cloth.step({ gravity: 3, damping: 8, maxSpeed: 1 }); if (fixed >= 24) { stage = 'drape'; fixed = 0; } return { stage, t: 0.57 }; }
       if (stage === 'drape') { cloth.step({ damping: 4 }); if (fixed >= (cone ? 45 : 25)) { stage = target ? 'pose' : 'settle'; fixed = 0; } return { stage, t: 0.6 }; }
       if (stage === 'pose') { // walk the body from the fitting stance into the wanted pose
         const c = fixed / move, e = c * c * (3 - 2 * c), P = body.pose(body.blendAngles(pose, body.poseAngles(target, phase), e)); this.posed = P; body.lastPose = P.positions;

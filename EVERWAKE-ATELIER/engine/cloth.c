@@ -54,8 +54,9 @@ static struct {
   f32 *TP;                         /* per triangle pressure (Pa) */
   i32 *NO, *NI;                    /* cloth neighbours */
   f32 *VN;                         /* cloth vertex normals */
+  f32 *PD;                         /* padding between body and cloth, metres */
+  i32 nh; i32 *HI; f32 *HW;        /* linings: point and the triangle it stays behind (4 ints); weights in it, 1 or -1 for in front */
 } w;
-#define N_PTR 34
 EXPORT(setup) void setup(i32 *a) { i32 *d = (i32 *)&w; for (i32 i = 0; i < (i32)(sizeof(w) / 4); i++) d[i] = a[i]; }
 EXPORT(world_words) i32 world_words(void) { return sizeof(w) / 4; }
 
@@ -164,7 +165,7 @@ static void selfSearch(f32 cell, f32 margin) {
         V n = xyz(cr3(sb(b, a), sb(c, a))); f32 s = dt3(e, n);
         if (ti != tt) { /* a lapel or collar turned back lies face to face with what it covers */
           if (dt3(n, ld(w.VN + 4 * i)) < -0.25f * sq(dt3(n, n))) s = (ti ? lt - li : li - lt) > 0 ? -1.f : 1.f; /* unless a higher layer closes over it */ }
-        else if (li != lt) { f32 al = dt3(n, ld(w.VN + 4 * i)), nl = sq(dt3(n, n)); if (al > 0.25f * nl) s = (li > lt) != ti ? 1.f : -1.f; }
+        else if (li != lt) { f32 al = dt3(n, ld(w.VN + 4 * i)), nl = sq(dt3(n, n)); if (al > ((li ^ lt) == 1 ? -0.3f : 0.25f) * nl) s = (li > lt) != ti ? 1.f : -1.f; } /* a shell and its lining (2k + 1, 2k) know their order in a crease too */
         else if (hasOld) for (i32 k = qO[i]; k < qO[i + 1]; k++) if (qA[2 * k + 1] == t) { s = qS[k]; break; }
         if (np_ < npMax && got < 14) { pA[2 * np_] = i; pA[2 * np_ + 1] = t; pS[np_] = s >= 0 ? 1.f : -1.f; np_++; got++; }
       }
@@ -188,6 +189,17 @@ static void selfSolve(f32 mu, f32 cap) {
     st(w.P + 4 * i, ad(p, xyz(dp))); st(w.P + 4 * q[0], ad(a, xyz(d0))); st(w.P + 4 * q[1], ad(b, xyz(d1))); st(w.P + 4 * q[2], ad(d, xyz(d2)));
     /* pushing apart must not add speed */
     f32 out = rn * s + C * sum; if (out > 0) { f32 k = mn(1.f, out / (C * sum)); st(w.X + 4 * i, ad(ld(w.X + 4 * i), xyz(sc(sc(g, wi), k)))); st(w.X + 4 * q[0], ad(ld(w.X + 4 * q[0]), xyz(sc(sc(g, -w0 * bu), k)))); st(w.X + 4 * q[1], ad(ld(w.X + 4 * q[1]), xyz(sc(sc(g, -w1 * bv), k)))); st(w.X + 4 * q[2], ad(ld(w.X + 4 * q[2]), xyz(sc(sc(g, -w2 * bw), k)))); }
+  }
+}
+
+/* a lining may slide along its shell but never come out in front of it, not even through a crease */
+static void behind(void) {
+  for (i32 k = 0; k < w.nh; k++) {
+    i32 *q = w.HI + 4 * k; f32 *b = w.HW + 4 * k; V p = ld(w.P + 4 * q[0]), a = ld(w.P + 4 * q[1]), c = ld(w.P + 4 * q[2]), d = ld(w.P + 4 * q[3]), n = xyz(cr3(sb(c, a), sb(d, a))); f32 l = sq(dt3(n, n)); if (l < 1e-10f) continue; n = sc(n, b[3] / l);
+    V e = xyz(sb(p, ad(ad(sc(a, b[0]), sc(c, b[1])), sc(d, b[2])))); f32 h = dt3(e, n), C = h + 0.0008f; if (C <= 0 || dt3(e, e) - h * h > 0.0004f || dt3(n, ld(w.VN + 4 * q[0])) * b[3] < 0.3f) continue; /* slid too far, or round a fold: this spot says nothing any more */
+    f32 wi = w.P[4 * q[0] + 3], w0 = w.P[4 * q[1] + 3], w1 = w.P[4 * q[2] + 3], w2 = w.P[4 * q[3] + 3], sum = wi + w0 * b[0] * b[0] + w1 * b[1] * b[1] + w2 * b[2] * b[2]; if (sum <= 0) continue;
+    V g = sc(n, -mn(C, 0.0006f) / sum), z[4] = { sc(g, wi), sc(g, -w0 * b[0]), sc(g, -w1 * b[1]), sc(g, -w2 * b[2]) };
+    for (i32 j = 0; j < 4; j++) { V m = xyz(z[j]); st(w.P + 4 * q[j], ad(ld(w.P + 4 * q[j]), m)); st(w.X + 4 * q[j], ad(ld(w.X + 4 * q[j]), m)); } /* without adding speed */
   }
 }
 
@@ -264,12 +276,13 @@ EXPORT(step) void step(f32 *o) {
       st(w.P + 4 * q[0], a); st(w.P + 4 * q[1], b); st(w.P + 4 * q[2], c);
     }
     if (selfOn) selfSolve(o[20], 0.0012f);
+    if (w.nh) behind();
     if (bodyOn) for (i32 i = 0; i < nv; i++) {
       i32 t = cT[i]; f32 im = w.P[4 * i + 3]; if (t < 0 || im <= 0) continue;
       i32 *q = w.BT + 3 * t; f32 *b = cB + 4 * i; V p = ld(w.P + 4 * i);
       V c1 = ad(ad(sc(bAt(q[0], tm), b[0]), sc(bAt(q[1], tm), b[1])), sc(bAt(q[2], tm), b[2]));
       V n = ad(ad(sc(ld(w.BN + 4 * q[0]), b[0]), sc(ld(w.BN + 4 * q[1]), b[1])), sc(ld(w.BN + 4 * q[2]), b[2])); f32 nl = sq(dt3(n, n)); if (nl < 0.2f) continue; n = sc(n, 1 / nl);
-      f32 d = dt3(sb(p, c1), n), th = w.TH[i] * 0.5f + o[21]; if (d >= th) continue;
+      f32 d = dt3(sb(p, c1), n), th = w.TH[i] * 0.5f + o[21] + w.PD[i]; if (d >= th) continue;
       f32 C = th - d, lim = mn(C, push); p = ad(p, xyz(sc(n, lim)));
       V c0 = ad(ad(sc(bAt(q[0], tp), b[0]), sc(bAt(q[1], tp), b[1])), sc(bAt(q[2], tp), b[2]));
       V X = ld(w.X + 4 * i), mv = xyz(sb(sb(p, X), sb(c1, c0))), tn = sb(mv, sc(n, dt3(mv, n))); f32 tl = sq(dt3(tn, tn)), mf = w.FR[i] * o[17] * C;

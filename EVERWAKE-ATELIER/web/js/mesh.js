@@ -4,10 +4,10 @@ import { flattenEdge, polyLen, along, inside, distSeg, bounds, parseRef, refKey,
 
 // Every edge that takes part in a seam must be divided exactly like its partner.
 // Returns Map(edgeKey -> sorted fractions 0..1)
-function divideEdges(g, h) {
+function divideEdges(g, h, on) {
   const edges = new Map();
   const add = (key, poly, own) => edges.set(key, { key, poly, len: polyLen(poly), cuts: [0, 1], own });
-  for (const p of g.pieces) {
+  for (const p of g.pieces) if (on(p)) {
     p.pts.forEach((q, i) => add(`${p.id}:${q.id}`, flattenEdge(p.pts, i)));
     for (const l of p.lines || []) l.pts.forEach((q, i) => { const f = flattenEdge(l.pts, i, !!l.closed); if (f.length) add(`${p.id}/${l.id}:${i}`, f, l); });
     // inside lines that end on the outline share a point with it
@@ -89,11 +89,11 @@ function turnCorners(tri, xy, cons) {
   }
 }
 
-// whole garment. h = particle distance in cm.
-export function buildMesh(g, h) {
-  const div = divideEdges(g, h), parts = [], warnings = []; if (div.bad) warnings.push('seam-division');
+// whole garment. h = particle distance in cm. Pieces bonded to another one, and those `on` leaves out, get an empty part, so the numbering stays.
+export function buildMesh(g, h, on = () => true) {
+  const has = p => !p.bondOf && on(p), div = divideEdges(g, h, has), parts = [], warnings = [], gone = new Set(g.pieces.filter(p => !has(p)).map(p => p.id)); if (div.bad) warnings.push('seam-division');
   let nv = 0, nt = 0;
-  for (const p of g.pieces) { const m = meshPiece(p, div, h, (g.buttons || []).filter(b => b.on !== false).flatMap(b => [b.a, b.b]).filter(q => q.piece === p.id).map(q => [q.x, q.y])); m.piece = p.id; m.v0 = nv; m.t0 = nt; nv += m.xy.length / 2; nt += m.tri.length / 3; parts.push(m); }
+  for (const p of g.pieces) { const m = gone.has(p.id) ? { xy: new Float64Array(0), tri: new Uint32Array(0), edge: new Map(), nb: 0 } : meshPiece(p, div, h, (g.buttons || []).filter(b => b.on !== false).flatMap(b => [b.a, b.b]).filter(q => q.piece === p.id).map(q => [q.x, q.y])); m.piece = p.id; m.v0 = nv; m.t0 = nt; nv += m.xy.length / 2; nt += m.tri.length / 3; parts.push(m); }
   const uv = new Float32Array(nv * 2), xy = new Float32Array(nv * 2), pieceOf = new Uint16Array(nv), tris = new Uint32Array(nt * 3), triPiece = new Uint16Array(nt);
   parts.forEach((m, pi) => {
     const p = g.pieces[pi], a = (p.grain || 0) * Math.PI / 180, c = Math.cos(a), s = Math.sin(a), n = m.xy.length / 2;
@@ -105,6 +105,7 @@ export function buildMesh(g, h) {
   const chain = refs => { const o = []; for (const r of refs) { const l = ids(r); o.push(...(o.length ? l.slice(1) : l)); o.breaks ??= []; o.breaks.push(o.length - 1); if (o.length > l.length) { /* joined ends of neighbouring pieces */ } } return o; };
   const seams = [];
   for (const s of g.seams) {
+    if (gone.size && [...s.a, ...s.b].some(r => gone.has(parseRef(r).piece))) continue;
     const a = chain(s.a), b = chain(s.b); if (!a.length || !b.length) { warnings.push('seam-missing:' + s.id); continue; }
     // ends of consecutive refs may be different vertices (two pieces already sewn together): pair both
     const pa = pairs(s.a), pb = pairs(s.b), n = Math.min(pa.length, pb.length), pr = [];
@@ -127,28 +128,37 @@ export function weld(mesh, kinds = ['seam'], more = []) {
   return { map, n };
 }
 
-// finds a point of the old mesh for every point of the new one (same piece), so a garment keeps its drape after edits
+// finds the triangle of a meshed piece at (or nearest to) a pattern point: [triangle, weights, how far inside]
+export function locator(op, h) {
+  const cells = new Map(), n = op.tri.length / 3, X = op.xy;
+  for (let t = 0; t < n; t++) { const [a, b, c] = op.tri.subarray(3 * t, 3 * t + 3); const x0 = Math.min(X[2 * a], X[2 * b], X[2 * c]), x1 = Math.max(X[2 * a], X[2 * b], X[2 * c]), y0 = Math.min(X[2 * a + 1], X[2 * b + 1], X[2 * c + 1]), y1 = Math.max(X[2 * a + 1], X[2 * b + 1], X[2 * c + 1]); for (let i = Math.floor(x0 / h); i <= Math.floor(x1 / h); i++) for (let j = Math.floor(y0 / h); j <= Math.floor(y1 / h); j++) { const k = i + ',' + j; (cells.get(k) || cells.set(k, []).get(k)).push(t); } }
+  return (x, y) => {
+    let best = -1, bs = -1e9, bb = null; const cx = Math.floor(x / h), cy = Math.floor(y / h);
+    for (let R = 0; R < 14; R++) {
+      for (let i = -R; i <= R; i++) for (let j = -R; j <= R; j++) { if (Math.max(Math.abs(i), Math.abs(j)) !== R) continue; for (const t of cells.get((cx + i) + ',' + (cy + j)) || []) { const [a, b, c] = op.tri.subarray(3 * t, 3 * t + 3), ax = X[2 * a], ay = X[2 * a + 1], bx = X[2 * b] - ax, by = X[2 * b + 1] - ay, qx = X[2 * c] - ax, qy = X[2 * c + 1] - ay, D = bx * qy - qx * by, u = ((x - ax) * qy - qx * (y - ay)) / D, w = (bx * (y - ay) - (x - ax) * by) / D, m = Math.min(u, w, 1 - u - w); if (m > bs) { bs = m; best = t; bb = [1 - u - w, u, w]; } } }
+      if (best >= 0 && (bs > -1e-3 || R > 0)) break;
+    }
+    return best < 0 ? null : [best, bb, bs];
+  };
+}
+
+// finds a point of the old mesh for every point of the new one (same piece), so a garment keeps its drape after edits.
+// A lining that was not there yet starts just inside the piece it lines.
 export function transfer(oldM, oldPos, newM, g, moved) {
   const out = new Float32Array(newM.nv * 3), index = new Map();
   oldM.parts.forEach((p, i) => index.set(p.piece, i));
   const miss = [];
-  newM.parts.forEach(np => {
-    const oi = index.get(np.piece); if (oi == null) { miss.push(np.piece); return; }
-    const op = oldM.parts[oi], h = Math.max(oldM.h, 0.5) * 1.5, cells = new Map(), n = op.tri.length / 3, X = op.xy;
-    const ck = (x, y) => Math.floor(x / h) + ',' + Math.floor(y / h);
-    for (let t = 0; t < n; t++) { const [a, b, c] = op.tri.subarray(3 * t, 3 * t + 3); const x0 = Math.min(X[2 * a], X[2 * b], X[2 * c]), x1 = Math.max(X[2 * a], X[2 * b], X[2 * c]), y0 = Math.min(X[2 * a + 1], X[2 * b + 1], X[2 * c + 1]), y1 = Math.max(X[2 * a + 1], X[2 * b + 1], X[2 * c + 1]); for (let i = Math.floor(x0 / h); i <= Math.floor(x1 / h); i++) for (let j = Math.floor(y0 / h); j <= Math.floor(y1 / h); j++) { const k = i + ',' + j; (cells.get(k) || cells.set(k, []).get(k)).push(t); } }
-    const map = moved?.[np.piece];
+  newM.parts.forEach((np, ni) => {
+    if (!np.n) return; const has = id => oldM.parts[index.get(id)]?.n ? index.get(id) : null, outer = g?.pieces[ni]?.liningOf; let oi = has(np.piece), tuck = 0; if (oi == null && outer) { oi = has(outer); tuck = 0.0018; } if (oi == null) { miss.push(np.piece); return; }
+    const op = oldM.parts[oi], find = locator(op, Math.max(oldM.h, 0.5) * 1.5), map = moved?.[np.piece];
     for (let v = 0; v < np.n; v++) {
       let x = np.xy[2 * v], y = np.xy[2 * v + 1]; if (map) [x, y] = map(x, y);
-      let best = -1, bs = -1e9, bb = null; const cx = Math.floor(x / h), cy = Math.floor(y / h);
-      for (let R = 0; R < 14; R++) {
-        for (let i = -R; i <= R; i++) for (let j = -R; j <= R; j++) { if (Math.max(Math.abs(i), Math.abs(j)) !== R) continue; for (const t of cells.get((cx + i) + ',' + (cy + j)) || []) { const [a, b, c] = op.tri.subarray(3 * t, 3 * t + 3), ax = X[2 * a], ay = X[2 * a + 1], bx = X[2 * b] - ax, by = X[2 * b + 1] - ay, qx = X[2 * c] - ax, qy = X[2 * c + 1] - ay, D = bx * qy - qx * by, u = ((x - ax) * qy - qx * (y - ay)) / D, w = (bx * (y - ay) - (x - ax) * by) / D, m = Math.min(u, w, 1 - u - w); if (m > bs) { bs = m; best = t; bb = [1 - u - w, u, w]; } } }
-        if (best >= 0 && (bs > -1e-3 || R > 0)) break;
-      }
-      if (best < 0) continue;
+      const hit = find(x, y); if (!hit) continue; let [best, bb, bs] = hit;
       const q = op.tri.subarray(3 * best, 3 * best + 3), o = (np.v0 + v) * 3;
       if (bs < -3) bb = bb.map(k => Math.max(-1, Math.min(2, k)));
+      if (tuck && bs < 0) { bb = bb.map(k => Math.max(0, k)); const t = bb[0] + bb[1] + bb[2]; bb = bb.map(k => k / t); } // cut wider than its shell: starts on the shell's edge, not out in the air
       for (let c = 0; c < 3; c++) out[o + c] = bb[0] * oldPos[(op.v0 + q[0]) * 3 + c] + bb[1] * oldPos[(op.v0 + q[1]) * 3 + c] + bb[2] * oldPos[(op.v0 + q[2]) * 3 + c];
+      if (tuck) { const [A, B, C] = [0, 1, 2].map(k => oldPos.subarray((op.v0 + q[k]) * 3, (op.v0 + q[k]) * 3 + 3)), u = [B[0] - A[0], B[1] - A[1], B[2] - A[2]], w = [C[0] - A[0], C[1] - A[1], C[2] - A[2]], N = [u[1] * w[2] - u[2] * w[1], u[2] * w[0] - u[0] * w[2], u[0] * w[1] - u[1] * w[0]], l = Math.hypot(...N) || 1; for (let c = 0; c < 3; c++) out[o + c] -= N[c] / l * tuck; }
     }
   });
   return { pos: out, miss };

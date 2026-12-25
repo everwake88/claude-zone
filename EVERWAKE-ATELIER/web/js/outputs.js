@@ -5,9 +5,15 @@ import { PDF, CM } from './pdf.js';
 const r2 = v => Math.round(v * 100) / 100;
 export const shrinkOf = (g, p) => { const s = g.shrink?.[p.fabric]; return s ? [1 / (1 - (s.w || 0) / 100), 1 / (1 - (s.l || 0) / 100)] : [1, 1]; };
 // a piece ready to cut: sewing line, cutting line, notches, inner lines, grain, all in cm and allowing for shrinkage
+// a lining is cut wider than it is sewn: the pleat in the middle opens with every movement
+export function opened(p) {
+  if (!p.pleat) return p; const o = clone(p), k = p.pleat / 2, mv = (q, s) => q && [q[0] + s * k, q[1]], sd = x => x > 0 ? 1 : -1, y = Math.max(...p.pts.filter(q => Math.abs(q.x) < 0.05).map(q => q.y)); o.pts = p.pts.flatMap((q, i) => {
+    if (Math.abs(q.x) >= 0.05) return [{ ...q, x: q.x + sd(q.x) * k, c1: q.c1 && mv(q.c1, sd(q.c1[0])), c2: q.c2 && mv(q.c2, sd(q.c2[0])) }]; const s = sd(p.pts[(i || p.pts.length) - 1].x); return [{ id: q.id + 'p', x: s * k, y: q.y, sa: q.sa }, { ...q, x: -s * k, c1: mv(q.c1, -s), c2: mv(q.c2, -s) }]; });
+  if (Number.isFinite(y)) o.lines = [...(o.lines || []), ...[1, -1].map(s => ({ id: 'pleat' + s, kind: 'internal', pts: [{ id: 'a', x: s * k, y }, { id: 'b', x: s * k, y: y - 6 }] }))]; return o;
+}
 export function cutPiece(g, p, nt = notches(g)) {
   const [kx, ky] = shrinkOf(g, p), a = (p.grain || 0) * Math.PI / 180, c = Math.cos(a), s = Math.sin(a), T = q => { const u = (q[0] * c + q[1] * s) * kx, v = (-q[0] * s + q[1] * c) * ky; return [u * c - v * s, u * s + v * c]; };
-  const sew = outline(p, 24).map(T), cut = allowanceOutline(p).map(T), lines = [], holes = []; for (const l of p.lines || []) { const o = [], n = l.closed ? l.pts.length : l.pts.length - 1; for (let i = 0; i < n; i++) { const f = flattenEdge(l.pts, i, !!l.closed, 16); if (i) f.shift(); o.push(...f); } (l.kind === 'hole' ? holes : lines).push({ kind: l.kind, closed: !!l.closed, pts: o.map(T) }); }
+  p = opened(p); const sew = outline(p, 24).map(T), cut = allowanceOutline(p).map(T), lines = [], holes = []; for (const l of p.lines || []) { const o = [], n = l.closed ? l.pts.length : l.pts.length - 1; for (let i = 0; i < n; i++) { const f = flattenEdge(l.pts, i, !!l.closed, 16); if (i) f.shift(); o.push(...f); } (l.kind === 'hole' ? holes : lines).push({ kind: l.kind, closed: !!l.closed, pts: o.map(T) }); }
   // notches are cut on the outside edge
   const N = (nt[p.id] || []).map(q => { let d = 0; p.pts.forEach((e, i) => { const f = flattenEdge(p.pts, i, true, 12); for (let k = 1; k < f.length; k++) if (distSeg([q.x, q.y], f[k - 1], f[k]).d < 0.02) d = e.sa ?? 1; }); const A = T([q.x + q.nx * d, q.y + q.ny * d]); return { x: A[0], y: A[1], nx: q.nx, ny: q.ny }; });
   const b = bounds(sew), mid = centre(sew), L = Math.max(4, Math.min(b.h, b.w) * 0.35), g2 = [[mid[0] + s * L, mid[1] - c * L], [mid[0] - s * L, mid[1] + c * L]];

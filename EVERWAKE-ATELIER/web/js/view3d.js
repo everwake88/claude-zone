@@ -1,7 +1,7 @@
 // The fitting room: avatar, cloth, trims, light, picking and high-quality pictures.
 import * as THREE from '../vendor/three.js';
 import { fabricOf } from './fabrics.js';
-import { trimsOf } from './outfit.js';
+import { owner, trimsOf } from './outfit.js';
 import { acrossRoll, flattenEdge, inside, outline, parseRef, rollLines } from './pattern.js';
 import { weave, printTile, texture, loadImage, RAMP, UNITS } from './textures.js';
 
@@ -19,7 +19,7 @@ export class View {
     const rim = this.rim = new THREE.DirectionalLight('#dfeaf5', 0.9); rim.position.set(-3, 2.6, -2.6); s.add(key, key.target, rim);
     const fl = this.floor = new THREE.Mesh(new THREE.CircleGeometry(6, 64), new THREE.ShadowMaterial({ opacity: 0.16 })); fl.rotation.x = -Math.PI / 2; fl.receiveShadow = true; s.add(fl);
     this.wearer = new THREE.Group(); s.add(this.wearer); this.garment = new THREE.Group(); s.add(this.garment); this.trims = new THREE.Group(); s.add(this.trims);
-    this.pieces = []; this.dirty = true; this.map = 'off'; this.heatRange = [0, 1]; this.tone = 'sand'; this.sel = null; this.show = { body: true, stitches: true }; this.ray = new THREE.Raycaster();
+    this.pieces = []; this.dirty = true; this.map = 'off'; this.heatRange = [0, 1]; this.tone = 'sand'; this.sel = null; this.show = { body: true, stitches: true, inside: false }; this.ray = new THREE.Raycaster();
     const loop = () => { this.raf = requestAnimationFrame(loop); if (document.hidden) return; this.tick?.(); this.play?.(); this.ctl.update(); if (this.dirty && !this.busy) { this.dirty = false; this.draw(); } }; loop();
     new ResizeObserver(() => this.resize()).observe(canvas.parentElement); this.resize();
   }
@@ -68,47 +68,66 @@ export class View {
     const at = { position: P, normal: N, uv: new THREE.BufferAttribute(uv, 2), aXY: new THREE.BufferAttribute(xy, 2), aSide: new THREE.BufferAttribute(side, 1), aEdge: new THREE.BufferAttribute(ed, 1), aHem: new THREE.BufferAttribute(hem, 1), aHeat: this.H }; this.at = at;
     // on a roll line both faces cancel out, so the drawing direction there is taken from where the two flaps lie
     this.rolls = []; m.parts.forEach((q, pi) => { const ls = rollLines(g.pieces[pi] || {}); if (!ls.length) return; const on = new Map(); for (let i = q.v0; i < q.v0 + q.n; i++) if (ls.some(l => acrossRoll(l, m.xy[2 * i], m.xy[2 * i + 1]).d <= 0.05)) on.set(i, new Set());
-      for (let t = q.t0; t < q.t0 + q.nt; t++) for (let a = 0; a < 3; a++) { const s = on.get(m.tris[3 * t + a]); if (s) for (let b = 0; b < 3; b++) if (!on.has(m.tris[3 * t + b])) s.add(m.tris[3 * t + b]); } for (const [i, s] of on) if (s.size) this.rolls.push([i, [...s]]); });
+      for (let t = q.t0; t < q.t0 + q.nt; t++) for (let a = 0; a < 3; a++) { const s = on.get(m.tris[3 * t + a]); if (s) for (let b = 0; b < 3; b++) if (!on.has(m.tris[3 * t + b])) s.add(m.tris[3 * t + b]); } for (const [i, s] of on) if (s.size) this.rolls.push([i, [...s], [...s].filter(k => ls.some(l => acrossRoll(l, m.xy[2 * k], m.xy[2 * k + 1]).over))]); });
     this.setWeld(m.weld);
     m.parts.forEach((q, pi) => {
       const geo = new THREE.BufferGeometry(); for (const k in at) geo.setAttribute(k, at[k]);
-      const T = m.tris.subarray(q.t0 * 3, (q.t0 + q.nt) * 3), cnt = new Map(), idx = []; for (let t = 0; t < T.length; t += 3) { const [a, b, c] = [T[t], T[t + 1], T[t + 2]]; idx.push(a, b, c, a + nv, c + nv, b + nv); for (const [i, j] of [[a, b], [b, c], [c, a]]) { const k = i < j ? i * nv + j : j * nv + i; cnt.set(k, cnt.has(k) ? null : [i, j]); } }
+      const T = m.tris.subarray(q.t0 * 3, (q.t0 + q.nt) * 3), cnt = new Map(), idx = [], back = [], inn = [], R = rollLines(g.pieces[pi] || {}), over = i => R.some(l => acrossRoll(l, m.xy[2 * i], m.xy[2 * i + 1]).over); for (let t = 0; t < T.length; t += 3) { const [a, b, c] = [T[t], T[t + 1], T[t + 2]]; idx.push(a, b, c); (R.length && (over(a) || over(b) || over(c)) ? back : inn).push(a + nv, c + nv, b + nv); for (const [i, j] of [[a, b], [b, c], [c, a]]) { const k = i < j ? i * nv + j : j * nv + i; cnt.set(k, cnt.has(k) ? null : [i, j]); } }
       for (const e of cnt.values()) if (e) idx.push(e[0], e[0] + nv, e[1], e[1], e[0] + nv, e[1] + nv);
-      geo.setIndex(new THREE.BufferAttribute(new Uint32Array(idx), 1)); const mat = this.material(pi), mesh = new THREE.Mesh(geo, mat); mesh.castShadow = mesh.receiveShadow = true; mesh.frustumCulled = false; mesh.userData.piece = m.parts[pi].piece; this.garment.add(mesh); this.pieces.push({ id: q.piece, mesh, mat });
+      for (const i of back) side[i] = -0.5; // turned to the outside
+      const out = idx.length + back.length, all = new Uint32Array(out + inn.length); all.set(idx); all.set(back, idx.length); all.set(inn, out); geo.setIndex(new THREE.BufferAttribute(all, 1)); const mat = this.material(pi), mesh = new THREE.Mesh(geo, mat); mesh.castShadow = mesh.receiveShadow = true; mesh.frustumCulled = false; mesh.userData.piece = m.parts[pi].piece; this.garment.add(mesh); this.pieces.push({ id: q.piece, mesh, mat, out, all: all.length });
     });
-    this.buildTrims(); this.move(m.pos); this.paint();
+    this.setInside(this.show.inside); this.buildTrims(); this.move(m.pos); this.paint();
   }
-  setWeld(w) { this.weld = w; this.acc = null; }
+  // the side of a lining that lies against its shell is never seen, unless the shell itself is hidden
+  faces(q) {
+    const p = this.g.pieces.find(x => x.id === q.id), s = p?.liningOf && this.g.pieces.find(x => x.id === p.liningOf), only = this.show.inside || s && !s.hidden, own = x => owner(x.id), G = this.g.pieces;
+    // looking inside an outfit: only the lined garment, or what is worn under it would hide the lining
+    if (p) q.mesh.visible = !p.hidden && !(this.show.inside && G.some(x => x.liningOf) && !G.some(x => x.liningOf && own(x) === own(p)));
+    q.mesh.geometry.setDrawRange(only ? q.out : 0, only ? q.all - q.out : Infinity);
+  }
+  // turned towards you: no body, no outer faces, no lapels, only what the wearer would see on taking it off
+  setInside(on) {
+    this.show.inside = on; for (const q of this.pieces) { this.faces(q); q.mesh.castShadow = !on; q.mat.userData.u.uFlip.value = on ? -1 : 1; }
+    if (this.bm) this.bm.visible = this.show.body && !on; this.showTrims(); this.dirty = true;
+  }
+  setBodyShown(on) { this.show.body = on; this.bm.visible = on && !this.show.inside; this.dirty = true; }
+  showTrims() { this.trims.visible = this.map === 'off' && !this.show.inside; }
+  // sewn cloth shades as one surface, but a lining keeps its own: it hangs from the shell, it does not continue it
+  setWeld(w) { const o = this.weld = Int32Array.from(w), nv = o.length; this.m.parts.forEach((q, i) => { if (this.g.pieces[i]?.liningOf) for (let v = q.v0; v < q.v0 + q.n; v++) o[v] += nv; }); this.acc = null; }
   move(pos) {
     if (!this.m || pos.length !== this.m.nv * 3) return; this.pos = pos; const nv = this.m.nv, P = this.P.array, N = this.N.array, T = this.m.tris, w = this.weld; P.set(pos); P.set(pos, nv * 3);
-    const A = this.acc ??= new Float32Array(nv * 3); A.fill(0);
+    const A = this.acc ??= new Float32Array(nv * 6); A.fill(0);
     for (let t = 0; t < T.length; t += 3) { const a = T[t] * 3, b = T[t + 1] * 3, c = T[t + 2] * 3, ux = pos[b] - pos[a], uy = pos[b + 1] - pos[a + 1], uz = pos[b + 2] - pos[a + 2], vx = pos[c] - pos[a], vy = pos[c + 1] - pos[a + 1], vz = pos[c + 2] - pos[a + 2], x = uy * vz - uz * vy, y = uz * vx - ux * vz, z = ux * vy - uy * vx; for (const q of [w[T[t]] * 3, w[T[t + 1]] * 3, w[T[t + 2]] * 3]) { A[q] += x; A[q + 1] += y; A[q + 2] += z; } }
     for (let i = 0; i < nv; i++) { const q = w[i] * 3, l = 1 / (Math.hypot(A[q], A[q + 1], A[q + 2]) || 1), o = i * 3, e = o + nv * 3; N[o] = A[q] * l; N[o + 1] = A[q + 1] * l; N[o + 2] = A[q + 2] * l; N[e] = -N[o]; N[e + 1] = -N[o + 1]; N[e + 2] = -N[o + 2]; }
-    for (const [i, s] of this.rolls) { const d = [0, 0, 0]; for (const k of s) for (let c = 0; c < 3; c++) d[c] += pos[3 * k + c] - pos[3 * i + c]; const l = 1 / (Math.hypot(...d) || 1); for (let c = 0; c < 3; c++) N[3 * (i + nv) + c] = -(N[3 * i + c] = d[c] * l); }
+    for (const [i, s, top] of this.rolls) { const d = [0, 0, 0], f = [0, 0, 0]; for (const k of s) for (let c = 0; c < 3; c++) d[c] += pos[3 * k + c] - pos[3 * i + c]; const l = 1 / (Math.hypot(...d) || 1); for (const k of top) for (let c = 0; c < 3; c++) f[c] += N[3 * (k + nv) + c]; const n = 1.6 / (Math.hypot(...f) || 1);
+      for (let c = 0; c < 3; c++) { N[3 * i + c] = d[c] * l; f[c] = f[c] * n - d[c] * l; } const q = 1 / (Math.hypot(...f) || 1); for (let c = 0; c < 3; c++) N[3 * (i + nv) + c] = f[c] * q; } // a roll is tighter than the mesh, so the lapel keeps its own light almost up to it
     this.P.needsUpdate = this.N.needsUpdate = true; this.moveTrims(); this.dirty = true;
   }
 
   material(pi) {
-    const m = new THREE.MeshPhysicalMaterial({ side: THREE.FrontSide }); const u = m.userData.u = { uMap: { value: null }, uPrint: { value: 0 }, uPr: { value: new THREE.Matrix3() }, uIn: { value: 1 }, uTh: { value: 0.0006 }, uHemT: { value: 0.0006 }, uBias: { value: 0 }, uHeat: { value: 0 }, uSel: { value: 0 }, uShade: { value: null }, uWv: { value: 1 }, uRamp: { value: RAMP.map(c => new V3(...c)) }, uD: { value: [null, null, null] }, uDm: { value: [new THREE.Matrix3(), new THREE.Matrix3(), new THREE.Matrix3()] }, uDn: { value: 0 }, uNP: { value: new THREE.Matrix3() } };
+    const m = new THREE.MeshPhysicalMaterial({ side: THREE.FrontSide }); const u = m.userData.u = { uMap: { value: null }, uPrint: { value: 0 }, uPr: { value: new THREE.Matrix3() }, uIn: { value: 1 }, uTh: { value: 0.0006 }, uHemT: { value: 0.0006 }, uBias: { value: 0 }, uBack: { value: 0 }, uFlip: { value: 1 }, uLine: { value: 0 }, uUnder: { value: 0 }, uHeat: { value: 0 }, uSel: { value: 0 }, uShade: { value: null }, uWv: { value: 1 }, uRamp: { value: RAMP.map(c => new V3(...c)) }, uD: { value: [null, null, null] }, uDm: { value: [new THREE.Matrix3(), new THREE.Matrix3(), new THREE.Matrix3()] }, uDn: { value: 0 }, uNP: { value: new THREE.Matrix3() } };
     void pi; m.onBeforeCompile = sh => {
       Object.assign(sh.uniforms, u);
-      sh.vertexShader = 'attribute vec2 aXY; attribute float aSide, aEdge, aHem, aHeat; varying vec2 vXY; varying float vSide, vEdge, vHeat; uniform float uTh, uHemT, uBias;\n' + sh.vertexShader
-        .replace('#include <begin_vertex>', '#include <begin_vertex>\n float puff = smoothstep(0.0, 0.55, aEdge); transformed += objectNormal * (uTh * (0.55 + 0.45 * puff) + uHemT * aHem);\n vXY = aXY; vSide = aSide; vEdge = aEdge; vHeat = aHeat;')
-        .replace('#include <project_vertex>', '#include <project_vertex>\n if (uBias != 0.0) { vec4 bk = mvPosition; bk.z += uBias; vec4 pb = projectionMatrix * bk; gl_Position.z = pb.z / pb.w * gl_Position.w; }');
-      sh.fragmentShader = `varying vec2 vXY; varying float vSide, vEdge, vHeat; uniform sampler2D uMap, uShade; uniform float uPrint, uIn, uHeat, uSel, uWv; uniform mat3 uPr; uniform vec3 uRamp[5]; uniform sampler2D uD[3]; uniform mat3 uDm[3]; uniform int uDn;
+      sh.vertexShader = 'attribute vec2 aXY; attribute float aSide, aEdge, aHem, aHeat; varying vec2 vXY; varying float vSide, vEdge, vHeat; uniform float uTh, uHemT, uBias, uFlip, uLine, uBack;\n' + sh.vertexShader
+        .replace('#include <begin_vertex>', '#include <begin_vertex>\n float puff = smoothstep(0.0, 0.55, aEdge); transformed += objectNormal * (uTh * (0.55 + 0.45 * puff) + uHemT * aHem - aSide * uLine * 0.0025 * puff);\n vXY = aXY; vSide = aSide; vEdge = aEdge; vHeat = aHeat;')
+        .replace('#include <project_vertex>', '#include <project_vertex>\n float nr = uBias * uFlip + (uFlip < 0.0 ? 0.01 : aSide > 0.0 ? -0.027 : -0.003) * uLine - (aSide < -0.75 && uFlip > 0.0 ? uBack : 0.0); if (nr != 0.0) { vec4 bk = mvPosition; bk.z += nr; vec4 pb = projectionMatrix * bk; gl_Position.z = pb.z / pb.w * gl_Position.w; }');
+      sh.fragmentShader = `varying vec2 vXY; varying float vSide, vEdge, vHeat; uniform sampler2D uMap, uShade; uniform float uPrint, uIn, uHeat, uSel, uWv, uLine, uUnder, uFlip; uniform mat3 uPr; uniform vec3 uRamp[5]; uniform sampler2D uD[3]; uniform mat3 uDm[3]; uniform int uDn;
         vec4 dec(sampler2D s, mat3 m, vec4 c) { vec2 q = (m * vec3(vXY, 1.0)).xy; vec4 t = texture2D(s, q); float in1 = step(0.0, q.x) * step(q.x, 1.0) * step(0.0, q.y) * step(q.y, 1.0); return vec4(mix(c.rgb, t.rgb, t.a * in1), max(c.a, t.a * in1)); }\n` + sh.fragmentShader
         .replace('#include <normal_fragment_begin>', THREE.ShaderChunk.normal_fragment_begin.replace('normalize( vNormal )', 'normalize( vNormal + vec3( 0.0, 0.0, 1e-3 ) )') + `
 #if defined( USE_NORMALMAP_TANGENTSPACE ) || defined( USE_ANISOTROPY )
 { float tl = dot( tbn[ 0 ], tbn[ 0 ] ) * dot( tbn[ 1 ], tbn[ 1 ] ); if ( ! ( tl > 1e-6 && tl < 1e6 ) ) { vec3 tq = normalize( cross( normal, vec3( 0.31, 0.94, 0.11 ) ) ); tbn[ 0 ] = tq; tbn[ 1 ] = cross( normal, tq ); } }
 #endif`) // a cut edge has no surface direction or weave direction of its own
         .replace('#include <map_fragment>', `
-        if (uPrint > 0.5) { vec3 pr = texture2D(uMap, (uPr * vec3(vXY, 1.0)).xy).rgb; diffuseColor.rgb = vSide > 0.0 ? pr : mix(diffuseColor.rgb, pr, 0.45); }
+        // a covered layer seen edge on has no dependable depth and would prick through as single dots
+        if (uUnder > 0.5 && uFlip > 0.0) { vec3 fc = cross(dFdx(vViewPosition), dFdy(vViewPosition)); if (abs(fc.z) < 0.12 * length(fc)) discard; }
+        if (uPrint > 0.5) { vec3 pr = texture2D(uMap, (uPr * vec3(vXY, 1.0)).xy).rgb; diffuseColor.rgb = vSide > 0.0 != uLine > 0.5 ? pr : mix(diffuseColor.rgb, pr, 0.45); }
         
 #ifdef USE_NORMALMAP
 vec3 sd = texture2D(uShade, vNormalMapUv).rgb; float far = smoothstep(0.35, 1.6, fwidth(vNormalMapUv.x) * 40.0); diffuseColor.rgb *= mix(sd * 1.1, vec3(0.97), far);
 #endif
 
-        if (vSide > 0.0) { if (uDn > 0) diffuseColor = dec(uD[0], uDm[0], diffuseColor); if (uDn > 1) diffuseColor = dec(uD[1], uDm[1], diffuseColor); if (uDn > 2) diffuseColor = dec(uD[2], uDm[2], diffuseColor); }
+        if (vSide > 0.0 != uLine > 0.5) { if (uDn > 0) diffuseColor = dec(uD[0], uDm[0], diffuseColor); if (uDn > 1) diffuseColor = dec(uD[1], uDm[1], diffuseColor); if (uDn > 2) diffuseColor = dec(uD[2], uDm[2], diffuseColor); }
         else diffuseColor.rgb *= uIn;
         diffuseColor.rgb *= 1.0 - 0.42 * (1.0 - smoothstep(0.0, 0.13, vEdge));
         if (uHeat > 0.5) { float h = clamp(vHeat, 0.0, 1.0) * 4.0; int i = int(min(3.0, floor(h))); vec3 a = i == 0 ? uRamp[0] : i == 1 ? uRamp[1] : i == 2 ? uRamp[2] : uRamp[3], b = i == 0 ? uRamp[1] : i == 1 ? uRamp[2] : i == 2 ? uRamp[3] : uRamp[4]; diffuseColor.rgb = mix(a, b, h - float(i)); }`)
@@ -118,22 +137,22 @@ vec3 sd = texture2D(uShade, vNormalMapUv).rgb; float far = smoothstep(0.35, 1.6,
   }
   async paint(g = this.g) {
     this.g = g; if (!this.m) return; const job = this.paintJob = (this.paintJob || 0) + 1;
-    const bias = biases(g);
+    const bias = biases(g), top = Math.max(0, ...g.pieces.map(p => Math.floor((p.layer || 0) / 4)));
     for (const [i, q] of this.pieces.entries()) {
       const p = g.pieces.find(x => x.id === q.id); if (!p) continue; const f = fabricOf(g, p.fabric), m = q.mat, u = m.userData.u, w = weave(f.weave, this.aniso), tile = UNITS * f.repeat / 1000, col = new THREE.Color(f.color || '#cccccc'); void i;
       m.color.copy(col); if (!m.normalMap) m.needsUpdate = true; const near = 1 / tile; w.normal.repeat.setScalar(1); m.normalMap = w.normal.clone(); m.normalMap.repeat.setScalar(near); m.normalMap.needsUpdate = true; m.normalScale.setScalar((f.bump ?? 1) * 0.75); u.uShade.value = w.shade; m.roughness = f.rough; m.metalness = 0; m.sheen = f.sheen || 0; m.sheenRoughness = f.weave === 'velvet' ? 0.3 : 0.55; m.sheenColor.copy(col).lerp(new THREE.Color('#ffffff'), 0.35);
       if (f.weave === 'satin') { m.anisotropy = 0.6; m.specularIntensity = 1; } if (f.weave === 'leather') { m.clearcoat = 0.25; m.clearcoatRoughness = 0.45; }
       m.transparent = (f.opacity ?? 1) < 1; m.opacity = f.opacity ?? 1; m.depthWrite = true; if (m.transparent) { m.forceSinglePass = false; }
-      const t = Math.max(0.0005, f.thick / 1000 * 0.5); u.uTh.value = t; u.uHemT.value = t * 1.1; u.uBias.value = bias(p); u.uIn.value = 0.86; u.uSel.value = this.sel === q.id ? 1 : 0; u.uHeat.value = this.map === 'off' ? 0 : 1; q.mesh.visible = !p.hidden;
+      const t = Math.max(0.0005, f.thick / 1000 * 0.5); u.uTh.value = t; u.uHemT.value = t * 1.1; u.uBias.value = bias(p); const inner = u.uLine.value = p.liningOf ? 1 : 0; /* the right side of a lining faces the wearer, and the wrong side of its shell stays behind it */ u.uBack.value = g.pieces.some(x => x.liningOf === p.id && !x.hidden) ? 0.03 : 0; /* well back: where a crease rolls over, the cloth around it is seen and not its reverse */ u.uUnder.value = inner || Math.floor((p.layer || 0) / 4) < top ? 1 : 0; u.uIn.value = 0.86; u.uSel.value = this.sel === q.id ? 1 : 0; u.uHeat.value = this.map === 'off' ? 0 : 1; q.mesh.visible = !p.hidden; this.faces(q);
       // print and placed graphics, measured in centimetres on the pattern
-      u.uPrint.value = 0; const pr = f.print; if (pr && pr.type !== 'solid') { let img; try { img = pr.type === 'image' && pr.src ? await loadImage(pr.src) : null; } catch { img = null; } if (job !== this.paintJob) return; const tx = texture(printTile(pr, f.color, img, this.small ? 256 : 512), true, this.aniso); u.uMap.value?.dispose?.(); u.uMap.value = tx; const s = 1 / (pr.scale || 5), a = (pr.angle || 0) * Math.PI / 180, c = Math.cos(a) * s, n = Math.sin(a) * s; u.uPr.value.set(c, n, 0, -n, c, 0, 0, 0, 1); u.uPrint.value = 1; }
-      const D = (p.decals || []).slice(0, 3); let k = 0; for (const d of D) { let img; try { img = await loadImage(d.src); } catch { continue; } if (job !== this.paintJob) return; const cv = document.createElement('canvas'), z = Math.min(1024, Math.max(img.width, img.height) * 2) / Math.max(img.width, img.height); cv.width = Math.round(img.width * z); cv.height = Math.round(img.height * z); const cx = cv.getContext('2d'); cx.drawImage(img, 0, 0, cv.width, cv.height); if (d.tint) { cx.globalCompositeOperation = 'source-in'; cx.fillStyle = d.tint; cx.fillRect(0, 0, cv.width, cv.height); } const tx = texture(cv, false, this.aniso), hgt = d.w * img.height / img.width, a = (d.rot || 0) * Math.PI / 180, c = Math.cos(a), n = Math.sin(a); u.uD.value[k] = tx; u.uDm.value[k].set(c / d.w, n / d.w, 0.5 - (c * d.x + n * d.y) / d.w, -n / hgt, c / hgt, 0.5 - (-n * d.x + c * d.y) / hgt, 0, 0, 1); k++; }
+      u.uPrint.value = 0; const pr = f.print; if (pr && pr.type !== 'solid') { let img; try { img = pr.type === 'image' && pr.src ? await loadImage(pr.src) : null; } catch { img = null; } if (job !== this.paintJob) return; const tx = texture(printTile(pr, f.color, img, this.small ? 256 : 512), true, this.aniso); u.uMap.value?.dispose?.(); u.uMap.value = tx; const s = 1 / (pr.scale || 5), a = (pr.angle || 0) * Math.PI / 180, c = Math.cos(a) * s, n = Math.sin(a) * s; u.uPr.value.set(inner ? -c : c, n, 0, inner ? n : -n, c, 0, 0, 0, 1); u.uPrint.value = 1; }
+      const D = (p.decals || []).slice(0, 3); let k = 0; for (const d of D) { let img; try { img = await loadImage(d.src); } catch { continue; } if (job !== this.paintJob) return; const cv = document.createElement('canvas'), z = Math.min(1024, Math.max(img.width, img.height) * 2) / Math.max(img.width, img.height); cv.width = Math.round(img.width * z); cv.height = Math.round(img.height * z); const cx = cv.getContext('2d'); cx.drawImage(img, 0, 0, cv.width, cv.height); if (d.tint) { cx.globalCompositeOperation = 'source-in'; cx.fillStyle = d.tint; cx.fillRect(0, 0, cv.width, cv.height); } const tx = texture(cv, false, this.aniso), hgt = d.w * img.height / img.width, a = (d.rot || 0) * Math.PI / 180, c = Math.cos(a), n = Math.sin(a); u.uD.value[k] = tx; const w = inner ? -d.w : d.w; u.uDm.value[k].set(c / w, n / w, 0.5 - (c * d.x + n * d.y) / w, -n / hgt, c / hgt, 0.5 - (-n * d.x + c * d.y) / hgt, 0, 0, 1); k++; }
       for (let j = k; j < 3; j++) u.uD.value[j] ??= blank(); u.uDn.value = k; u.uMap.value ??= blank(); m.needsUpdate = m.needsUpdate || false; m.needsUpdate = true; this.dirty = true;
     }
     this.colorTrims();
   }
   select(id) { this.sel = id; for (const q of this.pieces) q.mat.userData.u.uSel.value = id && q.id === id ? 1 : 0; this.dirty = true; }
-  heat(kind, values, lo, hi) { this.map = kind; for (const q of this.pieces) q.mat.userData.u.uHeat.value = kind === 'off' ? 0 : 1; if (values && this.H && values.length * 2 === this.H.array.length) { const n = values.length, A = this.H.array; for (let i = 0; i < n; i++) A[i] = A[i + n] = (values[i] - lo) / (hi - lo); this.H.needsUpdate = true; } this.trims.visible = kind === 'off'; this.dirty = true; }
+  heat(kind, values, lo, hi) { this.map = kind; for (const q of this.pieces) q.mat.userData.u.uHeat.value = kind === 'off' ? 0 : 1; if (values && this.H && values.length * 2 === this.H.array.length) { const n = values.length, A = this.H.array; for (let i = 0; i < n; i++) A[i] = A[i + n] = (values[i] - lo) / (hi - lo); this.H.needsUpdate = true; } this.showTrims(); this.dirty = true; }
 
   // ---- stitches, buttons, zips ----
   locate(pi, x, y) { // triangle and weights of a pattern position
@@ -187,7 +206,7 @@ function buttonGeo() { const s = new THREE.Shape(); s.absarc(0, 0, 0.5, 0, Math.
 // How far towards the eye each piece is drawn. What is worn under something else must never show through it: each garment lies clear of the one below
 function biases(g) {
   const at = p => Math.floor((p.layer || 0) / 4), worn = Math.max(0, ...g.pieces.map(at));
-  return p => (worn ? at(p) * 0.007 + (p.layer || 0) % 4 * 0.001 : (p.layer || 0) * 0.0012) + (p.patchOf ? 0.005 : p.place?.over ? 0.012 : p.liningOf ? -0.006 : 0) * (at(p) < worn ? 0.5 : 1);
+  return p => (worn ? at(p) * 0.007 + (p.layer || 0) % 4 * 0.001 : (p.layer || 0) * 0.0012) + (p.patchOf ? 0.005 : p.place?.over ? 0.012 : 0) * (at(p) < worn ? 0.5 : 1);
 }
 // buttons, stitches and zip teeth are drawn as near as the cloth they sit on
 function nearer(mesh, list) {

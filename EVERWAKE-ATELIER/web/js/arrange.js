@@ -45,10 +45,10 @@ export function arrange(g, mesh, F) {
   const out = new Float32Array(mesh.nv * 3), groups = {}, H = r => typeof r === 'number' ? r : F[r];
   const layerGap = p => { const l = p.layer || 0, worn = l > 3 ? Math.floor(l / 4) : 0; return (p.place.gap ?? 2) + (l - worn * 4) * 1.3 + worn * 1.2; }; // every garment worn under this one takes four layers
   // a tailored collar whose fronts are gone goes round the neck like any other
-  if (g.pieces.some(p => p.place?.on === 'collar')) g = { ...g, pieces: g.pieces.map(p => p.place?.on === 'collar' && !p.place.front.every(id => g.pieces.find(q => q.id === id)?.place?.fold) ? { ...p, place: { ...p.place, on: 'neck' } } : p) };
+  if (g.pieces.some(p => p.place?.on === 'collar')) g = { ...g, pieces: g.pieces.map(p => !p.bondOf && p.place?.on === 'collar' && !p.place.front.every(id => g.pieces.find(q => q.id === id)?.place?.fold) ? { ...p, place: { ...p.place, on: 'neck' } } : p) };
   // total width of everything on the same ring, by height
-  for (const p of g.pieces) {
-    const pl = p.place; if (!pl || !['torso', 'pantL', 'pantR', 'armL', 'armR', 'legL', 'legR', 'neck', 'head'].includes(pl.on)) continue;
+  for (const [i, p] of g.pieces.entries()) {
+    const pl = p.place; if (!pl || !mesh.parts[i].n || !['torso', 'pantL', 'pantR', 'armL', 'armR', 'legL', 'legR', 'neck', 'head'].includes(pl.on)) continue;
     const key = (pl.on.startsWith('pant') ? 'torso' : pl.on) + '|' + (pl.group ?? p.layer ?? 0), G = groups[key] ??= { w: new Map(), leg: { pantL: new Map(), pantR: new Map() }, gap: 0 }; G.gap = Math.max(G.gap, layerGap(p));
     if (pl.solo) continue;
     const poly = outline(p, 10), b = bounds(poly), Y0 = H(pl.ref) + (pl.dy || 0);
@@ -74,7 +74,7 @@ export function arrange(g, mesh, F) {
 
   const tube = (A, dir, c, R, x, t) => { const r = cross(mul(c, -1), mul(dir, -1)), a = x / R; return add(add(A, mul(dir, t)), add(mul(c, Math.cos(a) * R), mul(r, Math.sin(a) * R))); };
   mesh.parts.forEach((m, pi) => {
-    const p = g.pieces[pi], pl = p.place || { on: 'flat', x: 0, y: 0 }, G = groups[(pl.on.startsWith('pant') ? 'torso' : pl.on) + '|' + (pl.group ?? p.layer ?? 0)], gap = layerGap({ place: pl, layer: p.layer });
+    if (!m.n) return; const p = g.pieces[pi], pl = p.place || { on: 'flat', x: 0, y: 0 }, G = groups[(pl.on.startsWith('pant') ? 'torso' : pl.on) + '|' + (pl.group ?? p.layer ?? 0)], gap = layerGap({ place: pl, layer: p.layer });
     let fn;
     if (pl.on === 'torso' && pl.fold) { // a lapel starts already turned back over its roll line
       fn = turnedPt(G, pl, 0.7, 1.4);

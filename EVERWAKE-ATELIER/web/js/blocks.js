@@ -41,7 +41,7 @@ export const opt = (id, en, ar, min, max, def, step = 0.5) => ({ id, name: N(en,
 export function topBase(m, o) {
   const W = (m.chest + o.ease) / 2, sh = m.shoulder + (o.dropShoulder || 0), slope = m.shoulder * 0.105 + (o.dropShoulder || 0) * 0.22, AD = m.chest * 0.125 + (m.gender === 'male' ? 12.6 : 11.4) + (o.ease - 8) * 0.1 + (o.depth || 0);
   const nw = m.neck * 0.42 + (o.neckW || 0);
-  return { W, S: sh, slope, AD, nw };
+  return { W, S: sh, slope: Math.max(1, slope - (o.pads || 0) * 0.75), AD: AD + (o.pads || 0) * 0.15, nw }; // pads need room: a squarer shoulder
 }
 
 // ---- building blocks ----------------------------------------------------
@@ -54,7 +54,7 @@ export const O = {
 export const fixed = v => (typeof v === 'function' ? v : () => v);
 
 export function top(m, o, x = {}) {
-  const b = topBase(m, { ease: o.ease, dropShoulder: o.drop || 0, neckW: o.neckW || 0, depth: x.depth }), L = o.length || fixed(x.length)(m), hemW = b.W + (o.hem || 0) / 2;
+  const b = topBase(m, { ease: o.ease, dropShoulder: o.drop || 0, neckW: o.neckW || 0, depth: x.depth, pads: x.pads }), L = o.length || fixed(x.length)(m), hemW = b.W + (o.hem || 0) / 2;
   const common = { ...b, L, hemW, waistW: x.waistW, gap: x.gap, hemSA: x.hemSA, layer: x.layer, hemDrop: x.hemDrop };
   const front = bodice('front', N('Front', 'الأمام'), { side: 'front', ...common, drop: o.neckDrop, inset: x.insetF ?? 1.7, vneck: x.vneck }), back = bodice('back', N('Back', 'الظهر'), { side: 'back', ...common, drop: x.backDrop ?? 2, inset: x.insetB ?? 0.9 });
   const g = { pieces: [front, back], seams: torsoSeams() };
@@ -343,7 +343,7 @@ export function lapels(g, x = {}) {
   const swing = l => { const E = add(N0, M, l); return P('b1', ...N0, add(N0, u, l * 0.33), add(E, d, -l * 0.33)); }, l = solve(k => elen({ pts: [swing(k), P('e', ...add(N0, M, k))] }, 'b1'), half, 3, 20), E = add(N0, M, l), s = swing(l), c = q => [(q[0] - E[0]) * d[0] + (q[1] - E[1]) * d[1], (q[0] - E[0]) * p[0] + (q[1] - E[1]) * p[1]], f2 = f.pts.find(q => q.id === 'nk');
   const kt = Math.atan2(T[1] - K[1], T[0] - K[0]) - (x.open ?? 62) * Math.PI / 180, tip = [K[0] + Math.cos(kt) * (x.end ?? 3.6), K[1] + Math.sin(kt) * (x.end ?? 3.6)], H = stand + fall, tc = c(tip), mir = q => [-q[0], q[1]], S0 = roll(nk.y + 0.4), sc = c(S0), rx = c(X), ru = [(sc[0] - rx[0]) / Math.hypot(sc[0] - rx[0], sc[1] - rx[1]), (sc[1] - rx[1]) / Math.hypot(sc[0] - rx[0], sc[1] - rx[1])], q3 = -sc[0] * 0.4;
   const cg = c(G), cn = c(N0), ck = c(K), n1 = c(f2.c2), n2 = c(f2.c1), b1 = c(s.c1), b2 = c(s.c2), t1 = [tc[0] * 0.62, tc[1] * 0.35 + H * 0.65], t2 = [tc[0] * 0.3, H];
-  g.pieces.push({ id: 'collar', name: N('Collar', 'الياقة'), pts: [P('g1', ...ck), P('n1', ...cg, n1, n2), P('b1', ...cn, b1, b2), P('b2', 0, 0, mir(b2), mir(b1)), P('n2', ...mir(cn), mir(n2), mir(n1)), P('g2', ...mir(cg)), P('endR', ...mir(ck)), P('top1', ...mir(tc), mir(t1), mir(t2)), P('top2', 0, H, t2, t1), P('endL', ...tc)], grain: 90, fabric: x.fabric || 'main', layer: 1, stiff: x.stiffCollar ?? 1.6,
+  g.pieces.push({ id: 'collar', name: N('Collar', 'الياقة'), pts: [P('g1', ...ck), P('n1', ...cg, n1, n2), P('b1', ...cn, b1, b2), P('b2', 0, 0, mir(b2), mir(b1)), P('n2', ...mir(cn), mir(n2), mir(n1)), P('g2', ...mir(cg)), P('endR', ...mir(ck)), P('top1', ...mir(tc), mir(t1), mir(t2)), P('top2', 0, H, t2, t1), P('endL', ...tc)], grain: 90, fabric: x.fabric || 'main', layer: 1, stiff: x.stiffCollar ?? 9,
     lines: [{ id: 'roll', kind: 'fold', angle: 0, strength: 0.1, turn: -1, pts: [P('a', ...rx), P('b', ...sc, add(sc, ru, q3), [-q3, stand]), P('c', 0, stand, [q3, stand], mir(add(sc, ru, q3))), P('d', ...mir(sc)), P('e', ...mir(rx))] }],
     place: { on: 'collar', at: 0.5, x: 0, y: 0, ref: 'hps', dy: 0, width: half * 4, gap: 0.8, slope: x.slope ?? -0.3, stand, E, d, p, nk: cn[0], front: ['frontL', 'frontR'], group: 'collar' } });
   for (const q of g.pieces.at(-1).pts) if (/^(end|top)/.test(q.id)) q.stitch = st;

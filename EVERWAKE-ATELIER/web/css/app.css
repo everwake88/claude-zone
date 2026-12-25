@@ -91,6 +91,7 @@ input:focus-visible + .sw { outline: 2px solid var(--ew-gold); outline-offset: 2
 .fld .l { overflow-wrap: anywhere; }
 .fld .num { height: 28px; }
 .fld input[type=range] { grid-column: 1 / -1; }
+.pick { display: grid; gap: 6px; padding-block: 4px; }
 .lab { display: grid; grid-template-columns: 96px minmax(0, 1fr); align-items: center; gap: 10px; min-height: var(--row); }
 .lab > .l { color: var(--ew-ink); }
 .lab > * { min-width: 0; }
@@ -191,6 +192,7 @@ td.n bdi { direction: ltr; }
 .menu { position: fixed; z-index: var(--z-pop); background: #fff; border-radius: 8px; box-shadow: 0 8px 28px rgba(11, 34, 46, .18), 0 0 0 1px rgba(11, 34, 46, .08); padding: 6px; min-width: 232px; max-width: min(340px, calc(100vw - 16px)); max-height: 70dvh; overflow: auto; transform-origin: var(--o, top left); transition: opacity 150ms var(--ease), transform 150ms var(--ease); }
 @starting-style { .menu { opacity: 0; transform: scale(.97); } .toast { opacity: 0; transform: translateY(8px); } }
 .menu button { width: 100%; min-height: 36px; padding: 0 10px; border-radius: 5px; display: flex; align-items: center; gap: 10px; text-align: start; }
+.menu .seg button { min-height: 0; padding: 0 6px; justify-content: center; text-align: center; }
 .menu button svg.i { width: 18px; height: 18px; color: var(--ew-ink-muted); }
 .menu button .g { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .menu hr { border: 0; border-top: 1px solid var(--ew-hairline); margin: 6px 0; }

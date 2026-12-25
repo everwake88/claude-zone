@@ -49,7 +49,7 @@ export function carry(cur, a, b) {
   const g = clone(cur); for (const p of g.pieces) { const A = pieceById(a, p.id), B = pieceById(b, p.id); if (!A || !B) continue; nudge(p.pts, A.pts, B.pts, true);
     for (const l of p.lines || []) { const u = A.lines?.find(k => k.id === l.id), v = B.lines?.find(k => k.id === l.id); if (u && v) { if (u.pts.length === l.pts.length && v.pts.length === l.pts.length) l.pts.forEach((q, i) => addPt(q, sub(u.pts[i], v.pts[i]))); } } if (B.place && A.place) p.place = p.placed ? p.place : clone(B.place); }
   for (const k of ['buttons', 'studs']) (g[k] || []).forEach((q, i) => { const u = a[k]?.[i], v = b[k]?.[i]; if (!u || !v) return; for (const [x, y, z] of k === 'buttons' ? [[q.a, u.a, v.a], [q.b, u.b, v.b]] : [[q, u, v]]) { x.x += z.x - y.x; x.y += z.y - y.y; } });
-  for (const s of g.seams) { const v = b.seams.find(k => k.id === s.id); if (v?.closed != null) s.closed = v.closed; } g.options = clone(b.options); return g;
+  for (const s of g.seams) { const v = b.seams.find(k => k.id === s.id); if (v?.closed != null) s.closed = v.closed; } for (const k of ['tacks', 'pads']) { if (b[k]) g[k] = clone(b[k]); else delete g[k]; } g.options = clone(b.options); return g;
 }
 function nudge(pts, A, B, closed) {
   const d = pts.map(q => { const u = A.find(k => k.id === q.id), v = B.find(k => k.id === q.id); return u && v ? sub(u, v) : null; }), N = pts.length; if (!d.some(Boolean)) return;
