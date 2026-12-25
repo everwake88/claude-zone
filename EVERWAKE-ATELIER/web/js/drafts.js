@@ -1,5 +1,6 @@
 // The garment library. Each entry drafts its pattern from body measurements and its own options.
 import { F1, GROUP, N, O, P, S, WAIST, chainLength, dartSeams, collarRib, cuffs, elen, fixBand, girth, hemBand, hood, jeansDetail, lenOpt, longSleeve, openFront, openNeck, opt, patch, piece, quilt, shirtCollar, skirtPanel, skirtSides, sleeve, strip, top, topBase, trousers, waistband, yoke } from './blocks.js';
+import { INSIDE, tailor } from './inside.js';
 import { STYLES } from './styles.js';
 
 export const GROUPS = Object.values(GROUP);
@@ -154,13 +155,13 @@ const FIRST = {
   },
   bomber: {
     name: N('Bomber jacket', 'جاكيت بومبر'), group: OUTER, gender: 'both', rank: 3,
-    options: [O.ease(28), lenOpt(0, 0, 100), opt('sleeve', 'Sleeve length', 'طول الكم', 0, 74, 0), O.sleeveW(6), O.drop(3), O.neckDrop(8), O.neckW(3), opt('zip', 'Zip closed (%)', 'إغلاق السحاب (%)', 0, 100, 60, 5)],
-    fabrics: { main: F1('nylon', '#3f4a3c', { props: { gsm: 210, bendWarp: 28, bendWeft: 24, thick: 0.9 } }), trim: F1('rib', '#2f382d') },
+    options: [O.ease(28), lenOpt(0, 0, 100), opt('sleeve', 'Sleeve length', 'طول الكم', 0, 74, 0), O.sleeveW(6), O.drop(3), O.neckDrop(8), O.neckW(3), opt('zip', 'Zip closed (%)', 'إغلاق السحاب (%)', 0, 100, 60, 5), INSIDE.lining(2)],
+    fabrics: { main: F1('flight', '#4a5544'), trim: F1('rib', '#39432f'), lining: F1('cupro', '#b05a30') },
     draft(m, o) {
       const g = top(m, { ...o, sleeve: (o.sleeve || longSleeve(m) + 1) - 6 }, { length: m => m.height * (m.gender === 'male' ? 0.385 : 0.355) - 6, cuffW: m => m.wrist + 13, arm: 9, sleeveSA: 1, hemSA: 1, gap: 3.2, sleeveGap: 2.4 });
       openFront(g, 0, 'zip', { closed: o.zip / 100 }); const ch = openNeck(0), n = chainLength(g, ch), w = n * 0.9;
       const r = strip('neckRib', N('Neck rib', 'ريب الرقبة'), w, 6, { fabric: 'trim', stiff: 2, place: { on: 'neck', at: 0.5, x: 0, y: 0, ref: 'hps', dy: 0, width: n * 1.02, slope: -0.28, flare: -0.12 } }); g.pieces.push(r); g.seams.push(S('neck', ch, ['-neckRib:bot']));
-      cuffs(g, m, { h: 6.5, w: m => m.wrist + 4 }); hemBand(g, 6.5, 0.86, 'trim', ['frontR:hem', 'back:hem', 'frontL:hem'], true); fixBand(g); return g;
+      cuffs(g, m, { h: 6.5, w: m => m.wrist + 4 }); hemBand(g, 6.5, 0.86, 'trim', ['frontR:hem', 'back:hem', 'frontL:hem'], true); fixBand(g); if (o.lining) tailor(g, { hem: 5.5, lining: o.lining, hemUp: 1, sleeveUp: 1, raise: 0, band: true }); return g;
     },
   },
   puffer: {

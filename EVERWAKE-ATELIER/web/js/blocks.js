@@ -145,7 +145,7 @@ export function trousers(m, o) {
 }
 export const WAIST = ['frontL:waist', 'frontR:waist', 'backR:waist', 'backL:waist'];
 export function waistband(g, chain, h, w, x = {}) {
-  const b = strip('waistband', N('Waistband', 'حزام الوسط'), w, h, { fabric: x.fabric || 'main', stiff: x.stiff ?? 4, grip: 2.5, place: { on: 'torso', at: 0.25, x: w / 2, y: 0, ref: 'waist', dy: x.dy ?? 0, gap: 1.6, group: 'band' } });
+  const b = strip('waistband', N('Waistband', 'حزام الوسط'), w, h, { fabric: x.fabric || 'main', stiff: x.stiff ?? 4, grip: 7 /* buttoned: it holds while the body moves */, place: { on: 'torso', at: 0.25, x: w / 2, y: 0, ref: 'waist', dy: x.dy ?? 0, gap: 1.6, group: 'band' } });
   if (x.elastic) { b.pts.find(p => p.id === 'top').elastic = { ratio: x.elastic, force: x.force ?? 22 }; b.pts.find(p => p.id === 'bot').elastic = { ratio: x.elastic, force: x.force ?? 22 }; b.lines.push({ id: 'el', kind: 'internal', pts: [P('a', -w / 2, h / 2), P('b', w / 2, h / 2)], elastic: { ratio: x.elastic, force: x.force ?? 22 } }); }
   g.pieces.push(b); g.seams.push(S('waist', chain, ['-waistband:bot']), S('waistEnd', ['waistband:r'], ['-waistband:l']));
 }

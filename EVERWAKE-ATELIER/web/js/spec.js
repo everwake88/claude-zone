@@ -1,6 +1,7 @@
 // Garment measurements, fit against the body, grading and carrying hand edits from one draft to another.
 import { bounds, chainLength, clone, flattenEdge, outline, pieceById, polyLen } from './pattern.js';
 import { draft, GARMENTS } from './drafts.js';
+import { follow } from './inside.js';
 
 const pt = (p, ...ids) => { for (const i of ids) { const q = p?.pts.find(k => k.id === i); if (q) return q; } return null; };
 const edge = (p, ...ids) => ids.reduce((s, id) => { const i = p.pts.findIndex(q => q.id === id); return i < 0 ? s : s + polyLen(flattenEdge(p.pts, i)); }, 0);
@@ -45,7 +46,7 @@ const KEEP = ['name', 'fabric', 'grain', 'layer', 'stiff', 'hidden', 'freeze', '
 
 // move a pattern `cur` (made from draft `a`, perhaps edited) by the difference between draft `a` and draft `b`
 export function carry(cur, a, b) {
-  if (!same(a, b)) { const g = clone(b); for (const p of g.pieces) { const c = pieceById(cur, p.id), o = pieceById(a, p.id); if (!c) continue; for (const k of KEEP) if (c[k] !== undefined && JSON.stringify(c[k]) !== JSON.stringify(o?.[k])) p[k] = clone(c[k]); if (o) p.pts.forEach(q => { const u = o.pts.find(k => k.id === q.id), v = c.pts.find(k => k.id === q.id); if (u && v) addPt(q, sub(u, v)); if (v) for (const k of ['sa', 'stitch', 'elastic']) if (v[k] !== undefined) q[k] = clone(v[k]); }); } g.fabrics = { ...g.fabrics, ...clone(cur.fabrics) }; for (const k of ['thread', 'buttonColor', 'zipColor', 'autoStitch', 'poms', 'rules', 'shrink']) if (cur[k] !== undefined) g[k] = clone(cur[k]); if (cur.trims) g.trims = { ...g.trims, ...clone(cur.trims) }; return g; }
+  if (!same(a, b)) { const g = clone(b); for (const p of g.pieces) { const c = pieceById(cur, p.id), o = pieceById(a, p.id); if (!c) continue; for (const k of KEEP) if (c[k] !== undefined && JSON.stringify(c[k]) !== JSON.stringify(o?.[k])) p[k] = clone(c[k]); if (o) p.pts.forEach(q => { const u = o.pts.find(k => k.id === q.id), v = c.pts.find(k => k.id === q.id); if (u && v) addPt(q, sub(u, v)); if (v) for (const k of ['sa', 'stitch', 'elastic']) if (v[k] !== undefined) q[k] = clone(v[k]); }); } g.fabrics = { ...g.fabrics, ...clone(cur.fabrics) }; for (const k of ['thread', 'buttonColor', 'zipColor', 'autoStitch', 'poms', 'rules', 'shrink']) if (cur[k] !== undefined) g[k] = clone(cur[k]); if (cur.trims) g.trims = { ...g.trims, ...clone(cur.trims) }; return follow(g, b, id => !!pieceById(cur, id)); } // an inside added to an edited shell is cut for the edited shell
   const g = clone(cur); for (const p of g.pieces) { const A = pieceById(a, p.id), B = pieceById(b, p.id); if (!A || !B) continue; nudge(p.pts, A.pts, B.pts, true);
     for (const l of p.lines || []) { const u = A.lines?.find(k => k.id === l.id), v = B.lines?.find(k => k.id === l.id); if (u && v) { if (u.pts.length === l.pts.length && v.pts.length === l.pts.length) l.pts.forEach((q, i) => addPt(q, sub(u.pts[i], v.pts[i]))); } } if (B.place && A.place) p.place = p.placed ? p.place : clone(B.place); }
   for (const k of ['buttons', 'studs']) (g[k] || []).forEach((q, i) => { const u = a[k]?.[i], v = b[k]?.[i]; if (!u || !v) return; for (const [x, y, z] of k === 'buttons' ? [[q.a, u.a, v.a], [q.b, u.b, v.b]] : [[q, u, v]]) { x.x += z.x - y.x; x.y += z.y - y.y; } });
@@ -63,8 +64,9 @@ export function gradeNest(cur, base, sets, chart, baseSize, sizes) {
     const g = s === baseSize ? clone(cur) : carry(cur, base, sets[s]), kx = chart[s].chest / chart[baseSize].chest, ky = chart[s].height / chart[baseSize].height, step = sizes.indexOf(s) - bi;
     if (s !== baseSize) for (const p of g.pieces) if (!pieceById(base, p.id)) for (const L of [p.pts, ...(p.lines || []).map(l => l.pts)]) for (const q of L) { q.x *= kx; q.y *= ky; if (q.c1) q.c1 = [q.c1[0] * kx, q.c1[1] * ky]; if (q.c2) q.c2 = [q.c2[0] * kx, q.c2[1] * ky]; }
     // own grading steps for single points, in centimetres per size
+    const plain = s !== baseSize && Object.keys(cur.rules || {}).length ? { pieces: g.pieces.map(p => ({ id: p.id, pts: clone(p.pts) })) } : null;
     for (const [k, r] of Object.entries(cur.rules || {})) { const [pid, id] = k.split(':'), p = pieceById(g, pid), q = p?.pts.find(e => e.id === id); if (!q) continue; addPt(q, { x: r[0], y: r[1] }, step); const m = p.pair && !p.unlinked && pieceById(g, p.pair); if (m) { const o = pieceById(cur, m.id), w = o && mirrorPoint(cur, p, m, id); const t = w && m.pts.find(e => e.id === w); if (t) addPt(t, { x: -r[0], y: r[1] }, step); } }
-    out[s] = g;
+    if (plain) follow(g, plain); out[s] = g;
   } return out;
 }
 export function mirrorPoint(g, p, m, id) { const q = p.pts.find(e => e.id === id); let b = null, bd = 0.05; for (const e of m.pts) { const d = Math.hypot(e.x + q.x, e.y - q.y); if (d < bd) { bd = d; b = e.id; } } return b; }

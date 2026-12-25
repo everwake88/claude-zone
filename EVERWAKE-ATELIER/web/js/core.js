@@ -66,11 +66,10 @@ export class Core {
 
   // A move that repeats: into it, one round to find its rhythm, then one round recorded that plays as an even loop
   walk({ name = 'walk' }) {
-    if (!this.cloth || this.sewing({ t: 'walk', name })) return; this.stop(); const { cloth, bd } = this, self = this, { frames } = MOVES[name], blend = this.blend(name), rec = [], recB = []; let k = 0, sub = 2, cost = 0, warm = 0, r = 0; const had = cloth.o.seat;
+    if (!this.cloth || this.sewing({ t: 'walk', name })) return; this.stop(); const { cloth, bd } = this, self = this, { frames } = MOVES[name], blend = this.blend(name), rec = [], recB = [], sub = 2, S = { damping: 1, maxSpeed: 6, searches: 3, substeps: name === 'jog' ? 42 : 30 }; let k = 0, warm = 0, r = 0; const had = cloth.o.seat;
     this.job = {
       stage: 'walk', cloth, moves: true, next() {
-        const t0 = performance.now(), dt = sub === 1 ? 1 / 30 : 1 / 60, S = { damping: 1, maxSpeed: 6, dt, searches: sub === 1 ? 4 : 3 };
-        if (k < blend.n) { k += sub === 1 ? 2 : 1; self.to(blend.at(Math.min(1, k / blend.n))); cloth.step(S); if (k >= blend.n && had) self.sit(null); cost = Math.max(cost, k > 6 ? 0 : performance.now() - t0); if (k === 6 && cost > 26) sub = 1; return { stage: 'walk', t: 0.2 * k / blend.n }; } // a slow device takes one step a picture
+        if (k < blend.n) { k++; self.to(blend.at(Math.min(1, k / blend.n))); cloth.step(S); if (k >= blend.n && had) self.sit(null); return { stage: 'walk', t: 0.2 * k / blend.n }; }
         const n = frames * sub; if (warm < n) { warm++; self.to(bd.poseAngles(name, warm / n % 1)); cloth.step(S); return { stage: 'walk', t: 0.2 + 0.4 * warm / n }; }
         r++; self.to(bd.poseAngles(name, r / n % 1)); cloth.step(S); if (r % sub === 0) { rec.push(cloth.positions()); recB.push(self.posed.positions.slice()); }
         if (rec.length >= frames) {

@@ -195,9 +195,9 @@ export const STYLES = {
 
   varsity: {
     name: N('Varsity jacket', 'جاكيت جامعي'), group: G.outer, gender: 'both', rank: 3,
-    options: [O.ease(28), lenOpt(0, 0, 100), fullSleeve(), O.sleeveW(6), O.drop(3), O.neckDrop(8), O.neckW(3)],
-    fabrics: { main: F1('melton', '#22354a'), sleeves: F1('leather', '#e6dfd0', { props: { gsm: 420, bendWarp: 90, bendWeft: 80 } }), trim: F1('rib', '#22354a', { print: { type: 'breton', color: '#e6dfd0', scale: 2.2, width: 0.26 } }) },
-    draft(m, o) { const g = top(m, { ...o, sleeve: (o.sleeve || longSleeve(m) + 1) - 6 }, { length: m => m.height * (male(m) ? 0.39 : 0.36) - 6, cuffW: m => m.wrist + 13, arm: 9, sleeveSA: 1, hemSA: 1, gap: 3.2, sleeveGap: 2.4, sleeveFabric: 'sleeves' }); openFront(g, 1.5, 'button', { n: 6, first: 3, last: 3, size: 1.5 }); ribCollar(g, openNeck(1.5), 5); cuffs(g, m, { h: 6.5, w: m => m.wrist + 4 }); hemBandOpen(g, 6.5, 0.88, { ext: 1.5, size: 1.5 }); return g; },
+    options: [O.ease(28), lenOpt(0, 0, 100), fullSleeve(), O.sleeveW(6), O.drop(3), O.neckDrop(8), O.neckW(3), INSIDE.lining(2)],
+    fabrics: { main: F1('melton', '#22354a'), lining: F1('cupro', '#c9bfa8'), sleeves: F1('leather', '#e6dfd0', { props: { gsm: 420, bendWarp: 90, bendWeft: 80 } }), trim: F1('rib', '#22354a', { print: { type: 'breton', color: '#e6dfd0', scale: 2.2, width: 0.26 } }) },
+    draft(m, o) { const g = top(m, { ...o, sleeve: (o.sleeve || longSleeve(m) + 1) - 6 }, { length: m => m.height * (male(m) ? 0.39 : 0.36) - 6, cuffW: m => m.wrist + 13, arm: 9, sleeveSA: 1, hemSA: 1, gap: 3.2, sleeveGap: 2.4, sleeveFabric: 'sleeves' }); openFront(g, 1.5, 'button', { n: 6, first: 3, last: 3, size: 1.5 }); ribCollar(g, openNeck(1.5), 5); cuffs(g, m, { h: 6.5, w: m => m.wrist + 4 }); hemBandOpen(g, 6.5, 0.88, { ext: 1.5, size: 1.5 }); if (o.lining) tailor(g, { hem: 5.5, lining: o.lining, hemUp: 1, sleeveUp: 1, raise: 0, band: true }); return g; },
   },
   trucker: {
     name: N('Denim jacket', 'جاكيت جينز'), group: G.outer, gender: 'both', rank: 3,

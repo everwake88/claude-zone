@@ -16,7 +16,7 @@ const H = {
   satin: (x, y) => 0.6 + 0.4 * Math.abs(Math.sin(tau * x * 2)) * (0.85 + 0.15 * noise(x * 4, y * 1, 32, 8)),
   crepe: (x, y) => 0.4 * noise(x * 4, y * 4, 32) + 0.35 * noise(x * 8 + 3, y * 8, 64) + 0.25 * H.plain(x * 2, y * 2),
   chiffon: (x, y) => H.plain(x, y),
-  ripstop: (x, y) => { const g = Math.max(Math.exp(-(((frac(x) - 0.5) * 14) ** 2)), Math.exp(-(((frac(y) - 0.5) * 14) ** 2))); return 0.35 * H.plain(x * 6, y * 6) + 0.65 * g; },
+  ripstop: (x, y) => { const g = Math.max(Math.exp(-(((frac(x) - 0.5) * 20) ** 2)), Math.exp(-(((frac(y) - 0.5) * 20) ** 2))); return 0.5 * H.plain(x * 6, y * 6) + 0.3 * g; },
   jersey: (x, y) => { const a = frac(x * 2), s = a < 0.5 ? a * 2 : 2 - a * 2, t = frac(y * 2 + (a < 0.5 ? a : 1 - a) * 1.3); return Math.max(0, Math.sin(Math.PI * s)) ** 0.7 * (0.55 + 0.45 * Math.sin(Math.PI * t)); },
   rib: (x, y) => { const a = frac(x), r = a < 0.6 ? Math.sin(Math.PI * a / 0.6) : 0; return 0.8 * r + 0.2 * H.jersey(x * 2, y * 2); },
   pique: (x, y) => { const i = Math.floor(y * 2), a = frac(x * 2 + (i & 1) * 0.5) - 0.5, b = frac(y * 2) - 0.5, d = Math.abs(a) + Math.abs(b); return Math.min(1, d * 1.7) * 0.85 + 0.15 * H.jersey(x * 2, y * 2); },
@@ -24,7 +24,7 @@ const H = {
   velvet: (x, y) => 0.6 * noise(x * 16, y * 16, 128) + 0.4 * noise(x * 4, y * 4, 32),
   leather: (x, y) => { let a = 9, b = 9; const X = x * 4, Y = y * 4, i = Math.floor(X), j = Math.floor(Y), p = 32, m = q => ((q % p) + p) % p; for (let u = -1; u <= 1; u++) for (let v = -1; v <= 1; v++) { const d = Math.hypot(i + u + rnd(m(i + u), m(j + v)) - X, j + v + rnd(m(i + u) + 9, m(j + v)) - Y); if (d < a) { b = a; a = d; } else if (d < b) b = d; } return Math.min(1, (b - a) * 2.4) ** 0.6 * 0.9 + 0.1 * noise(X * 4, Y * 4, 128); },
 };
-const depth = { satin: 0.25, crepe: 0.9, fleece: 0.8, velvet: 0.5, leather: 1.2, ripstop: 0.8, jersey: 1.1, rib: 1.8, pique: 1.3, denim: 1.3, twill: 1, chiffon: 0.5, linen: 1.1, canvas: 1.4, plain: 0.8 };
+const depth = { satin: 0.25, crepe: 0.9, fleece: 0.8, velvet: 0.5, leather: 0.7, ripstop: 0.6, jersey: 1.1, rib: 1.8, pique: 1.3, denim: 1.3, twill: 1, chiffon: 0.5, linen: 1.1, canvas: 1.4, plain: 0.8 };
 const cache = new Map();
 export function weave(kind, aniso = 8) {
   if (cache.has(kind)) return cache.get(kind);

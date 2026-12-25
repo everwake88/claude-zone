@@ -1,8 +1,9 @@
 // What is inside a garment: facings, chest canvas, lining and shoulder pads.
 //   piece.bondOf    lies on another piece and moves with it (facing, canvas): adds weight and stiffness there
 //   piece.liningOf  a cloth of its own that hangs inside another piece
+//   piece.backing   a bonded lining, quilted to its shell: seen as the inside of the shell and never loose from it
 //   g.pads          shoulder pads: hold the shell off the shoulder
-import { clone, edgeLength, inside, mirrorPiece, outline, parseRef, refPolyline, splitEdge } from './pattern.js';
+import { clone, edgeCurve, edgeLength, flattenEdge, inside, mirrorPiece, outline, parseRef, refPolyline, splitEdge } from './pattern.js';
 import { fabricOf } from './fabrics.js';
 import { N, P, S, opt, pairR, piece, splitAt } from './blocks.js';
 
@@ -21,9 +22,9 @@ const atY = (p, id, y) => { const i = p.pts.findIndex(q => q.id === id), a = p.p
 const plain = f => ({ grain: f.grain, layer: f.layer, lines: [], place: { on: f.place.on, at: f.place.at, x: f.place.x, y: f.place.y, ref: f.place.ref, up: f.place.up } });
 const twin = (g, L, name, of) => { const R = pairR(L, name), k = L.bondOf ? 'bondOf' : 'liningOf'; R[k] = of; R.layer = piece(g, of).layer; g.pieces.push(L, R); return R; };
 
-// x: { hem: width at the hem, shoulder: length on the shoulder, lining 0-2, canvas 0-2, hemUp, sleeveUp, free: hem hangs loose, pads: cm, head: cm }
+// x: { hem: width at the hem, shoulder: length on the shoulder, lining 0-2, canvas 0-2, hemUp, sleeveUp, free: hem hangs loose, raise: how much higher the armhole of the lining sits, none under a flat sleeve cap, band: a rib or band finishes hem and cuffs, so nothing is turned up, pads: cm, head: cm }
 export function tailor(g, x = {}) {
-  const f = piece(g, 'frontL'), b = piece(g, 'back'), hem = f.pts[0], L = -hem.y, raise = 1, up = x.hemUp ?? 2.4, yH = x.lining === 1 ? at(f, 'arm').y - 14 : hem.y + up, shLen = edgeLength(f.pts, f.pts.findIndex(p => p.id === 'sh')), part = x.shoulder ?? 3.8, sewn = x.lining === 2 && !x.free;
+  const f = piece(g, 'frontL'), b = piece(g, 'back'), hem = f.pts[0], L = -hem.y, raise = x.raise ?? 1, up = x.hemUp ?? 2.4, yH = x.lining === 1 ? at(f, 'arm').y - 14 : hem.y + up, shLen = edgeLength(f.pts, f.pts.findIndex(p => p.id === 'sh')), part = x.shoulder ?? 3.8, sewn = x.lining === 2 && !x.free;
   // the shoulder is divided where the facing ends
   const q = splitAt(f, 'sh', shLen - part), i = f.pts.findIndex(p => p.id === 'sh'), F = q.p; Object.assign(f.pts[i], q.first || {}); f.pts.splice(i + 1, 0, P('shf', ...F, q.second?.c1, q.second?.c2));
   const fx = x.hem ?? 8, c1 = [fx, -L * 0.55], c2 = [fx + 0.6, F[1] - 20], line = [P('a', fx, hem.y, c1, c2), P('b', ...F)], cut = splitEdge(line, 0, (() => { let lo = 0, hi = 1; for (let k = 0; k < 40; k++) { const m = (lo + hi) / 2; if (splitEdge(line, 0, m).p[1] < yH) lo = m; else hi = m; } return (lo + hi) / 2; })()), A = cut.p;
@@ -42,10 +43,10 @@ export function tailor(g, x = {}) {
   }
   // the collar is a sandwich: its own stiffness already counts the under collar and canvas, so here they are only there to be cut
   const co = piece(g, 'collar'); if (co) for (const [id, nm, fabric, on] of [['underCollar', N('Under collar', 'الياقة السفلية'), co.fabric, true], ['collarCanvas', N('Collar canvas', 'حشو الياقة'), 'canvas', x.canvas]]) if (on) g.pieces.push({ id, name: nm, ...plain(co), grain: 45, fabric, bondOf: 'collar', cutOnly: true, pts: co.pts.map(p => ({ ...bare(p), ...(fabric === 'canvas' ? { sa: 0 } : {}) })) });
-  if (x.lining) lining(g, { f, b, A, F, cut, side, sideB, yH, raise, part, sewn, up: x.sleeveUp ?? 2.6 });
+  if (x.lining) lining(g, { f, b, A, F, cut, side, sideB, yH, raise, part, sewn, up: x.sleeveUp ?? 2.6, band: x.band });
   if (x.pads > 0) g.pads = ['L', 'R'].map(s => ({ id: 'pad' + s, front: `front${s}:sh`, back: `back:sh${s}`, cap: [`sleeve${s}:capF`, `sleeve${s}:capB`], t: x.pads, l: x.padL ?? 11.5, w: x.padW ?? 9.5, head: x.head ?? 0.35 }));
 }
-function lining(g, { f, b, A, F, cut, side, sideB, yH, raise, part, sewn, up }) {
+function lining(g, { f, b, A, F, cut, side, sideB, yH, raise, part, sewn, up, band }) {
   const arm = at(f, 'arm'), sh = at(f, 'sh'), sa = sewn ? 1 : 2.5, ease = { fabric: 'lining' };
   // front: from the facing to the side, the armhole a little higher so it clears the seam of the shell
   twin(g, { id: 'liningFL', name: N('Left front lining', 'بطانة الأمام الأيسر'), ...plain(f), ...ease, liningOf: 'frontL', pts: [{ ...P('hem', ...A), sa }, P('side', ...side.p, side.second?.c1, shift(side.second?.c2, raise)), P('arm', arm.x, arm.y + raise, shift(arm.c1, raise), arm.c2), P('sh', sh.x, sh.y), P('fac', ...F, cut.second.c2, cut.second.c1)] }, N('Right front lining', 'بطانة الأمام الأيمن'), 'frontR');
@@ -53,18 +54,49 @@ function lining(g, { f, b, A, F, cut, side, sideB, yH, raise, part, sewn, up }) 
   const n = id => at(b, id), nb = piece(g, 'back'), len = edgeLength(nb.pts, nb.pts.findIndex(p => p.id === 'shL')), l = splitAt(nb, 'shL', part), r = splitAt(nb, 'shR', len - part), m = v => [-v[0], v[1]], [a1, a2, a3, a4] = ['armR', 'shR', 'nkR', 'nkL'].map(n);
   g.pieces.push({ id: 'liningB', name: N('Back lining', 'بطانة الظهر'), ...plain(b), ...ease, liningOf: 'back', pleat: 2.5, pts: [{ ...P('hem', -sideB.p[0], yH), sa }, P('sideR', ...sideB.p, sideB.second?.c1, shift(sideB.second?.c2, raise)), P('armR', a1.x, a1.y + raise, shift(a1.c1, raise), a1.c2), P('shR', a2.x, a2.y), P('shR2', ...r.p), clone(a3), clone(a4), clone(n('shL')), P('shL2', ...l.p), P('armL', n('armL').x, n('armL').y, n('armL').c1, shift(n('armL').c2, raise)), P('sideL', n('sideL').x, n('sideL').y + raise, sideB.second && shift(m(sideB.second.c2), raise), sideB.second && m(sideB.second.c1))] });
   const sl = piece(g, 'sleeveL'), [h, ub, cb, cf, uf] = sl.pts, yS = h.y + up, w = ub.x + (cb.x - ub.x) * (yS - ub.y) / (cb.y - ub.y);
-  for (const s of ['L', 'R']) { const p = piece(g, 'sleeve' + s); p.turnUp = yS; p.lines.push({ id: 'inhem', kind: 'internal', pts: [P('a', -w, yS), P('b', w, yS)] }); }
-  if (sewn) for (const id of ['frontL', 'frontR', 'back']) piece(g, id).turnUp = yH;
-  twin(g, { id: 'liningSL', name: N('Left sleeve lining', 'بطانة الكم الأيسر'), ...plain(sl), ...ease, liningOf: 'sleeveL', shrinkV: 1.025, pts: [{ ...P('hem', -w, yS), sa: 2.5 } /* 1.5 cm longer than it lies, so it never pulls the cuff up */, P('ub', w, yS), P('capB', cb.x, cb.y + raise, shift(cb.c1, raise), shift(cb.c2, -0.9)), P('capF', cf.x, cf.y - 0.9, shift(cf.c1, -0.9), shift(cf.c2, raise)), P('uf', uf.x, uf.y + raise)] }, N('Right sleeve lining', 'بطانة الكم الأيمن'), 'sleeveR');
+  for (const s of ['L', 'R']) { const p = piece(g, 'sleeve' + s); if (!band) p.turnUp = yS; p.lines.push({ id: 'inhem', kind: 'internal', pts: [P('a', -w, yS), P('b', w, yS)] }); }
+  if (sewn && !band) for (const id of ['frontL', 'frontR', 'back']) piece(g, id).turnUp = yH;
+  // the top of the sleeve lining drops until its cap is as long as the armhole of the lining, whatever ease the shell has
+  const head = d => [P('capB', cb.x, cb.y + raise, shift(cb.c1, raise), shift(cb.c2, -d)), P('capF', cf.x, cf.y - d, shift(cf.c1, -d), shift(cf.c2, raise)), P('uf', uf.x, uf.y + raise)], cap = d => { const h = head(d); return edgeLength(h, 0) + edgeLength(h, 1); }, edge = (id, e) => { const q = piece(g, id); return edgeLength(q.pts, q.pts.findIndex(k => k.id === e)); }, room = edge('liningFL', 'arm') + edge('liningB', 'armL');
+  let drop = 1.6, lift = -1.2; for (let k = 0; k < 30; k++) { const m = (drop + lift) / 2; if (cap(m) > room) lift = m; else drop = m; } if (band) drop = 0; // a quilted lining is cut like its shell
+  twin(g, { id: 'liningSL', name: N('Left sleeve lining', 'بطانة الكم الأيسر'), ...plain(sl), ...ease, liningOf: 'sleeveL', shrinkV: 1.025, pts: [{ ...P('hem', -w, yS), sa: 2.5 } /* 1.5 cm longer than it lies, so it never pulls the cuff up */, P('ub', w, yS), ...head(drop)] }, N('Right sleeve lining', 'بطانة الكم الأيمن'), 'sleeveR');
   const q = g.seams; q.push(S('inNeck', ['liningB:nkR', 'liningB:nkL'], ['back:nkR', 'back:nkL']), S('inNeckL', ['frontL:shf'], ['-liningB:shL']), S('inNeckR', ['frontR:shf'], ['-liningB:shR2']), S('inFaceL', ['liningFL:fac'], ['-frontL/facing:1']), S('inFaceR', ['liningFR:fac'], ['frontR/facing:1']), S('inShL', ['liningFL:sh'], ['-liningB:shL2']), S('inShR', ['liningFR:sh'], ['-liningB:shR']), S('inSideL', ['liningFL:side'], ['-liningB:sideL']), S('inSideR', ['liningFR:side'], ['-liningB:sideR']));
   for (const s of ['L', 'R']) q.push(S('inArmF' + s, [`liningF${s}:arm`], [`-liningS${s}:capF`]), S('inArmB' + s, [`liningB:arm${s}`], [`-liningS${s}:capB`]), S('inUnder' + s, [`liningS${s}:ub`], [`-liningS${s}:uf`]), S('inCuff' + s, [`liningS${s}:hem`], [`sleeve${s}/inhem:0`]));
   // loose stitches hold the lining to the armhole all the way round
   g.tacks = ['L', 'R'].flatMap(s => [{ a: `front${s}:arm`, b: `liningF${s}:arm` }, { a: `back:arm${s}`, b: `liningB:arm${s}` }]);
   if (sewn) q.push(S('inHemL', ['liningFL:hem'], ['frontL/inhem:0']), S('inHemR', ['liningFR:hem'], ['-frontR/inhem:0']), S('inHemB', ['liningB:hem'], ['back/inhem:0']));
+  if (band) { for (const p of g.pieces) if (p.liningOf) { p.bondOf = p.liningOf; delete p.liningOf; p.backing = true; } g.tacks = []; } // cut and sewn like any lining, but quilted to the shell before
+}
+
+// ---- hand edits ----
+// The change of an outline as a smooth field: on the edge exactly what the edge did, further in a blend of all of it
+function change(A, B) {
+  const ids = A.filter(q => B.some(k => k.id === q.id)).map(q => q.id); if (ids.length < 2) return null;
+  const run = (pts, a, b) => { const o = [], n = pts.length, i = pts.findIndex(q => q.id === a); for (let k = i; ; k = (k + 1) % n) { const f = flattenEdge(pts, k, true, 40); o.push(...(o.length ? f.slice(1) : f)); if (pts[(k + 1) % n].id === b) return o; } };
+  const even = (l, n) => { const s = [0]; for (let i = 1; i < l.length; i++) s.push(s[i - 1] + Math.hypot(l[i][0] - l[i - 1][0], l[i][1] - l[i - 1][1])); const o = []; let j = 1; for (let k = 0; k <= n; k++) { const d = s.at(-1) * k / n; while (j < l.length - 1 && s[j] < d) j++; const t = (d - s[j - 1]) / (s[j] - s[j - 1] || 1); o.push([l[j - 1][0] + (l[j][0] - l[j - 1][0]) * t, l[j - 1][1] + (l[j][1] - l[j - 1][1]) * t]); } o.len = s.at(-1); return o; };
+  const S = []; let most = 0; ids.forEach((id, i) => { const to = ids[(i + 1) % ids.length], a = run(A, id, to), b = run(B, id, to), n = Math.max(4, Math.ceil(edgeLen(a) / 0.6)), u = even(a, n), v = even(b, n); for (let k = 0; k < n; k++) { const dx = v[k][0] - u[k][0], dy = v[k][1] - u[k][1]; most = Math.max(most, Math.hypot(dx, dy)); S.push([u[k][0], u[k][1], dx, dy, u.len / n]); } });
+  return most < 1e-3 ? null : (x, y) => { let w = 0, a = 0, b = 0; for (const [u, v, dx, dy, l] of S) { const d = (x - u) ** 2 + (y - v) ** 2 + 0.02, k = l / (d * Math.sqrt(d)); w += k; a += k * dx; b += k * dy; } return [a / w, b / w]; };
+}
+const edgeLen = l => { let s = 0; for (let i = 1; i < l.length; i++) s += Math.hypot(l[i][0] - l[i - 1][0], l[i][1] - l[i - 1][1]); return s; };
+function drift(pts, D, closed) {
+  const n = pts.length, T = [1 / 6, 1 / 3, 1 / 2, 2 / 3, 5 / 6], d = pts.map(q => D(q.x, q.y)), next = pts.map((q, i) => {
+    if (!closed && i === n - 1) return null; const g = edgeCurve(pts, i, closed), c = g.length === 4 ? g : [g[0], ...[1 / 3, 2 / 3].map(t => g[0].map((x, j) => x + (g[1][j] - x) * t)), g[1]], e = d[(i + 1) % n], s = d[i]; let aa = 0, ab = 0, bb = 0; const u = [0, 0], v = [0, 0];
+    for (const t of T) { const r = 1 - t, b0 = r * r * r, b1 = 3 * r * r * t, b2 = 3 * r * t * t, b3 = t * t * t, k = D(b0 * c[0][0] + b1 * c[1][0] + b2 * c[2][0] + b3 * c[3][0], b0 * c[0][1] + b1 * c[1][1] + b2 * c[2][1] + b3 * c[3][1]); aa += b1 * b1; ab += b1 * b2; bb += b2 * b2; for (let j = 0; j < 2; j++) { const m = k[j] - b0 * s[j] - b3 * e[j]; u[j] += b1 * m; v[j] += b2 * m; } }
+    const q0 = aa * bb - ab * ab, h1 = u.map((x, j) => (x * bb - v[j] * ab) / q0), h2 = v.map((x, j) => (x * aa - u[j] * ab) / q0), bent = Math.max(...h1.map((x, j) => Math.abs(x - s[j] - (e[j] - s[j]) / 3)), ...h2.map((x, j) => Math.abs(x - s[j] - (e[j] - s[j]) * 2 / 3)));
+    return q.c1 || q.c2 || bent > 0.15 ? { c1: [c[1][0] + h1[0], c[1][1] + h1[1]], c2: [c[2][0] + h2[0], c[2][1] + h2[1]] } : null; });
+  pts.forEach((q, i) => { q.x += d[i][0]; q.y += d[i][1]; if (next[i]) Object.assign(q, next[i]); });
+}
+// What is inside follows its shell: facing, canvas and lining, and the lines on the shell they are sewn to
+export function follow(g, before, skip = () => false) {
+  for (const p of g.pieces) { const inner = g.pieces.filter(q => (q.liningOf === p.id || q.bondOf === p.id) && !skip(q.id)), own = (p.lines || []).filter(l => l.id === 'facing' || l.id === 'inhem'); if (!inner.length && !own.length) continue;
+    const o = before.pieces.find(q => q.id === p.id); if (!o || JSON.stringify(o.pts) === JSON.stringify(p.pts)) continue; const D = change(o.pts, p.pts); if (!D) continue;
+    for (const q of inner) { const was = before.pieces.find(k => k.id === q.id); if (!was || JSON.stringify(was.pts) === JSON.stringify(q.pts)) drift(q.pts, D, true); } // one that was changed by hand in the same step stays as it was put
+    for (const l of own) { drift(l.pts, D, false); if (l.id === 'inhem' && p.turnUp != null) p.turnUp = l.pts.reduce((s, q) => s + q.y, 0) / l.pts.length; } }
+  return g;
 }
 
 // ---- on the body ----
-export const hangs = g => g.pieces.some(p => p.liningOf);
+export const hangs = g => g.pieces.some(p => p.liningOf || p.backing);
 const ease = t => { t = Math.max(0, Math.min(1, t)); return t * t * (3 - 2 * t); };
 // how far the pads hold each piece off the body, cm: Map(piece id -> [(x, y) => cm])
 export function padding(g) {

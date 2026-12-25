@@ -18,7 +18,9 @@ export async function sewer(gender = 'male', size = 'M') {
     const P = c.cloth.positions().slice(), mesh = c.cloth.mesh, s = [...rest.strain].sort((a, b) => a - b); let lo = 9, hi = -9, far = 0; for (let i = 0; i < P.length; i += 3) { lo = Math.min(lo, P[i + 1]); hi = Math.max(hi, P[i + 1]); far = Math.max(far, Math.hypot(P[i], P[i + 2])); }
     return { P, mesh, lo, hi, far, strain90: s[Math.floor(s.length * 0.9)], speed: rest.speed, finite: P.every(Number.isFinite), body: c.cloth.bodyPos };
   };
-  return { draft, sew, wear: async (...kinds) => combine(await Promise.resolve().then(async () => { const o = []; for (const [i, k] of kinds.entries()) o.push({ pre: i ? `g${i + 1}_` : '', kind: k, g: await draft(k) }); return o; })) };
+  // sends the engine a message and waits until it has come to rest or finished a round of a move
+  const clip = async m => { bad = null; let got; const hear = c.post; c.post = (q, t) => { if (q.t === 'clip') { got = q; done?.(); } return hear.call(c, q, t); }; const end = new Promise(r => { done = r; }); c.handle(m); await end; c.post = hear; if (bad) throw new Error('engine: ' + JSON.stringify(bad)); return got; };
+  return { core: c, clip, draft, sew, wear: async (...kinds) => combine(await Promise.resolve().then(async () => { const o = []; for (const [i, k] of kinds.entries()) o.push({ pre: i ? `g${i + 1}_` : '', kind: k, g: await draft(k) }); return o; })) };
 }
 // centimetres from the middle of a sleeve's lower end to the nearest skin: large means the arm slipped out
 export function sleeveOff(r, g, id) {
