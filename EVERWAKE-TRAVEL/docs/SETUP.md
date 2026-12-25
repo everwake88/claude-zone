@@ -108,12 +108,13 @@ you try everything there and show it to clients. Then open **Platform** and fill
 
 ## 3. The workflows (n8n)
 
-n8n 2.x (tested on 2.49; Orders runs 2.45), on a public https address. Version 1 does not
+n8n 2.x (tested on 2.10 and 2.49; Orders runs 2.45), on a public https address. Version 1 does not
 know one of the node versions used and refuses to switch the workflows on. `EVERWAKE-ORDERS/deploy` sets up such a
 server if you do not have one.
 
 1. **Credentials:**
-   - **Postgres**, named *Everwake Travel DB*: the address from step 1.
+   - **Postgres**, named *Everwake Travel DB*: the address from step 1. On Supabase: the session
+     pooler, *Ignore SSL Issues* on, and *Maximum Number of Connections* 5.
    - **OpenAI**, named *OpenAi account*. The one Orders and Salary use is fine.
    - **SMTP**, named *Everwake Travel SMTP*: only if agencies send email.
 2. **Import** from `engine/dist/`:
@@ -124,7 +125,9 @@ server if you do not have one.
    | `everwake-travel-outbox.json` | everything else that is sent, and the clock that runs each minute |
    | `everwake-travel-email.json` | optional, one copy for each mailbox |
 
-3. Pick the credentials on the nodes n8n marks, then **publish** the first two.
+3. Pick the credential on one marked node; n8n fills in the others that use it. No email yet? Select
+   **Send Email** in the outbox and press **D** to switch it off, because n8n does not publish while a node
+   is marked. Then **publish** the first two.
 4. Check it: within a minute the Platform page says *The engine's clock is running*, and
    `https://your-dashboard/api/health` answers `{"ok":true,…}`. Give that address to an uptime
    monitor.
