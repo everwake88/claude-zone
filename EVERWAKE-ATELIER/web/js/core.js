@@ -93,11 +93,11 @@ export class Core {
   ack() { this.waiting = Math.max(0, this.waiting - 1); }
 
   async loop() {
-    const mine = ++this.token; this.waiting = 0; const welded0 = this.cloth.welded; let was = welded0, bad = 0;
+    const mine = ++this.token; this.waiting = 0; let was = this.cloth.map, bad = 0;
     while (this.job && mine === this.token) {
       const j = this.job, st = j.next(); this.cloth = j.cloth; if (j.posed) this.posed = j.posed;
       if (!Number.isFinite(this.cloth.speed())) { bad = 1; break; }
-      if (this.cloth.welded !== was) { was = this.cloth.welded; this.post({ t: 'weld', weld: weldMap(this.cloth, this.cloth.mesh) }); }
+      if (this.cloth.map !== was) { was = this.cloth.map; this.post({ t: 'weld', weld: weldMap(this.cloth, this.cloth.mesh) }); }
       if (this.waiting < 2 || st.stage === 'done') this.frame(st);
       if (st.stage === 'done') { this.job = null; this.finish(); break; }
       await new Promise(r => { const c = new MessageChannel(); c.port1.onmessage = () => { c.port1.close(); r(); }; c.port2.postMessage(0); });

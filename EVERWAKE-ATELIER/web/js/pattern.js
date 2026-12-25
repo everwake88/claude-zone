@@ -23,6 +23,12 @@ export function flattenEdge(pts, i, closed = true, tol = 24) {
 }
 export const polyLen = p => { let s = 0; for (let i = 1; i < p.length; i++) s += L2(p[i - 1], p[i]); return s; };
 export const edgeLength = (pts, i, closed = true) => polyLen(flattenEdge(pts, i, closed));
+// a fold with `turn` (1 right, -1 left of its direction) turns that side back over the piece, as in a lapel or collar
+export const rollLines = p => (p.lines || []).filter(l => l.kind === 'fold' && l.turn).map(l => ({ l, pts: [...l.pts.slice(0, -1).flatMap((_, i) => flattenEdge(l.pts, i, false, 12)), [l.pts.at(-1).x, l.pts.at(-1).y]] }));
+export function acrossRoll({ l, pts }, x, y) { // distance to the roll line, its nearest point, and whether (x, y) is turned back
+  let d = 1e9, q; for (let k = 1; k < pts.length; k++) { const [ax, ay] = pts[k - 1], [bx, by] = pts[k], dx = bx - ax, dy = by - ay, L = dx * dx + dy * dy; if (L < 1e-9) continue; let t = ((x - ax) * dx + (y - ay) * dy) / L; if (k > 1) t = Math.max(0, t); if (k < pts.length - 1) t = Math.min(1, t); const e = Math.hypot(x - ax - t * dx, y - ay - t * dy); if (e < d) { d = e; q = [ax + t * dx, ay + t * dy, (x - ax) * dy - (y - ay) * dx]; } }
+  return { d, foot: [q[0], q[1]], over: q[2] * l.turn > 1e-4 && d > 0.05 };
+}
 export function outline(piece, tol = 24) { const o = []; piece.pts.forEach((_, i) => { const f = flattenEdge(piece.pts, i, true, tol); f.pop(); o.push(...f); }); return o; }
 export const area = poly => { let s = 0; for (let i = 0; i < poly.length; i++) { const a = poly[i], b = poly[(i + 1) % poly.length]; s += a[0] * b[1] - b[0] * a[1]; } return s / 2; };
 export function bounds(poly) { let a = 1e9, b = 1e9, c = -1e9, d = -1e9; for (const p of poly) { a = Math.min(a, p[0]); b = Math.min(b, p[1]); c = Math.max(c, p[0]); d = Math.max(d, p[1]); } return { x0: a, y0: b, x1: c, y1: d, w: c - a, h: d - b }; }
@@ -61,7 +67,7 @@ export const chainLength = (g, refs) => refs.reduce((s, r) => s + refLength(g, r
 export function mirrorPiece(p, id, name) {
   const q = clone(p); q.id = id; if (name) q.name = name;
   q.pts = mirrorPts(p.pts, true);
-  q.lines = (p.lines || []).map(l => ({ ...clone(l), pts: l.pts.map(a => ({ ...a, x: -a.x, c1: a.c1 && [-a.c1[0], a.c1[1]], c2: a.c2 && [-a.c2[0], a.c2[1]] })) }));
+  q.lines = (p.lines || []).map(l => ({ ...clone(l), ...(l.turn && { turn: -l.turn }), pts: l.pts.map(a => ({ ...a, x: -a.x, c1: a.c1 && [-a.c1[0], a.c1[1]], c2: a.c2 && [-a.c2[0], a.c2[1]] })) }));
   q.grain = -(p.grain || 0);
   if (q.marks) q.marks = q.marks.map(m => ({ ...m, x: -m.x }));
   return q;

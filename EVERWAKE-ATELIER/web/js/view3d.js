@@ -1,7 +1,8 @@
 // The fitting room: avatar, cloth, trims, light, picking and high-quality pictures.
 import * as THREE from '../vendor/three.js';
 import { fabricOf } from './fabrics.js';
-import { flattenEdge, inside, outline, parseRef } from './pattern.js';
+import { trimsOf } from './outfit.js';
+import { acrossRoll, flattenEdge, inside, outline, parseRef, rollLines } from './pattern.js';
 import { weave, printTile, texture, loadImage, RAMP, UNITS } from './textures.js';
 
 const V3 = THREE.Vector3, M4 = THREE.Matrix4;
@@ -65,6 +66,9 @@ export class View {
     m.parts.forEach((q, pi) => { const p = g.pieces[pi]; if (!p) return; const segs = []; p.pts.forEach((e, i) => { const f = flattenEdge(p.pts, i, true, 10), h = (e.sa ?? 1) >= 1.5 ? e.sa : 0; for (let k = 1; k < f.length; k++) segs.push([f[k - 1], f[k], h]); });
       for (let i = q.v0; i < q.v0 + q.n; i++) { const x = m.xy[2 * i], y = m.xy[2 * i + 1]; let b = 9, hh = 0; for (const [a, c, h] of segs) { const dx = c[0] - a[0], dy = c[1] - a[1], L = dx * dx + dy * dy, t = L ? Math.max(0, Math.min(1, ((x - a[0]) * dx + (y - a[1]) * dy) / L)) : 0, d = Math.hypot(x - a[0] - t * dx, y - a[1] - t * dy); if (d < b) b = d; if (h && d < h + 0.05) hh = 1; } ed[i] = ed[i + nv] = b; hem[i] = hem[i + nv] = hh; } });
     const at = { position: P, normal: N, uv: new THREE.BufferAttribute(uv, 2), aXY: new THREE.BufferAttribute(xy, 2), aSide: new THREE.BufferAttribute(side, 1), aEdge: new THREE.BufferAttribute(ed, 1), aHem: new THREE.BufferAttribute(hem, 1), aHeat: this.H }; this.at = at;
+    // on a roll line both faces cancel out, so the drawing direction there is taken from where the two flaps lie
+    this.rolls = []; m.parts.forEach((q, pi) => { const ls = rollLines(g.pieces[pi] || {}); if (!ls.length) return; const on = new Map(); for (let i = q.v0; i < q.v0 + q.n; i++) if (ls.some(l => acrossRoll(l, m.xy[2 * i], m.xy[2 * i + 1]).d <= 0.05)) on.set(i, new Set());
+      for (let t = q.t0; t < q.t0 + q.nt; t++) for (let a = 0; a < 3; a++) { const s = on.get(m.tris[3 * t + a]); if (s) for (let b = 0; b < 3; b++) if (!on.has(m.tris[3 * t + b])) s.add(m.tris[3 * t + b]); } for (const [i, s] of on) if (s.size) this.rolls.push([i, [...s]]); });
     this.setWeld(m.weld);
     m.parts.forEach((q, pi) => {
       const geo = new THREE.BufferGeometry(); for (const k in at) geo.setAttribute(k, at[k]);
@@ -80,6 +84,7 @@ export class View {
     const A = this.acc ??= new Float32Array(nv * 3); A.fill(0);
     for (let t = 0; t < T.length; t += 3) { const a = T[t] * 3, b = T[t + 1] * 3, c = T[t + 2] * 3, ux = pos[b] - pos[a], uy = pos[b + 1] - pos[a + 1], uz = pos[b + 2] - pos[a + 2], vx = pos[c] - pos[a], vy = pos[c + 1] - pos[a + 1], vz = pos[c + 2] - pos[a + 2], x = uy * vz - uz * vy, y = uz * vx - ux * vz, z = ux * vy - uy * vx; for (const q of [w[T[t]] * 3, w[T[t + 1]] * 3, w[T[t + 2]] * 3]) { A[q] += x; A[q + 1] += y; A[q + 2] += z; } }
     for (let i = 0; i < nv; i++) { const q = w[i] * 3, l = 1 / (Math.hypot(A[q], A[q + 1], A[q + 2]) || 1), o = i * 3, e = o + nv * 3; N[o] = A[q] * l; N[o + 1] = A[q + 1] * l; N[o + 2] = A[q + 2] * l; N[e] = -N[o]; N[e + 1] = -N[o + 1]; N[e + 2] = -N[o + 2]; }
+    for (const [i, s] of this.rolls) { const d = [0, 0, 0]; for (const k of s) for (let c = 0; c < 3; c++) d[c] += pos[3 * k + c] - pos[3 * i + c]; const l = 1 / (Math.hypot(...d) || 1); for (let c = 0; c < 3; c++) N[3 * (i + nv) + c] = -(N[3 * i + c] = d[c] * l); }
     this.P.needsUpdate = this.N.needsUpdate = true; this.moveTrims(); this.dirty = true;
   }
 
@@ -92,6 +97,10 @@ export class View {
         .replace('#include <project_vertex>', '#include <project_vertex>\n if (uBias != 0.0) { vec4 bk = mvPosition; bk.z += uBias; vec4 pb = projectionMatrix * bk; gl_Position.z = pb.z / pb.w * gl_Position.w; }');
       sh.fragmentShader = `varying vec2 vXY; varying float vSide, vEdge, vHeat; uniform sampler2D uMap, uShade; uniform float uPrint, uIn, uHeat, uSel, uWv; uniform mat3 uPr; uniform vec3 uRamp[5]; uniform sampler2D uD[3]; uniform mat3 uDm[3]; uniform int uDn;
         vec4 dec(sampler2D s, mat3 m, vec4 c) { vec2 q = (m * vec3(vXY, 1.0)).xy; vec4 t = texture2D(s, q); float in1 = step(0.0, q.x) * step(q.x, 1.0) * step(0.0, q.y) * step(q.y, 1.0); return vec4(mix(c.rgb, t.rgb, t.a * in1), max(c.a, t.a * in1)); }\n` + sh.fragmentShader
+        .replace('#include <normal_fragment_begin>', THREE.ShaderChunk.normal_fragment_begin.replace('normalize( vNormal )', 'normalize( vNormal + vec3( 0.0, 0.0, 1e-3 ) )') + `
+#if defined( USE_NORMALMAP_TANGENTSPACE ) || defined( USE_ANISOTROPY )
+{ float tl = dot( tbn[ 0 ], tbn[ 0 ] ) * dot( tbn[ 1 ], tbn[ 1 ] ); if ( ! ( tl > 1e-6 && tl < 1e6 ) ) { vec3 tq = normalize( cross( normal, vec3( 0.31, 0.94, 0.11 ) ) ); tbn[ 0 ] = tq; tbn[ 1 ] = cross( normal, tq ); } }
+#endif`) // a cut edge has no surface direction or weave direction of its own
         .replace('#include <map_fragment>', `
         if (uPrint > 0.5) { vec3 pr = texture2D(uMap, (uPr * vec3(vXY, 1.0)).xy).rgb; diffuseColor.rgb = vSide > 0.0 ? pr : mix(diffuseColor.rgb, pr, 0.45); }
         
@@ -109,12 +118,13 @@ vec3 sd = texture2D(uShade, vNormalMapUv).rgb; float far = smoothstep(0.35, 1.6,
   }
   async paint(g = this.g) {
     this.g = g; if (!this.m) return; const job = this.paintJob = (this.paintJob || 0) + 1;
+    const bias = biases(g);
     for (const [i, q] of this.pieces.entries()) {
       const p = g.pieces.find(x => x.id === q.id); if (!p) continue; const f = fabricOf(g, p.fabric), m = q.mat, u = m.userData.u, w = weave(f.weave, this.aniso), tile = UNITS * f.repeat / 1000, col = new THREE.Color(f.color || '#cccccc'); void i;
       m.color.copy(col); if (!m.normalMap) m.needsUpdate = true; const near = 1 / tile; w.normal.repeat.setScalar(1); m.normalMap = w.normal.clone(); m.normalMap.repeat.setScalar(near); m.normalMap.needsUpdate = true; m.normalScale.setScalar((f.bump ?? 1) * 0.75); u.uShade.value = w.shade; m.roughness = f.rough; m.metalness = 0; m.sheen = f.sheen || 0; m.sheenRoughness = f.weave === 'velvet' ? 0.3 : 0.55; m.sheenColor.copy(col).lerp(new THREE.Color('#ffffff'), 0.35);
       if (f.weave === 'satin') { m.anisotropy = 0.6; m.specularIntensity = 1; } if (f.weave === 'leather') { m.clearcoat = 0.25; m.clearcoatRoughness = 0.45; }
       m.transparent = (f.opacity ?? 1) < 1; m.opacity = f.opacity ?? 1; m.depthWrite = true; if (m.transparent) { m.forceSinglePass = false; }
-      const t = Math.max(0.0005, f.thick / 1000 * 0.5); u.uTh.value = t; u.uHemT.value = t * 1.1; u.uBias.value = (p.layer || 0) * 0.0012; u.uIn.value = 0.86; u.uSel.value = this.sel === q.id ? 1 : 0; u.uHeat.value = this.map === 'off' ? 0 : 1; q.mesh.visible = !p.hidden;
+      const t = Math.max(0.0005, f.thick / 1000 * 0.5); u.uTh.value = t; u.uHemT.value = t * 1.1; u.uBias.value = bias(p); u.uIn.value = 0.86; u.uSel.value = this.sel === q.id ? 1 : 0; u.uHeat.value = this.map === 'off' ? 0 : 1; q.mesh.visible = !p.hidden;
       // print and placed graphics, measured in centimetres on the pattern
       u.uPrint.value = 0; const pr = f.print; if (pr && pr.type !== 'solid') { let img; try { img = pr.type === 'image' && pr.src ? await loadImage(pr.src) : null; } catch { img = null; } if (job !== this.paintJob) return; const tx = texture(printTile(pr, f.color, img, this.small ? 256 : 512), true, this.aniso); u.uMap.value?.dispose?.(); u.uMap.value = tx; const s = 1 / (pr.scale || 5), a = (pr.angle || 0) * Math.PI / 180, c = Math.cos(a) * s, n = Math.sin(a) * s; u.uPr.value.set(c, n, 0, -n, c, 0, 0, 0, 1); u.uPrint.value = 1; }
       const D = (p.decals || []).slice(0, 3); let k = 0; for (const d of D) { let img; try { img = await loadImage(d.src); } catch { continue; } if (job !== this.paintJob) return; const cv = document.createElement('canvas'), z = Math.min(1024, Math.max(img.width, img.height) * 2) / Math.max(img.width, img.height); cv.width = Math.round(img.width * z); cv.height = Math.round(img.height * z); const cx = cv.getContext('2d'); cx.drawImage(img, 0, 0, cv.width, cv.height); if (d.tint) { cx.globalCompositeOperation = 'source-in'; cx.fillStyle = d.tint; cx.fillRect(0, 0, cv.width, cv.height); } const tx = texture(cv, false, this.aniso), hgt = d.w * img.height / img.width, a = (d.rot || 0) * Math.PI / 180, c = Math.cos(a), n = Math.sin(a); u.uD.value[k] = tx; u.uDm.value[k].set(c / d.w, n / d.w, 0.5 - (c * d.x + n * d.y) / d.w, -n / hgt, c / hgt, 0.5 - (-n * d.x + c * d.y) / hgt, 0, 0, 1); k++; }
@@ -134,15 +144,15 @@ vec3 sd = texture2D(uShade, vNormalMapUv).rgb; float far = smoothstep(0.35, 1.6,
   point(b, out, lift = 0) { const P = this.pos, N = this.N.array; for (let c = 0; c < 3; c++) out.setComponent(c, P[3 * b[0] + c] * b[3] + P[3 * b[1] + c] * b[4] + P[3 * b[2] + c] * b[5] + lift * (N[3 * b[0] + c] * b[3] + N[3 * b[1] + c] * b[4] + N[3 * b[2] + c] * b[5])); return out; }
   normal(b, out) { const N = this.N.array; for (let c = 0; c < 3; c++) out.setComponent(c, N[3 * b[0] + c] * b[3] + N[3 * b[1] + c] * b[4] + N[3 * b[2] + c] * b[5]); return out.normalize(); }
   buildTrims() {
-    this.trims.clear(); this.grids = new Map(); const g = this.g, st = []; g.pieces.forEach((p, pi) => { if (p.hidden || p.liningOf) return; const f = fabricOf(g, p.fabric), th = f.thick / 1000; for (const s of stitchPaths(g, p)) for (const [a, b] of s.dashes) { const A = this.locate(pi, a[0], a[1]), B = this.locate(pi, b[0], b[1]); if (A && B) st.push({ a: A, b: B, pi, th: th * (s.hem ? 1.05 : 0.55) + 0.00025 }); } });
-    this.stitches = st; if (st.length) { const geo = new THREE.CapsuleGeometry(0.00028, 1, 2, 5); geo.rotateZ(Math.PI / 2); this.stitch = new THREE.InstancedMesh(geo, new THREE.MeshStandardMaterial({ roughness: 0.6 }), st.length); this.stitch.frustumCulled = false; this.stitch.receiveShadow = true; this.trims.add(this.stitch); } else this.stitch = null;
-    const B = []; for (const b of g.buttons || []) { const pi = g.pieces.findIndex(p => p.id === b.a.piece); if (pi < 0) continue; const l = this.locate(pi, b.a.x, b.a.y); if (l) B.push({ l, size: b.size || 1.1, th: fabricOf(g, g.pieces[pi].fabric).thick / 1000 }); } for (const b of g.studs || []) { const pi = g.pieces.findIndex(p => p.id === b.piece); if (pi < 0) continue; const l = this.locate(pi, b.x, b.y); if (l) B.push({ l, size: b.size || 1.1, th: fabricOf(g, g.pieces[pi].fabric).thick / 1000 }); }
-    this.buttons = B; if (B.length) { this.button = new THREE.InstancedMesh(buttonGeo(), new THREE.MeshPhysicalMaterial({ color: g.buttonColor || '#e9e6df', roughness: 0.28, clearcoat: 0.5 }), B.length); this.button.castShadow = true; this.button.frustumCulled = false; this.trims.add(this.button); } else this.button = null;
-    const Z = []; for (const s of g.seams) if (s.kind === 'zip') for (const [side, refs] of [['a', s.a], ['b', s.b]]) for (const r of refs) { const q = parseRef(r), pi = g.pieces.findIndex(p => p.id === q.piece), p = g.pieces[pi]; if (!p) continue; const i = p.pts.findIndex(e => e.id === q.edge); let f = flattenEdge(p.pts, i, true, 8); if (q.rev) f = f.slice().reverse(); const inn = q.rev ? -1 : 1; for (const [x, y, nx, ny] of walk(f, 0.42)) { const l = this.locate(pi, x + nx * inn * 0.02, y + ny * inn * 0.02), l2 = this.locate(pi, x + nx * inn * 0.6, y + ny * inn * 0.6); if (l && l2) Z.push({ l, l2, side }); } }
-    this.zips = Z; if (Z.length) { this.zip = new THREE.InstancedMesh(new THREE.BoxGeometry(0.0052, 0.0019, 0.0022), new THREE.MeshStandardMaterial({ color: g.zipColor || '#b9bcbe', metalness: 0.9, roughness: 0.32 }), Z.length); this.zip.castShadow = true; this.zip.frustumCulled = false; this.trims.add(this.zip); } else this.zip = null;
+    this.trims.clear(); this.grids = new Map(); const g = this.g, st = [], bias = biases(g), near = l => l.map(q => bias(g.pieces[q.pi])); g.pieces.forEach((p, pi) => { if (p.hidden || p.liningOf) return; const f = fabricOf(g, p.fabric), th = f.thick / 1000; const R = rollLines(p); for (const s of stitchPaths(g, p)) for (const [a, b] of s.dashes) { const back = R.some(l => acrossRoll(l, a[0], a[1]).over), A = this.locate(pi, a[0], a[1]), B = this.locate(pi, b[0], b[1]); if (A && B) st.push({ a: A, b: B, pi, th: (th * (s.hem ? 1.05 : 0.55) + 0.00025) * (back ? -1 : 1) }); } });
+    this.stitches = st; if (st.length) { const geo = new THREE.CapsuleGeometry(0.00028, 1, 2, 5); geo.rotateZ(Math.PI / 2); this.stitch = new THREE.InstancedMesh(geo, new THREE.MeshStandardMaterial({ roughness: 0.6 }), st.length); this.stitch.frustumCulled = false; this.stitch.receiveShadow = true; nearer(this.stitch, near(st)); this.trims.add(this.stitch); } else this.stitch = null;
+    const B = []; for (const b of g.buttons || []) { const pi = g.pieces.findIndex(p => p.id === b.a.piece); if (pi < 0) continue; const l = this.locate(pi, b.a.x, b.a.y); if (l) B.push({ l, pi, size: b.size || 1.1, th: fabricOf(g, g.pieces[pi].fabric).thick / 1000 }); } for (const b of g.studs || []) { const pi = g.pieces.findIndex(p => p.id === b.piece); if (pi < 0) continue; const l = this.locate(pi, b.x, b.y); if (l) B.push({ l, pi, size: b.size || 1.1, th: fabricOf(g, g.pieces[pi].fabric).thick / 1000 }); }
+    this.buttons = B; if (B.length) { this.button = new THREE.InstancedMesh(buttonGeo(), new THREE.MeshPhysicalMaterial({ roughness: 0.28, clearcoat: 0.5 }), B.length); this.button.castShadow = true; this.button.frustumCulled = false; nearer(this.button, near(B)); this.trims.add(this.button); } else this.button = null;
+    const Z = []; for (const s of g.seams) if (s.kind === 'zip') for (const [side, refs] of [['a', s.a], ['b', s.b]]) for (const r of refs) { const q = parseRef(r), pi = g.pieces.findIndex(p => p.id === q.piece), p = g.pieces[pi]; if (!p) continue; const i = p.pts.findIndex(e => e.id === q.edge); let f = flattenEdge(p.pts, i, true, 8); if (q.rev) f = f.slice().reverse(); const inn = q.rev ? -1 : 1; for (const [x, y, nx, ny] of walk(f, 0.42)) { const l = this.locate(pi, x + nx * inn * 0.02, y + ny * inn * 0.02), l2 = this.locate(pi, x + nx * inn * 0.6, y + ny * inn * 0.6); if (l && l2) Z.push({ l, l2, side, pi }); } }
+    this.zips = Z; if (Z.length) { this.zip = new THREE.InstancedMesh(new THREE.BoxGeometry(0.0052, 0.0019, 0.0022), new THREE.MeshStandardMaterial({ metalness: 0.9, roughness: 0.32 }), Z.length); this.zip.castShadow = true; this.zip.frustumCulled = false; nearer(this.zip, near(Z)); this.trims.add(this.zip); } else this.zip = null;
     this.colorTrims();
   }
-  colorTrims() { if (!this.stitch || !this.g) return; const c = new THREE.Color(), cs = this.g.pieces.map(p => { const f = fabricOf(this.g, p.fabric), h = {}; c.set(f.color || '#ccc').getHSL(h); return this.g.thread ? new THREE.Color(this.g.thread) : new THREE.Color().setHSL(h.h, h.s * 0.8, h.l > 0.5 ? h.l * 0.8 : Math.min(1, h.l * 1.25 + 0.06)); }); this.stitches.forEach((s, i) => this.stitch.setColorAt(i, cs[s.pi])); if (this.stitch.instanceColor) this.stitch.instanceColor.needsUpdate = true; if (this.button && this.g.buttonColor) this.button.material.color.set(this.g.buttonColor); if (this.zip && this.g.zipColor) this.zip.material.color.set(this.g.zipColor); this.dirty = true; }
+  colorTrims() { if (!this.g) return; const c = new THREE.Color(), cs = this.g.pieces.map(p => { const f = fabricOf(this.g, p.fabric), h = {}; c.set(f.color || '#ccc').getHSL(h); const th = trimsOf(this.g, p.id).thread; return th ? new THREE.Color(th) : new THREE.Color().setHSL(h.h, h.s * 0.8, h.l > 0.5 ? h.l * 0.8 : Math.min(1, h.l * 1.25 + 0.06)); }); if (this.stitch) this.stitches.forEach((s, i) => this.stitch.setColorAt(i, cs[s.pi])); if (this.stitch?.instanceColor) this.stitch.instanceColor.needsUpdate = true; for (const [mesh, list, k, plain] of [[this.button, this.buttons, 'buttonColor', '#e9e6df'], [this.zip, this.zips, 'zipColor', '#b9bcbe']]) if (mesh) { list.forEach((q, i) => mesh.setColorAt(i, c.set(trimsOf(this.g, this.g.pieces[q.pi]?.id || '')[k] || plain))); mesh.instanceColor.needsUpdate = true; } this.dirty = true; }
   moveTrims() {
     const a = new V3(), b = new V3(), n = new V3(), x = new V3(), z = new V3(), m = new M4();
     if (this.stitch) { this.stitches.forEach((s, i) => { this.point(s.a, a, s.th); this.point(s.b, b, s.th); x.subVectors(b, a); const l = x.length() || 1e-6; x.multiplyScalar(1 / l); this.normal(s.a, n); z.crossVectors(x, n).normalize(); n.crossVectors(z, x); m.makeBasis(x.multiplyScalar(l * 0.92), n, z).setPosition(a.add(b).multiplyScalar(0.5)); this.stitch.setMatrixAt(i, m); }); this.stitch.instanceMatrix.needsUpdate = true; }
@@ -174,6 +184,16 @@ function studio(r) { // softboxes in a pale room
   const p = new THREE.PMREMGenerator(r), t = p.fromScene(s, 0.03).texture; p.dispose(); return t;
 }
 function buttonGeo() { const s = new THREE.Shape(); s.absarc(0, 0, 0.5, 0, Math.PI * 2); for (const [x, y] of [[1, 1], [-1, 1], [-1, -1], [1, -1]]) { const h = new THREE.Path(); h.absarc(x * 0.11, y * 0.11, 0.055, 0, Math.PI * 2, true); s.holes.push(h); } const g = new THREE.ExtrudeGeometry(s, { depth: 0.1, bevelEnabled: true, bevelThickness: 0.06, bevelSize: 0.05, bevelOffset: -0.05, bevelSegments: 3, curveSegments: 20 }); g.translate(0, 0, -0.05); g.rotateX(-Math.PI / 2); return g; }
+// How far towards the eye each piece is drawn. What is worn under something else must never show through it: each garment lies clear of the one below
+function biases(g) {
+  const at = p => Math.floor((p.layer || 0) / 4), worn = Math.max(0, ...g.pieces.map(at));
+  return p => (worn ? at(p) * 0.007 + (p.layer || 0) % 4 * 0.001 : (p.layer || 0) * 0.0012) + (p.patchOf ? 0.005 : p.place?.over ? 0.012 : p.liningOf ? -0.006 : 0) * (at(p) < worn ? 0.5 : 1);
+}
+// buttons, stitches and zip teeth are drawn as near as the cloth they sit on
+function nearer(mesh, list) {
+  mesh.geometry.setAttribute('aBias', new THREE.InstancedBufferAttribute(new Float32Array(list), 1));
+  mesh.material.onBeforeCompile = sh => { sh.vertexShader = 'attribute float aBias;\n' + sh.vertexShader.replace('#include <project_vertex>', '#include <project_vertex>\n { vec4 bk = mvPosition; bk.z += aBias; vec4 pb = projectionMatrix * bk; gl_Position.z = pb.z / pb.w * gl_Position.w; }'); };
+}
 function* walk(f, step, s0 = 0) { let s = s0; for (let i = 1; i < f.length; i++) { const a = f[i - 1], b = f[i], l = Math.hypot(b[0] - a[0], b[1] - a[1]); if (!l) continue; const tx = (b[0] - a[0]) / l, ty = (b[1] - a[1]) / l; while (s < l) { yield [a[0] + tx * s, a[1] + ty * s, -ty, tx]; s += step; } s -= l; } }
 
 // topstitch rows: set by hand on an edge, or the usual finish for that kind of edge

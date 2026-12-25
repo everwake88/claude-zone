@@ -2,6 +2,7 @@
 import wasm from './cloth.wasm.js';
 import { fabricOf } from './fabrics.js';
 import { weld } from './mesh.js';
+import { acrossRoll, parseRef, rollLines } from './pattern.js';
 
 export async function createEngine() {
   const bin = Uint8Array.from(atob(wasm), c => c.charCodeAt(0));
@@ -15,10 +16,10 @@ export class Cloth {
   constructor(engine) { this.x = engine; this.o = { ...DEFAULTS }; this.seamT = 0; this.frames = 0; }
 
   // pos: vertex positions in metres. welded: sewn vertices become shared particles.
-  load(g, mesh, pos, body, { welded = false, vel } = {}) {
-    const X = this.x, { nv, nt, tris, uv, triPiece, pieceOf } = mesh; this.g = g; this.mesh = mesh; this.welded = welded; this.body = body;
+  load(g, mesh, pos, body, { welded = false, undone = false, vel } = {}) { // undone: sewn, but the buttons are still only pulled towards their holes
+    const X = this.x, { nv, nt, tris, uv, triPiece, pieceOf } = mesh; this.g = g; this.mesh = mesh; this.welded = welded; this.undone = undone; this.body = body;
     X.reset();
-    const W = welded ? weld(mesh, ['seam']) : { map: Int32Array.from({ length: nv }, (_, i) => i), n: nv }, map = this.map = W.map, n = this.n = W.n;
+    const W = welded ? weld(mesh, ['seam'], fastened(g, mesh, !undone)) : { map: Int32Array.from({ length: nv }, (_, i) => i), n: nv }, map = this.map = W.map, n = this.n = W.n;
     const fab = this.fab = g.pieces.map(p => ({ ...fabricOf(g, p.fabric), stiff: p.stiff || 1, grip: p.grip || 1, shrinkU: p.shrinkU ?? 1, shrinkV: p.shrinkV ?? 1, press: p.pressure || 0, layer: p.layer || 0, still: !!p.freeze, off: !!p.hidden }));
     // edges shared by two triangles bend
     const em = new Map(), E = [], bend = []; const area = new Float32Array(nt), mass = new Float32Array(n);
@@ -66,6 +67,7 @@ export class Cloth {
     // particles
     const P = v('P'), cnt = new Uint16Array(n), TH = v('TH'), FR = v('FR'), LY = v('LY'), Vv = v('V'); LY.fill(-1000); P.fill(0); v('PR').fill(0);
     for (let i = 0; i < nv; i++) { const p = map[i], f = fab[pieceOf[i]]; P[4 * p] += pos[3 * i]; P[4 * p + 1] += pos[3 * i + 1]; P[4 * p + 2] += pos[3 * i + 2]; cnt[p]++; TH[p] = Math.max(TH[p], Math.max(0.0018, f.thick / 1000 + 0.0008)); FR[p] = Math.max(FR[p], f.friction * f.grip); LY[p] = Math.max(LY[p], f.layer); }
+    const turned = this.turned = this.turns(g, mesh); for (const t of turned) LY[map[t.v]] = (LY[map[t.v]] & 2047) + (t.line ? 4096 : 2048);
     this.free = new Float32Array(n); for (let p = 0; p < n; p++) { const c = cnt[p] || 1; P[4 * p] /= c; P[4 * p + 1] /= c; P[4 * p + 2] /= c; this.free[p] = P[4 * p + 3] = mass[p] > 0 ? 1 / mass[p] : 0; }
     for (let i = 0; i < nv; i++) if (fab[pieceOf[i]].still) P[4 * map[i] + 3] = 0;
     if (vel) for (let i = 0; i < nv; i++) for (let c = 0; c < 3; c++) Vv[4 * map[i] + c] = vel[3 * i + c]; else Vv.fill(0);
@@ -76,7 +78,7 @@ export class Cloth {
     order.forEach((t, o) => {
       const [i, j, k] = tris.subarray(3 * t, 3 * t + 3), f = fab[triPiece[t]], ax = uv[2 * i], ay = uv[2 * i + 1], bx = uv[2 * j] - ax, by = uv[2 * j + 1] - ay, cx = uv[2 * k] - ax, cy = uv[2 * k + 1] - ay, D = bx * cy - cx * by || 1e-12;
       const u1 = cy / D, u2 = -by / D, v1 = -cx / D, v2 = bx / D; T.set([map[i], map[j], map[k], triPiece[t]], 4 * o); TB.set([-u1 - u2, u1, u2, 0, -v1 - v2, v1, v2, 0], 8 * o);
-      const A = area[t], st = Math.min(4, Math.sqrt(f.stiff)); TK.set([f.weft * A * st, f.warp * A * st, f.shear * A * st, f.limit, f.limit, f.shrinkU, f.shrinkV, A], 8 * o); TP[o] = f.press;
+      const A = area[t], st = Math.min(4, Math.sqrt(f.stiff)); TK.set([f.weft * A * st, f.warp * A * st, f.shear * A * st, f.limit, f.limit, f.shrinkU, f.shrinkV, A], 8 * o); const flap = turned.length && [i, j, k].every(v => LY[map[v]] >= 2048); TP[o] = f.press + (flap ? 9 : 0);
       const G = gathers.get(triPiece[t]); if (G) { // cloth beside elastic folds up finer than the mesh can show, so there it narrows freely
         const mx = ax + (bx + cx) / 3, my = ay + (by + cy) / 3; let best = 9, e; for (const q of G) { const d = Math.hypot(q[0] - mx, q[1] - my); if (d < best) { best = d; e = q; } }
         if (best < G.reach) { const near = 1 - best / G.reach, w = near * near * (3 - 2 * near), k = Math.max(0.02, 0.4 - w * 1.2); for (let c = 0; c < 2; c++) { const a2 = e[2 + c] ** 2, r = 1 - (1 - e[4]) * w * a2; TK[8 * o + 5 + c] *= r; TK[8 * o + 3 + c] += 1 - r; TK[8 * o + c] *= 1 - (1 - k) * a2; } }
@@ -100,21 +102,30 @@ export class Cloth {
     for (const s of g.seams) if (s.angle != null) for (const r of s.a) put(mesh.ids(r), s);
     return o;
   }
+  // cloth beyond a roll line (fold with `turn`): vertex, and the vertex it comes to lie on
+  turns(g, mesh) {
+    const o = []; g.pieces.forEach((p, pi) => { for (const R of rollLines(p)) {
+      const m = mesh.parts[pi], F = [], T = []; for (let i = 0; i < m.xy.length / 2; i++) { const x = m.xy[2 * i], y = m.xy[2 * i + 1], { d, foot, over } = acrossRoll(R, x, y); if (over) T.push([i, 2 * foot[0] - x, 2 * foot[1] - y]); else if (d <= 0.05) o.push({ v: m.v0 + i, on: -1, line: true }); else F.push(i); }
+      for (const [i, x, y] of T) { let b = 1.6, at = -1; for (const k of F) { const d = Math.hypot(m.xy[2 * k] - x, m.xy[2 * k + 1] - y); if (d < b) { b = d; at = k; } } o.push({ v: m.v0 + i, on: at < 0 ? -1 : m.v0 + at, d: b / 100, press: R.l.press ?? 1 }); } } }); return o;
+  }
   // points along every elastic edge: [x, y, direction x, y, ratio] by piece
   gathers(g, mesh) {
-    const o = new Map(), uv = mesh.uv; g.pieces.forEach((p, pi) => {
+    const o = new Map(), uv = mesh.uv, full = new Map(), run = refs => refs.reduce((s, q) => { const v = mesh.ids(q); for (let i = 1; i < v.length; i++) s += Math.hypot(uv[2 * v[i]] - uv[2 * v[i - 1]], uv[2 * v[i] + 1] - uv[2 * v[i - 1] + 1]); return s; }, 0);
+    for (const s of g.seams) if (!s.kind || s.kind === 'seam') { const a = run(s.a), b = run(s.b); for (const [q, x, y] of [[s.a, a, b], [s.b, b, a]]) if (x > y * 1.15 && y > 0) for (const e of q) { const k = parseRef(e).piece; full.set(k, [...(full.get(k) || []), [e, y / x]]); } } // the fuller side of a gathered seam
+    g.pieces.forEach((p, pi) => {
       const list = [], put = (ids, r) => { for (let i = 1; i < ids.length; i++) { const a = ids[i - 1], b = ids[i], dx = uv[2 * b] - uv[2 * a], dy = uv[2 * b + 1] - uv[2 * a + 1], l = Math.hypot(dx, dy) || 1; list.push([(uv[2 * a] + uv[2 * b]) / 2, (uv[2 * a + 1] + uv[2 * b + 1]) / 2, dx / l, dy / l, r]); list.step = l; } };
       p.pts.forEach(q => { if (q.elastic) put(mesh.ids(`${p.id}:${q.id}`), q.elastic.ratio); }); for (const l of p.lines || []) if (l.elastic) l.pts.forEach((_, i) => put(mesh.ids(`${p.id}/${l.id}:${i}`), l.elastic.ratio));
-      if (list.length) { list.reach = Math.max(0.05, list.step * 2.8); o.set(pi, list); }
+      for (const [e, k] of full.get(p.id) || []) put(mesh.ids(e), k);
+      if (list.length) { list.reach = Math.max(full.has(p.id) ? 0.09 : 0.05, list.step * 2.8); o.set(pi, list); }
     }); return o;
   }
-  // elastic, buttons and zips: [particle, particle, rest length m, stiffness N/m]
+  // elastic and pad stitches: [particle, particle, rest length m, stiffness N/m]
   lines(g, mesh, map) {
     const o = [], uv = mesh.uv, len = (a, b) => Math.hypot(uv[2 * a] - uv[2 * b], uv[2 * a + 1] - uv[2 * b + 1]);
     const elastic = (ids, e) => { for (let i = 1; i < ids.length; i++) { const l = len(ids[i - 1], ids[i]); if (l > 0) o.push(map[ids[i - 1]], map[ids[i]], l * e.ratio, (e.force ?? 14) / l); } };
     for (const p of g.pieces) { p.pts.forEach(q => { if (q.elastic) elastic(mesh.ids(`${p.id}:${q.id}`), q.elastic); }); for (const l of p.lines || []) if (l.elastic) l.pts.forEach((_, i) => elastic(mesh.ids(`${p.id}/${l.id}:${i}`), l.elastic)); }
-    if (this.welded) for (const s of mesh.seams) if (s.kind === 'zip' && !s.spec.open) { const n = s.pairs.length / 2, k0 = Math.floor(n * (1 - (s.spec.closed ?? 1))); for (let i = 0; i < n; i++) if (!s.spec.fromTop || i >= k0) o.push(map[s.pairs[2 * i]], map[s.pairs[2 * i + 1]], 0.003, 900); }
-    for (const b of g.buttons || []) if (b.on !== false) { const a = nearestV(mesh, g, b.a), c = nearestV(mesh, g, b.b); if (a >= 0 && c >= 0) o.push(map[a], map[c], 0.0025, 900); }
+    for (const t of this.turns(g, mesh)) if (t.on >= 0 && t.press) o.push(map[t.v], map[t.on], t.d + 0.0045, 3 * t.press); // pad stitching keeps a lapel down
+    if (this.undone) for (const [a, b] of buttonPairs(g, mesh)) o.push(map[a], map[b], 0.0025, 900);
     return o;
   }
 
@@ -151,6 +162,12 @@ export class Cloth {
     return { strain, stress, press };
   }
 }
+// what zips and buttons hold together, as vertex pairs. A tie between two edge points is far too weak to carry a garment, so they are joined like a seam
+export function fastened(g, mesh, buttons = true) {
+  const o = []; for (const s of mesh.seams) if (s.kind === 'zip' && !s.spec.open) { const n = s.pairs.length / 2, c = Math.round(n * (s.spec.closed ?? 1)); /* closed from the bottom up */ for (let i = 0; i < n; i++) if (s.spec.fromTop ? i >= n - c : i < c) o.push(s.pairs[2 * i], s.pairs[2 * i + 1]); }
+  return buttons ? o.concat(buttonPairs(g, mesh).flat()) : o;
+}
+const buttonPairs = (g, mesh) => (g.buttons || []).filter(b => b.on !== false).map(b => [nearestV(mesh, g, b.a), nearestV(mesh, g, b.b)]).filter(([a, b]) => a >= 0 && b >= 0);
 export function nearestV(mesh, g, q) { const i = g.pieces.findIndex(p => p.id === q.piece); if (i < 0) return -1; const m = mesh.parts[i]; let b = 1e9, r = -1; for (let k = 0; k < m.n; k++) { const d = (m.xy[2 * k] - q.x) ** 2 + (m.xy[2 * k + 1] - q.y) ** 2; if (d < b) { b = d; r = k + m.v0; } } return r; }
 function csr(l) { const o = new Int32Array(l.length + 1); let n = 0; l.forEach((a, i) => { o[i] = n; n += a.length; }); o[l.length] = n; const i = new Int32Array(n); n = 0; for (const a of l) for (const v of a) i[n++] = v; return { o, i }; }
 function sortedBy(n, f) { const k = Float32Array.from({ length: n }, (_, i) => f(i)); return Array.from({ length: n }, (_, i) => i).sort((a, b) => k[a] - k[b]); }

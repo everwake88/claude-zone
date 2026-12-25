@@ -41,7 +41,7 @@ function divideEdges(g, h) {
 const rnd = seed => () => { seed = (seed * 1664525 + 1013904223) >>> 0; return seed / 4294967296; };
 
 // one piece -> { xy:Float64Array, tri:Uint32Array, edge:Map(key -> vertex indices) }
-function meshPiece(p, div, h) {
+function meshPiece(p, div, h, spots) {
   const xs = [], ys = [], cons = [], edge = new Map(), grid = new Map(), key = (x, y) => Math.round(x * 50) + ',' + Math.round(y * 50);
   const vert = (x, y) => { for (const [dx, dy] of [[0, 0], [1, 0], [-1, 0], [0, 1], [0, -1]]) { const i = grid.get((Math.round(x * 50) + dx) + ',' + (Math.round(y * 50) + dy)); if (i != null && Math.hypot(xs[i] - x, ys[i] - y) < 0.025) return i; } xs.push(x); ys.push(y); grid.set(key(x, y), xs.length - 1); return xs.length - 1; };
   const put = k => { const e = div.edges.get(k); if (!e) return; const ids = div.frac.get(k).map(t => { const q = along(e.poly, t); return vert(q[0], q[1]); }); edge.set(k, ids); for (let i = 1; i < ids.length; i++) if (ids[i] !== ids[i - 1]) cons.push([ids[i - 1], ids[i]]); };
@@ -53,6 +53,8 @@ function meshPiece(p, div, h) {
   // inner points on a triangular lattice, kept clear of the outline
   const b = bounds(poly), r = rnd(7 + p.id.length * 131), cell = h, near = new Map(), ck = (x, y) => Math.floor(x / cell) + ',' + Math.floor(y / cell);
   for (let i = 0; i < xs.length; i++) { const k = ck(xs[i], ys[i]); (near.get(k) || near.set(k, []).get(k)).push(i); }
+  // buttons and buttonholes get a point of their own, so fastening them never pulls the cloth out of line
+  for (const [x, y] of spots) if (isIn(x, y) && !xs.some((q, i) => Math.hypot(q - x, ys[i] - y) < h * 0.3)) { const k = ck(x, y); (near.get(k) || near.set(k, []).get(k)).push(xs.length); xs.push(x); ys.push(y); }
   const dy = h * 0.866, first = xs.length;
   for (let j = 0, y = b.y0 + dy * 0.5; y < b.y1; y += dy, j++) for (let x = b.x0 + (j % 2 ? h * 0.5 : 0); x < b.x1; x += h) {
     const px = x + (r() - 0.5) * h * 0.24, py = y + (r() - 0.5) * h * 0.24; if (!isIn(px, py)) continue;
@@ -91,7 +93,7 @@ function turnCorners(tri, xy, cons) {
 export function buildMesh(g, h) {
   const div = divideEdges(g, h), parts = [], warnings = []; if (div.bad) warnings.push('seam-division');
   let nv = 0, nt = 0;
-  for (const p of g.pieces) { const m = meshPiece(p, div, h); m.piece = p.id; m.v0 = nv; m.t0 = nt; nv += m.xy.length / 2; nt += m.tri.length / 3; parts.push(m); }
+  for (const p of g.pieces) { const m = meshPiece(p, div, h, (g.buttons || []).filter(b => b.on !== false).flatMap(b => [b.a, b.b]).filter(q => q.piece === p.id).map(q => [q.x, q.y])); m.piece = p.id; m.v0 = nv; m.t0 = nt; nv += m.xy.length / 2; nt += m.tri.length / 3; parts.push(m); }
   const uv = new Float32Array(nv * 2), xy = new Float32Array(nv * 2), pieceOf = new Uint16Array(nv), tris = new Uint32Array(nt * 3), triPiece = new Uint16Array(nt);
   parts.forEach((m, pi) => {
     const p = g.pieces[pi], a = (p.grain || 0) * Math.PI / 180, c = Math.cos(a), s = Math.sin(a), n = m.xy.length / 2;
@@ -115,10 +117,11 @@ export function buildMesh(g, h) {
   return { h, parts, nv, nt, uv, xy, pieceOf, tris, triPiece, seams, ids, chain, warnings };
 }
 
-// merges sewn vertices into shared particles
-export function weld(mesh, kinds = ['seam']) {
+// merges sewn vertices into shared particles; `more` adds pairs that are joined some other way (zips, buttons)
+export function weld(mesh, kinds = ['seam'], more = []) {
   const par = new Int32Array(mesh.nv).map((_, i) => i), find = i => { while (par[i] !== i) i = par[i] = par[par[i]]; return i; };
-  for (const s of mesh.seams) if (kinds.includes(s.kind)) for (let i = 0; i < s.pairs.length; i += 2) { const a = find(s.pairs[i]), b = find(s.pairs[i + 1]); if (a !== b) par[Math.max(a, b)] = Math.min(a, b); }
+  const join = l => { for (let i = 0; i < l.length; i += 2) { const a = find(l[i]), b = find(l[i + 1]); if (a !== b) par[Math.max(a, b)] = Math.min(a, b); } };
+  for (const s of mesh.seams) if (kinds.includes(s.kind)) join(s.pairs); join(more);
   const map = new Int32Array(mesh.nv).fill(-1); let n = 0;
   for (let i = 0; i < mesh.nv; i++) { const r = find(i); if (map[r] < 0) map[r] = n++; map[i] = map[r]; }
   return { map, n };

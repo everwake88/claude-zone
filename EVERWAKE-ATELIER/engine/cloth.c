@@ -134,6 +134,7 @@ static void bodyWalk(f32 s) {
 }
 
 /* ---- self and layer contact candidates ---- */
+#define TURN 2048 /* added to the layer of cloth that is folded back over a roll line; twice for the line itself, which never touches its own flap */
 static void clothNormals(void) {
   for (i32 i = 0; i < w.nv; i++) st(w.VN + 4 * i, sp(0));
   for (i32 t = 0; t < w.nt; t++) { i32 *q = w.T + 4 * t; V a = ld(w.P + 4 * q[0]), n = xyz(cr3(sb(ld(w.P + 4 * q[1]), a), sb(ld(w.P + 4 * q[2]), a))); for (i32 k = 0; k < 3; k++) st(w.VN + 4 * q[k], ad(ld(w.VN + 4 * q[k]), n)); }
@@ -158,10 +159,12 @@ static void selfSearch(f32 cell, f32 margin) {
         if (dt3(d, d) > rad || q[0] == i || q[1] == i || q[2] == i) continue;
         i32 near = 0; for (i32 k = w.NO[i]; k < w.NO[i + 1]; k++) { i32 m = w.NI[k]; if (m == q[0] || m == q[1] || m == q[2]) { near = 1; break; } }
         if (near) continue;
-        f32 o[3]; V e = xyz(sb(P, closest(P, a, b, c, o))); f32 l = dt3(e, e); i32 li = w.LY[i], lt = w.LY[q[0]];
-        f32 reach = li != lt ? margin * 2.f : margin; if (l > reach * reach) continue;
+        f32 o[3]; V e = xyz(sb(P, closest(P, a, b, c, o))); f32 l = dt3(e, e); i32 li = w.LY[i], lt = w.LY[q[0]], ti = li >= TURN, tt = lt >= TURN || w.LY[q[1]] >= TURN || w.LY[q[2]] >= TURN; if (li >= 2 * TURN) { if (tt || w.LY[q[0]] == w.LY[i]) continue; li -= 2 * TURN; ti = 0; } if (lt >= 2 * TURN) { lt -= 2 * TURN; tt = w.LY[q[1]] / TURN == 1 || w.LY[q[2]] / TURN == 1; } else if (lt < TURN) tt = w.LY[q[1]] / TURN == 1 || w.LY[q[2]] / TURN == 1; if (ti) li -= TURN; if (lt >= TURN) lt -= TURN;
+        f32 reach = li != lt || ti != tt ? margin * 2.f : margin; if (l > reach * reach) continue;
         V n = xyz(cr3(sb(b, a), sb(c, a))); f32 s = dt3(e, n);
-        if (li != lt) { f32 al = dt3(n, ld(w.VN + 4 * i)), nl = sq(dt3(n, n)); if (al > 0.25f * nl) s = li > lt ? 1.f : -1.f; }
+        if (ti != tt) { /* a lapel or collar turned back lies face to face with what it covers */
+          if (dt3(n, ld(w.VN + 4 * i)) < -0.25f * sq(dt3(n, n))) s = (ti ? lt - li : li - lt) > 0 ? -1.f : 1.f; /* unless a higher layer closes over it */ }
+        else if (li != lt) { f32 al = dt3(n, ld(w.VN + 4 * i)), nl = sq(dt3(n, n)); if (al > 0.25f * nl) s = (li > lt) != ti ? 1.f : -1.f; }
         else if (hasOld) for (i32 k = qO[i]; k < qO[i + 1]; k++) if (qA[2 * k + 1] == t) { s = qS[k]; break; }
         if (np_ < npMax && got < 14) { pA[2 * np_] = i; pA[2 * np_ + 1] = t; pS[np_] = s >= 0 ? 1.f : -1.f; np_++; got++; }
       }

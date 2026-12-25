@@ -22,10 +22,10 @@ Then open `http://localhost:8080`. Add `?lang=ar` for Arabic, `?new=jeans` to st
 
 | Step | What you can do |
 | --- | --- |
-| Garment | 20 ready garments drafted to the body, each with its own shape controls. Blank pattern. DXF import. Up to three garments worn together. |
+| Garment | 51 ready garments drafted to the body, from T-shirts to a notched-lapel blazer, abayas, thobe and bisht, each with its own shape controls. Search by name in either language or filter by kind. Blank pattern. DXF import. Up to three garments worn together, each with its own thread, buttons and zip. |
 | Body | Woman or man, XS to XXL or your own measurements. Poses, walking, wind, skin tone. |
 | Pattern | Points, curves, edges, new pieces, darts, inside lines, splitting, mirrored pairs, seams with ease, seam allowance, grain, layers, interfacing, elastic. |
-| Fabric | 22 cloths with weight, stretch, bend and thickness. Change any property. Colours, prints, colourways, shrinkage. |
+| Fabric | 26 cloths with weight, stretch, bend and thickness. Change any property. Colours, prints, colourways, shrinkage. |
 | Details | Logo, pictures and words on the cloth, topstitching, buttons, zips. |
 | Check | Stretch, tension, pressure and room maps on the garment. Room around the body. Finished measurements. Seams that do not match. |
 | Output | Photo, turning and walking video, DXF (AAMA/ASTM), SVG, printable pattern (A4, A3, Letter, plotter), size table, tech pack, marker with fabric use and cost, GLB, USDZ, OBJ, animated OBJ + MDD. |
@@ -37,7 +37,8 @@ Every size is graded from the size chart, and a change you make by hand is carri
 - **A sewn sample still decides.** The cloth values are typical for each kind of fabric. They are
   not measured from your roll. For a closer match, change the values under Fabric, Physical
   properties until the cloth behaves like yours.
-- Many tight layers, heavy padding and very complex tailoring are less exact than in CLO.
+- Many tight layers, heavy padding and very complex tailoring are less exact than in CLO. The blazer
+  and coat are cut in one layer: no canvas, shoulder pads or lining inside.
 - CLO's own project files (`.zprj`, `.zpac`) cannot be opened. Bring patterns across as DXF.
 - Trims are buttons and zips. There is no library of buckles, laces or shoes.
 - No shared online workspace: send the saved file to work on the same design elsewhere.
@@ -50,12 +51,21 @@ No build step: plain JavaScript modules, plus the cloth engine compiled from C.
 | --- | --- |
 | `engine/cloth.c` | The cloth engine. `build.sh` compiles it to `web/js/cloth.wasm.js` (needs clang and wasm-ld). |
 | `web/js/body.js` | The mannequin: measurements, poses, walk. |
-| `web/js/pattern.js`, `drafts.js`, `spec.js` | Pattern pieces and seams, the 20 garments, sizes and measurements. |
+| `web/js/pattern.js`, `drafts.js`, `spec.js` | Pattern pieces and seams, the garment library, sizes and measurements. |
+| `web/js/blocks.js`, `styles.js` | The building blocks (sleeves, collars, lapels, cuffs, pockets, yokes, tiers) and the garments made from them. |
 | `web/js/mesh.js`, `arrange.js`, `sim.js`, `dress.js` | From flat pieces to cloth on the body. |
 | `web/js/outfit.js` | Several garments on one body. |
 | `web/js/outputs.js`, `techpack.js`, `model3d.js` | Files for the cutting room, the factory and 3D programs. |
 | `web/js/app.js`, `panels.js`, `plan.js`, `view3d.js` | The screen: state, side panel, pattern table, 3D view. |
 | `web/js/i18n.js` | Every word on screen, in English and Arabic. |
+
+### Adding a garment
+
+Write it in `styles.js` from the blocks in `blocks.js`, add its id to `ORDER` in `drafts.js`, and put a
+picture of it at `web/img/garments/<id>.webp`. The tests fail if a name, picture or shelf is missing.
+A fold line with `turn: 1` or `-1` is a roll line: the cloth beyond it lies back on the piece, as in a
+lapel. A seam whose one side is over 15% longer is gathered. Closed zips and buttons are joined like
+seams, after the fronts have been laid over each other.
 
 ## Tests
 
@@ -66,8 +76,10 @@ cd EVERWAKE-ATELIER && node --test --test-concurrency=2 tests/*.test.mjs
 ```
 
 They check the sizes against the tape, the shape of the legs, every garment in every size, DXF
-written and read back, the marker for overlaps, and then really sew garments and outfits and check
-that they stay on. `node tests/drape.mjs` prints the drape of all 22 cloths.
+written and read back, the marker for overlaps, and then really sew the garments and some outfits and
+check that they stay on, that zips and buttons close, and that lapels and collars lie where they
+should. One file at a time is quicker while working: `node --test tests/sew-tailoring.test.mjs`.
+`node tests/drape.mjs` prints the drape of all 26 cloths.
 
 ## Licences
 

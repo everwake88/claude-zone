@@ -13,7 +13,7 @@ import { L, nm, num, qty, setLang, t } from './i18n.js';
 import { btn, closeMenu, h, ibtn, icon, menu, numIn, pickFile, seg, sel, toast, toggle } from './ui.js';
 import * as store from './store.js';
 import { panels } from './panels.js';
-import { combine, only, owner, without } from './outfit.js';
+import { TRIMS, combine, only, owner, without } from './outfit.js';
 
 const small = () => matchMedia('(max-width: 820px)').matches, H = { fast: 2.4, normal: 1.7, fine: 1.15 }, uid = () => Date.now().toString(36).slice(-6) + Math.floor(Math.random() * 46656).toString(36);
 export const S = {
@@ -40,8 +40,8 @@ A.load = async (o, first) => { if (o?.format !== 'everwake-atelier' || !o.g?.pie
 // look: colours only; shape: cloth follows; layout: pieces moved on the table
 A.edit = (what, fn, { sim = true, before } = {}) => { const b = before || snap(); fn(S.g); if (S.cws) keepColours(); A.push(b); P.set(S.g, { keep: true }); if (sim) simulate(); paint(); bars(); panel(); };
 A.look = (fn, done, before) => { fn(S.g); keepColours(); P.draw(); paint(); if (done) { A.push(before); panel(); } };
-function keepColours() { const c = S.cws?.[S.cw]; if (!c) return; for (const [k, f] of Object.entries(S.g.fabrics)) c.fabrics[k] = { color: f.color, print: clone(f.print) }; for (const k of ['thread', 'buttonColor', 'zipColor']) c[k] = S.g[k]; }
-export function wear(i) { const c = S.cws[i]; S.cw = i; for (const [k, f] of Object.entries(c.fabrics)) if (S.g.fabrics[k]) { S.g.fabrics[k].color = f.color; if (f.print) S.g.fabrics[k].print = clone(f.print); else delete S.g.fabrics[k].print; } for (const k of ['thread', 'buttonColor', 'zipColor']) if (c[k]) S.g[k] = c[k]; else delete S.g[k]; paint(); P.draw(); }
+function keepColours() { const c = S.cws?.[S.cw]; if (!c) return; for (const [k, f] of Object.entries(S.g.fabrics)) c.fabrics[k] = { color: f.color, print: clone(f.print) }; for (const k of [...TRIMS, 'trims']) c[k] = clone(S.g[k]); }
+export function wear(i) { const c = S.cws[i]; S.cw = i; for (const [k, f] of Object.entries(c.fabrics)) if (S.g.fabrics[k]) { S.g.fabrics[k].color = f.color; if (f.print) S.g.fabrics[k].print = clone(f.print); else delete S.g.fabrics[k].print; } for (const k of [...TRIMS, 'trims']) if (c[k]) S.g[k] = clone(c[k]); else delete S.g[k]; paint(); P.draw(); }
 A.wear = wear;
 const paint = () => { if (V?.m) V.paint(shown()).then(() => { V.dirty = true; }); }; A.paint = paint;
 // the pieces in the order of the cloth on screen; one just deleted stays as a hidden stand-in until the cloth is rebuilt
@@ -58,6 +58,7 @@ function relayer(base) { const main = base.pieces.find(p => !owner(p.id)), was =
 A.wearWith = async kind => {
   const before = snap(), n = Math.max(1, ...S.extra.map(e => +e.pre.slice(1, -1))) + 1, e = { pre: `g${n}_`, kind, options: defaults(kind) }, extra = [...S.extra, e], base = await drafts(S.options, extra), add = q => owner(q) === e.pre;
   S.g = clone(S.g); relayer(base); const nw = clone(base); S.g.pieces.push(...nw.pieces.filter(p => add(p.id))); S.g.seams.push(...nw.seams.filter(q => add(q.id))); (S.g.buttons ??= []).push(...nw.buttons.filter(b => add(b.a.piece))); (S.g.studs ??= []).push(...nw.studs.filter(b => add(b.piece))); for (const k in nw.fabrics) if (add(k)) { S.g.fabrics[k] = nw.fabrics[k]; for (const c of S.cws || []) c.fabrics[k] = { color: nw.fabrics[k].color }; }
+  (S.g.trims ??= {})[e.pre] = nw.trims[e.pre]; for (const c of S.cws || []) (c.trims ??= {})[e.pre] = clone(nw.trims[e.pre]);
   S.base = base; S.extra = extra; A.who = e.pre; A.push(before); P.set(S.g); A.gallery = false; simulate(true); refresh();
 };
 A.takeOff = async pre => { const before = snap(), extra = S.extra.filter(e => e.pre !== pre), base = await drafts(S.options, extra); S.g = without(clone(S.g), pre); relayer(base); S.base = base; S.extra = extra; for (const c of S.cws || []) for (const k in c.fabrics) if (owner(k) === pre) delete c.fabrics[k]; if (A.who === pre) A.who = ''; A.push(before); P.select?.(null); P.set(S.g); simulate(true); refresh(); };

@@ -22,14 +22,17 @@ export class Plan {
   poly(p, s) { return s.line ? p.lines.find(l => l.id === s.line)?.pts || [] : p.pts; }
   // lay new pieces out in rows, bodies first
   place() {
-    const g = this.g, todo = g.pieces.filter(p => !p.at); if (!todo.length) return; const done = g.pieces.filter(p => p.at); let y0 = 0;
-    if (done.length) { y0 = Infinity; for (const p of done) { const b = bounds(allowanceOutline(p)); y0 = Math.min(y0, p.at.y + b.y0); } y0 -= 8; }
-    const boxes = todo.map(p => ({ p, b: bounds(allowanceOutline(p)) })), tot = boxes.reduce((s, q) => s + (q.b.w + 5) * (q.b.h + 7), 0), W = Math.max(Math.sqrt(tot * 1.15), ...boxes.map(q => q.b.w)); let x = 0, y = y0, row = [], h = 0;
+    const g = this.g, todo = g.pieces.filter(p => !p.at); if (!todo.length) return; const span = l => l.reduce((e, p) => { const b = bounds(allowanceOutline(p)); return { x0: Math.min(e.x0, p.at.x + b.x0), y0: Math.min(e.y0, p.at.y + b.y0), x1: Math.max(e.x1, p.at.x + b.x1), y1: Math.max(e.y1, p.at.y + b.y1) }; }, { x0: 1e9, y0: 1e9, x1: -1e9, y1: -1e9 }), old = g.pieces.some(p => p.at) && span(g.pieces.filter(p => p.at));
+    const boxes = todo.map(p => ({ p, b: bounds(allowanceOutline(p)) })), tot = boxes.reduce((s, q) => s + (q.b.w + 5) * (q.b.h + 7), 0), W = Math.max(Math.sqrt(tot * 1.15), ...boxes.map(q => q.b.w)); let x = 0, y = 0, row = [], h = 0;
     const flush = () => { let k = 0; for (const q of row) { q.p.at = { x: k - q.b.x0, y: y - q.b.y1 - (h - q.b.h) * 0 , r: 0 }; k += q.b.w + 5; } y -= h + 7; x = 0; row = []; h = 0; };
     for (const q of boxes.sort((a, b) => (a.p.liningOf ? 1 : 0) - (b.p.liningOf ? 1 : 0) || Math.round((b.b.h - a.b.h) / 12))) { if (row.length && x + q.b.w > W) flush(); row.push(q); x += q.b.w + 5; h = Math.max(h, q.b.h); } flush();
+    if (old) { // beside or below what is already there, whichever can be shown larger
+      const e = span(todo), w = e.x1 - e.x0, t = e.y1 - e.y0, ow = old.x1 - old.x0, ot = old.y1 - old.y0, A = (this.w || 1) / (this.hgt || 1), beside = Math.max((ow + 14 + w) / A, Math.max(ot, t)) < Math.max(Math.max(ow, w) / A, ot + 8 + t);
+      const dx = beside ? old.x1 + 14 - e.x0 : old.x0 - e.x0, dy = beside ? old.y1 - e.y1 : old.y0 - 8 - e.y1; for (const p of todo) { p.at.x += dx; p.at.y += dy; }
+    }
   }
   extent() { const e = { x0: 1e9, y0: 1e9, x1: -1e9, y1: -1e9 }; for (const p of this.g.pieces) for (const q of allowanceOutline(p)) { const [x, y] = this.toW(p, q[0], q[1]); e.x0 = Math.min(e.x0, x); e.x1 = Math.max(e.x1, x); e.y0 = Math.min(e.y0, y); e.y1 = Math.max(e.y1, y); } return e; }
-  fit(pad = 34) { if (!this.g || !this.w) { this.unfit = true; return; } this.unfit = false; const e = this.g.pieces.length ? this.extent() : { x0: 0, y0: 0, x1: 130, y1: 110 }, tb = this.insets || { top: 0, bottom: 0 }; const H = this.hgt - tb.top - tb.bottom; this.z = Math.max(0.6, Math.min(24, (this.w - pad * 2) / (e.x1 - e.x0), (H - pad * 2) / (e.y1 - e.y0))); this.ox = this.w / 2 - (e.x0 + e.x1) / 2 * this.z; this.oy = tb.top + H / 2 + (e.y0 + e.y1) / 2 * this.z; this.draw(); }
+  fit(pad = 34) { if (!this.g || !this.w) { this.unfit = true; return; } this.unfit = false; const e = this.g.pieces.length ? this.extent() : { x0: 0, y0: 0, x1: 130, y1: 110 }, tb = this.insets || { top: 0, bottom: 0 }; const H = this.hgt - tb.top - tb.bottom; this.z = Math.max(0.3, Math.min(24, (this.w - pad * 2) / (e.x1 - e.x0), (H - pad * 2) / (e.y1 - e.y0))); this.ox = this.w / 2 - (e.x0 + e.x1) / 2 * this.z; this.oy = tb.top + H / 2 + (e.y0 + e.y1) / 2 * this.z; this.draw(); }
   toW(p, x, y) { const a = p.at, [u, v] = rot(x, y, (a.r || 0) * Math.PI / 180); return [u + a.x, v + a.y]; }
   toP(p, x, y) { const a = p.at; return rot(x - a.x, y - a.y, -(a.r || 0) * Math.PI / 180); }
   S(x, y) { return [this.ox + x * this.z, this.oy - y * this.z]; }

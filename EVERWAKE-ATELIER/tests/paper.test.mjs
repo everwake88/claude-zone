@@ -1,12 +1,14 @@
 // Bodies, patterns, sizes and files: everything that can be checked without sewing.
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import { GROUP } from '../web/js/blocks.js';
 import { Body, MEASURES, SIZES, SIZE_CHART, sizeSpec } from '../web/js/body.js';
 import { GARMENTS, draft } from '../web/js/drafts.js';
 import { area, checkSeams, clone, outline } from '../web/js/pattern.js';
 import { buildMesh } from '../web/js/mesh.js';
 import { gradeNest, poms } from '../web/js/spec.js';
-import { combine, only, without } from '../web/js/outfit.js';
+import { combine, only, setTrim, trimsOf, without } from '../web/js/outfit.js';
 import { cutList, fromDXF, markerItems, markerPDF, nest, patternPDF, placeXY, toDXF, zip } from '../web/js/outputs.js';
 import { bodyData } from './help.mjs';
 
@@ -37,3 +39,5 @@ test('marker: everything placed, inside the cloth, nothing overlaps', () => { co
 test('printable pattern and zip open as such', () => { const n = nested('trousers', ['M']); for (const paper of ['a4', 'a3', 'letter', 'plot']) { const p = patternPDF(n, { paper }); assert.equal(new TextDecoder().decode(p.bytes.slice(0, 5)), '%PDF-'); assert.ok(p.pages >= 1); } const z = zip([['a.txt', 'hello']]); assert.deepEqual([...z.slice(0, 4)], [80, 75, 3, 4]); });
 
 test('an outfit comes apart into the garments it was made of', () => { const a = draft('tshirt', M.maleM.m, {}), b = draft('jeans', M.maleM.m, {}), o = combine([{ pre: '', kind: 'tshirt', g: a }, { pre: 'g2_', kind: 'jeans', g: b }]); assert.equal(o.pieces.length, a.pieces.length + b.pieces.length); const j = only(o, 'g2_'); assert.deepEqual(j.pieces.map(p => p.id), b.pieces.map(p => p.id)); assert.deepEqual(j.seams.map(s => [s.id, s.a, s.b]), b.seams.map(s => [s.id, s.a, s.b])); assert.deepEqual(Object.keys(j.fabrics), Object.keys(b.fabrics)); assert.equal(without(o, 'g2_').pieces.length, a.pieces.length); const top = Math.min(...o.pieces.filter(p => !p.id.startsWith('g2_')).map(p => p.layer || 0)), under = Math.max(...o.pieces.filter(p => p.id.startsWith('g2_')).map(p => p.layer || 0)); assert.ok(top > under, 'the shirt lies over the jeans'); });
+test('library: every garment has a place on the shelf, both names and a picture', () => { const ids = new Set(Object.values(GROUP).map(g => g.id)), dir = new URL('../web/img/garments/', import.meta.url); assert.ok(kinds.length > 50); for (const k of kinds) { const G = GARMENTS[k]; assert.ok(ids.has(G.group.id), k); assert.ok(G.name.en && /[\u0600-\u06ff]/.test(G.name.ar), k); assert.ok(fs.statSync(new URL(k + '.webp', dir)).size > 800, k); } for (const g of Object.values(GROUP)) assert.ok(g.short.en && g.short.ar && g.en && g.ar); assert.equal(new Set(kinds.map(k => GARMENTS[k].name.en)).size, kinds.length); assert.equal(new Set(kinds.map(k => GARMENTS[k].name.ar)).size, kinds.length); });
+test('each garment of an outfit keeps its own thread, buttons and zip', () => { const a = draft('trucker', M.maleM.m, {}), b = draft('coat', M.maleM.m, {}), o = combine([{ pre: '', kind: 'trucker', g: a }, { pre: 'g2_', kind: 'coat', g: b }]); assert.equal(trimsOf(o, 'frontL').buttonColor, a.buttonColor); assert.equal(trimsOf(o, 'g2_frontL').buttonColor, b.buttonColor); assert.notEqual(a.buttonColor, b.buttonColor); setTrim(o, 'g2_', 'buttonColor', '#112233'); assert.equal(o.buttonColor, a.buttonColor); assert.equal(only(o, 'g2_').buttonColor, '#112233'); assert.equal(only(o, 'g2_').thread, b.thread); assert.equal(only(o, '').buttonColor, a.buttonColor); assert.equal(without(o, 'g2_').trims, undefined); });

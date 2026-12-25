@@ -38,12 +38,14 @@ function curve(hull, d) {
 }
 
 // place = { on, at, x, y, ref, gap, group, ... }
-//   on:   torso | armL | armR | legL | legR | pantL | pantR | neck | head | flat | cone
+//   on:   torso | armL | armR | legL | legR | pantL | pantR | neck | collar | head | sheet | flat | cone
 //   at:   0 front, .25 wearer's left, .5 back, .75 right (fraction of the way round)
 //   x, y: the pattern point that lands there; ref: height on the body (hps, waist, hips, crotch, bust, neck or a number)
 export function arrange(g, mesh, F) {
   const out = new Float32Array(mesh.nv * 3), groups = {}, H = r => typeof r === 'number' ? r : F[r];
   const layerGap = p => { const l = p.layer || 0, worn = l > 3 ? Math.floor(l / 4) : 0; return (p.place.gap ?? 2) + (l - worn * 4) * 1.3 + worn * 1.2; }; // every garment worn under this one takes four layers
+  // a tailored collar whose fronts are gone goes round the neck like any other
+  if (g.pieces.some(p => p.place?.on === 'collar')) g = { ...g, pieces: g.pieces.map(p => p.place?.on === 'collar' && !p.place.front.every(id => g.pieces.find(q => q.id === id)?.place?.fold) ? { ...p, place: { ...p.place, on: 'neck' } } : p) };
   // total width of everything on the same ring, by height
   for (const p of g.pieces) {
     const pl = p.place; if (!pl || !['torso', 'pantL', 'pantR', 'armL', 'armR', 'legL', 'legR', 'neck', 'head'].includes(pl.on)) continue;
@@ -62,14 +64,25 @@ export function arrange(g, mesh, F) {
     const hp = perimeter(F.torsoHull), d = Math.max(G.gap, (widthAt(G, kY) - hp) / (2 * Math.PI)) + extra, c = curve(F.torsoHull, d); cache.set(ck, c); return c;
   };
   const between = (G, Y, s) => { const a = Math.floor(Y / 2) * 2, f = (Y - a) / 2, A = torso(G, a), B = torso(G, a + 2), p = A.at(s * A.P / 1), q = B.at(s * B.P / 1); return [lerp(p[0], q[0], f), lerp(p[1], q[1], f)]; };
-  const torsoPt = (G, pl, x, y) => { const Y = H(pl.ref) + (pl.dy || 0) + y - pl.y, a = Math.floor(Y / 2) * 2, f = (Y - a) / 2, A = torso(G, a), B = torso(G, a + 2), p = A.at(pl.at * A.P + x - pl.x), q = B.at(pl.at * B.P + x - pl.x); return [lerp(p[0], q[0], f), Y, lerp(p[1], q[1], f)]; };
+  // `wrap` pulls narrower (stretch) cloth all the way round; `over` starts outside the garment it closes on
+  const worn = y => { let w = 0; for (const [k, g] of Object.entries(groups)) if (k.startsWith('torso|') && !k.includes('belt')) w = Math.max(w, widthAt(g, y)); return w; };
+  const torsoPt = (G, pl, x, y) => {
+    const Y = H(pl.ref) + (pl.dy || 0) + y - pl.y, a = Math.floor(Y / 2) * 2, f = (Y - a) / 2, more = pl.over ? (G.over ??= Math.max(0, (worn(a) - perimeter(F.torsoHull)) / (2 * Math.PI) - G.gap) + 3) : pl.lift || 0, A = torso(G, a, more), B = torso(G, a + 2, more), s = C => pl.wrap ? Math.max(1, C.P / (widthAt(G, Y) || C.P)) : 1, p = A.at(pl.at * A.P + (x - pl.x) * s(A)), q = B.at(pl.at * B.P + (x - pl.x) * s(B)); return [lerp(p[0], q[0], f), Y, lerp(p[1], q[1], f)]; };
   void between;
+  // a front whose lapel is already turned back over the roll line pl.fold = [from, to, side]
+  const turnedPt = (G, pl, up, most) => { const [A, B, sg] = pl.fold, L = Math.hypot(B[0] - A[0], B[1] - A[1]), nx = (B[1] - A[1]) / L, ny = -(B[0] - A[0]) / L, l0 = pl.lift || 0; return (x, y) => { const s = ((x - A[0]) * nx + (y - A[1]) * ny) * sg; return s <= 0 ? torsoPt(G, pl, x, y) : torsoPt(G, { ...pl, lift: l0 + Math.min(most, s * up) }, x - 2 * s * nx * sg, y - 2 * s * ny * sg); }; };
 
   const tube = (A, dir, c, R, x, t) => { const r = cross(mul(c, -1), mul(dir, -1)), a = x / R; return add(add(A, mul(dir, t)), add(mul(c, Math.cos(a) * R), mul(r, Math.sin(a) * R))); };
   mesh.parts.forEach((m, pi) => {
     const p = g.pieces[pi], pl = p.place || { on: 'flat', x: 0, y: 0 }, G = groups[(pl.on.startsWith('pant') ? 'torso' : pl.on) + '|' + (pl.group ?? p.layer ?? 0)], gap = layerGap({ place: pl, layer: p.layer });
     let fn;
-    if (pl.on === 'torso') fn = (x, y) => torsoPt(G, pl, x, y);
+    if (pl.on === 'torso' && pl.fold) { // a lapel starts already turned back over its roll line
+      fn = turnedPt(G, pl, 0.7, 1.4);
+    } else if (pl.on === 'collar') { // tailored collar: over the fronts it lies where it was drawn, behind it stands round the neck and falls over
+      const S = pl.front.map(id => g.pieces.find(q => q.id === id)), GF = S.map(q => groups['torso|' + (q.place.group ?? q.layer ?? 0)]), on = S.map((q, i) => turnedPt(GF[i], { ...q.place, lift: 0.6 }, 0.8, 2)), J = F.j('neck'), Y0 = H(pl.ref) + (pl.dy || 0), R0 = pl.width / (2 * Math.PI) + pl.gap, neck = F.ring(Y0 - 0.5, Y0 + 4, F.body.trunk(), 0.2).filter(q => Math.abs(q[0]) < 9), zb = Math.min(...neck.map(q => q[1])), zc = zb + R0 * 1.02 - pl.gap - 1.6;
+      fn = (x, y) => { const s = x > 0 ? 1 : 0, ax = -Math.abs(x), qx = pl.E[0] + pl.d[0] * ax + pl.p[0] * y, qy = pl.E[1] + pl.d[1] * ax + pl.p[1] * y, k = smooth((ax - pl.nk + 9) / 10), a = on[s](s ? -qx : qx, qy); if (k <= 0) return a;
+        const h = y > pl.stand ? 2 * pl.stand - y : y, R = R0 + (y > pl.stand ? Math.min(1.8, (y - pl.stand) * 0.8) : 0), t = x / R0 + Math.PI, b = [J[0] + Math.sin(t) * R, Y0 + h * 0.97 + Math.cos(t) * R * pl.slope, zc + Math.cos(t) * R * 1.02 + h * 0.2]; return a.map((v, c) => lerp(v, b[c], k)); };
+    } else if (pl.on === 'torso') fn = (x, y) => torsoPt(G, pl, x, y);
     else if (pl.on === 'cone') { // flared panel cut from a ring: pl.cx, pl.cy centre of the ring, pl.r inner radius, pl.span total angle of all panels
       const c0 = curve(F.torsoHull, gap), Y0 = H(pl.ref) + (pl.dy || 0), k = pl.span / (2 * Math.PI), sn = Math.min(k, 0.4), cs = Math.sqrt(1 - sn * sn), flutes = Math.max(4, Math.round(2 + k * 8));
       fn = (x, y) => {
@@ -78,6 +91,9 @@ export function arrange(g, mesh, F) {
         const C = c0.P + 2 * Math.PI * (r - pl.r) * sn, rho = Math.max(1, r * pl.span / C), A = r > pl.r ? C / (Math.PI * flutes) * Math.sqrt(rho * rho - 1) * 0.7 : 0, o = ((r - pl.r) * sn + A * (1 + Math.cos(u * flutes * 2 * Math.PI)) * Math.min(1, (r - pl.r) / 8)) * sg;
         return [q[0] + n[0] * o, Y0 - (r - pl.r) * cs, q[1] + n[2] * o];
       };
+    } else if (pl.on === 'sheet') { // cut in one with the sleeves: lies flat in front of or behind the outstretched arms
+      const X = F.torsoHull.map(q => q[0]), Z = F.torsoHull.map(q => q[1]), cw = Math.max(...X), z0 = Math.min(...Z), z1 = Math.max(...Z), sh = F.j('shoulderL'), wr = F.j('wristL'), back = pl.side === 'back' ? -1 : 1, Y0 = H(pl.ref) + (pl.dy || 0);
+      fn = (x, y) => { const a = Math.abs(x), s = smooth((a - cw + 2) / 14), az = lerp(sh[2], wr[2], clamp((a - sh[0]) / (wr[0] - sh[0]), 0, 1)), mid = lerp((z0 + z1) / 2, az, s), half = lerp((z1 - z0) / 2, 7, s) + gap; return [x * back, Y0 + y - pl.y, mid + half * back]; };
     } else if (pl.on.startsWith('arm')) {
       const s = pl.on.at(-1), A = F.j('shoulder' + s), B = F.j('wrist' + s), dir = norm(sub(B, A)), sg = s === 'L' ? 1 : -1;
       const c = norm(cross([0, 0, sg], dir)), cc = c[1] < 0 ? mul(c, -1) : c, w = F.body.armW[s], r = F.limb('shoulder' + s, 'wrist' + s, w);
@@ -88,7 +104,7 @@ export function arrange(g, mesh, F) {
       const m2 = G.leg?.[pl.on];
       const legPt = (x, Y) => {
         const e = m2?.get(Math.round(Y)) || nearest(m2, Y), q = axis(Y), rr = r(clamp((hip[1] - Y) / (hip[1] - ank[1]) * l, 8, l)), R = Math.max(rr + gap, (e ? e.w : 0) / (2 * Math.PI)); let xm = pl.x; if (e && e[p.id]) xm = (e[p.id][0] + e[p.id][1]) / 2;
-        const a = (x - xm) / R + (back ? Math.PI : 0); return [q[0] + Math.sin(a) * R, Y, q[1] + Math.cos(a) * R];
+        const a = (x - xm) / R * (pl.wrap && e ? Math.max(1, 2 * Math.PI * R / e.w) : 1) + (back ? Math.PI : 0); return [q[0] + Math.sin(a) * R, Y, q[1] + Math.cos(a) * R];
       };
       if (pl.on.startsWith('leg')) fn = (x, y) => { const Y = Y0 + y - pl.y, q = axis(Y), R = Math.max(r(clamp((hip[1] - Y) / (hip[1] - ank[1]) * l, 8, l)) + gap, widthAt(G, Y, 2) / (2 * Math.PI)); const a = (x - pl.x) / R + pl.at * 2 * Math.PI; return [q[0] + Math.sin(a) * R, Y, q[1] + Math.cos(a) * R]; };
       else { const yc = pl.crotch; void sg; fn = (x, y) => { const Y = Y0 + y - pl.y, k = smooth((yc + 7 - y) / 9), A = torsoPt(G, pl, x, y), B = legPt(x, Y); return [lerp(A[0], B[0], k), Y, lerp(A[2], B[2], k)]; }; }
