@@ -23,10 +23,11 @@ Then open `http://localhost:8080`. Add `?lang=ar` for Arabic, `?new=jeans` to st
 | Step | What you can do |
 | --- | --- |
 | Garment | 51 ready garments drafted to the body, from T-shirts to a notched-lapel blazer, abayas, thobe and bisht, each with its own shape controls. Search by name in either language or filter by kind. Blank pattern. DXF import. Up to three garments worn together, each with its own thread, buttons and zip. |
-| Body | Woman or man, XS to XXL or your own measurements. Poses, walking, wind, skin tone. |
+| Body | Woman or man, XS to XXL or your own measurements. Wind, skin tone. Standing, walking, jogging, sitting on a stool and more, chosen on the 3D view; the cloth is worked out again for every move. |
+| Hand | Take the cloth anywhere on the garment and pull it. It follows smoothly, slides over itself without tangling and falls back when you let go. |
 | Pattern | Points, curves, edges, new pieces, darts, inside lines, splitting, mirrored pairs, seams with ease, seam allowance, grain, layers, interfacing, elastic. |
-| Inside | The blazer and coat have a lining, front facings, chest canvas, shoulder pads, an under collar and its canvas. Choose no lining, an upper-part lining or a full one, no, half or full canvas, and pads from 0 to 2.5 cm. The lining is a cloth of its own that hangs inside the shell, the canvas stiffens the chest and the pads lift the shoulder. See the inside turns the garment around to show it. |
-| Fabric | 28 cloths with weight, stretch, bend and thickness. Change any property. Colours, prints, colourways, shrinkage. |
+| Inside | The blazer and coat have a lining, front facings, chest canvas, shoulder pads, an under collar and its canvas. Choose no lining, an upper-part lining or a full one, no, half or full canvas, and pads from 0 to 2.5 cm. The lining is a cloth of its own that hangs inside the shell, the canvas stiffens the chest and the pads lift the shoulder. The bomber and varsity jackets have a quilted lining. When you change a shell piece by hand, its lining, facing and canvas change with it. See the inside turns the garment around to show it. |
+| Fabric | 29 cloths with weight, stretch, bend and thickness. Change any property. Colours, prints, colourways, shrinkage. |
 | Details | Logo, pictures and words on the cloth, topstitching, buttons, zips. |
 | Check | Stretch, tension, pressure and room maps on the garment. Room around the body. Finished measurements. Seams that do not match. |
 | Output | Photo, turning and walking video, DXF (AAMA/ASTM), SVG, printable pattern (A4, A3, Letter, plotter), size table, tech pack, marker with fabric use and a cost with its own price for each cloth, GLB, USDZ, OBJ, animated OBJ + MDD. |
@@ -38,12 +39,12 @@ Every size is graded from the size chart, and a change you make by hand is carri
 - **A sewn sample still decides.** The cloth values are typical for each kind of fabric. They are
   not measured from your roll. For a closer match, change the values under Fabric, Physical
   properties until the cloth behaves like yours.
-- Many tight layers, heavy padding and very complex tailoring are less exact than in CLO. Only the
-  blazer and coat have an inside. Pads and canvas act on the shell, they are not shapes you can
-  see. The under collar and collar canvas are cut and listed but not drawn in 3D.
-- A lined jacket can show a few stray dots of lining along its edges, and a small nick where the
-  lapel or collar turns. In See the inside a line of the shell shows past the lining at the outline.
-- A change you draw on a shell piece by hand is not carried to its lining. Change the lining too.
+- Many tight layers, heavy padding and very complex tailoring are less exact than in CLO. The blazer,
+  coat, bomber and varsity have an inside, other jackets are unlined. A quilted lining is drawn on the
+  inside of its shell and does not hang by itself. Pads and canvas act on the shell, they are not
+  shapes you can see. The under collar and collar canvas are cut and listed but not drawn in 3D.
+- Sitting on a long lined coat bunches the part under the body. The hem of the padded jacket dips a
+  little at the centre front.
 - CLO's own project files (`.zprj`, `.zpac`) cannot be opened. Bring patterns across as DXF.
 - Trims are buttons and zips. There is no library of buckles, laces or shoes.
 - No shared online workspace: send the saved file to work on the same design elsewhere.
@@ -60,6 +61,7 @@ No build step: plain JavaScript modules, plus the cloth engine compiled from C.
 | `web/js/blocks.js`, `styles.js` | The building blocks (sleeves, collars, lapels, cuffs, pockets, yokes, tiers) and the garments made from them. |
 | `web/js/inside.js` | What a tailored garment has inside: lining, facings, canvas, under collar, shoulder pads. |
 | `web/js/mesh.js`, `arrange.js`, `sim.js`, `dress.js` | From flat pieces to cloth on the body. |
+| `web/js/fine.js` | The smooth surface the cloth is drawn on: four triangles for each one that is calculated. |
 | `web/js/outfit.js` | Several garments on one body. |
 | `web/js/outputs.js`, `techpack.js`, `model3d.js` | Files for the cutting room, the factory and 3D programs. |
 | `web/js/app.js`, `panels.js`, `plan.js`, `view3d.js` | The screen: state, side panel, pattern table, 3D view. |
@@ -84,8 +86,9 @@ cd EVERWAKE-ATELIER && node --test --test-concurrency=2 tests/*.test.mjs
 They check the sizes against the tape, the shape of the legs, every garment in every size, DXF
 written and read back, the marker for overlaps, and then really sew the garments and some outfits and
 check that they stay on, that zips and buttons close, and that lapels and collars lie where they
-should, that a lining stays inside its shell and that shoulder pads lift the shoulder. One file at a time is quicker while working: `node --test tests/sew-tailoring.test.mjs`.
-`node tests/drape.mjs` prints the drape of all 28 cloths.
+should, that a lining stays inside its shell and follows a change made by hand, that shoulder pads lift the
+shoulder, that pulled cloth falls back without a tangle and that waistbands hold while walking. One file at a time is quicker while working: `node --test tests/sew-tailoring.test.mjs`.
+`node tests/drape.mjs` prints the drape of all 29 cloths.
 
 ## Licences
 

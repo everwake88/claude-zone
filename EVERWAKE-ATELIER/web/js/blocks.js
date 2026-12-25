@@ -82,7 +82,7 @@ export function hemBand(g, h, ratio, fabric = 'trim', chain = HEM, open = false)
 // a piece laid on top of another and stitched down along some of its edges
 export function patch(g, parent, id, name, pts, sewn, x = {}) {
   const p = piece(g, parent), q = { id, name, pts: pts.map(a => P(...a)), lines: [], grain: 0, fabric: x.fabric || 'main', layer: (p.layer || 0) + 1, place: { ...p.place, gap: (p.place.gap ?? 2) + 0.9, solo: true }, patchOf: parent, ...(x.piece || {}) };
-  p.lines.push({ id, kind: 'stitch', closed: true, pts: q.pts.map(a => ({ ...a })) }); g.pieces.push(q);
+  p.lines.push({ id, kind: 'stitch', closed: true, patch: true, pts: q.pts.map(a => ({ ...a })) }); g.pieces.push(q);
   for (const e of sewn) g.seams.push(S(id + '-' + e, [`${id}:${e}`], [`${parent}/${id}:${q.pts.findIndex(a => a.id === e)}`], { patch: true }));
   return q;
 }
@@ -248,7 +248,7 @@ export function vRib(g, m, drop, h, ratio = 0.93) {
 // a pocket or fastening flap: held by its top edge only
 export function flap(g, parent, id, name, [x0, x1, y, h], x = {}) {
   const p = piece(g, parent), c = x.point ?? 1, mid = (x0 + x1) / 2, a = name.ar;
-  p.lines.push({ id, kind: 'stitch', pts: [P('a', x1, y), P('b', x0, y)] });
+  p.lines.push({ id, kind: 'stitch', patch: true, pts: [P('a', x1, y), P('b', x0, y)] });
   g.pieces.push({ id, name: N(name.en, a), pts: [P('b1', x0, y - h + c), P('b2', mid, y - h), P('r', x1, y - h + c), P('top', x1, y), P('l', x0, y)], lines: [], grain: 0, fabric: x.fabric || 'main', stiff: x.stiff ?? 3, layer: (p.layer || 0) + 2, place: { ...p.place, gap: (p.place.gap ?? 2) + 1.2, solo: true }, patchOf: parent });
   g.seams.push(S(id + '-top', [`${id}:top`], [`${parent}/${id}:0`], { patch: true })); if (x.stud !== false) (g.studs ??= []).push({ id: id + 's', piece: id, x: mid, y: y - h + c + 1.2, size: x.stud ?? 1.3 });
 }

@@ -51,3 +51,5 @@ export function fineMove(F, P, out = F.pos) {
       out[o] = (P[a] + P[b]) / 2 + h * nx; out[o + 1] = (P[a + 1] + P[b + 1]) / 2 + h * ny; out[o + 2] = (P[a + 2] + P[b + 2]) / 2 + h * nz; } }
   return out;
 }
+// every picture of a move on the drawn surface, for files
+export const fineFrames = (F, frames) => frames.map(P => fineMove(F, P, new Float32Array(F.nv * 3)));

@@ -2,15 +2,17 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { measures } from './help.mjs';
-import { draft } from '../web/js/drafts.js';
-import { fineMesh, fineMove, fineWeld } from '../web/js/fine.js';
+import { GARMENTS, draft } from '../web/js/drafts.js';
+import { FABRICS } from '../web/js/fabrics.js';
+import { fineFrames, fineMesh, fineMove, fineWeld } from '../web/js/fine.js';
 import { follow } from '../web/js/inside.js';
 import { buildMesh } from '../web/js/mesh.js';
-import { chainLength, checkSeams, clone, outline } from '../web/js/pattern.js';
-import { cutList } from '../web/js/outputs.js';
+import { chainLength, checkSeams, clone, outline, refPolyline } from '../web/js/pattern.js';
+import { cutList, toMDD, toOBJ } from '../web/js/outputs.js';
 import { syncPair } from '../web/js/plan.js';
+import { HAND } from '../web/js/textures.js';
 
-const M = await measures('male', 'M'), get = (g, id) => g.pieces.find(p => p.id === id), at = (g, id, k) => get(g, id).pts.find(q => q.id === k);
+const M = await measures('male', 'M'), W = await measures('female', 'M'), get = (g, id) => g.pieces.find(p => p.id === id), at = (g, id, k) => get(g, id).pts.find(q => q.id === k);
 const flat = m => { const P = new Float32Array(m.nv * 3); for (let i = 0; i < m.nv; i++) { P[3 * i] = m.xy[2 * i] / 100; P[3 * i + 1] = m.xy[2 * i + 1] / 100; } return P; };
 
 test('the drawn surface has four triangles for one, and flat cloth stays flat', () => {
@@ -34,4 +36,16 @@ test('bomber and varsity: a quilted lining, cut like any other but part of its s
 });
 test('jeans: scoop pockets, yoke and one fly', () => {
   const g = draft('jeans', M, {}), ids = id => (get(g, id).lines || []).map(l => l.id), L = ids('frontL'), R = ids('frontR'); const solo = get(g, 'frontL').lines.filter(l => l.solo); assert.equal(solo.length, 1); assert.ok(!R.includes(solo[0].id)); assert.ok(L.length > 1 && R.length === L.length - 1); for (const p of g.pieces) for (const l of p.lines || []) if (l.seam) for (const q of l.pts) { const o = outline(p), xs = o.map(a => a[0]), ys = o.map(a => a[1]); assert.ok(q.x > Math.min(...xs) - 0.1 && q.x < Math.max(...xs) + 0.1 && q.y > Math.min(...ys) - 0.1 && q.y < Math.max(...ys) + 0.1, `${p.id} ${l.id}`); }
+});
+test('a change to one side is mirrored without losing the pockets of the other', () => {
+  const line = (g, r) => JSON.stringify(refPolyline(g, r)?.map(v => v.map(x => +x.toFixed(4) + 0)));
+  for (const [k, G] of Object.entries(GARMENTS)) { const g = draft(k, G.gender === 'female' ? W : M, {}); for (const p of g.pieces) { const q = p.pair && get(g, p.pair); if (!q) continue; const refs = g.seams.flatMap(s => [...s.a, ...s.b]).map(r => r.replace('-', '')).filter(r => /^[^/:]+/.exec(r)[0] === q.id), was = refs.map(r => line(g, r)), n = q.lines?.length; syncPair(p, q); refs.forEach((r, i) => assert.equal(line(g, r), was[i], `${k}: ${r}`)); assert.equal(q.lines?.length, n, `${k}: ${q.id} keeps its own lines and gets no new ones`); } }
+  const g = draft('coat', M, {}), p = get(g, 'frontL'), q = get(g, 'frontR'); for (const v of p.lines.find(l => l.id === 'pocketL').pts) v.y -= 5; syncPair(p, q); const y = l => Math.max(...l.pts.map(v => v.y)); assert.ok(Math.abs(y(p.lines.find(l => l.id === 'pocketL')) - y(q.lines.find(l => l.id === 'pocketR'))) < 1e-9, 'a pocket moved on one side moves on the other');
+});
+test('nylon is a smooth plain weave and every cloth has a weave that can be drawn', () => {
+  assert.equal(FABRICS.nylon.weave, 'plain'); for (const [k, f] of Object.entries(FABRICS)) assert.ok(HAND[f.weave], `${k}: ${f.weave}`);
+});
+test('a walk saved for other programs has the points of the drawn surface in every picture', () => {
+  const g = draft('aline', W, {}), m = buildMesh(g, 2.4), f = fineMesh(m); fineWeld(f, Int32Array.from({ length: m.nv }, (_, i) => i)); const P = flat(m), Q = P.map((x, i) => i % 3 === 2 ? x + 0.1 : x), L = fineFrames(f, [P, Q]), obj = toOBJ(f, L[0], g), mdd = toMDD(L, 30), v = new DataView(mdd.buffer, mdd.byteOffset);
+  assert.equal(obj.split('\n').filter(l => l.startsWith('v ')).length, f.nv); assert.equal(v.getInt32(0), 2); assert.equal(v.getInt32(4), f.nv); assert.notEqual(L[0], L[1]); assert.ok(Math.abs(L[1][2] - L[0][2] - 0.1) < 1e-5);
 });
