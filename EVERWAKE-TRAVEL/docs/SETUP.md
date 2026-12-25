@@ -24,6 +24,10 @@ PostgreSQL 16 (what it is tested on; no extensions to install).
    **On Supabase** no terminal is needed: open **SQL Editor**, paste all of
    [`everwake_travel_setup.sql`](../everwake_travel_setup.sql) and press **Run**. It is the same
    migrations in one file. The last line answers *Everwake Travel is ready*, 64 tables.
+   **In a project another product already uses**, then run
+   [`database/supabase_user.sql`](../database/supabase_user.sql) the same way. It gives Travel its
+   own user, which reads nothing outside `travel`, and shows its password once. In the pooler
+   addresses, write `everwake_travel.PROJECT-REF` in place of `postgres.PROJECT-REF`. Run it again after every update.
 3. Let the dashboard and n8n reach it, over TLS. If your host's addresses change (Vercel's
    do), use a strong password and TLS, or a pooler such as PgBouncer in **transaction** mode.
 
