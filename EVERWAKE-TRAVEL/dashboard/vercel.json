@@ -1,0 +1,5 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "regions": ["arn1"],
+  "functions": { "src/app/api/engine/media/route.ts": { "maxDuration": 90 }, "src/app/api/cron/route.ts": { "maxDuration": 60 } }
+}

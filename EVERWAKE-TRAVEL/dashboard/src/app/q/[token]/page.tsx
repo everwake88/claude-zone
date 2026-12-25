@@ -1,0 +1,45 @@
+import type { Metadata } from 'next';
+import { cache } from 'react';
+import { headers } from 'next/headers';
+import { Check, Minus } from 'lucide-react';
+import { termText } from '@/lib/words';
+import { getT, meOrNull } from '@/lib/auth';
+import { forPublic } from '@/lib/db';
+import { platform } from '@/lib/engine';
+import { dateTime, day, dots, money, nightsText, people, range } from '@/lib/format';
+import { Frame, Gone, agencyName, waLink, type AgencyCard } from '@/components/public/Frame';
+import { Days, Way, type Day, type Step } from '@/components/public/Way';
+import { AutoPrint, Book, Extras, Offer, PriceBar, PriceCard, Refuse } from '@/components/public/Offer';
+import { PrintButton } from '@/components/client';
+type Item = Step & { id: string; price: number; optional: boolean; images?: string[]; to_confirm: boolean; cancellation?: string[] };
+type View = { lang: string; note: string; items: Item[]; newer: string | null; rooms: number; title: string; total: number; adults: number; child_ages: number[]; agency: AgencyCard; images: string[]; number: string; status: string; booking: { number: string; token: string } | null; deposit: number; currency: string; customer: string; discount: number; itinerary: Day[]; inclusions: string[]; exclusions: string[]; list_price: number; start_date: string | null; end_date: string | null; to_confirm: boolean; valid_until: string; timezone: string };
+type P = { params: Promise<{ token: string }>; searchParams: Promise<{ print?: string }> };
+// a colleague looking, and the preview a chat app makes of the link, are not the customer opening it
+const read = cache(async (token: string) => { const ua = (await headers()).get('user-agent') ?? ''; const robot = /bot|whatsapp|facebookexternalhit|preview|telegram|slack|crawl|spider/i.test(ua); const count = !robot && !(await meOrNull()); return forPublic((d) => d.val<View | null>('select travel.quote_view($1, $2)', [token, count])); });
+export async function generateMetadata({ params }: P): Promise<Metadata> {
+  const v = await read((await params).token); if (!v) return { title: 'Everwake Travel' }; const { lang } = await getT(); const base = (await platform())?.dashboard_url; const pic = v.images?.[0] ?? v.items.find((i) => i.images?.[0])?.images?.[0]; const text = dots([range(v.start_date, v.end_date, lang), money(v.total, v.currency)]);
+  return { title: { absolute: `${v.title} · ${agencyName(v.agency, lang)}` }, description: text, ...(base ? { metadataBase: new URL(base) } : {}), openGraph: { title: v.title, description: text, siteName: agencyName(v.agency, lang), ...(pic ? { images: [pic] } : {}) } };
+}
+export default async function Page({ params, searchParams }: P) {
+  const { token } = await params; const v = await read(token); const { lang, t } = await getT(); if (!v) return <Gone t={t} />;
+  const open = ['draft', 'sent', 'viewed'].includes(v.status); const main = v.items.filter((i) => !i.optional), extra = v.items.filter((i) => i.optional); const kids = v.child_ages?.length ?? 0; const nights = v.start_date && v.end_date ? Math.round((Date.parse(v.end_date) - Date.parse(v.start_date)) / 864e5) : 0;
+  const pic = v.images?.[0] ?? main.find((i) => i.images?.[0])?.images?.[0]; const first = v.customer.split(' ')[0]; const wa = waLink(v.agency, t(`Hello, about offer ${v.number}`, `مرحباً، بخصوص العرض ${v.number}`)); const rules = main.filter((i) => i.cancellation?.length); const name = (i: Item) => (lang === 'ar' && i.title_ar ? i.title_ar : i.title);
+  const until = open ? t(`This price holds until ${dateTime(v.valid_until, lang, v.timezone)}.`, `السعر ساري حتى ${dateTime(v.valid_until, lang, v.timezone)}.`) : '';
+  const steps: Step[] = main.map((i) => ({ ...i, image: i.kind === 'hotel' || i.kind === 'activity' ? i.images?.[0] : null, foot: i.to_confirm ? <p className="text-[14.5px] text-muted">{t('We confirm this one with the supplier once you book.', 'نؤكد هذا البند مع المورد بعد حجزك.')}</p> : null }));
+  const seen = new Set<string>(pic ? [pic] : []); for (const s of steps) if (s.image) { if (seen.has(s.image)) s.image = null; else seen.add(s.image); }
+  const body = <>
+    <section className={`pub-hero ${pic ? '' : 'low'}`}>{pic && <div className="pic"><img src={pic} alt="" fetchPriority="high" /></div>}<div className="say"><h1 dir="auto">{v.title}</h1><p className="text-[18px]">{dots([v.start_date && range(v.start_date, v.end_date, lang), nights > 0 && nightsText(nights, lang), people(v.adults + kids, lang)])}</p><p className="text-[clamp(26px,3vw,34px)] font-semibold leading-tight">{money(v.total, v.currency)}</p>
+      {v.booking ? <p><a className="underline underline-offset-4" href={`/t/${v.booking.token}`}>{t(`Booked as ${v.booking.number}. Open your trip`, `تم الحجز برقم ${v.booking.number}. افتح رحلتك`)}</a></p> : <p>{first ? t(`Prepared for ${v.customer}. ${until}`, `مُعد خصيصاً لـ ${v.customer}. ${until}`) : until}</p>}</div></section>
+    {!open && !v.booking && <div className="pub-w pt-8"><div className="note sign"><p>{v.newer ? <>{t('There is a newer version of this offer.', 'توجد نسخة أحدث من هذا العرض.')} <a className="link" href={`/q/${v.newer}`}>{t('Open the new one', 'افتح النسخة الجديدة')}</a></> : v.status === 'expired' ? <>{t('This price has expired. Ask for today’s price and it comes back to you in the same chat.', 'انتهت صلاحية هذا السعر. اطلب سعر اليوم وسيصلك في نفس المحادثة.')} {wa && <a className="link" href={wa}>{t('Ask on WhatsApp', 'اسأل على واتساب')}</a>}</> : t('This offer is closed. The agency can make you another one.', 'هذا العرض مغلق. يمكن للشركة إعداد عرض آخر لك.')}</p></div></div>}
+    <div className="pub-w pub-sec pub-two"><div className="grid gap-10">{v.note && <p className="text-[18px] leading-[1.7] whitespace-pre-line max-w-[60ch]" dir="auto">{v.note}</p>}<section className="grid gap-7"><h2>{t('Your trip, from door to door', 'رحلتك خطوة بخطوة')}</h2><Way steps={steps} lang={lang} t={t} /></section></div>
+      {open ? <PriceCard>{wa && <a className="btn no-print" href={wa}>{t('Ask us on WhatsApp', 'اسألنا على واتساب')}</a>}<PrintButton className="btn quiet sm">{t('Save as PDF', 'حفظ PDF')}</PrintButton></PriceCard> : <aside className="pub-stick rounded-2xl bg-well p-6 grid gap-1"><p className="text-ink-2">{t('Total for everyone', 'الإجمالي للجميع')}</p><p className="text-[32px] font-semibold">{money(v.total, v.currency)}</p></aside>}</div>
+    {open && extra.length > 0 && <section className="bg-well keep"><div className="pub-w pub-sec grid gap-7"><div className="grid gap-1.5"><h2>{t('Add to it, if you like', 'أضف إليها ما تحب')}</h2><p className="text-ink-2">{t('Not in the total until you choose it.', 'لا تُحسب في الإجمالي إلا إذا اخترتها.')}</p></div><Extras /></div></section>}
+    {v.itinerary?.length > 0 && <section className="pub-w pub-sec grid gap-8"><h2>{t('Day by day', 'يوم بيوم')}</h2><Days days={v.itinerary} lang={lang} t={t} /></section>}
+    {(v.inclusions?.length > 0 || v.exclusions?.length > 0 || rules.length > 0) && <section className="pub-w pb-14 grid gap-10 md:grid-cols-2 md:gap-14">
+      {v.inclusions?.length > 0 && <div className="grid gap-4 content-start"><h2>{t('In the price', 'السعر يشمل')}</h2><ul className="plain">{v.inclusions.map((x) => <li key={x}><Check aria-hidden /><span dir="auto">{x}</span></li>)}</ul></div>}{v.exclusions?.length > 0 && <div className="grid gap-4 content-start"><h2>{t('Not in the price', 'السعر لا يشمل')}</h2><ul className="plain no">{v.exclusions.map((x) => <li key={x}><Minus aria-hidden /><span dir="auto">{x}</span></li>)}</ul></div>}
+      {rules.length > 0 && <div className="grid gap-4 content-start md:col-span-2"><h2>{t('If your plans change', 'إذا تغيرت خططك')}</h2><dl className="grid gap-3 md:grid-cols-2 md:gap-x-14">{rules.map((i) => <div key={i.id}><dt className="font-medium"><bdi>{name(i)}</bdi></dt><dd className="text-ink-2" dir="auto">{i.cancellation!.map((x) => termText(x, lang)).join('. ')}</dd></div>)}</dl></div>}</section>}
+    {open && <section id="book" className="bg-well no-print scroll-mt-4"><div className="pub-w pub-sec grid gap-8 md:grid-cols-2 md:gap-16"><div className="grid gap-4 content-start"><h2>{t('Book this trip', 'احجز هذه الرحلة')}</h2><p className="max-w-[46ch]">{t('Nothing is paid here. We confirm every part with the hotel and the airline first, then send you how to pay the deposit. You follow it all on one page.', 'لن تدفع شيئاً هنا. نؤكد كل جزء مع الفندق وشركة الطيران أولاً، ثم نرسل لك طريقة دفع العربون. وتتابع كل شيء في صفحة واحدة.')}</p><Refuse /></div><Book /></div></section>}
+  </>;
+  const sp = await searchParams;
+  return <Frame agency={v.agency} lang={lang} t={t} path={`/q/${token}`}>{open ? <Offer info={{ token, total: v.total, list: v.list_price, deposit: v.deposit, currency: v.currency, adults: v.adults, children: kids, known: [], until, extras: extra.map((i) => ({ id: i.id, title: name(i), about: i.about, price: i.price, image: i.images?.[0] })) }}>{body}<PriceBar /></Offer> : body}<AutoPrint on={sp.print === '1'} /></Frame>;
+}

@@ -1,0 +1,18 @@
+'use client';
+import { useState, useTransition } from 'react';
+import { connectorColumns, saveMapping } from '@/actions/connect';
+import { Form, Spin, Submit, toast, useT } from '../client';
+import { In } from '../ui';
+import { Mapper, type Col } from './Mapper';
+const MODEL: Record<string, string> = { hotels: 'product.template', services: 'product.template', packages: 'product.template', customers: 'res.partner', suppliers: 'res.partner', bookings: 'sale.order' };
+const FILTER: Record<string, string> = { suppliers: '[["supplier_rank", ">", 0]]', customers: '[["customer_rank", ">", 0]]', bookings: '[["state", "in", ["sale", "done"]]]' };
+export function MapForm({ id, kind, entity, m, ai }: { id: string; kind: string; entity: string; m?: { source: string; fields: Record<string, string>; filter?: unknown[]; list?: string }; ai: boolean }) {
+  const t = useT(); const [source, setSource] = useState(m?.source ?? (kind === 'odoo' ? MODEL[entity] ?? '' : '')); const [cols, setCols] = useState<Col[] | null>(null); const [map, setMap] = useState<Record<string, string>>(m?.fields ?? {}); const [busy, start] = useTransition();
+  const look = () => start(async () => { const fd = new FormData(); fd.set('id', id); fd.set('entity', entity); fd.set('source', source); const r = await connectorColumns(null, fd); if (!r?.ok) { toast(r?.error ?? '?', true); return; } const d = r.data as { cols: Col[]; guess: Record<string, string> }; setCols(d.cols); setMap((v) => ({ ...d.guess, ...Object.fromEntries(Object.entries(v).filter(([, x]) => x)) })); });
+  return <Form action={saveMapping} closeTo={`/integrations/${id}`}><input type="hidden" name="id" value={id} /><input type="hidden" name="entity" value={entity} /><input type="hidden" name="fields" value={JSON.stringify(Object.fromEntries(Object.entries(map).filter(([, v]) => v && v !== '=')))} />
+    <label className="field"><span className="label">{kind === 'odoo' ? t('Odoo model', 'نموذج Odoo') : kind === 'rest' ? t('Path of the list', 'مسار القائمة') : kind === 'postgres' ? t('Table, or a SELECT', 'الجدول أو استعلام SELECT') : t('Link to this sheet, when it is not the main one', 'رابط هذا الجدول إن كان غير الأساسي')}</span>{kind === 'postgres' ? <textarea name="source" className="textarea ltr font-mono text-[13px]" rows={4} value={source} onChange={(e) => setSource(e.target.value)} placeholder="select id, name, city from hotels" /> : <input name="source" className="input ltr" value={source} onChange={(e) => setSource(e.target.value)} placeholder={kind === 'odoo' ? 'product.template' : kind === 'rest' ? '/hotels' : 'https://docs.google.com/spreadsheets/…'} />}</label>
+    {kind === 'odoo' && <In name="filter" className="ltr" label={t('Only these records', 'هذه السجلات فقط')} defaultValue={m?.filter ? JSON.stringify(m.filter) : FILTER[entity] ?? ''} hint={t('An Odoo filter. Leave it empty for all.', 'شرط Odoo. اتركه فارغاً للكل.')} />}{kind === 'rest' && <In name="list" className="ltr" label={t('Field that holds the list', 'الحقل الذي يحمل القائمة')} defaultValue={m?.list ?? ''} hint={t('Empty finds it by itself', 'فارغ: يُكتشف تلقائياً')} />}
+    {!cols && <button type="button" className="btn justify-self-start" onClick={look} disabled={busy || (kind !== 'sheet' && !source)}>{busy && <Spin />}{t('Read its columns', 'اقرأ أعمدته')}</button>}
+    {(cols || Object.keys(map).length > 0) && <Mapper kind={entity as any} cols={cols ?? Object.values(map).filter((v) => v && !v.startsWith('=')).map((v) => ({ name: v, label: v }))} value={map} onChange={setMap} ai={ai && !!cols} />}
+    <div className="form-foot"><Submit>{t('Save', 'حفظ')}</Submit></div></Form>;
+}

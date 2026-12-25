@@ -1,0 +1,2 @@
+/** a small picture beside a name; when there is none, a quiet empty frame and never a stock image */
+export const Photo = ({ src, w = 64, h = 48 }: { src?: string | null; w?: number; h?: number }) => src ? <img src={src} alt="" width={w} height={h} loading="lazy" className="rounded-md object-cover bg-well flex-none" style={{ width: w, height: h }} /> : <span className="rounded-md bg-well flex-none" style={{ width: w, height: h }} aria-hidden="true" />;
