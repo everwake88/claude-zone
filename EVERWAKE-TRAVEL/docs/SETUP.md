@@ -21,6 +21,9 @@ PostgreSQL 16 (what it is tested on; no extensions to install).
    ```sh
    DATABASE_URL='postgres://everwake_travel:PASSWORD@db.example.com:5432/everwake' ./database/migrate.sh
    ```
+   **On Supabase** no terminal is needed: open **SQL Editor**, paste all of
+   [`everwake_travel_setup.sql`](../everwake_travel_setup.sql) and press **Run**. It is the same
+   migrations in one file. The last line answers *Everwake Travel is ready*, 64 tables.
 3. Let the dashboard and n8n reach it, over TLS. If your host's addresses change (Vercel's
    do), use a strong password and TLS, or a pooler such as PgBouncer in **transaction** mode.
 

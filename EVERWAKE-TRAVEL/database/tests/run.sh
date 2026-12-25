@@ -11,6 +11,7 @@ DB="${TEST_DB:-everwake_travel_test}"
 export PGHOST="${PGHOST:-localhost}" PGUSER="${PGUSER:-postgres}"
 PSQL=(psql -X -q -v ON_ERROR_STOP=1 -d "$DB")
 
+./make-setup.sh --print | cmp -s - ../everwake_travel_setup.sql || { echo "everwake_travel_setup.sql is behind the migrations: run database/make-setup.sh"; exit 1; }
 psql -X -q -d postgres -c "drop database if exists $DB" -c "create database $DB"
 for f in migrations/*.sql; do "${PSQL[@]}" -f "$f"; done
 "${PSQL[@]}" -f seed/demo.sql
