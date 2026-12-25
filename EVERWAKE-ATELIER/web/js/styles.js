@@ -1,5 +1,5 @@
 // More of the garment library: styles built on raglan, batwing, zip-neck, tiered, yoked and quilted blocks.
-import { F1, GROUP as G, N, O, S, WAIST, ankleRibs, batwing, belt, both, chainLength, collarRib, cuffs, elen, flap, flapPocket, fixBand, frontYokes, girth, hemBand, hemBandOpen, hood, joinTrousers, lapels, lenOpt, longSleeve, openFront, openNeck, opt, patch, patchPair, apart, piece, quarterZip, quilt, raglan, shirtCollar, side2, skirtPanel, skirtSides, dartSeams, SHOULDER_ROW, strip, tiers, top, trousers, vRib, waistband, yoke } from './blocks.js';
+import { F1, GROUP as G, N, O, S, WAIST, ankleRibs, batwing, belt, both, chainLength, collarRib, cuffs, elen, flap, flapPocket, fixBand, frontYokes, girth, hemBand, hemBandOpen, hood, jeansDetail, joinTrousers, lapels, lenOpt, longSleeve, openFront, openNeck, opt, patch, patchPair, apart, piece, quarterZip, quilt, raglan, shirtCollar, side2, skirtPanel, skirtSides, dartSeams, SHOULDER_ROW, strip, tiers, top, trousers, vRib, waistband, yoke } from './blocks.js';
 import { INSIDE, tailor } from './inside.js';
 
 const fullSleeve = (d = 0) => opt('sleeve', 'Sleeve length', 'طول الكم', 0, 74, d), zipOpt = (d = 100) => opt('zip', 'Zip closed (%)', 'إغلاق السحاب (%)', 0, 100, d, 5);
@@ -79,7 +79,7 @@ export const STYLES = {
     name: N('Flared jeans', 'جينز فلير'), group: G.trousers, gender: 'both', rank: 0,
     options: [hipEase(3), inside(), legHem(60, 40), opt('knee', 'Knee width', 'عرض الركبة', 30, 60, 36), rise(0.8), low(3)],
     fabrics: { main: F1('denim', '#22334a') },
-    draft(m, o) { const g = trousers(m, { ...o, length: o.length || m.inseam - 4 }); waistband(g, WAIST, 4, chainLength(g, WAIST) * 0.98, { dy: -o.low + 0.4 }); backPockets(g, m, o); g.thread = '#c08a4a'; return g; },
+    draft(m, o) { const g = trousers(m, { ...o, length: o.length || m.inseam - 4 }); waistband(g, WAIST, 4, chainLength(g, WAIST) * 0.98, { dy: -o.low + 0.4 }); backPockets(g, m, o); return jeansDetail(g); },
   },
   cargo: {
     name: N('Cargo trousers', 'بنطلون كارجو'), group: G.trousers, gender: 'both', rank: 0,

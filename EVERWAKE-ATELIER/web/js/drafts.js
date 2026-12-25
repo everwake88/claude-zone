@@ -1,5 +1,5 @@
 // The garment library. Each entry drafts its pattern from body measurements and its own options.
-import { F1, GROUP, N, O, P, S, WAIST, chainLength, dartSeams, collarRib, cuffs, elen, fixBand, girth, hemBand, hood, lenOpt, longSleeve, openFront, openNeck, opt, patch, piece, quilt, shirtCollar, skirtPanel, skirtSides, sleeve, strip, top, topBase, trousers, waistband, yoke } from './blocks.js';
+import { F1, GROUP, N, O, P, S, WAIST, chainLength, dartSeams, collarRib, cuffs, elen, fixBand, girth, hemBand, hood, jeansDetail, lenOpt, longSleeve, openFront, openNeck, opt, patch, piece, quilt, shirtCollar, skirtPanel, skirtSides, sleeve, strip, top, topBase, trousers, waistband, yoke } from './blocks.js';
 import { STYLES } from './styles.js';
 
 export const GROUPS = Object.values(GROUP);
@@ -80,7 +80,7 @@ const FIRST = {
       const g = trousers(m, { ...o, length: o.length || m.inseam - 4, taper: 0.76 }); waistband(g, WAIST, 4, chainLength(g, WAIST) * 0.98, { dy: -o.low + 0.4 });
       const x = -m.hips * 0.145, y = -(m.waistHeight - m.hipHeight) * 0.62 - o.low * 0.3;
       for (const s of ['L', 'R']) { const k = s === 'L' ? 1 : -1, a = [[-7, y], [7, y], [6.4, y - 12.5], [0, y - 15], [-6.4, y - 12.5]].map(q => [x * k + q[0], q[1]]); patch(g, 'back' + s, 'pocket' + s, s === 'L' ? N('Left back pocket', 'الجيب الخلفي الأيسر') : N('Right back pocket', 'الجيب الخلفي الأيمن'), [['b1', ...a[4]], ['b2', ...a[3]], ['r', ...a[2]], ['open', ...a[1]], ['l', ...a[0]]], ['b1', 'b2', 'r', 'l']); }
-      return g;
+      return jeansDetail(g);
     },
   },
   wide: {

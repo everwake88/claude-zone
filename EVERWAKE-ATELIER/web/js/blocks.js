@@ -1,5 +1,5 @@
 // Building blocks for pattern drafting: every garment is drawn from body measurements (cm) and design options.
-import { edgeLength, mirrorPiece, chainLength, splitEdge, outline } from './pattern.js';
+import { along, edgeLength, flattenEdge, mirrorPiece, chainLength, splitEdge, outline } from './pattern.js';
 export { chainLength };
 
 export const P = (id, x, y, c1, c2) => { const p = { id, x, y }; if (c1) p.c1 = c1; if (c2) p.c2 = c2; return p; };
@@ -348,4 +348,18 @@ export function lapels(g, x = {}) {
     place: { on: 'collar', at: 0.5, x: 0, y: 0, ref: 'hps', dy: 0, width: half * 4, gap: 0.8, slope: x.slope ?? -0.3, stand, E, d, p, nk: cn[0], front: ['frontL', 'frontR'], group: 'collar' } });
   for (const q of g.pieces.at(-1).pts) if (/^(end|top)/.test(q.id)) q.stitch = st;
   g.seams = g.seams.filter(q => q.id !== 'neck'); g.seams.push(S('neck', row, ['-collar:g2', '-collar:n2', '-collar:b2', '-collar:b1', '-collar:n1', '-collar:g1']));
+}
+
+// what makes trousers jeans: scoop pockets, a back yoke, the fly and double rows of tobacco thread
+export function jeansDetail(g) {
+  const row = { d: 0.25, rows: 2, gap: 0.6 }, at = (p, id, cm, end) => { const i = p.pts.findIndex(e => e.id === id), L = edgeLength(p.pts, i); return along(flattenEdge(p.pts, i, true, 30), end ? 1 - cm / L : cm / L); };
+  for (const s of ['L', 'R']) { // the outline runs the other way round on the right, so lengths are taken from the other end
+    const l = s === 'L', k = l ? 1 : -1, F = piece(g, 'front' + s), B = piece(g, 'back' + s), a = at(F, 'waist', 10.5, !l), b = at(F, 'out2', 7.5, l), c = at(B, 'cb', 6.5, l), d = at(B, 'out2', 3.4, !l);
+    F.lines.push({ id: 'scoop', kind: 'internal', seam: true, stitch: { ...row }, pts: [P('a', ...a, [a[0] + k * 0.6, a[1] - 4.6], [b[0] - k * 5.4, b[1] - 0.7]), P('b', ...b)] });
+    B.lines.push({ id: 'yoke', kind: 'internal', seam: true, stitch: { ...row }, pts: [P('a', ...c), P('b', ...d)] });
+  }
+  const L = piece(g, 'frontL'), w = at(L, 'waist', 3.7, true), c = at(L, 'cf', 15.5);
+  L.lines.push({ id: 'fly', kind: 'stitch', solo: true, stitch: { d: 0, rows: 2, gap: 0.6 }, pts: [P('a', ...w), P('b', w[0] - 0.2, w[1] - 10.2, [w[0] - 0.4, w[1] - 13.4], [c[0] + 1.6, c[1] - 0.2]), P('c', ...c)] });
+  for (const [p, id] of [['frontL', 'cf'], ['backL', 'cb'], ['frontL', 'in'], ['frontR', 'in']]) piece(g, p).pts.find(e => e.id === id).stitch = { ...row };
+  g.thread = '#c08a4a'; return g;
 }

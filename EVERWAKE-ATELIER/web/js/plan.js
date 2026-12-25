@@ -155,7 +155,7 @@ export class Plan {
 const inset = (l, d) => l.map((p, i) => { const a = l[Math.max(0, i - 1)], b = l[Math.min(l.length - 1, i + 1)], n = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1; return [p[0] - (b[1] - a[1]) / n * d, p[1] + (b[0] - a[0]) / n * d]; });
 
 // ---- edits shared with the panels ----
-export function syncPair(p, q) { const m = mirrorPiece(p, q.id, q.name); q.pts = m.pts; q.lines = m.lines.map(l => { const o = q.lines?.find(k => k.id === l.id); return o && !p.lines.find(k => k.id === l.id) ? o : l; }); q.decals = q.decals; q.grain = m.grain; }
+export function syncPair(p, q) { const m = mirrorPiece(p, q.id, q.name); q.pts = m.pts; q.lines = [...m.lines.filter(l => !l.solo), ...(q.lines || []).filter(l => l.solo)]; /* a fly is on one side only */ q.decals = q.decals; q.grain = m.grain; }
 const uid = () => 'n' + Date.now().toString(36).slice(-5) + Math.floor(Math.random() * 1296).toString(36);
 export function insertPoint(g, p, s, t) {
   const pts = s.line ? p.lines.find(l => l.id === s.line).pts : p.pts, i = s.line ? s.i : pts.findIndex(q => q.id === s.id), r = splitEdge(pts, i, t), id = uid(), old = pts[i], nw = { id, x: r.p[0], y: r.p[1] }; if (old.sa != null) nw.sa = old.sa; if (old.stitch) nw.stitch = clone(old.stitch); if (old.elastic) nw.elastic = clone(old.elastic);

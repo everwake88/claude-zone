@@ -2,7 +2,9 @@
 // All lengths are metres, y is up, the body faces +z. Works in the browser and in Node.
 
 const TYPES = { Float32Array, Uint32Array, Uint16Array, Int16Array, Uint8Array };
-export const POSES = ['fitting', 'stand', 'relaxed', 'tpose', 'hips', 'stride', 'sit'];
+export const POSES = ['fitting', 'stand', 'relaxed', 'tpose', 'hips', 'stride', 'sit', 'up'];
+// what the avatar can do over and over: pictures in one round at 30 a second, and whether it is a gait (needs a run-up before it repeats evenly)
+export const MOVES = { walk: { frames: 36, gait: true }, jog: { frames: 22, gait: true }, reach: { frames: 96 }, twist: { frames: 96 }, squat: { frames: 96 } };
 export const MEASURES = ['height', 'chest', 'waist', 'hips', 'neck', 'shoulder', 'arm', 'bicep', 'wrist', 'thigh', 'calf', 'inseam'];
 
 export async function inflate(buf) {
@@ -348,25 +350,37 @@ export class Body {
     // out = degrees away from straight down (sideways), fwd = degrees forward, bend = elbow bend
     const arm = (out, fwd, bend, inn = 0) => ({ out: out * rad, fwd: fwd * rad, bend: bend * rad, inn: inn * rad });
     const leg = (out, fwd, bend) => ({ out: out * rad, fwd: fwd * rad, bend: bend * rad });
-    const P = { armL: arm(46, 0, 6), armR: arm(46, 0, 6), legL: leg(6, 0, 0), legR: leg(6, 0, 0), spineX: 0, spineY: 0, spineZ: 0, pelvisY: 0, pelvisZ: 0, lift: 0, head: 0 };
-    if (name === 'stand') { P.armL = P.armR = arm(14, 2, 10, 2); P.legL = P.legR = leg(3.5, 0, 0); }
+    // plant: the feet stay where they are and the hips move, toe: how far the foot points down with the shin
+    const P = { armL: arm(46, 0, 6), armR: arm(46, 0, 6), legL: leg(6, 0, 0), legR: leg(6, 0, 0), spineX: 0, spineY: 0, spineZ: 0, pelvisX: 0, pelvisY: 0, pelvisZ: 0, lift: 0, head: 0, nod: 0, plant: 0, toe: 0.55 };
+    const both = (a, l) => { P.armL = P.armR = a; if (l) P.legL = P.legR = l; }, round = (1 - Math.cos(t * Math.PI * 2)) / 2; // 0, 1 and back
+    if (name === 'stand') both(arm(14, 2, 10, 2), leg(3.5, 0, 0));
     if (name === 'relaxed') { P.armL = arm(13, 4, 18, 4); P.armR = arm(15, -2, 12, 2); P.legL = leg(8, 6, 6); P.legR = leg(0, -1, 0); P.pelvisZ = 3.2 * rad; P.spineZ = -4.5 * rad; P.head = 2 * rad; }
-    if (name === 'tpose') { P.armL = P.armR = arm(88, 0, 3); }
+    if (name === 'tpose') both(arm(88, 0, 3));
+    if (name === 'up') both(arm(152, 0, 12), leg(4, 0, 0));
     if (name === 'hips') { P.armL = P.armR = arm(42, -14, 88, 78); P.legL = leg(7, 4, 4); P.legR = leg(3, 0, 0); }
     if (name === 'stride') { P.armL = arm(13, -20, 14); P.armR = arm(13, 20, 22); P.legL = leg(2, 21, 5); P.legR = leg(2, -17, 12); P.pelvisY = -5 * rad; P.spineY = 9 * rad; }
-    if (name === 'sit') { P.armL = P.armR = arm(12, 20, 42, 8); P.legL = P.legR = leg(9, 86, 88); P.spineX = 3 * rad; }
-    if (name === 'walk') {
-      const a = t * Math.PI * 2, s = Math.sin(a), c = Math.cos(a);
-      const sw = (ph) => { const q = a + ph; const f = 21 * Math.sin(q) + 3, b = 5 + 26 * Math.max(0, Math.cos(q)) ** 1.6 + 6 * Math.max(0, -Math.cos(q)) ** 2; return leg(1.2, f, b); };
+    if (name === 'sit') { both(arm(13, 24, 46, 6), leg(9, 84, 86)); P.pelvisX = 4 * rad; P.toe = 0; P.plant = 1; }
+    if (name === 'walk' || name === 'jog') {
+      const a = t * Math.PI * 2, s = Math.sin(a), c = Math.cos(a), J = name === 'jog';
+      const sw = (ph) => { const q = a + ph, up = Math.max(0, Math.cos(q)), dn = Math.max(0, -Math.cos(q)); return J ? leg(1.5, 27 * Math.sin(q) + 11, 20 + 62 * up ** 1.5 + 12 * dn ** 2) : leg(1.2, 21 * Math.sin(q) + 3, 5 + 26 * up ** 1.6 + 6 * dn ** 2); };
       P.legL = sw(0); P.legR = sw(Math.PI);
-      P.armL = arm(12, -17 * s + 1, 16 - 6 * s, 2); P.armR = arm(12, 17 * s + 1, 16 + 6 * s, 2);
-      P.pelvisY = -5 * s * rad; P.spineY = 9 * s * rad; P.pelvisZ = 2.6 * c * rad; P.spineZ = -3.6 * c * rad; P.lift = 0.012 * Math.cos(2 * a);
+      if (J) { P.armL = arm(14, -30 * s - 6, 82 - 8 * s, 12); P.armR = arm(14, 30 * s - 6, 82 + 8 * s, 12); P.pelvisX = 5 * rad; P.spineX = 3 * rad; P.pelvisY = -6 * s * rad; P.spineY = 10 * s * rad; P.pelvisZ = 2.4 * c * rad; P.spineZ = -3.4 * c * rad; P.lift = 0.022 * (1 + Math.cos(2 * a + 0.5)); }
+      else { P.armL = arm(12, -17 * s + 1, 16 - 6 * s, 2); P.armR = arm(12, 17 * s + 1, 16 + 6 * s, 2); P.pelvisY = -5 * s * rad; P.spineY = 9 * s * rad; P.pelvisZ = 2.6 * c * rad; P.spineZ = -3.6 * c * rad; }
     }
+    if (name === 'reach') both(arm(14 + 138 * round, 2, 10 + 2 * round, 2), leg(3.5, 0, 0)); // arms up and down again: does it ride up, does it pull under the arm?
+    if (name === 'twist') { const s = Math.sin(t * Math.PI * 2), w = Math.abs(s); P.armL = arm(14 + 10 * w, 2 + 26 * s, 10 + 24 * w, 2 + 10 * w); P.armR = arm(14 + 10 * w, 2 - 26 * s, 10 + 24 * w, 2 + 10 * w); P.legL = P.legR = leg(5, 0, 0); P.pelvisY = 9 * s * rad; P.spineY = 40 * s * rad; }
+    if (name === 'squat') { both(arm(14 + 2 * round, 2 + 66 * round, 10 + 8 * round, 2), leg(3.5 + 9 * round, 72 * round, 98 * round)); P.pelvisX = 26 * round * rad; P.spineX = 6 * round * rad; P.toe = 0.55 * (1 - round); P.plant = 1; P.nod = -18 * round * rad; }
     return Object.assign(P, dirs);
   }
 
   blendAngles(a, b, t) {
     const o = {}; for (const k in a) if (typeof a[k] === 'object') { o[k] = {}; for (const j in a[k]) o[k][j] = lerp(a[k][j] ?? 0, b[k][j] ?? 0, t); } else o[k] = lerp(a[k], b[k], t); return o;
+  }
+
+  // the round block the avatar sits on: centre, height of its top and radius, or null for poses that need none
+  seat(P, name) {
+    if (name !== 'sit') return null; const p = P.positions, h = P.joints, x = (h.hipL[0] + h.hipR[0]) / 2, z = (h.hipL[2] + h.hipR[2]) / 2 + 0.03, r = 0.2; let top = 9;
+    for (let v = 0; v < this.d.nv; v++) if (Math.hypot(p[3 * v] - x, p[3 * v + 2] - z) < r * 0.92) top = Math.min(top, p[3 * v + 1]); return { x, z, top: top - 0.004, r };
   }
 
   // writes posed vertices to out (nv*3); returns joint positions
@@ -379,14 +393,14 @@ export class Body {
     const T = {}, joints = {};
     const set = (b, R, restHead, head) => { T[b] = { R, t: sub(head, mv(R, restHead)) }; };
     const at = (b, v) => add(mv(T[b].R, v), T[b].t);
-    const pel = J('pelvis'), Rp = eul(0, P.pelvisY, P.pelvisZ);
+    const pel = J('pelvis'), Rp = eul(P.pelvisX, P.pelvisY, P.pelvisZ), nod = P.pelvisX + P.spineX;
     set('pelvis', Rp, pel, pel);
-    const part = f => eul(P.spineX * f, lerp(P.pelvisY, P.spineY, f), lerp(P.pelvisZ, P.pelvisZ + P.spineZ, f));
+    const part = f => eul(P.pelvisX + P.spineX * f, lerp(P.pelvisY, P.spineY, f), lerp(P.pelvisZ, P.pelvisZ + P.spineZ, f));
     let R = part(0.33); set('spine', R, J('spine'), at('pelvis', J('spine')));
     R = part(0.7); set('ribs', R, J('ribs'), at('spine', J('ribs')));
     R = part(1); set('chest', R, J('chest'), at('ribs', J('chest')));
-    set('neck', eul(0, P.spineY * 0.4, P.head * 0.5), J('neck'), at('chest', J('neck')));
-    set('head', eul(0, 0, P.head), J('head'), at('neck', J('head')));
+    set('neck', eul(nod * 0.6 + P.nod * 0.5, P.spineY * 0.7, P.head * 0.5), J('neck'), at('chest', J('neck')));
+    set('head', eul(nod * 0.25 + P.nod, P.spineY * 0.35, P.head), J('head'), at('neck', J('head')));
     for (const s of ['L', 'R']) {
       const sg = s === 'L' ? 1 : -1, a = P['arm' + s], l = P['leg' + s];
       const sh = J('shoulder' + s), el = J('elbow' + s), wr = J('wrist' + s), tip = J('tip' + s);
@@ -406,7 +420,7 @@ export class Body {
       const lb = l.fwd - l.bend, ld2 = [sg * Math.sin(l.out), -Math.cos(l.out) * Math.cos(lb), Math.cos(l.out) * Math.sin(lb)];
       const hpp = at('pelvis', hp), Rl = rotTo(sub(kn, hp), ld); set('uleg' + s, Rl, hp, hpp);
       const knp = at('uleg' + s, kn), Rk = mm(rotTo(mv(Rl, sub(an, kn)), ld2), Rl); set('lleg' + s, Rk, kn, knp);
-      const anp = at('lleg' + s, an), pitch = clamp(lb < 0 ? -lb * 0.55 : 0, 0, 0.9); set('foot' + s, eul(name2(pitch), 0, 0), an, anp);
+      const anp = at('lleg' + s, an), pitch = clamp(lb < 0 ? -lb * P.toe : 0, 0, 0.9); set('foot' + s, eul(name2(pitch), 0, 0), an, anp);
       joints['hip' + s] = hpp; joints['knee' + s] = knp; joints['ankle' + s] = anp;
     }
     function name2(x) { return x; }
@@ -418,11 +432,11 @@ export class Body {
       out[v * 3] = ox; out[v * 3 + 1] = oy; out[v * 3 + 2] = oz; if (oy < floor) floor = oy;
     }
     // stay on the floor
-    const drop = -floor; for (let v = 0; v < nv; v++) out[v * 3 + 1] += drop;
-    for (const k in joints) joints[k][1] += drop;
-    for (const b of ['pelvis', 'spine', 'ribs', 'chest', 'neck', 'head']) { const q = at(b, J(b)); q[1] += drop; joints[b] = q; }
-    joints.headTop = at('head', J('headTop')); joints.headTop[1] += drop;
-    this.T = T; this.drop = drop;
+    const drop = -floor + P.lift, foot = r2 => (r2('ankleL')[2] + r2('ankleR')[2]) / 2, shift = (foot(J) - foot(n => joints[n])) * P.plant; for (let v = 0; v < nv; v++) { out[v * 3 + 1] += drop; out[v * 3 + 2] += shift; }
+    for (const k in joints) { joints[k][1] += drop; joints[k][2] += shift; }
+    for (const b of ['pelvis', 'spine', 'ribs', 'chest', 'neck', 'head']) { const q = at(b, J(b)); q[1] += drop; q[2] += shift; joints[b] = q; }
+    joints.headTop = at('head', J('headTop')); joints.headTop[1] += drop; joints.headTop[2] += shift;
+    this.T = T; this.drop = drop; this.shift = shift;
     return { positions: out, joints };
   }
 }

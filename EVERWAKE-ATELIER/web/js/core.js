@@ -1,5 +1,5 @@
 // Everything heavy: the avatar, drafting, sewing and cloth motion. Runs in a worker, or on the page if workers are blocked.
-import { Body, inflate, parseBody, sizeSpec } from './body.js';
+import { Body, inflate, MOVES, parseBody, sizeSpec } from './body.js';
 import { createEngine, Cloth } from './sim.js';
 import { draft } from './drafts.js';
 import { startDressing, startRefine } from './dress.js';
@@ -14,7 +14,7 @@ export class Core {
 
   body({ spec, pose, id }) {
     this.stop(); this.spec = spec; this.bd = new Body(this.data).build(spec); if (pose) this.pose = pose; this.m = this.bd.drafting();
-    this.posed = this.bd.pose(this.bd.poseAngles(this.pose)); this.bd.lastPose = this.posed.positions; this.cloth = null; this.g = null;
+    this.cloth = null; this.g = null; this.to(this.bd.poseAngles(this.pose)); this.post({ t: 'seat', seat: this.seatOf(this.pose), now: true });
     const L = this.bd.landmarks(), { girthAt, ...m } = this.m; void girthAt;
     this.post({ t: 'body', id, pos: this.posed.positions.slice(), rest: this.bd.rest.slice(0, this.data.nv * 3), measures: m, marks: { floor: L.floor, bust: L.bust, waist: L.waist, hips: L.hips, crotch: L.crotch, top: L.top, neckY: L.neckY }, trunk: this.bd.trunk() });
   }
@@ -25,10 +25,10 @@ export class Core {
   grade({ id, kind, options, gender, sizes }) { const out = {}; for (const s of sizes) { const b = new Body(this.data).build(sizeSpec(gender, s)); out[s] = draft(kind, b.drafting(), options); } this.post({ t: 'graded', id, out }); }
 
   dress({ g, h = 1.9 }) {
-    this.stop(); this.g = g; this.job = startDressing(this.engine, this.bd, g, { h, pose: this.pose, phase: 0 }); this.cloth = this.job.cloth; this.h = h; this.sendMesh(); this.loop();
+    this.stop(); this.next = null; this.g = g; this.now = this.bd.poseAngles(this.pose); this.job = startDressing(this.engine, this.bd, g, { h, pose: this.pose, seat: this.seatOf(this.pose) }); this.cloth = this.job.cloth; this.h = h; this.sendMesh(); this.loop();
   }
 
-  fine({ h = 1.1 }) { if (!this.cloth) return; this.stop(); this.job = startRefine(this.engine, this.bd, this.g, this.cloth, { h }); this.cloth = this.job.cloth; this.h = h; this.sendMesh(); this.loop(); }
+  fine({ h = 1.1 }) { if (!this.cloth) return; this.stop(); this.job = startRefine(this.engine, this.bd, this.g, this.cloth, { h }); this.job.posed = this.posed; this.cloth = this.job.cloth; this.h = h; this.sendMesh(); this.loop(); }
 
   // pattern or fabric changed: keep the cloth where it is and let it adapt
   sync({ g, h }) {
@@ -38,57 +38,74 @@ export class Core {
     this.stop(); const mesh = buildMesh(g, h || this.h), prev = this.g, moved = {};
     // points keep their place on the cloth: old outline boxes map to new ones
     for (const p of g.pieces) { const q = prev.pieces.find(x => x.id === p.id), A = box(p), B = box(q); moved[p.id] = (x, y) => [B.x0 + (x - A.x0) / (A.w || 1) * B.w, B.y0 + (y - A.y0) / (A.h || 1) * B.h]; }
-    const pos = transfer(old.mesh, old.positions(), mesh, g, moved).pos, c = new Cloth(this.engine); c.bodyPos = old.bodyPos; c.load(g, mesh, pos, this.bd, { welded: true });
+    const pos = transfer(old.mesh, old.positions(), mesh, g, moved).pos, c = new Cloth(this.engine); c.bodyPos = old.bodyPos; c.o.seat = old.o.seat; c.load(g, mesh, pos, this.bd, { welded: true });
     this.g = g; this.cloth = c; this.sendMesh(); let k = 0; const N = 60;
     this.job = { stage: 'settle', cloth: c, next() { k++; c.step({ damping: k < 15 ? 8 : k < 40 ? 2.5 : 5, push: 0.004 }); if (k >= N) this.stage = 'done'; return { stage: this.stage, t: k / N }; } };
     this.loop();
   }
 
-  setPose({ name, phase }) {
-    const from = this.bd.poseAngles(this.pose, this.phase || 0); this.stop(); this.pose = name; this.phase = phase || 0; const to = this.bd.poseAngles(name, this.phase);
-    if (!this.cloth) { this.posed = this.bd.pose(to); this.bd.lastPose = this.posed.positions; this.post({ t: 'pose', pos: this.posed.positions.slice() }); return; }
-    this.move(from, to, 45, 60); this.loop();
-  }
-  move(from, to, N, rest) {
-    const { cloth, bd } = this, self = this; let k = 0;
-    this.job = { stage: 'pose', cloth, moves: true, next() { k++; if (k <= N) { const c = k / N, P = bd.pose(bd.blendAngles(from, to, c * c * (3 - 2 * c))); self.posed = P; bd.lastPose = P.positions; cloth.setBody(P.positions); cloth.step({ damping: 2.5 }); this.moves = true; } else { this.moves = false; cloth.step({ damping: k < N + rest / 2 ? 1.5 : 4 }); } if (k >= N + rest) this.stage = 'done'; return { stage: this.stage, t: k / (N + rest) }; } };
-  }
-
-  // walk: one warm-up step cycle, then one recorded cycle that loops
-  walk({ frames = 36 }) {
-    if (!this.cloth) return; this.stop(); const { cloth, bd } = this, self = this, from = bd.poseAngles(this.pose, 0), sub = 2, cyc = frames * sub, rec = [], recB = []; let k = 0; const A = 40;
-    this.job = {
-      stage: 'walk', cloth, moves: true, next() {
-        k++; let P; if (k <= A) P = bd.pose(bd.blendAngles(from, bd.poseAngles('walk', 0), k / A)); else P = bd.pose(bd.poseAngles('walk', ((k - A) / cyc) % 1));
-        self.posed = P; cloth.setBody(P.positions); cloth.step({ damping: 1, maxSpeed: 6 });
-        const c = k - A - cyc; if (c > 0 && c % sub === 0) { rec.push(cloth.positions()); recB.push(P.positions.slice()); }
-        if (rec.length >= frames) {
-          this.stage = 'done'; const n = 8, first = rec[0]; void first; // ease the last frames into the first so the loop has no jump
-          const lastErr = rec.at(-1).map((v, i) => rec[0][i] - v); for (let j = 0; j < n; j++) { const w = ((j + 1) / (n + 1)) ** 2, f = rec[frames - n + j]; for (let i = 0; i < f.length; i++) f[i] += lastErr[i] * w; }
-          self.post({ t: 'clip', frames: rec, body: recB, fps: 30 }, [...rec, ...recB].map(a => a.buffer));
-        }
-        return { stage: this.stage, t: Math.min(1, k / (A + 2 * cyc)) };
-      },
-    };
-    this.walking = true; this.loop();
-  }
-  endWalk() { this.walking = false; if (this.cloth) { const from = this.bd.poseAngles('walk', 0), to = this.bd.poseAngles(this.pose, 0); this.stop(); this.move(from, to, 30, 60); this.loop(); } }
-
-  // simulate until told otherwise, or until the cloth has come to rest
-  live({ on }) {
-    if (!on) { this.stop(); this.finish(); return; } if (!this.cloth) return; this.stop(); const { cloth } = this, self = this; let calm = 0;
-    this.job = { stage: 'live', cloth, next() { cloth.step({ damping: self.dragging ? 3 : 1.2 }); const s = cloth.speed(); calm = s < 0.02 && !self.dragging && !self.opts.wind?.some(Boolean) ? calm + 1 : 0; if (calm > 25) this.stage = 'done'; return { stage: this.stage, t: 1 }; } };
+  // ---- moving the avatar. Every change starts from where the body is right now, so a new choice in the middle of a move flows on from there
+  setPose({ name }) {
+    if (this.sewing({ t: 'setPose', name })) return; this.stop(); this.pose = name; const seat = this.seatOf(name); if (!this.cloth) { this.to(this.bd.poseAngles(name)); this.post({ t: 'seat', seat, now: true }); this.post({ t: 'pose', pos: this.posed.positions.slice() }); return; }
+    const blend = this.blend(name), rest = 60, self = this, { cloth } = this; let k = 0; if (seat) this.sit(seat); // the block is there before the body reaches it and goes once the body has left it
+    this.job = { stage: 'pose', cloth, moves: true, next() {
+      k++; if (k <= blend.n) { self.to(blend.at(k / blend.n)); cloth.step({ damping: 2.5 }); this.moves = true; } else { this.moves = false; if (k === blend.n + 1) self.sit(seat); cloth.step({ damping: k < blend.n + rest / 2 ? 1.5 : 4 }); }
+      if (k >= blend.n + rest) this.stage = 'done'; return { stage: this.stage, t: k / (blend.n + rest) }; } };
     this.loop();
   }
-  grab({ p }) { if (!this.cloth) return; this.dragging = this.cloth.grab(p, 0.035); this.post({ t: 'grabbed', ok: this.dragging }); if (this.dragging && this.job?.stage !== 'live') this.live({ on: true }); }
+  to(P) { this.now = P; this.posed = this.bd.pose(P); this.bd.lastPose = this.posed.positions; this.cloth?.setBody(this.posed.positions); }
+  seatOf(name) { return this.bd.seat(this.bd.pose(this.bd.poseAngles(name), this.scratch ??= new Float32Array(this.data.nv * 3)), name); }
+  sit(seat) { if (this.cloth) this.cloth.o.seat = seat; this.post({ t: 'seat', seat }); }
+  // a garment is sewn to the end before the body moves on
+  sewing(m) { const j = this.job; if (!j?.pose || j.stage === 'settle') return false; this.next = m; return true; }
+  // the way from the present stance to another: the further the limbs go the longer it takes, and the back leans forward to sit down and to get up
+  blend(name) {
+    const { bd } = this, from = this.now, to = bd.poseAngles(name, 0), far = Math.max(...['armL', 'armR', 'legL', 'legR'].flatMap(k => ['out', 'fwd', 'bend'].map(j => Math.abs((from[k][j] ?? 0) - (to[k][j] ?? 0))))) * 180 / Math.PI, lean = Math.abs(from.legL.fwd - to.legL.fwd) > 0.7 && Math.abs(from.plant - to.plant) > 0.5 ? 0.4 : 0;
+    return { n: Math.round(Math.max(34, Math.min(84, 26 + far * 0.62))), at: c => { const e = c * c * (3 - 2 * c), P = bd.blendAngles(from, to, e), b = lean * Math.sin(Math.PI * e) ** 2; P.pelvisX += b; P.nod -= b * 0.6; return P; } };
+  }
+
+  // A move that repeats: into it, one round to find its rhythm, then one round recorded that plays as an even loop
+  walk({ name = 'walk' }) {
+    if (!this.cloth || this.sewing({ t: 'walk', name })) return; this.stop(); const { cloth, bd } = this, self = this, { frames } = MOVES[name], blend = this.blend(name), rec = [], recB = []; let k = 0, sub = 2, cost = 0, warm = 0, r = 0; const had = cloth.o.seat;
+    this.job = {
+      stage: 'walk', cloth, moves: true, next() {
+        const t0 = performance.now(), dt = sub === 1 ? 1 / 30 : 1 / 60, S = { damping: 1, maxSpeed: 6, dt, searches: sub === 1 ? 4 : 3 };
+        if (k < blend.n) { k += sub === 1 ? 2 : 1; self.to(blend.at(Math.min(1, k / blend.n))); cloth.step(S); if (k >= blend.n && had) self.sit(null); cost = Math.max(cost, k > 6 ? 0 : performance.now() - t0); if (k === 6 && cost > 26) sub = 1; return { stage: 'walk', t: 0.2 * k / blend.n }; } // a slow device takes one step a picture
+        const n = frames * sub; if (warm < n) { warm++; self.to(bd.poseAngles(name, warm / n % 1)); cloth.step(S); return { stage: 'walk', t: 0.2 + 0.4 * warm / n }; }
+        r++; self.to(bd.poseAngles(name, r / n % 1)); cloth.step(S); if (r % sub === 0) { rec.push(cloth.positions()); recB.push(self.posed.positions.slice()); }
+        if (rec.length >= frames) {
+          this.stage = 'done'; rec.unshift(rec.pop()); recB.unshift(recB.pop()); // starts at the beginning of the round
+          const m = Math.min(10, frames >> 2), jump = rec.at(-1).map((v, i) => v + (rec.at(-1)[i] - rec.at(-2)[i]) - rec[0][i]); for (let j = 0; j < m; j++) { const w = ((j + 1) / (m + 1)) ** 2 * (3 - 2 * (j + 1) / (m + 1)), f = rec[frames - m + j]; for (let i = 0; i < f.length; i++) f[i] -= jump[i] * w; } // the last pictures ease into the first so the loop has no jump
+          self.post({ t: 'clip', name, frames: rec, body: recB, fps: 30 }, [...rec, ...recB].map(a => a.buffer));
+        }
+        return { stage: this.stage, t: 0.6 + 0.4 * r / n };
+      },
+    };
+    this.loop();
+  }
+
+  // Simulate until told otherwise, or until the cloth has come to rest. A slow device takes fewer, larger steps so that the cloth stays under the finger.
+  // Once let go, the cloth falls freely, then calms down; what a pull has left in a knot is eased back to how it lay before
+  live({ on }) {
+    if (this.job?.moves) return; if (!on) { this.stop(); this.finish(); return; } if (!this.cloth) return; this.stop(); const { cloth } = this, self = this; let calm = 0, free = 0, cost = 0, sub = this.quick ?? 24;
+    this.job = { stage: 'live', cloth, next() {
+      const wind = self.opts.wind?.some(Boolean), t0 = performance.now(); free = self.dragging ? 0 : free + 1; if (self.dragging) cloth.path = null; cloth.step({ damping: self.dragging ? 2.5 : wind ? 1.2 : 1.2 + Math.max(0, free - 60) * 0.06, maxSpeed: self.dragging ? 2.5 : 4, grip: self.dragging || free > 90 ? cloth.o.grip : cloth.o.grip * 0.4, substeps: sub, searches: self.dragging || free < 90 ? 4 : 2 });
+      const tied = !cloth.back() && [[30, 0.08], [80, 0.16], [130, 0.4]].some(([f, wide]) => f === free && cloth.untie(wide)) || cloth.path;
+      cost = cost ? cost * 0.9 + (performance.now() - t0) * 0.1 : performance.now() - t0; if (cost > 24 && sub > 12) { sub = Math.max(12, sub - 1); } else if (cost < 15 && sub < 24) sub++; self.quick = sub;
+      const s = cloth.speed(); calm = s < 0.02 && !tied && free !== 1 && !self.dragging && !wind ? calm + 1 : 0; if (calm > 25 || free > 240 && !wind) this.stage = 'done'; return { stage: this.stage, t: 1 }; } };
+    this.loop();
+  }
+  grab({ p }) { if (!this.cloth) return; if (this.job && !['live', 'settle', 'refine'].includes(this.job.stage) && (this.job.moves || this.job.stage !== 'pose')) return this.post({ t: 'grabbed', ok: false }); // not while the body moves or the garment is being sewn
+    if (this.job?.stage !== 'live') this.cloth.remember(); this.dragging = this.cloth.grab(p); this.post({ t: 'grabbed', ok: this.dragging }); if (this.dragging && this.job?.stage !== 'live') this.live({ on: true }); }
   pull({ p }) { if (this.dragging) this.cloth.pull(p); }
   drop() { this.dragging = false; this.cloth?.release(); }
   options({ o }) { Object.assign(this.opts, o); if (this.cloth) { Object.assign(this.cloth.o, o); if (o.wind && !this.job) this.live({ on: true }); } }
 
   sendMesh() {
     const { mesh } = this.cloth, f = this.cloth.view; void f; Object.assign(this.cloth.o, this.opts);
-    this.post({ t: 'mesh', fresh: !this.cloth.welded, nv: mesh.nv, h: mesh.h, tris: mesh.tris.slice(), xy: mesh.xy.slice(), uv: mesh.uv.slice(), pieceOf: mesh.pieceOf.slice(), weld: weldMap(this.cloth, mesh), parts: mesh.parts.map(p => ({ piece: p.piece, v0: p.v0, n: p.n, t0: p.t0, nt: p.tri.length / 3, edge: [...p.edge].map(([k, v]) => [k, Array.from(v)]) })), pos: this.cloth.positions(), warnings: mesh.warnings });
+    this.post({ t: 'mesh', fresh: !this.cloth.welded, nv: mesh.nv, h: mesh.h, tris: mesh.tris.slice(), xy: mesh.xy.slice(), uv: mesh.uv.slice(), pieceOf: mesh.pieceOf.slice(), weld: weldMap(this.cloth, mesh), parts: mesh.parts.map(p => ({ piece: p.piece, v0: p.v0, n: p.n, t0: p.t0, nt: p.tri.length / 3, edge: [...p.edge].map(([k, v]) => [k, Array.from(v)]) })), pos: this.cloth.positions(), body: this.marks(), warnings: mesh.warnings });
   }
+  marks() { const j = this.posed.joints; return j && [j.neck[1], j.pelvis[1]]; }
   frame(st) { const pos = this.cloth.positions(), m = { t: 'frame', pos, stage: st.stage, k: st.t, gap: this.cloth.welded ? 0 : this.cloth.seamGap() }, tr = [pos.buffer]; if (this.job?.moves || st.stage === 'sew' && !this.sentPose || st.stage === 'pose') { const b = (this.job?.posed || this.posed)?.positions?.slice(); if (b) { m.body = b; tr.push(b.buffer); } } this.sentPose = st.stage === 'sew'; this.waiting++; this.post(m, tr); }
   ack() { this.waiting = Math.max(0, this.waiting - 1); }
 
@@ -100,13 +117,13 @@ export class Core {
       if (this.cloth.mesh !== cut) { cut = this.cloth.mesh; was = this.cloth.map; this.sendMesh(); } // the lining has gone in
       if (this.cloth.map !== was) { was = this.cloth.map; this.post({ t: 'weld', weld: weldMap(this.cloth, this.cloth.mesh) }); }
       if (this.waiting < 2 || st.stage === 'done') this.frame(st);
-      if (st.stage === 'done') { this.job = null; this.finish(); break; }
+      if (st.stage === 'done') { this.job = null; const n = this.next; this.next = null; if (n) this.handle(n); else this.finish(); break; }
       await new Promise(r => { const c = new MessageChannel(); c.port1.onmessage = () => { c.port1.close(); r(); }; c.port2.postMessage(0); });
     }
     if (bad) { this.job = null; this.cloth = null; this.post({ t: 'error', of: 'cloth', message: 'unstable' }); }
   }
   stop() { this.token++; this.job = null; }
-  finish() { if (this.cloth) { const a = this.cloth.analyse(); this.post({ t: 'rest', ...a, ease: this.ease(), speed: this.cloth.speed() }); } }
+  finish() { if (this.cloth) { const a = this.cloth.analyse(); this.post({ t: 'rest', ...a, ease: this.ease(), body: this.marks(), speed: this.cloth.speed() }); } }
 
   // distance from the skin, in centimetres
   ease() {

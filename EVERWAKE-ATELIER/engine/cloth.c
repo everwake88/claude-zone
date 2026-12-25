@@ -20,6 +20,11 @@ static inline V cr3(V a, V b) {
   V c = sb(mu_(a, b1), mu_(a1, b)); return wasm_i32x4_shuffle(c, c, 1, 2, 0, 3);
 }
 static inline V xyz(V a) { return wasm_f32x4_replace_lane(a, 3, 0.f); }
+/* four points to x, y, z, w rows and back */
+static inline void turn4(V a, V b, V c, V d, V *o) {
+  V e = wasm_i32x4_shuffle(a, b, 0, 4, 1, 5), f = wasm_i32x4_shuffle(a, b, 2, 6, 3, 7), g = wasm_i32x4_shuffle(c, d, 0, 4, 1, 5), h = wasm_i32x4_shuffle(c, d, 2, 6, 3, 7);
+  o[0] = wasm_i32x4_shuffle(e, g, 0, 1, 4, 5); o[1] = wasm_i32x4_shuffle(e, g, 2, 3, 6, 7); o[2] = wasm_i32x4_shuffle(f, h, 0, 1, 4, 5); o[3] = wasm_i32x4_shuffle(f, h, 2, 3, 6, 7);
+}
 static inline f32 mn(f32 a, f32 b) { return a < b ? a : b; }
 static inline f32 mx(f32 a, f32 b) { return a > b ? a : b; }
 static inline i32 fl(f32 x) { i32 i = (i32)x; return i - (x < (f32)i); }
@@ -56,6 +61,10 @@ static struct {
   f32 *VN;                         /* cloth vertex normals */
   f32 *PD;                         /* padding between body and cloth, metres */
   i32 nh; i32 *HI; f32 *HW;        /* linings: point and the triangle it stays behind (4 ints); weights in it, 1 or -1 for in front */
+  i32 ng; i32 *EB; f32 *EQ;        /* bends in fours that share no point: 4 x 4 ints; K0..3, stiffness, rest, half of 1 / edge length, four of each */
+  i32 mg; i32 *TI; f32 *TQ;        /* triangles in fours: 3 x 4 ints; b00 b01 b02 b10 b11 b12 kU kV kS limit sU sV, four of each */
+  i32 *NA;                         /* per neighbour: the two points across that edge, -1 at a border */
+  f32 *D0;                         /* where the hand was at the start of the frame */
 } w;
 EXPORT(setup) void setup(i32 *a) { i32 *d = (i32 *)&w; for (i32 i = 0; i < (i32)(sizeof(w) / 4); i++) d[i] = a[i]; }
 EXPORT(world_words) i32 world_words(void) { return sizeof(w) / 4; }
@@ -65,11 +74,13 @@ static i32 *cN;  static f32 *cB; static i32 *cT;
 /* self contact candidates */
 static i32 *pA; static f32 *pS; static i32 np_, npMax;
 static i32 *qA, *pO, *qO; static f32 *qS; static i32 hasOld; /* last search, so cloth remembers its side */
-static i32 *hs, *hn; static u32 hM;
+static i32 *hs, *hn; static u32 hM; static i32 *tg; /* tangled: searches until this point may push again */ static i32 *fr; /* being smoothed: searches for which it passes freely through its own layer */ static i32 nX; /* places where cloth runs through cloth */
+static f32 *c0, *cD, *cM; static i32 *cA; static i32 nA; /* contact: spot at the start, its way, its normal; points near the body */
 static i32 *bhs, *bhn; static u32 bM;
 EXPORT(work) i32 work(void) {
   cN = (i32 *)alloc(w.nv * 4); cT = (i32 *)alloc(w.nv * 4); cB = (f32 *)alloc(w.nv * 16);
   for (i32 i = 0; i < w.nv; i++) { cN[i] = -1; cT[i] = -1; }
+  c0 = (f32 *)alloc(w.nv * 16); cD = (f32 *)alloc(w.nv * 16); cM = (f32 *)alloc(w.nv * 16); cA = (i32 *)alloc(w.nv * 4); nA = 0; tg = (i32 *)alloc(w.nv * 4); for (i32 i = 0; i < w.nv; i++) tg[i] = 0; fr = (i32 *)alloc(w.nv * 4); for (i32 i = 0; i < w.nv; i++) fr[i] = 0; nX = 0;
   npMax = w.nv * 10; pA = (i32 *)alloc(npMax * 8); pS = (f32 *)alloc(npMax * 4); np_ = 0;
   qA = (i32 *)alloc(npMax * 8); qS = (f32 *)alloc(npMax * 4); pO = (i32 *)alloc((w.nv + 1) * 4); qO = (i32 *)alloc((w.nv + 1) * 4); hasOld = 0;
   hM = 1; while (hM < (u32)w.nt * 2) hM <<= 1; hs = (i32 *)alloc(hM * 4); hn = (i32 *)alloc(w.nt * 4);
@@ -134,6 +145,18 @@ static void bodyWalk(f32 s) {
   }
 }
 
+/* the spot under each point moves in a straight line until the next walk */
+static void bodySpots(f32 s, f32 far) {
+  nA = 0;
+  for (i32 i = 0; i < w.nv; i++) {
+    i32 t = cT[i]; if (t < 0) continue; i32 *q = w.BT + 3 * t; f32 *b = cB + 4 * i;
+    V a = ad(ad(sc(ld(w.B0 + 4 * q[0]), b[0]), sc(ld(w.B0 + 4 * q[1]), b[1])), sc(ld(w.B0 + 4 * q[2]), b[2])), e = ad(ad(sc(ld(w.B1 + 4 * q[0]), b[0]), sc(ld(w.B1 + 4 * q[1]), b[1])), sc(ld(w.B1 + 4 * q[2]), b[2]));
+    V n = xyz(ad(ad(sc(ld(w.BN + 4 * q[0]), b[0]), sc(ld(w.BN + 4 * q[1]), b[1])), sc(ld(w.BN + 4 * q[2]), b[2]))); f32 l = sq(dt3(n, n)); if (l < 0.2f) continue; n = sc(n, 1.f / l);
+    V d = xyz(sb(e, a)); if (dt3(sb(ld(w.P + 4 * i), ad(a, sc(d, s))), n) > far + w.PD[i] + w.TH[i]) continue;
+    st(c0 + 4 * i, xyz(a)); st(cD + 4 * i, d); st(cM + 4 * i, n); cA[nA++] = i;
+  }
+}
+
 /* ---- self and layer contact candidates ---- */
 #define TURN 2048 /* added to the layer of cloth that is folded back over a roll line; twice for the line itself, which never touches its own flap */
 static void clothNormals(void) {
@@ -166,14 +189,36 @@ static void selfSearch(f32 cell, f32 margin) {
         if (ti != tt) { /* a lapel or collar turned back lies face to face with what it covers */
           if (dt3(n, ld(w.VN + 4 * i)) < -0.25f * sq(dt3(n, n))) s = (ti ? lt - li : li - lt) > 0 ? -1.f : 1.f; /* unless a higher layer closes over it */ }
         else if (li != lt) { f32 al = dt3(n, ld(w.VN + 4 * i)), nl = sq(dt3(n, n)); if (al > ((li ^ lt) == 1 ? -0.3f : 0.25f) * nl) s = (li > lt) != ti ? 1.f : -1.f; } /* a shell and its lining (2k + 1, 2k) know their order in a crease too */
-        else if (hasOld) for (i32 k = qO[i]; k < qO[i + 1]; k++) if (qA[2 * k + 1] == t) { s = qS[k]; break; }
-        if (np_ < npMax && got < 14) { pA[2 * np_] = i; pA[2 * np_ + 1] = t; pS[np_] = s >= 0 ? 1.f : -1.f; np_++; got++; }
+        else if (hasOld) for (i32 k = qO[i]; k < qO[i + 1]; k++) if (qA[2 * k + 1] == t) { if (qS[k] != 0) s = qS[k]; break; }
+        if (np_ < npMax && got < 14) { pA[2 * np_] = i; pA[2 * np_ + 1] = t; pS[np_] = li == lt && ti == tt && (fr[i] | fr[q[0]] | fr[q[1]] | fr[q[2]]) ? 0 : s >= 0 ? 1.f : -1.f; np_++; got++; }
       }
   }
-  pO[w.nv] = np_; hasOld = 1;
+  pO[w.nv] = np_; hasOld = 1; for (i32 i = 0; i < w.nv; i++) if (fr[i] > 0) fr[i]--;
+}
+/* Cloth that got through other cloth. Remembering its side would lock it there, so those points stop pushing, and the line along which the two
+   run through each other is made shorter until it slips off an edge or closes up (after Volino and Magnenat-Thalmann, 2006) */
+static void untangle(f32 most) {
+  nX = 0; for (i32 i = 0; i < w.nv; i++) if (tg[i] > 0) tg[i]--;
+  for (i32 i = 0; i < w.nv; i++) for (i32 c = pO[i]; c < pO[i + 1]; c++) {
+    i32 t = pA[2 * c + 1], *q = w.T + 4 * t; if (w.LY[i] != w.LY[q[0]]) continue;
+    V p = ld(w.P + 4 * i), a = ld(w.P + 4 * q[0]), ab = xyz(sb(ld(w.P + 4 * q[1]), a)), ac = xyz(sb(ld(w.P + 4 * q[2]), a)), n = cr3(ab, ac); f32 nn = dt3(n, n); if (nn < 1e-16f) continue;
+    f32 inl = 1.f / sq(nn); n = sc(n, inl); f32 di = dt3(xyz(sb(p, a)), n);
+    for (i32 k = w.NO[i]; k < w.NO[i + 1]; k++) {
+      i32 j = w.NI[k]; if (j == q[0] || j == q[1] || j == q[2]) continue; V pj = ld(w.P + 4 * j); f32 dj = dt3(xyz(sb(pj, a)), n); if (di * dj >= 0) continue;
+      V e = xyz(sb(pj, p)); f32 u = di / (di - dj); V x = xyz(sb(ad(p, sc(e, u)), a)); f32 b1 = dt3(cr3(x, ac), n) * inl, b2 = dt3(cr3(ab, x), n) * inl, b0 = 1 - b1 - b2; if (b0 < 0 || b1 < 0 || b2 < 0) continue;
+      pS[c] = 0; if (j < i) { i32 had = 0; for (i32 m = pO[j]; m < pO[j + 1]; m++) if (pA[2 * m + 1] == t) { had = 1; break; } if (had) continue; }
+      nX++; tg[i] = tg[j] = tg[q[0]] = tg[q[1]] = tg[q[2]] = 3;
+      f32 el = sq(dt3(e, e)); if (el < 1e-7f) continue; e = sc(e, 1.f / el); f32 en = dt3(e, n); if (en < 0.12f && en > -0.12f) en = en < 0 ? -0.12f : 0.12f; V G = sp(0);
+      for (i32 m = 0; m < 2; m++) { i32 z = w.NA[2 * k + m]; if (z < 0) continue; V f = xyz(sb(ld(w.P + 4 * z), p)); f = sb(f, sc(e, dt3(f, e))); V R = cr3(n, cr3(e, f)); f32 l = sq(dt3(R, R)); if (l < 1e-9f) continue; R = sc(R, (dt3(R, f) < 0 ? -1.f : 1.f) / l); G = ad(G, sb(R, sc(n, 2 * dt3(e, R) / en))); }
+      f32 g = sq(dt3(G, G)); if (g < 1e-4f) continue; G = sc(G, most / sq(g * g + 0.25f));
+      i32 id[5] = { i, j, q[0], q[1], q[2] }; f32 bw[5] = { 1 - u, u, -b0, -b1, -b2 }, sum = 0; for (i32 m = 0; m < 5; m++) sum += w.P[4 * id[m] + 3] * bw[m] * bw[m]; if (sum <= 0) continue;
+      for (i32 m = 0; m < 5; m++) { V d = xyz(sc(G, w.P[4 * id[m] + 3] * bw[m] / sum)); st(w.P + 4 * id[m], ad(ld(w.P + 4 * id[m]), d)); }
+    }
+  }
 }
 static void selfSolve(f32 mu, f32 cap) {
   for (i32 c = 0; c < np_; c++) {
+    if (pS[c] == 0) continue;
     i32 i = pA[2 * c], *q = w.T + 4 * pA[2 * c + 1]; f32 s = pS[c];
     V p = ld(w.P + 4 * i), a = ld(w.P + 4 * q[0]), b = ld(w.P + 4 * q[1]), d = ld(w.P + 4 * q[2]);
     V ab = xyz(sb(b, a)), ac = xyz(sb(d, a)), n = cr3(ab, ac), ap = xyz(sb(p, a)); f32 nn = dt3(n, n); if (nn < 1e-16f) continue;
@@ -203,19 +248,61 @@ static void behind(void) {
   }
 }
 
+/* ---- cloth, four elements at a time ---- */
+#define dv4(a, b) wasm_f32x4_div(a, b)
+#define dot4(a, b) ad(ad(mu_((a)[0], (b)[0]), mu_((a)[1], (b)[1])), mu_((a)[2], (b)[2]))
+#define sel4(m, a, b) wasm_v128_bitselect(a, b, m)
+static inline void in4(const i32 *q, V *o) { turn4(ld(w.P + 4 * q[0]), ld(w.P + 4 * q[1]), ld(w.P + 4 * q[2]), ld(w.P + 4 * q[3]), o); }
+static inline void out4(const i32 *q, V *a) { V o[4]; turn4(a[0], a[1], a[2], a[3], o); for (i32 k = 0; k < 4; k++) st(w.P + 4 * q[k], o[k]); }
+/* a fold tighter than the triangles can show would only look like crushed paper, so the cloth resists it more and more beyond about 60 degrees an edge */
+static void bend4(f32 ih2, f32 tight) {
+  V one = sp(-1.f), H = sp(ih2), T = sp(tight), U = sp(1.f), Z = sp(0), M = sp(0.45f);
+  for (i32 g = 0; g < w.ng; g++) {
+    const i32 *q = w.EB + 16 * g; const f32 *K = w.EQ + 28 * g; V p[4][4], k[4], L[3], sw = sp(0); for (i32 s = 0; s < 4; s++) { in4(q + 4 * s, p[s]); k[s] = ld(K + 4 * s); }
+    for (i32 c = 0; c < 3; c++) L[c] = ad(ad(mu_(p[0][c], k[0]), mu_(p[1][c], k[1])), ad(mu_(p[2][c], k[2]), mu_(p[3][c], k[3])));
+    V rest = ld(K + 20); if (wasm_v128_any_true(wasm_f32x4_ne(rest, sp(0)))) {
+      V a[3], b[3], d[3], n[3]; for (i32 c = 0; c < 3; c++) { a[c] = sb(p[1][c], p[0][c]); b[c] = sb(p[2][c], p[0][c]); d[c] = sb(p[3][c], p[0][c]); }
+      for (i32 c = 0; c < 3; c++) { i32 e = (c + 1) % 3, f = (c + 2) % 3; n[c] = ad(sb(mu_(a[e], b[f]), mu_(a[f], b[e])), sb(mu_(d[e], a[f]), mu_(d[f], a[e]))); }
+      V l = wasm_f32x4_sqrt(dot4(n, n)), z = dv4(rest, wasm_f32x4_max(l, sp(1e-12f))); for (i32 c = 0; c < 3; c++) L[c] = sb(L[c], mu_(n[c], z));
+    }
+    for (i32 s = 0; s < 4; s++) sw = ad(sw, mu_(p[s][3], mu_(k[s], k[s])));
+    V over = wasm_f32x4_max(sb(mu_(wasm_f32x4_sqrt(dot4(L, L)), ld(K + 24)), M), Z), kk = mu_(ld(K + 16), ad(U, mu_(T, mu_(over, over))));
+    V lam = dv4(one, ad(sw, dv4(H, kk))); for (i32 c = 0; c < 3; c++) L[c] = mu_(L[c], lam);
+    for (i32 s = 0; s < 4; s++) { V f = mu_(p[s][3], k[s]); for (i32 c = 0; c < 3; c++) p[s][c] = ad(p[s][c], mu_(L[c], f)); out4(q + 4 * s, p[s]); }
+  }
+}
+/* tension along warp and weft, then shear */
+static void strain4(f32 ih2, f32 comp, f32 stiff, f32 om) {
+  V H = sp(ih2), tiny = sp(1e-6f), O = sp(-om), zero = sp(0), one = sp(1.f);
+  for (i32 g = 0; g < w.mg; g++) {
+    const i32 *q = w.TI + 12 * g; const f32 *K = w.TQ + 48 * g; V p[3][4], B[2][3], lim = ld(K + 36); for (i32 s = 0; s < 3; s++) { in4(q + 4 * s, p[s]); B[0][s] = ld(K + 4 * s); B[1][s] = ld(K + 12 + 4 * s); }
+    for (i32 x = 0; x < 2; x++) {
+      V F[3], *b = B[x]; for (i32 c = 0; c < 3; c++) F[c] = ad(ad(mu_(p[0][c], b[0]), mu_(p[1][c], b[1])), mu_(p[2][c], b[2]));
+      V l = wasm_f32x4_max(wasm_f32x4_sqrt(dot4(F, F)), tiny), C = sb(l, ld(K + 40 + 4 * x)), k = ld(K + 24 + 4 * x);
+      k = mu_(k, sel4(wasm_f32x4_lt(C, zero), sp(comp), sel4(wasm_f32x4_gt(C, lim), sp(stiff), one)));
+      V sw = zero; for (i32 s = 0; s < 3; s++) sw = ad(sw, mu_(p[s][3], mu_(b[s], b[s])));
+      V lam = dv4(mu_(O, C), mu_(ad(sw, dv4(H, k)), l)); for (i32 s = 0; s < 3; s++) { V f = mu_(lam, mu_(p[s][3], b[s])); for (i32 c = 0; c < 3; c++) p[s][c] = ad(p[s][c], mu_(F[c], f)); }
+    }
+    V U[3], W[3]; for (i32 c = 0; c < 3; c++) { U[c] = ad(ad(mu_(p[0][c], B[0][0]), mu_(p[1][c], B[0][1])), mu_(p[2][c], B[0][2])); W[c] = ad(ad(mu_(p[0][c], B[1][0]), mu_(p[1][c], B[1][1])), mu_(p[2][c], B[1][2])); }
+    V iu = dv4(one, wasm_f32x4_max(wasm_f32x4_sqrt(dot4(U, U)), tiny)), iv = dv4(one, wasm_f32x4_max(wasm_f32x4_sqrt(dot4(W, W)), tiny)); for (i32 c = 0; c < 3; c++) { U[c] = mu_(U[c], iu); W[c] = mu_(W[c], iv); }
+    V C = dot4(U, W), G[3][3], sw = zero; for (i32 s = 0; s < 3; s++) { for (i32 c = 0; c < 3; c++) G[s][c] = ad(mu_(mu_(sb(W[c], mu_(U[c], C)), iu), B[0][s]), mu_(mu_(sb(U[c], mu_(W[c], C)), iv), B[1][s])); sw = ad(sw, mu_(p[s][3], dot4(G[s], G[s]))); }
+    V lam = dv4(wasm_f32x4_neg(C), ad(sw, dv4(H, ld(K + 32)))); for (i32 s = 0; s < 3; s++) { V f = mu_(lam, p[s][3]); for (i32 c = 0; c < 3; c++) p[s][c] = ad(p[s][c], mu_(G[s][c], f)); out4(q + 4 * s, p[s]); }
+  }
+}
+
 /* ---- main step ---- */
 /* o: dt, substeps, gravity, damping(1/s), viscosity, maxSpeed, compress, seamT, seamK, bodyOn, selfOn, selfCell, margin, windx, windy, windz, stiffen, friction scale, push, airDrag */
 EXPORT(step) void step(f32 *o) {
   i32 sub = (i32)o[1], nv = w.nv; f32 h = o[0] / sub, ih = 1.f / h, ih2 = ih * ih;
   f32 keep = 1.f / (1.f + o[3] * h), vis = o[4], vmax = o[5], comp = o[6], seamT = o[7], push = o[18];
   i32 bodyOn = o[9] > 0, selfOn = o[10] > 0; V wind = wasm_f32x4_make(o[13], o[14], o[15], 0); f32 air = o[19], om = o[23] > 0 ? o[23] : 1.f;
-  if (bodyOn) { bodySearch(0.055f); for (i32 i = 0; i < nv; i++) w.PR[i] *= 0.8f; }
-  if (selfOn) selfSearch(o[11], o[12]);
-  i32 half = sub / 2;
+  if (bodyOn) { bodySearch(0.055f); bodySpots(0, 0.03f); for (i32 i = 0; i < nv; i++) w.PR[i] *= 0.8f; }
+  i32 every = o[26] > 0 ? (i32)o[26] : sub > 8 ? sub / 2 : sub; f32 loose = o[27];
+  if (selfOn) { selfSearch(o[11], o[12]); if (loose > 0) untangle(loose); }
   for (i32 s = 0; s < sub; s++) {
-    f32 tm = (f32)(s + 1) / sub, tp = (f32)s / sub; i32 rev = o[24] > 0 ? (s & 1) : 0;
-    if (bodyOn && s && (s & 3) == 0) bodyWalk(tm);
-    if (selfOn && s == half && sub > 8) selfSearch(o[11], o[12]);
+    f32 tm = (f32)(s + 1) / sub, tp = (f32)s / sub;
+    if (bodyOn && s && (s & 3) == 0) { bodyWalk(tp); bodySpots(tp, 0.03f); }
+    if (selfOn && s && s % every == 0) { selfSearch(o[11], o[12]); if (loose > 0) untangle(loose); }
     /* outside forces: air, wind and filling pressure act through the surface */
     for (i32 t = 0; t < w.nt; t++) {
       i32 *q = w.T + 4 * t; f32 pr = w.TP[t] * o[25]; if (air <= 0 && pr == 0) continue;
@@ -231,18 +318,11 @@ EXPORT(step) void step(f32 *o) {
       V v = sc(ad(ld(w.V_ + 4 * i), g), keep); f32 l = dt3(v, v); if (l > vmax * vmax) v = sc(v, vmax / sq(l));
       st(w.P + 4 * i, ad(p, xyz(sc(v, h))));
     }
-    for (i32 k = 0; k < w.nd; k++) { i32 i = w.D[k]; V p = ld(w.P + 4 * i), d = xyz(sb(ld(w.DT + 4 * k), p)); f32 l = sq(dt3(d, d)), f = w.DT[4 * k + 3]; st(w.P + 4 * i, ad(p, sc(d, mn(f, 0.004f / mx(l, 1e-6f))))); }
-    /* bending */
-    for (i32 e_ = 0; e_ < w.ne; e_++) {
-      i32 e = rev ? w.ne - 1 - e_ : e_, *q = w.E + 4 * e; f32 *K = w.EK + 8 * e; if (K[4] <= 0) continue;
-      V a = ld(w.P + 4 * q[0]), b = ld(w.P + 4 * q[1]), c = ld(w.P + 4 * q[2]), d = ld(w.P + 4 * q[3]);
-      V L = xyz(ad(ad(sc(a, K[0]), sc(b, K[1])), ad(sc(c, K[2]), sc(d, K[3]))));
-      if (K[5] != 0) { V ab = xyz(sb(b, a)), n = ad(cr3(ab, xyz(sb(c, a))), cr3(xyz(sb(d, a)), ab)); f32 l = sq(dt3(n, n)); if (l > 1e-12f) L = sb(L, sc(n, K[5] / l)); }
-      f32 wa = w.P[4 * q[0] + 3], wb = w.P[4 * q[1] + 3], wc = w.P[4 * q[2] + 3], wd = w.P[4 * q[3] + 3];
-      f32 sw = wa * K[0] * K[0] + wb * K[1] * K[1] + wc * K[2] * K[2] + wd * K[3] * K[3]; if (sw <= 0) continue;
-      L = sc(L, -1.f / (sw + ih2 / K[4]));
-      st(w.P + 4 * q[0], ad(a, sc(L, wa * K[0]))); st(w.P + 4 * q[1], ad(b, sc(L, wb * K[1]))); st(w.P + 4 * q[2], ad(c, sc(L, wc * K[2]))); st(w.P + 4 * q[3], ad(d, sc(L, wd * K[3])));
+    for (i32 k = 0; k < w.nd; k++) { /* a hand: it moves evenly through the frame and pulls no harder than a hand would */
+      i32 i = w.D[k]; f32 im = w.P[4 * i + 3]; if (im <= 0) continue; V p = ld(w.P + 4 * i), a = ld(w.D0 + 4 * k), d = xyz(sb(ad(a, sc(sb(ld(w.DT + 4 * k), a), tm)), p)); f32 l = sq(dt3(d, d)), f = w.DT[4 * k + 3], cap = mn(o[28] * f * im / ih2, 0.003f);
+      st(w.P + 4 * i, ad(p, sc(d, mn(f, cap / mx(l, 1e-6f)))));
     }
+    bend4(ih2, o[29]);
     /* stitching pulled closed */
     for (i32 k = 0; k < w.ns; k++) {
       i32 i = w.S[2 * k], j = w.S[2 * k + 1]; V a = ld(w.P + 4 * i), b = ld(w.P + 4 * j), d = xyz(sb(b, a)); f32 l = sq(dt3(d, d)), r = w.SR[k] * (1 - seamT); if (l <= r + 1e-7f) continue;
@@ -255,44 +335,28 @@ EXPORT(step) void step(f32 *o) {
       f32 wa = w.P[4 * i + 3], wb = w.P[4 * j + 3], sw = wa + wb; if (sw <= 0) continue;
       d = sc(d, mn(C / (sw + ih2 / K[1]), 0.003f / sw) / l); st(w.P + 4 * i, ad(a, sc(d, wa))); st(w.P + 4 * j, sb(b, sc(d, wb)));
     }
-    /* fabric tension along warp and weft, then shear */
-    for (i32 t_ = 0; t_ < w.nt; t_++) {
-      i32 t = rev ? w.nt - 1 - t_ : t_, *q = w.T + 4 * t; f32 *B = w.TB + 8 * t, *K = w.TK + 8 * t;
-      V a = ld(w.P + 4 * q[0]), b = ld(w.P + 4 * q[1]), c = ld(w.P + 4 * q[2]);
-      f32 wa = w.P[4 * q[0] + 3], wb = w.P[4 * q[1] + 3], wc = w.P[4 * q[2] + 3];
-      for (i32 ax = 0; ax < 2; ax++) {
-        f32 b0 = B[4 * ax], b1 = B[4 * ax + 1], b2 = B[4 * ax + 2]; V F = xyz(ad(ad(sc(a, b0), sc(b, b1)), sc(c, b2))); f32 l = sq(dt3(F, F)); if (l < 1e-6f) continue;
-        f32 C = l - K[5 + ax], k = K[ax]; if (C < 0) k *= comp; else if (C > K[3 + ax]) k *= o[16];
-        f32 sw = wa * b0 * b0 + wb * b1 * b1 + wc * b2 * b2, lam = -om * C / ((sw + ih2 / k) * l); F = sc(F, lam);
-        a = ad(a, sc(F, wa * b0)); b = ad(b, sc(F, wb * b1)); c = ad(c, sc(F, wc * b2));
-      }
-      V U = xyz(ad(ad(sc(a, B[0]), sc(b, B[1])), sc(c, B[2]))), W = xyz(ad(ad(sc(a, B[4]), sc(b, B[5])), sc(c, B[6]))); f32 lu = sq(dt3(U, U)), lv = sq(dt3(W, W));
-      if (lu > 1e-6f && lv > 1e-6f) {
-        U = sc(U, 1 / lu); W = sc(W, 1 / lv); f32 C = dt3(U, W); V gu = sc(sb(W, sc(U, C)), 1 / lu), gv = sc(sb(U, sc(W, C)), 1 / lv);
-        V g0 = ad(sc(gu, B[0]), sc(gv, B[4])), g1 = ad(sc(gu, B[1]), sc(gv, B[5])), g2 = ad(sc(gu, B[2]), sc(gv, B[6]));
-        f32 sw = wa * dt3(g0, g0) + wb * dt3(g1, g1) + wc * dt3(g2, g2), lam = -C / (sw + ih2 / K[2]);
-        a = ad(a, sc(g0, lam * wa)); b = ad(b, sc(g1, lam * wb)); c = ad(c, sc(g2, lam * wc));
-      }
-      st(w.P + 4 * q[0], a); st(w.P + 4 * q[1], b); st(w.P + 4 * q[2], c);
-    }
+    strain4(ih2, comp, o[16], om);
     if (selfOn) selfSolve(o[20], 0.0012f);
     if (w.nh) behind();
-    if (bodyOn) for (i32 i = 0; i < nv; i++) {
-      i32 t = cT[i]; f32 im = w.P[4 * i + 3]; if (t < 0 || im <= 0) continue;
-      i32 *q = w.BT + 3 * t; f32 *b = cB + 4 * i; V p = ld(w.P + 4 * i);
-      V c1 = ad(ad(sc(bAt(q[0], tm), b[0]), sc(bAt(q[1], tm), b[1])), sc(bAt(q[2], tm), b[2]));
-      V n = ad(ad(sc(ld(w.BN + 4 * q[0]), b[0]), sc(ld(w.BN + 4 * q[1]), b[1])), sc(ld(w.BN + 4 * q[2]), b[2])); f32 nl = sq(dt3(n, n)); if (nl < 0.2f) continue; n = sc(n, 1 / nl);
+    if (bodyOn) for (i32 k = 0; k < nA; k++) {
+      i32 i = cA[k]; f32 im = w.P[4 * i + 3]; if (im <= 0) continue;
+      V p = ld(w.P + 4 * i), n = ld(cM + 4 * i), D = ld(cD + 4 * i), c1 = ad(ld(c0 + 4 * i), sc(D, tm));
       f32 d = dt3(sb(p, c1), n), th = w.TH[i] * 0.5f + o[21] + w.PD[i]; if (d >= th) continue;
-      f32 C = th - d, lim = mn(C, push); p = ad(p, xyz(sc(n, lim)));
-      V c0 = ad(ad(sc(bAt(q[0], tp), b[0]), sc(bAt(q[1], tp), b[1])), sc(bAt(q[2], tp), b[2]));
-      V X = ld(w.X + 4 * i), mv = xyz(sb(sb(p, X), sb(c1, c0))), tn = sb(mv, sc(n, dt3(mv, n))); f32 tl = sq(dt3(tn, tn)), mf = w.FR[i] * o[17] * C;
+      f32 C = th - d, lim = mn(C, push); p = ad(p, sc(n, lim));
+      V X = ld(w.X + 4 * i), mv = xyz(sb(sb(p, X), sc(D, tm - tp))), tn = sb(mv, sc(n, dt3(mv, n))); f32 tl = sq(dt3(tn, tn)), mf = w.FR[i] * o[17] * C;
       if (tl > 1e-9f) p = sb(p, xyz(sc(tn, mn(1.f, mf / tl))));
-      st(w.P + 4 * i, p); f32 dn = dt3(mv, n), ex = mn(lim, dn - 2e-5f); if (ex > 0) st(w.X + 4 * i, ad(X, xyz(sc(n, ex)))); /* pushing out must not add speed */
+      st(w.P + 4 * i, p); f32 dn = dt3(mv, n), ex = mn(lim, dn - 2e-5f); if (ex > 0) st(w.X + 4 * i, ad(X, sc(n, ex))); /* pushing out must not add speed */
       w.PR[i] += 0.2f * mn(C, 5e-4f) * ih2 / im / sub;
     }
     if (bodyOn) for (i32 i = 0; i < nv; i++) { /* floor */
       f32 *p = w.P + 4 * i, *x = w.X + 4 * i, th = w.TH[i] * 0.5f + 0.0005f; if (p[1] >= th || p[3] <= 0) continue;
       f32 C = th - p[1], k = mn(1.f, 0.5f * C / mx(sq((p[0] - x[0]) * (p[0] - x[0]) + (p[2] - x[2]) * (p[2] - x[2])), 1e-7f)); p[1] = th; if (x[1] < th) x[1] = th; p[0] -= (p[0] - x[0]) * k; p[2] -= (p[2] - x[2]) * k;
+    }
+    if (bodyOn && o[33] > 0) for (i32 i = 0; i < nv; i++) { /* the round seat: out at the top or at the side, whichever is nearer */
+      f32 *p = w.P + 4 * i, *x = w.X + 4 * i, th = w.TH[i] * 0.5f + 0.001f, up = o[32] + th - p[1]; if (up <= 0 || p[3] <= 0) continue;
+      f32 dx = p[0] - o[30], dz = p[2] - o[31], l = dx * dx + dz * dz, R = o[33] + th; if (l >= R * R) continue; l = mx(sq(l), 1e-5f); f32 sd = R - l;
+      if (up < sd + 0.02f) { f32 c = mn(up, 0.004f), k = mn(1.f, 0.5f * c / mx(sq((p[0] - x[0]) * (p[0] - x[0]) + (p[2] - x[2]) * (p[2] - x[2])), 1e-7f)); p[1] += c; if (p[1] > x[1]) x[1] = mn(p[1], x[1] + c); p[0] -= (p[0] - x[0]) * k; p[2] -= (p[2] - x[2]) * k; }
+      else { f32 c = mn(sd, 0.004f) / l; p[0] += dx * c; p[2] += dz * c; x[0] += dx * c; x[2] += dz * c; }
     }
     for (i32 i = 0; i < nv; i++) st(w.V_ + 4 * i, xyz(sc(sb(ld(w.P + 4 * i), ld(w.X + 4 * i)), ih)));
     /* inner friction of the yarns: neighbours share speed */
@@ -302,4 +366,7 @@ EXPORT(step) void step(f32 *o) {
   }
 }
 EXPORT(contacts) i32 contacts(void) { return np_; }
+EXPORT(tangles) i32 tangles(void) { return nX; }
+EXPORT(tangled) i32 *tangled(void) { return tg; }
+EXPORT(freed) i32 *freed(void) { return fr; }
 EXPORT(normals) void normals(void) { clothNormals(); }

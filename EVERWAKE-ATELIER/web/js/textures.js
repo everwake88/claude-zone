@@ -3,7 +3,7 @@ import * as THREE from '../vendor/three.js';
 export const UNITS = 8;
 const S = 256, frac = x => x - Math.floor(x), tau = Math.PI * 2;
 const rnd = (x, y) => frac(Math.sin(x * 127.1 + y * 311.7) * 43758.5453);
-function noise(x, y, p) { const i = Math.floor(x), j = Math.floor(y), f = x - i, g = y - j, u = f * f * (3 - 2 * f), v = g * g * (3 - 2 * g), m = q => ((q % p) + p) % p, r = (a, b) => rnd(m(a), m(b)); return (r(i, j) * (1 - u) + r(i + 1, j) * u) * (1 - v) + (r(i, j + 1) * (1 - u) + r(i + 1, j + 1) * u) * v; }
+function noise(x, y, p, py = p) { const i = Math.floor(x), j = Math.floor(y), f = x - i, g = y - j, u = f * f * (3 - 2 * f), v = g * g * (3 - 2 * g), m = (q, p) => ((q % p) + p) % p, r = (a, b) => rnd(m(a, p), m(b, py)); return (r(i, j) * (1 - u) + r(i + 1, j) * u) * (1 - v) + (r(i, j + 1) * (1 - u) + r(i + 1, j + 1) * u) * v; }
 const thread = (over, a, b) => over ? Math.sqrt(Math.max(0, 1 - (2 * a - 1) ** 2)) * (0.55 + 0.45 * Math.sin(Math.PI * b)) : 0;
 
 // height 0..1 at x, y counted in repeats
@@ -12,8 +12,8 @@ const H = {
   canvas: (x, y) => H.plain(x, y),
   linen: (x, y) => { const w = noise(0, y * 1.0, 8) * 0.5 + 0.6, v = noise(x * 1.0, 3, 8) * 0.5 + 0.6; return H.plain(x, y) * (0.5 + 0.5 * Math.min(w, v)) + 0.1 * noise(x * 4, y * 4, 32); },
   twill: (x, y) => { const t = frac(x * 2 + y * 2), r = Math.sin(Math.PI * t); return 0.25 + 0.75 * r * (0.8 + 0.2 * Math.sin(tau * (y * 4 - x * 2))); },
-  denim: (x, y) => { const t = frac(x * 2 - y * 2); return 0.2 + 0.8 * Math.sin(Math.PI * t) ** 0.8 * (0.8 + 0.2 * noise(x * 4, y * 16, 128)); },
-  satin: (x, y) => 0.6 + 0.4 * Math.abs(Math.sin(tau * x * 2)) * (0.85 + 0.15 * noise(x * 4, y * 1, 32)),
+  denim: (x, y) => { const t = frac(x * 2 - y * 2); return 0.2 + 0.8 * Math.sin(Math.PI * t) ** 0.8 * (0.8 + 0.2 * noise(x * 4, y * 16, 32, 128)); },
+  satin: (x, y) => 0.6 + 0.4 * Math.abs(Math.sin(tau * x * 2)) * (0.85 + 0.15 * noise(x * 4, y * 1, 32, 8)),
   crepe: (x, y) => 0.4 * noise(x * 4, y * 4, 32) + 0.35 * noise(x * 8 + 3, y * 8, 64) + 0.25 * H.plain(x * 2, y * 2),
   chiffon: (x, y) => H.plain(x, y),
   ripstop: (x, y) => { const g = Math.max(Math.exp(-(((frac(x) - 0.5) * 14) ** 2)), Math.exp(-(((frac(y) - 0.5) * 14) ** 2))); return 0.35 * H.plain(x * 6, y * 6) + 0.65 * g; },
@@ -34,10 +34,34 @@ export function weave(kind, aniso = 8) {
     const nx = (at(x - 1, y) - at(x + 1, y)) * d, ny = (at(x, y - 1) - at(x, y + 1)) * d, l = 1 / Math.hypot(nx, ny, 1), i = (y * S + x) * 4, v = a[y * S + x];
     N[i] = (nx * l * 0.5 + 0.5) * 255; N[i + 1] = (ny * l * 0.5 + 0.5) * 255; N[i + 2] = (l * 0.5 + 0.5) * 255; N[i + 3] = 255;
     let c = kind === 'velvet' ? 0.86 + 0.14 * v : 0.74 + 0.26 * v; C[i] = C[i + 1] = C[i + 2] = c * 255; C[i + 3] = 255;
-    if (kind === 'denim') { const f = Math.max(0, 0.42 - v) * 1.5 * (0.6 + 0.8 * noise(x * k * 16, y * k * 4, 128)); C[i] = Math.min(255, c * 255 * (1 + 1.6 * f)); C[i + 1] = Math.min(255, c * 255 * (1 + 1.1 * f)); C[i + 2] = Math.min(255, c * 255 * (1 + 0.6 * f)); }
+    if (kind === 'denim') { const f = Math.max(0, 0.42 - v) * 1.5 * (0.6 + 0.8 * noise(x * k * 16, y * k * 4, 128, 32)); C[i] = Math.min(255, c * 255 * (1 + 1.6 * f)); C[i + 1] = Math.min(255, c * 255 * (1 + 1.1 * f)); C[i + 2] = Math.min(255, c * 255 * (1 + 0.6 * f)); }
   }
   const mk = (data, srgb) => { const t = new THREE.DataTexture(data, S, S); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.magFilter = THREE.LinearFilter; t.minFilter = THREE.LinearMipmapLinearFilter; t.generateMipmaps = true; t.anisotropy = aniso; if (srgb) t.colorSpace = THREE.NoColorSpace; t.needsUpdate = true; return t; };
   const o = { normal: mk(N), shade: mk(C, true) }; cache.set(kind, o); return o;
+}
+
+// What shows between the threads and the folds, 24 cm to a tile: small creases (red, green) and uneven yarn (blue)
+export const GRAIN = 0.24;
+const crease = (x, y) => { const u = x + 0.05 * noise(x * 4, y * 4, 4, 4), v = y + 0.05 * noise(x * 4 + 9, y * 4 + 5, 4, 4); return 0.5 * noise(u * 5, v * 3, 5, 3) + 0.3 * noise(u * 8, v * 14, 8, 14) + 0.1 * noise(u * 26, v * 22, 26, 22) + 0.12 * (1 - Math.abs(2 * noise(u * 4, v * 6, 4, 6) - 1)) ** 3; };
+const soft = (x, y) => 0.6 * noise(x * 5, y * 4, 5, 4) + 0.3 * noise(x * 13, y * 9, 13, 9) + 0.1 * noise(x * 40, y * 40, 40, 40);
+const YARN = {
+  denim: (x, y) => 0.55 * noise(x * 256, y * 7, 256, 7) + 0.25 * noise(x * 128, y * 24, 128, 24) + 0.2 * noise(x * 9, y * 6, 9, 6),
+  linen: (x, y) => 0.4 * noise(x * 170, y * 6, 170, 6) + 0.4 * noise(x * 6, y * 170, 6, 170) + 0.2 * noise(x * 60, y * 60, 60, 60),
+  canvas: (x, y) => 0.5 * noise(x * 128, y * 10, 128, 10) + 0.5 * noise(x * 10, y * 128, 10, 128),
+  twill: (x, y) => 0.5 * noise(x * 200, y * 12, 200, 12) + 0.5 * noise(x * 40, y * 40, 40, 40),
+  jersey: (x, y) => 0.45 * noise(x * 128, y * 16, 128, 16) + 0.35 * noise(x * 70, y * 70, 70, 70) + 0.2 * noise(x * 11, y * 11, 11, 11),
+  fleece: (x, y) => 0.5 * noise(x * 96, y * 96, 96, 96) + 0.3 * noise(x * 30, y * 30, 30, 30) + 0.2 * noise(x * 8, y * 8, 8, 8),
+  leather: (x, y) => 0.6 * noise(x * 9, y * 9, 9, 9) + 0.4 * noise(x * 40, y * 40, 40, 40),
+  plain: (x, y) => 0.4 * noise(x * 180, y * 9, 180, 9) + 0.4 * noise(x * 9, y * 180, 9, 180) + 0.2 * noise(x * 14, y * 14, 14, 14),
+};
+Object.assign(YARN, { pique: YARN.jersey, rib: YARN.jersey, velvet: YARN.fleece });
+// how much each cloth creases, and how uneven its yarn is
+export const HAND = { denim: [0.5, 0.3], linen: [1, 0.16], canvas: [0.7, 0.12], twill: [0.42, 0.08], jersey: [0.34, 0.07], rib: [0.2, 0.05], pique: [0.3, 0.05], fleece: [0.3, 0.1], velvet: [0.25, 0.12], leather: [0.6, 0.1], plain: [0.6, 0.05], ripstop: [1, 0.04], satin: [0.3, 0.05], crepe: [0.3, 0.05], chiffon: [0.2, 0.04] };
+export function grain(kind, aniso = 8) {
+  const knit = /jersey|rib|pique|fleece|velvet/.test(kind), id = (knit ? 'k' : 'w') + (YARN[kind] ? kind : 'plain'); if (cache.has(id)) return cache.get(id); const n = 384, a = new Float32Array(n * n), D = new Uint8Array(n * n * 4), yarn = YARN[kind] || YARN.plain, form = knit ? soft : crease, at = (x, y) => a[((y + n) % n) * n + (x + n) % n];
+  for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) a[y * n + x] = form(x / n, y / n);
+  for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) { const i = (y * n + x) * 4; D[i] = Math.max(0, Math.min(255, 128 + (at(x - 1, y) - at(x + 1, y)) * 1500)); D[i + 1] = Math.max(0, Math.min(255, 128 + (at(x, y - 1) - at(x, y + 1)) * 1500)); D[i + 2] = yarn(x / n, y / n) * 255; D[i + 3] = 255; }
+  const t = new THREE.DataTexture(D, n, n); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.magFilter = THREE.LinearFilter; t.minFilter = THREE.LinearMipmapLinearFilter; t.generateMipmaps = true; t.anisotropy = aniso; t.needsUpdate = true; cache.set(id, t); return t;
 }
 
 export const PRINTS = ['solid', 'stripe', 'breton', 'pinstripe', 'gingham', 'check', 'dots', 'herringbone', 'image'];
