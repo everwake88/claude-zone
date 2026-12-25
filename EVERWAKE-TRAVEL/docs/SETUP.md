@@ -89,6 +89,9 @@ cd EVERWAKE-TRAVEL/dashboard && npm install
 DATABASE_URL='postgres://…' npm run create-user -- yourname "Your Name" --platform
 ```
 
+On Supabase, without a terminal: run [`database/first_account.sql`](../database/first_account.sql) in the SQL
+Editor. It makes the account `everwake` and shows a one-time code to sign in with.
+
 With Docker, on the server instead (it asks for the password):
 
 ```sh
