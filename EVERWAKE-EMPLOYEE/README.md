@@ -11,12 +11,12 @@ we count problems solved, mistakes, and anything he made up.
 
 | Part | State |
 |---|---|
-| Personality and rules (`brain/persona.md`) | First version, tested |
+| Personality and rules (`brain/persona.md`) | First version, in its first test |
 | A made-up shop to work in (`brain/shop.md`) | Done: no real shop, customer or order |
 | 20 situations, 40 customer messages (`evaluation/situations.json`) | Done |
-| Open models compared (`evaluation/results/`) | Round 1, see `evaluation/ROUND-1.md` |
-| Blind judging page (`evaluation/judge/`) | Done |
-| Voice (`voice/`) | A free Egyptian voice, nothing trained |
+| Open models compared (`evaluation/results/`) | Round 1 is running; replies are saved as each model finishes |
+| Blind judging page (`evaluation/judge.template.html`) | Built and tried with stand-in replies; waiting for the real ones |
+| Voice (`voice/`) | A free Egyptian voice, nothing trained. It still gets some words and one price wrong |
 | Podcast consent (`podcasts/consent.md`) | Draft form; a lawyer reads it before the first signature |
 | Real orders and returns (tools), voice notes, phone calls, training | Not started |
 
@@ -25,7 +25,8 @@ Nothing here has been trained. It is open models with a good set of instructions
 ## Try it
 
 Needs Python 3 and a model to talk to. Either one on your own computer
-(LM Studio or Ollama, both free) or one on OpenRouter.
+(LM Studio or Ollama, both free) or one on OpenRouter. So far we have only run it
+against llama.cpp's server, so the first try with any of these may need a small fix.
 
 ```sh
 # on your computer: start Gemma 4 E4B or 12B in LM Studio, then
