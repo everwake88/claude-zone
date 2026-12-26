@@ -12,7 +12,7 @@ three recordings of each, made three ways. An Egyptian speech recogniser
 | Spelled the Cairo way (`spoken.py`) | 17% | 22, 45, 31% |
 | As written, with less variety (`--steady 0.5`) | 16% | 9, 22, 20% |
 
-- **The three ways are about equal.** The same line moves by 20 points or more from one
+- **The three ways are about equal.** The same line can move by over 20 points from one
   recording to the next, so 19, 17 and 16 do not show that one is better.
 - **Prices.** Six different recordings of the price line: two were heard with a wrong
   price (850 as 150, 75 as 65). The line has no ق, so the first two ways gave the same
