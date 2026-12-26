@@ -96,8 +96,12 @@ test database.
 
 `database/seed/demo.sql` builds *Sahab Travel*, a fictional agency with hotels, prices,
 35 bookings, five group departures and conversations in every state. Its hotels, airlines and
-people are invented. Load it only in a demo database: every account in it has the same
-password.
+people are invented. Load it only in a demo database: its link codes can be read here, and its
+reminders would be sent.
+
+For a live system use `everwake_travel_demo.sql` instead (made by `database/make-demo.sh`): the same
+agency with a year of history, 429 customers and 201 bookings, that never sends a message.
+`everwake_travel_demo_remove.sql` removes it.
 
 Then draw the specimen passports and the transfer receipt that wait to be checked, so
 **Documents** and **Payments** have something to show:

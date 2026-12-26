@@ -31,7 +31,13 @@ PostgreSQL 16 (what it is tested on; no extensions to install).
 3. Let the dashboard and n8n reach it, over TLS. If your host's addresses change (Vercel's
    do), use a strong password and TLS, or a pooler such as PgBouncer in **transaction** mode.
 
-Do **not** load `database/seed/demo.sql` into the database your clients use.
+**To show it full:** paste [`everwake_travel_demo.sql`](../everwake_travel_demo.sql) into the SQL editor.
+It adds *Sahab Travel*, an invented agency with a year of business, beside the real ones, and makes the
+platform admin its owner (switch with the agency's name at the top of the menu). Nothing it queues is ever
+sent. [`everwake_travel_demo_remove.sql`](../everwake_travel_demo_remove.sql) takes it out again.
+
+Do **not** load `database/seed/demo.sql` itself into the database your clients use: its link codes can be
+read in this repository, and its reminders would be sent.
 
 ## 2. The dashboard
 

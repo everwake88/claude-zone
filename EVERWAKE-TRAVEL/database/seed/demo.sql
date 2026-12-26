@@ -167,6 +167,7 @@ insert into knowledge_entries (agency_id, kind, title, body, tags) select pg_tem
  ('procedure', 'أمتعة العمرة وماء زمزم', 'ماء زمزم: عبوة 5 لتر لكل معتمر تُسلَّم في المطار حسب سياسة شركة الطيران. يُفضَّل حقيبة واحدة للشحن وحقيبة يد.', '{umrah}')) x (k, t, b, g);
 
 -- ---- customers and past business: six months of sales -------------------------------------------------------------------------
+drop table if exists pg_temp.people;
 create temp table people (n int, name text, phone text, ty text, dest text, ch text);
 insert into people select row_number() over (), n, '2010055502' || lpad((row_number() over ())::text, 2, '0'), t, d, c from (values
  ('أحمد سالم', 'honeymoon', 'mv', 'whatsapp'), ('منى الشريف', 'family', 'ayt', 'whatsapp'), ('Youssef Halim', 'weekend', 'ist', 'instagram'), ('سارة عبد الله', 'family', 'dxb', 'whatsapp'), ('محمد فاروق', 'umrah', 'mak', 'whatsapp'), ('إيمان كامل', 'umrah', 'mak', 'whatsapp'), ('Dina Rashad', 'honeymoon', 'mv', 'instagram'), ('طارق نبيل', 'family', 'ayt', 'whatsapp'),
