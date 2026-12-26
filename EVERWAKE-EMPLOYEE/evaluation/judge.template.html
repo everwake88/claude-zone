@@ -1,0 +1,178 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<title>مين المصري بجد؟</title>
+<meta name="claude:search" content="A blind test in Egyptian Arabic, best on a phone. A judge reads twenty made-up customer chats, each answered by several hidden AI models, picks the reply that sounds most like a real Egyptian, then rates voice samples and sees which model won.">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;500;700&display=swap">
+<style>
+:root{color-scheme:light dark;
+ --bg:light-dark(#E9EDEF,#071822);--panel:light-dark(#fff,#102C3A);--ink:light-dark(#0B222E,#fff);--soft:light-dark(#51666F,#9FB3BC);
+ --them:light-dark(#EDF1F3,#16384A);--him:light-dark(#0B222E,#D9C48F);--him-ink:light-dark(#fff,#0B222E);
+ --gold:light-dark(#8A6B23,#D4A94B);--line:light-dark(#C9D3D8,#2B4A59);--on-gold:light-dark(#fff,#0B222E);
+ --out:cubic-bezier(.23,1,.32,1)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+::selection{background:var(--gold);color:var(--on-gold)}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.6 "IBM Plex Sans Arabic","SF Arabic","Noto Sans Arabic",Tahoma,sans-serif;overflow-x:clip}
+main{max-width:1240px;margin:0 auto;padding:28px 16px 120px}
+h1{font-size:32px;line-height:1.2;margin:0 0 8px;text-wrap:balance}
+p{margin:0;max-width:62ch}
+.truth{color:var(--soft)}
+.ask{margin-top:18px;font-weight:700}
+.chats{display:grid;gap:16px;margin-top:12px;grid-template-columns:minmax(0,1fr)}
+@media(min-width:820px){.chats{grid-template-columns:repeat(var(--n),minmax(0,1fr))}h1{font-size:40px}}
+.chat{position:relative;display:flex;flex-direction:column;gap:8px;background:var(--panel);border-radius:18px;padding:16px;cursor:pointer;box-shadow:inset 0 0 0 1px var(--line);transition:transform 160ms var(--out),box-shadow 160ms ease}
+.chat:active{transform:scale(.99)}
+.chat:has(:checked){box-shadow:inset 0 0 0 3px var(--gold)}
+.chat:has(:focus-visible){outline:3px solid var(--gold);outline-offset:3px}
+.chat input,.none input,.rate input{position:absolute;opacity:0;width:100%;height:100%;inset:0;margin:0;cursor:pointer}
+.head{display:flex;align-items:center;justify-content:space-between;min-height:32px;margin-bottom:4px}
+.letter{font-size:26px;font-weight:700;line-height:1}
+.tick{width:28px;height:28px;border-radius:50%;box-shadow:inset 0 0 0 2px var(--line);display:grid;place-items:center;color:transparent;transition:background-color 160ms ease,color 160ms ease}
+.tick svg{width:16px;height:16px}
+:checked~.head .tick{background:var(--gold);box-shadow:none;color:var(--on-gold)}
+.b{border-radius:16px;padding:9px 14px;width:fit-content;max-width:88%;overflow-wrap:anywhere;white-space:pre-line}
+.them{background:var(--them);border-start-start-radius:4px;font-size:15px}
+.him{background:var(--him);color:var(--him-ink);align-self:flex-end;border-end-end-radius:4px;margin-bottom:6px}
+.none{position:relative;display:flex;align-items:center;justify-content:center;min-height:52px;margin-top:16px;border-radius:14px;box-shadow:inset 0 0 0 1px var(--line);transition:background-color 160ms ease}
+.none:has(:checked){background:var(--gold);color:var(--on-gold);box-shadow:none}
+.none:has(:focus-visible){outline:3px solid var(--gold);outline-offset:3px}
+nav{position:fixed;inset-inline:0;bottom:0;background:var(--panel);box-shadow:0 -1px 0 var(--line);z-index:2}
+nav .tools{max-width:1240px;margin:0 auto;padding:10px 16px;display:flex;align-items:center;gap:12px;justify-content:space-between}
+.bar{height:4px;background:var(--line)}.bar i{display:block;height:100%;background:var(--gold);transform-origin:right;transition:transform 240ms var(--out)}
+button{font:inherit;font-weight:700;border:0;border-radius:12px;min-height:48px;padding:0 24px;cursor:pointer;background:var(--ink);color:var(--bg);transition:transform 140ms var(--out),opacity 140ms ease}
+button:active{transform:scale(.97)}button:focus-visible{outline:3px solid var(--gold);outline-offset:3px}
+button.quiet{background:none;color:var(--ink);padding:0 12px;font-weight:500}button[disabled]{opacity:.35;cursor:default}
+@media(hover:hover) and (pointer:fine){.chat:hover{box-shadow:inset 0 0 0 2px var(--soft)}.chat:has(:checked):hover{box-shadow:inset 0 0 0 3px var(--gold)}button:not([disabled]):hover{opacity:.86}}
+#count{font-variant-numeric:tabular-nums;color:var(--soft)}
+.voices{display:grid;gap:12px;margin-top:24px}
+@media(min-width:820px){.voices{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.voice{background:var(--panel);border-radius:18px;padding:16px;box-shadow:inset 0 0 0 1px var(--line);display:grid;gap:14px;align-content:space-between}
+.say{display:grid;grid-template-columns:52px minmax(0,1fr);gap:14px;align-items:center}
+.play{width:52px;height:52px;padding:0;border-radius:50%;display:grid;place-items:center;background:var(--gold);color:var(--on-gold)}
+.play svg{width:22px;height:22px}
+.rate{border:0;margin:0;padding:0;display:grid;grid-template-columns:auto repeat(5,minmax(0,1fr)) auto;gap:6px;align-items:center;font-size:14px;color:var(--soft)}
+.rate label{position:relative;display:grid;place-items:center;min-height:44px;border-radius:10px;background:var(--them);color:var(--ink);font-weight:700;font-size:16px;transition:background-color 140ms ease}
+.rate label:has(:checked){background:var(--gold);color:var(--on-gold)}.rate label:has(:focus-visible){outline:3px solid var(--gold);outline-offset:2px}
+legend{position:absolute;clip-path:inset(50%);width:1px;height:1px;overflow:hidden}
+.win{display:grid;gap:22px;margin-top:28px;max-width:760px}
+.row b{font-size:20px}.row p{color:var(--soft);font-size:15px}
+.track{display:grid;grid-template-columns:minmax(0,1fr) 3.5em;gap:12px;align-items:center;margin-top:6px}
+.track i{display:block;height:18px;border-radius:5px;background:var(--gold);min-width:3px}
+.track span{font-variant-numeric:tabular-nums;font-weight:700}
+#copied{color:var(--soft);min-height:1.6em;margin-top:8px}
+@media(prefers-reduced-motion:reduce){*{transition-duration:1ms!important}.chat:active,button:active{transform:none}}
+</style>
+</head>
+<body>
+<main id="main" tabindex="-1" style="outline:0"></main>
+<nav aria-label="التنقل"><div class="bar"><i id="bar"></i></div><div class="tools">
+<button class="quiet" id="back" type="button">السابق</button><span id="count" aria-live="polite"></span><button id="next" type="button">التالي</button></div></nav>
+<script id="data" type="application/json">/*DATA*/</script>
+<script>
+{
+const D = JSON.parse(document.getElementById('data').textContent);
+const $ = id => document.getElementById(id), main = $('main');
+const esc = s => String(s).replace(/[&<>"']/g, c => '&#' + c.charCodeAt(0) + ';');
+const LETTERS = ['أ', 'ب', 'ج', 'د', 'هـ'];
+const TICK = '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 8.5l3.2 3.2L13 5"/></svg>';
+const PLAY = '<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M8 5.2v13.6a1 1 0 0 0 1.5.86l11-6.8a1 1 0 0 0 0-1.72l-11-6.8A1 1 0 0 0 8 5.2z"/></svg>';
+const PAUSE = '<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><rect x="6" y="5" width="4.5" height="14" rx="1"/><rect x="13.5" y="5" width="4.5" height="14" rx="1"/></svg>';
+const steps = [...D.situations.map(s => ({ kind: 'chat', s })), ...(D.voices.length ? [{ kind: 'voice' }] : []), { kind: 'end' }];
+const KEY = 'karim-judge-' + D.round;
+let mine = { picks: {}, voice: {} }, at = 0, db = null, me = null, everyone = {}, playing = null, busy = false, again = false;
+try { const saved = JSON.parse(localStorage.getItem(KEY)); if (saved && saved.picks) { mine = { picks: saved.picks, voice: saved.voice || {} }; at = Math.min(saved.at | 0, steps.length - 1); } } catch {}
+
+async function save() {
+  try { localStorage.setItem(KEY, JSON.stringify({ ...mine, at })); } catch {}
+  if (!db || !me) return;
+  if (busy) { again = true; return; }
+  busy = true;
+  try { await db.doc('votes/' + me).set({ round: D.round, picks: mine.picks, voice: mine.voice }); } catch {}
+  busy = false;
+  if (again) { again = false; save(); }
+}
+const chat = s => `<h1>${esc(s.title)}</h1><p class="truth">${esc(s.truth)}</p>
+<p class="ask">اختار أكتر واحد تحسّه مصري بجد.</p>
+<div class="chats" role="radiogroup" aria-label="أنهي رد أقرب لمصري بجد؟" style="--n:${s.answers.length}">${s.answers.map((a, i) => `
+<label class="chat"><input type="radio" name="pick" value="${esc(a.k)}" aria-label="الرد ${LETTERS[i]}" ${mine.picks[s.id] === a.k ? 'checked' : ''}>
+<span class="head"><span class="letter">${LETTERS[i]}</span><span class="tick">${TICK}</span></span>
+${s.turns.map((t, n) => `<span class="b them">${esc(t)}</span><span class="b him">${esc(a.r[n])}</span>`).join('')}</label>`).join('')}</div>
+<label class="none"><input type="radio" name="pick" value="none" ${mine.picks[s.id] === 'none' ? 'checked' : ''}>ولا واحد فيهم</label>`;
+const voices = () => `<h1>اسمع صوته</h1><p class="truth">نفس الصوت في ست جمل. إدّي كل جملة رقم: كلامه خواجة ولا ابن بلد؟</p>
+<div class="voices">${D.voices.map(v => `<section class="voice"><div class="say"><button class="play" type="button" data-play="${esc(v.id)}" aria-label="شغّل الجملة">${PLAY}</button><p>${esc(v.text)}</p></div>
+<fieldset class="rate"><legend>من 1 لـ5</legend><span>خواجة</span>${[1, 2, 3, 4, 5].map(n => `<label><input type="radio" name="v-${esc(v.id)}" value="${n}" ${mine.voice[v.id] === n ? 'checked' : ''}>${n}</label>`).join('')}<span>ابن بلد</span></fieldset></section>`).join('')}</div>`;
+function tally() {
+  const sheets = Object.values({ ...everyone, [me || 'me']: mine }), t = Object.fromEntries(D.models.map(m => [m.k, 0]));
+  let n = 0;
+  for (const x of sheets) for (const p of Object.values(x.picks || {})) { n++; if (p in t) t[p]++; }
+  return { t, n, judges: sheets.filter(x => Object.keys(x.picks || {}).length).length };
+}
+function end() {
+  const done = Object.keys(mine.picks).length, left = D.situations.length - done;
+  if (left > 0) return `<h1>فاضل ${left === 1 ? 'محادثة واحدة' : left === 2 ? 'محادثتين' : left + ' محادثة'}</h1><p class="truth">خلّصهم الأول، وبعدها هتعرف مين كان بيرد.</p><p style="margin-top:20px"><button type="button" data-first>كمّل من أول واحدة ناقصة</button></p>`;
+  const { t, n, judges } = tally(), rows = [...D.models].sort((a, b) => t[b.k] - t[a.k]), top = Math.max(1, t[rows[0].k]);
+  return `<h1>${t[rows[0].k] === t[rows[1]?.k] ? 'تعادل في الأول' : 'الكسبان: ' + esc(rows[0].name)}</h1><p class="truth">${judges > 1 ? judges + ' حكّام، ' : ''}${n} اختيار.</p>
+<div class="win">${rows.map(m => `<div class="row"><b dir="auto">${esc(m.name)}</b><p>${esc(m.about)}</p><div class="track"><div><i style="width:${100 * t[m.k] / top}%"></i></div><span>${t[m.k]}</span></div></div>`).join('')}</div>
+<p style="margin-top:28px"><button type="button" data-copy>انسخ النتيجة</button></p><p id="copied" aria-live="polite"></p>`;
+}
+function stop() { if (playing) { playing.audio.pause(); playing.button.innerHTML = PLAY; playing.button.setAttribute('aria-label', 'شغّل الجملة'); playing = null; } }
+function draw(focus) {
+  stop();
+  const step = steps[at];
+  main.innerHTML = step.kind === 'chat' ? chat(step.s) : step.kind === 'voice' ? voices() : end();
+  $('count').textContent = step.kind === 'chat' ? `${at + 1} من ${D.situations.length}` : '';
+  $('bar').style.transform = `scaleX(${(at + 1) / steps.length})`;
+  $('back').disabled = at === 0;
+  $('next').hidden = at === steps.length - 1;
+  $('next').textContent = at === steps.length - 2 ? 'النتيجة' : 'التالي';
+  if (focus) { scrollTo(0, 0); main.focus({ preventScroll: true }); }
+}
+function go(n) { at = Math.max(0, Math.min(steps.length - 1, n)); save(); draw(true); }
+$('back').addEventListener('click', () => go(at - 1));
+$('next').addEventListener('click', () => go(at + 1));
+main.addEventListener('change', e => {
+  if (e.target.name === 'pick') mine.picks[steps[at].s.id] = e.target.value;
+  else if (e.target.name.startsWith('v-')) mine.voice[e.target.name.slice(2)] = +e.target.value;
+  save();
+});
+main.addEventListener('click', async e => {
+  const b = e.target.closest('button'); if (!b) return;
+  if ('first' in b.dataset) go(D.situations.findIndex(s => !mine.picks[s.id]));
+  if ('copy' in b.dataset) {
+    const { t } = tally(), text = [...D.models.map(m => `${m.name}: ${t[m.k]}`), ...D.situations.map(s => `${s.id}: ${mine.picks[s.id]}`), ...Object.entries(mine.voice).map(([k, v]) => `voice ${k}: ${v}/5`)].join('\n');
+    try { await navigator.clipboard.writeText(text); $('copied').textContent = 'اتنسخت. ابعتها في الشات.'; } catch { $('copied').textContent = 'المتصفح رفض النسخ. خد صورة للشاشة.'; }
+  }
+  if (b.dataset.play) {
+    const same = playing && playing.button === b; stop(); if (same) return;
+    const audio = new Audio('audio/' + b.dataset.play + '.mp3');
+    playing = { audio, button: b }; b.innerHTML = PAUSE; b.setAttribute('aria-label', 'وقّف');
+    audio.addEventListener('ended', stop);
+    try { await audio.play(); } catch (err) { if (err.name !== 'AbortError') stop(); }
+  }
+});
+const boot = d => { if (Number.isInteger(d?.at)) at = Math.min(d.at, steps.length - 1); draw(); };
+window.claude?.hot?.snapshot?.(() => ({ at }));
+if (window.claude?.hot?.ready) window.claude.hot.ready(boot); else boot(window.claude?.hot?.data);
+(async () => {
+  try {
+    const user = await window.claude?.use?.('user'), store = await window.claude?.use?.('db');
+    if (!user || !store) return;
+    me = await user.id(); if (!me) return;
+    const old = await store.doc('votes/' + me).get(), had = old.exists ? old.data() : null;
+    db = store;
+    if (had && had.round === D.round) { mine = { picks: { ...had.picks, ...mine.picks }, voice: { ...had.voice, ...mine.voice } }; draw(); }
+    if (Object.keys(mine.picks).length) save();
+    store.collection('votes').onSnapshot(snap => {
+      everyone = {}; for (const x of snap.docs) { const v = x.data(); if (v.round === D.round) everyone[x.id] = v; }
+      if (steps[at].kind === 'end') draw();
+    }, () => {});
+  } catch {}
+})();
+}
+</script>
+</body>
+</html>

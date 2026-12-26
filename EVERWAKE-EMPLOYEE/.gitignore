@@ -1,0 +1,6 @@
+voice/models/
+voice/out/
+podcasts/audio/
+podcasts/signed/
+__pycache__/
+.env
