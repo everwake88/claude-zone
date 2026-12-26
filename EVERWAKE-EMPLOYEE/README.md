@@ -16,7 +16,7 @@ we count problems solved, mistakes, and anything he made up.
 | 20 situations, 40 customer messages (`evaluation/situations.json`) | Done |
 | Open models compared (`evaluation/results/`) | Round 1 done: five models, three kept. See `evaluation/ROUND-1.md` |
 | Blind judging page (`evaluation/judge.template.html`) | Built with the real replies; waiting for people to judge |
-| Voice (`voice/`) | A free Egyptian voice, nothing trained. It still gets some words and one price wrong |
+| Voice (`voice/`) | A free Egyptian voice, nothing trained. Not ready for customers: see `voice/TEST-1.md` |
 | Podcast consent (`podcasts/consent.md`) | Draft form; a lawyer reads it before the first signature |
 | Real orders and returns (tools), voice notes, phone calls, training | Not started |
 
