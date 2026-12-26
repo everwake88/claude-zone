@@ -4,3 +4,4 @@ podcasts/audio/
 podcasts/signed/
 __pycache__/
 .env
+evaluation/results/unfinished/

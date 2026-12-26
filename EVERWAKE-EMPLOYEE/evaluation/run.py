@@ -6,8 +6,9 @@
   A model on OpenRouter (key in OPENROUTER_API_KEY, never in a file):
     python3 evaluation/run.py --name gemma-4-31b --url https://openrouter.ai/api/v1 --model google/gemma-4-31b-it:free
 
-Needs nothing but Python. Results go to evaluation/results/<name>.json; a run
-that stops halfway carries on where it left off.
+Needs nothing but Python. Replies are saved in evaluation/results/unfinished/ as
+they come, so a run that stops halfway carries on where it left off. Once all the
+situations are in, the file moves to evaluation/results/<name>.json.
 """
 import argparse, json, os, re, threading, time, urllib.error, urllib.request
 from concurrent.futures import ThreadPoolExecutor
@@ -74,10 +75,14 @@ def main():
     args = p.parse_args()
 
     out_file = HERE / "results" / f"{args.name}.json"
-    out = json.loads(out_file.read_text()) if out_file.exists() else {"name": args.name, "model": args.model, "situations": {}}
+    part_file = out_file.parent / "unfinished" / out_file.name
+    part_file.parent.mkdir(parents=True, exist_ok=True)
+    saved = next((f for f in (part_file, out_file) if f.exists()), None)
+    out = json.loads(saved.read_text()) if saved else {"name": args.name, "model": args.model, "situations": {}}
     only = set(args.only.split(",")) if args.only else None
     system, lock = system_prompt(), threading.Lock()
-    todo = [s for s in json.loads((HERE / "situations.json").read_text())
+    situations = json.loads((HERE / "situations.json").read_text())
+    todo = [s for s in situations
             if (s["id"] in only if only else s["id"] not in out["situations"])]
 
     def play(s):
@@ -94,12 +99,13 @@ def main():
         with lock:
             out["situations"][s["id"]] = turns
             out["situations"] = dict(sorted(out["situations"].items()))
-            out_file.parent.mkdir(exist_ok=True)
-            out_file.write_text(json.dumps(out, ensure_ascii=False, indent=1))
+            part_file.write_text(json.dumps(out, ensure_ascii=False, indent=1))
             print(s["id"], s["title"], [t["seconds"] for t in turns], flush=True)
 
     with ThreadPoolExecutor(args.parallel) as pool:
         list(pool.map(play, todo))
+    if part_file.exists() and all(s["id"] in out["situations"] for s in situations):
+        part_file.replace(out_file)
 
 
 if __name__ == "__main__":
