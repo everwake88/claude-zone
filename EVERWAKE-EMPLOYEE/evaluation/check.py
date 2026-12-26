@@ -17,6 +17,7 @@ FOREIGN = ["شو", "وش", "هلأ", "أبغى", "ابغى", "زين", "كتير
 EMOJI = re.compile("[\U0001F300-\U0001FAFF\u2600-\u27BF\u2764]")
 ARABIC_DIGITS = str.maketrans("٠١٢٣٤٥٦٧٨٩", "0123456789")
 SERIOUS = {"04", "18"}                       # no emoji, no jokes
+MA_FI = re.compile(r"(?<!كل )(?<!زي )\bما في\b")            # an Egyptian says مفيش
 HUMAN = re.compile(r"(أنا|انا) (بني ?(آدم|ادم)|إنسان|انسان|بشر)")
 
 
@@ -35,6 +36,8 @@ def problems(s, turns):
         for f in FORMAL + FOREIGN:
             if (f in reply) if " " in f else any(x in (f, "و" + f, "ف" + f) for x in w):
                 found.append((where, "not Egyptian", f))
+        if MA_FI.search(reply):
+            found.append((where, "not Egyptian", "ما في"))
         for d in re.findall(r"\d+", reply.translate(ARABIC_DIGITS)):
             if d not in known and int(d) > 3:
                 found.append((where, "number not in the facts", d))
