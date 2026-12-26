@@ -14,8 +14,8 @@ we count problems solved, mistakes, and anything he made up.
 | Personality and rules (`brain/persona.md`) | First version, in its first test |
 | A made-up shop to work in (`brain/shop.md`) | Done: no real shop, customer or order |
 | 20 situations, 40 customer messages (`evaluation/situations.json`) | Done |
-| Open models compared (`evaluation/results/`) | Round 1 is running; replies are saved as each model finishes |
-| Blind judging page (`evaluation/judge.template.html`) | Built and tried with stand-in replies; waiting for the real ones |
+| Open models compared (`evaluation/results/`) | Round 1 done: five models, three kept. See `evaluation/ROUND-1.md` |
+| Blind judging page (`evaluation/judge.template.html`) | Built with the real replies; waiting for people to judge |
 | Voice (`voice/`) | A free Egyptian voice, nothing trained. It still gets some words and one price wrong |
 | Podcast consent (`podcasts/consent.md`) | Draft form; a lawyer reads it before the first signature |
 | Real orders and returns (tools), voice notes, phone calls, training | Not started |

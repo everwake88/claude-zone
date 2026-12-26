@@ -5,3 +5,4 @@ podcasts/signed/
 __pycache__/
 .env
 evaluation/results/unfinished/
+evaluation/judge/
