@@ -41,6 +41,8 @@ def main():
     p.add_argument("--like", help="a recording to sound like")
     p.add_argument("--emotion", type=float, default=0.5, help="0.25 flat, 0.5 normal, 0.8 lively")
     p.add_argument("--pace", type=float, default=0.5, help="lower is slower and calmer")
+    p.add_argument("--steady", type=float, default=0.8, help="lower means less variety and fewer slips, e.g. 0.5")
+    p.add_argument("--takes", type=int, default=1, help="record every line several times (name-1.wav, name-2.wav...)")
     p.add_argument("--as-written", action="store_true", help="do not respell the words the way Cairo says them (spoken.py)")
     a = p.parse_args()
     if bool(a.text) == bool(a.lines):
@@ -51,11 +53,14 @@ def main():
     voice, device = load()
     out = Path(a.out)
     jobs = [(out, a.text)] if a.text else [(out / f"{l['id']}.wav", l["text"]) for l in json.loads(Path(a.lines).read_text())]
-    for file, text in jobs:
+    if a.takes > 1:
+        jobs = [(f.with_stem(f"{f.stem}-{n}"), text, n) for f, text in jobs for n in range(1, a.takes + 1)]
+    for file, text, *take in jobs:
         file.parent.mkdir(parents=True, exist_ok=True)
-        torch.manual_seed(7)
+        torch.manual_seed(7 + sum(take))
         started = time.time()
-        wav = voice.generate(text if a.as_written else spoken(text), language_id="ar", audio_prompt_path=a.like, exaggeration=a.emotion, cfg_weight=a.pace)
+        wav = voice.generate(text if a.as_written else spoken(text), language_id="ar", audio_prompt_path=a.like, 
+                             exaggeration=a.emotion, cfg_weight=a.pace, temperature=a.steady)
         took, long = time.time() - started, wav.shape[-1] / voice.sr
         soundfile.write(file, wav.squeeze(0).cpu().numpy(), voice.sr)
         print(f"{file.name}: {long:.1f}s of speech in {took:.0f}s on {device} ({took / long:.1f}x)", flush=True)

@@ -11,11 +11,17 @@ import argparse, json, re, time
 from pathlib import Path
 
 
+NUMBERS = {"تمنميه وخمسين": "850", "بخمسه وسبعين": "ب75", "اربع ": "4 "}       # how the recogniser writes the ones in lines.json
+
+
 def plain(text):
+    """Only the letters: spacing, vowel marks and spelling habits do not count."""
     text = re.sub(r"[\u064B-\u0652\u0640]", "", text)
     for a, b in (("[أإآ]", "ا"), ("ى", "ي"), ("ة", "ه")):
         text = re.sub(a, b, text)
-    return re.findall(r"[\u0621-\u064A]+|[a-z0-9]+", text.lower())
+    for written, digits in NUMBERS.items():
+        text = text.replace(written, digits)
+    return re.sub(r"[^\u0621-\u064Aa-z0-9]", "", text.lower())
 
 
 def distance(a, b):
@@ -38,13 +44,18 @@ def main():
     from qwen_asr import Qwen3ASRModel
     ears = Qwen3ASRModel.from_pretrained(a.model, dtype=torch.bfloat16, device_map="cuda:0" if torch.cuda.is_available() else "cpu")
     meant = {l["id"]: l["text"] for l in json.loads(Path(a.lines).read_text())} if a.lines else {}
+    total = []
     for f in map(Path, a.files):
         started = time.time()
         heard = ears.transcribe(audio=str(f), language="Arabic")[0].text
         print(f"\n{f.name} ({time.time() - started:.0f}s)\n  heard: {heard}")
-        if f.stem in meant:
-            said, got = plain(meant[f.stem]), plain(heard)
-            print(f"  meant: {meant[f.stem]}\n  {distance(said, got)} of {len(said)} words differ")
+        if f.stem.split("-")[0] in meant:
+            said, got = plain(meant[f.stem.split("-")[0]]), plain(heard)
+            wrong = distance(said, got) / len(said)
+            total.append(wrong)
+            print(f"  meant: {meant[f.stem.split("-")[0]]}\n  {wrong:.0%} of the letters differ")
+    if total:
+        print(f"\n{sum(total) / len(total):.0%} of the letters differ on average, over {len(total)} recordings")
 
 
 if __name__ == "__main__":
