@@ -7,10 +7,14 @@
     #op-till::before { content: ''; position: absolute; left: 8px; top: 8px; width: 34px; height: 18px; border-radius: 3px; background: var(--navy); }
     .ask { position: absolute; direction: rtl; font-family: 'EW Board', sans-serif; white-space: nowrap; background: var(--paper); color: var(--ink); border-radius: 34px; line-height: 1.2; }
     .ask u { position: absolute; bottom: -14px; width: 38px; height: 38px; background: inherit; border-radius: 6px; transform: rotate(45deg); }
-    #op-q { left: 1210px; top: 96px; font-size: 112px; padding: 14px 52px 26px; transform-origin: 70% 100%; }
-    #op-q u { right: 120px; }
+    #op-q { left: 900px; top: 96px; font-size: 108px; padding: 14px 52px 26px; transform-origin: 42% 100%; }
+    #op-q u { left: 356px; }
     #op-q2, #op-q3 { font-size: 62px; padding: 8px 32px 16px; background: #C7D2D7; transform-origin: 100% 100%; }
-    #op-q2 { left: 900px; top: 278px; } #op-q3 { left: 816px; top: 140px; }
+    #op-q2 { left: 480px; top: 186px; } #op-q3 { left: 400px; top: 56px; }
+    #op-a { left: 1010px; top: 150px; font-size: 76px; padding: 14px 44px 26px; background: var(--gold-b); color: var(--navy-deep); transform-origin: 70% 100%; }
+    #op-a u { left: 576px; }
+    #op-th { position: absolute; left: 1430px; top: 56px; width: 350px; height: 400px; transform-origin: 50% 100%; }
+    #op-th .bt { position: absolute; left: 82px; top: 42px; } #op-th .qm { position: absolute; left: 196px; top: 22px; font-family: 'EW Board', sans-serif; font-size: 170px; line-height: 1.2; color: var(--gold); }
     #op-gap { position: absolute; left: 495px; top: 522px; width: 350px; height: 140px; border: 6px dashed var(--gold-b); border-radius: 16px; box-sizing: border-box; }
     #op-z { position: absolute; left: 608px; top: 541px; width: 124px; height: 100px; font-family: 'EW Board', sans-serif; font-size: 110px; line-height: 116px; text-align: center; color: var(--gold-b); }
 </style>
@@ -18,46 +22,53 @@
 <div class="stage"><div class="cam" id="op-cam">
   <div class="floor"></div>
   <div id="op-s"></div><div id="op-gap"></div><div id="op-z">0</div>
-  <div class="w"><div class="fig hero" id="op-o" data-fig="acc:beard; propF:phone"></div><div class="prop" id="op-ct"></div><div id="op-till"></div><div class="fig" id="op-c" data-fig="acc:pony; propB:bag"></div></div>
-  <div class="ask" id="op-q3">«عندك بيض؟»</div><div class="ask" id="op-q2">«عندك زيت؟»</div><div class="ask" id="op-q">«عندك لبن؟»<u></u></div>
+  <div class="w"><div class="fig hero" id="op-o" data-fig="acc:beard"></div><div class="prop" id="op-ct"></div><div id="op-till"></div><div class="fig dim" id="op-w" data-fig="acc:cap"></div><div class="fig" id="op-c" data-fig="acc:pony; propB:bag"></div></div>
+  <div class="ask" id="op-q3">«عندك سكر؟»</div><div class="ask" id="op-q2">«عندك بيض؟»</div><div class="ask" id="op-q">«عندك زيت ذرة؟»<u></u></div>
+  <div id="op-th"><svg width="350" height="400" viewBox="0 0 350 400" style="overflow:visible"><path d="M86 262a62 62 0 0 1-34-112a72 72 0 0 1 78-108a80 80 0 0 1 128 14a68 68 0 0 1 60 92a60 60 0 0 1-42 114z" fill="#EFF3F5"/><circle cx="170" cy="310" r="17" fill="#EFF3F5"/><circle cx="172" cy="358" r="10" fill="#EFF3F5"/></svg><div class="bt" data-prod="oil:190"></div><div class="qm">؟</div></div>
+  <div class="ask" id="op-a">«ثواني، هشوفلك في المخزن»<u></u></div>
   <div data-h="خلص،|*ومحدش أخد باله*" id="op-h"></div>
 </div></div>
   </div>
   <script>
     (function () {
-      const B = {"a":[0.6,6.33],"b":[7.33,5.09]}, END = 12.8;
+      const B = {"a":[0.6,11.25],"b":[12.25,5.09]}, END = 17.7;
       const T = (id, f) => B[id][0] + B[id][1] * (f || 0);
       const R = document.querySelector('[data-composition-id="open"]');
       const $ = (q) => R.querySelector(q), $$ = (q) => Array.from(R.querySelectorAll(q));
       const tl = gsap.timeline({ paused: true });
 
-      S.shelf($('#op-s'), [[['juice', 3], ['cheese', 3]], [['tea', 3], ['milk', 0]], [['rice', 3], ['pasta', 3]]], 132);
+      S.shelf($('#op-s'), [[['juice', 3], ['cheese', 3]], [['tea', 3], ['oil', 0]], [['rice', 3], ['pasta', 3]]], 132);
       S.mount(R);
-      const o = $('#op-o'), c = $('#op-c');
-      Kit.place(tl, o, { x: 1070, f: -1, pose: 'phoneUp' }); Kit.place(tl, c, { x: -90, f: 1 });
+      const o = $('#op-o'), c = $('#op-c'), w = $('#op-w');
+      Kit.place(tl, o, { x: 1070, f: -1, pose: 'stand' }); Kit.place(tl, c, { x: 850, f: 1, pose: 'talk' }); Kit.place(tl, w, { x: 1240, f: -1 });
       gsap.set([$('#op-gap'), $('#op-z')], { opacity: 0 });
+      const gone = (e, t) => { tl.to(e, { scale: 0.8, opacity: 0, duration: 0.2, ease: 'power3.in' }, t); };
+      // the question, all day
       S.pop(tl, $('#op-q'), T('a', 0.01), { s: 0.7, d: 0.4 });
-      S.pop(tl, $('#op-q2'), T('a', 0.26), { s: 0.7 }); S.pop(tl, $('#op-q3'), T('a', 0.38), { s: 0.7 });
-      Kit.pose(tl, o, { n: 12 }, T('a', 0.28), 0.25); Kit.pose(tl, o, { n: -8 }, T('a', 0.42), 0.25);
-      const g = T('a', 0.54);
-      [$('#op-q3'), $('#op-q2'), $('#op-q')].forEach((e, i) => { tl.to(e, { scale: 0.8, opacity: 0, duration: 0.2, ease: 'power3.in' }, g + i * 0.06); });
-      Kit.pose(tl, o, { aF: -9, eF: -6, aB: 9, n: 0 }, g, 0.3);
-      Kit.dip(tl, o, g + 0.1);
-      const w0 = g + 0.36;
-      Kit.walk(tl, o, w0, T('a', 0.98) - w0, 1070, 690, { step: 0.32, A: 28 });
-      // he looks at the shelf, sees nothing wrong, and goes back
-      Kit.pose(tl, o, { n: 12, t: 4 }, T('a', 1) + 0.1, 0.25); Kit.pose(tl, o, { n: -10, t: 0 }, T('b', 0.02), 0.3);
-      Kit.turn(tl, o, T('b', 0.12), 1); Kit.pose(tl, o, { n: 0 }, T('b', 0.12), 0.2);
-      Kit.walk(tl, o, T('b', 0.16), T('b', 0.58) - T('b', 0.16), 690, 1070, { step: 0.32, A: 26 });
-      const m = T('b', 0.2);
+      S.pop(tl, $('#op-q2'), T('a', 0.17), { s: 0.7 }); S.pop(tl, $('#op-q3'), T('a', 0.25), { s: 0.7 });
+      Kit.pose(tl, o, { aF: -12, eF: -20, n: 8 }, T('a', 0.1), 0.3); Kit.pose(tl, c, { aF: -9, eF: -6, n: 0 }, T('a', 0.3), 0.3);
+      [$('#op-q3'), $('#op-q2'), $('#op-q')].forEach((e, i) => gone(e, T('a', 0.4) + i * 0.06));
+      // one: he tries to remember
+      Kit.pose(tl, o, 'think', T('a', 0.43), 0.3); S.pop(tl, $('#op-th'), T('a', 0.46), { s: 0.7 });
+      gone($('#op-th'), T('a', 0.56));
+      // two: he sends someone to look at the shelf
+      Kit.pose(tl, o, { aF: -84, eF: -8, n: 0, t: 0 }, T('a', 0.565), 0.25);
+      Kit.walk(tl, w, T('a', 0.59), T('a', 0.78) - T('a', 0.59), 1240, 690, { step: 0.26, A: 32 });
+      Kit.pose(tl, w, { n: 14, t: 6 }, T('a', 0.79), 0.25); Kit.pose(tl, w, { n: -12, t: 0 }, T('a', 0.88), 0.3);
+      // three: he asks the customer to wait, and goes to the storeroom
+      Kit.pose(tl, o, 'talk', T('a', 0.79), 0.25); S.pop(tl, $('#op-a'), T('a', 0.86), { s: 0.7 });
+      const m = T('b', 0.2), out = T('a', 1) + 0.05;
+      Kit.turn(tl, o, out, 1); Kit.pose(tl, o, 'stand', out, 0.2); gone($('#op-a'), out + 0.15);
+      Kit.walk(tl, o, out + 0.1, 1.5, 1070, 1420, { step: 0.27, A: 30 });
+      Kit.pose(tl, w, { n: 0 }, T('b', 0), 0.2); Kit.walk(tl, w, T('b', 0.02), T('b', 0.42) - T('b', 0.02), 690, -90, { step: 0.26, A: 32 });
+      // the empty place nobody noticed
       tl.set($('#op-gap'), { opacity: 1 }, m); tl.fromTo($('#op-gap'), { scale: 1.16 }, { scale: 1, duration: 0.3, ease: 'power4.out', immediateRender: false }, m);
       S.pop(tl, $('#op-z'), m + 0.14, { s: 0.6 });
       S.say(tl, $('#op-h'), m + 0.05);
-      // then a customer comes for it
-      Kit.walk(tl, c, T('b', 0.36), T('b', 0.7) - T('b', 0.36), -90, 292, { step: 0.28, A: 30, keepArms: false });
+      // until the customer goes for it herself
+      Kit.turn(tl, c, T('b', 0.4), -1); Kit.walk(tl, c, T('b', 0.42), T('b', 0.7) - T('b', 0.42), 850, 632, { step: 0.28, A: 28, keepArms: false });
       Kit.pose(tl, c, { aF: -84, eF: -14, n: -4, t: 6 }, T('b', 0.72), 0.24, 'power3.out');
       Kit.pose(tl, c, { aF: -30, eF: -110, t: 0, n: 14 }, T('b', 0.92), 0.26);
-      Kit.turn(tl, c, T('b', 1) + 0.08, -1);
       Kit.pullOut(tl, $('#op-cam'), END);
       window.__timelines["open"] = tl;
     })();

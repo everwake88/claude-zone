@@ -5,7 +5,7 @@
     #da-m .scr { background: #ECEBE4; }
     .sd { position: absolute; right: 10px; top: 10px; bottom: 10px; width: 262px; border-radius: 22px; background: var(--navy); color: #C5D1D6; direction: rtl; font-family: 'EW Text', sans-serif; }
     .sd .lg { height: 104px; display: grid; place-items: center; font-family: 'EW Board', sans-serif; font-size: 34px; color: #fff; }
-    .sd i { font-style: normal; display: flex; align-items: center; gap: 12px; height: 66px; margin: 0 12px; padding: 0 16px; border-radius: 14px; font-size: 24px; font-weight: 600; white-space: nowrap; }
+    .sd i { font-style: normal; display: flex; align-items: center; gap: 12px; height: 66px; margin: 0 10px; padding: 0 12px; border-radius: 14px; font-size: 23px; font-weight: 600; white-space: nowrap; }
     .sd i u { width: 28px; height: 28px; text-decoration: none; flex: none; }
     .pgs { position: absolute; left: 10px; right: 282px; top: 10px; bottom: 10px; border-radius: 22px; background: #FBFBF9; overflow: hidden; }
     .pg { position: absolute; inset: 0; direction: rtl; font-family: 'EW Text', sans-serif; color: var(--ink); }
@@ -34,7 +34,7 @@
       <div class="tl" data-t="1" style="right:24px;top:24px;width:424px;height:344px"><h5>طلبات النهارده</h5><div class="n">48</div><div class="spl"><b style="flex:31;background:#B8913F"></b><b style="flex:17;background:#16384A"></b></div><div class="spk"><span>توصيل 31</span><span>استلام 17</span></div></div>
       <div class="tl" data-t="3" style="left:24px;top:24px;width:384px;height:344px"><h5>الأصناف</h5><div class="n">1,240</div><div id="da-ps" style="position:absolute;left:26px;right:26px;bottom:20px;display:flex;justify-content:space-between;align-items:flex-end"></div></div>
       <div class="tl" data-t="5" style="right:24px;top:390px;width:280px;height:424px;padding:0"><svg width="290" height="424" viewBox="0 0 290 424"><rect width="290" height="424" fill="#EEF1EC"/><path d="M0 120h290M0 300h290M90 0v424M206 0v424M0 380L290 200" stroke="#fff" stroke-width="12"/><path d="M144 92l92 34 24 94-54 96-112 14-66-86 24-104z" fill="#B8913F" opacity=".28" stroke="#B8913F" stroke-width="4"/><path d="M146 150l54 22 12 52-32 46-62 4-34-46 16-56z" fill="#B8913F" opacity=".5"/><circle cx="146" cy="214" r="17" fill="#237A4B" stroke="#fff" stroke-width="6"/><g font-family="EW Board" font-size="34" fill="#1D1C1A" text-anchor="middle"><text x="146" y="180">15 ج</text><text x="146" y="126">20 ج</text></g><text x="266" y="52" text-anchor="start" direction="rtl" font-family="EW Text" font-weight="700" font-size="27" fill="#6E6A64">مناطق التوصيل</text></svg></div>
-      <div class="tl" data-t="6" style="right:324px;top:390px;width:256px;height:424px"><h5>الطيارين</h5><div class="dr">كريم<small style="color:#8A6B23">في الطريق</small></div><div class="dr">محمود<small style="color:#8A6B23">في الطريق</small></div><div class="dr">علاء<small style="color:#2E7D5B">جاهز</small></div></div>
+      <div class="tl" data-t="6" style="right:324px;top:390px;width:256px;height:424px"><h5 style="font-size:25px;white-space:nowrap;letter-spacing:-.3px">سواقين الدليفري</h5><div class="dr">كريم<small style="color:#8A6B23">في الطريق</small></div><div class="dr">محمود<small style="color:#8A6B23">في الطريق</small></div><div class="dr">علاء<small style="color:#2E7D5B">جاهز</small></div></div>
       <div class="tl" data-t="4" style="left:24px;top:390px;width:252px;height:424px"><h5>العملاء</h5><div class="n">860</div><div class="dr">منى أحمد<small>12 طلب</small></div><div class="dr">أم كريم<small>31 طلب</small></div></div>
     </div>
     <div class="pg" id="da-2">
@@ -50,13 +50,13 @@
   </div>
   <script>
     (function () {
-      const B = {"t":[0.3,4.43],"u":[5.13,4.93],"v":[10.46,4.93]}, END = 15.9;
+      const B = {"t":[0.3,4.8],"u":[5.5,4.93],"v":[10.83,4.93]}, END = 16.3;
       const T = (id, f) => B[id][0] + B[id][1] * (f || 0);
       const R = document.querySelector('[data-composition-id="dash"]');
       const $ = (q) => R.querySelector(q), $$ = (q) => Array.from(R.querySelectorAll(q));
       const tl = gsap.timeline({ paused: true });
 
-      const NAV = [['نظرة عامة', 'chart'], ['الطلبات', 'bag'], ['المخزن', 'store'], ['الأصناف', 'qr'], ['العملاء', 'users'], ['مناطق التوصيل', 'pin'], ['الطيارين', 'scooter'], ['العروض', 'gift'], ['التقارير', 'chart'], ['الإعدادات', 'lock']];
+      const NAV = [['نظرة عامة', 'chart'], ['الطلبات', 'bag'], ['المخزن', 'store'], ['الأصناف', 'qr'], ['العملاء', 'users'], ['مناطق التوصيل', 'pin'], ['سواقين الدليفري', 'scooter'], ['العروض', 'gift'], ['التقارير', 'chart'], ['الإعدادات', 'lock']];
       NAV.pop();
       NAV.forEach(([n, ic]) => { const e = document.createElement('i'); e.innerHTML = `<u data-icon="${ic}"></u>${n}`; $('#da-sd').appendChild(e); });
       $('#da-ps').innerHTML = ['milk', 'oil', 'rice', 'tea', 'soap'].map((p) => S.prod(p, 84)).join('');
