@@ -1,6 +1,6 @@
 # Everwake for supermarkets film
 
-A wide film (1920x1080, 30 fps, about 2:24) for a supermarket owner: QR ordering, delivery and pickup, the stock on one screen, the two ways to follow till sales, and the dashboard. Egyptian Arabic, no AI. Built with HyperFrames, like `../retention-video`, whose kit, brand, fonts and sound effects it copies.
+A wide film (1920x1080, 30 fps, about 2:15) for a supermarket owner: QR ordering, delivery and pickup, the stock on one screen, the two ways to follow till sales, and the dashboard. Egyptian Arabic, no AI. Built with HyperFrames, like `../retention-video`, whose kit, brand, fonts and sound effects it copies.
 
 The idea: every product on the shelf wears its stock number, and the dashboard shows the same number. The gold figure is the owner.
 
@@ -19,7 +19,9 @@ npm run render -- --quality looks --workers 4 --output out/film.mp4
 node tools/mix.mjs out/film.mp4 out/final.mp4 [voice.wav]
 ```
 
-**With the recorded voice:** measure each line, write the lengths to `script/voice.json` (`{"a": 5.9, ...}`), run the commands above, and lay each take at its line's start from `timing.json`.
+**The recorded voice** is `audio/voice.mp3`. `tools/voice.py` holds where each line starts and ends in it, writes `script/voice.json` and `script/words.json` (where each word really falls), and lays the lines at their places in `out/voice.wav`.
+
+**With a new recording:** measure each line, write the lengths to `script/voice.json` (`{"a": 5.9, ...}`), run the commands above, and lay each take at its line's start from `timing.json`.
 
 ## What the film shows, and where it is in the product
 

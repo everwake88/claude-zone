@@ -23,7 +23,7 @@
   <div class="floor"></div>
   <div id="op-s"></div><div id="op-gap"></div><div id="op-z">0</div>
   <div class="w"><div class="fig hero" id="op-o" data-fig="acc:beard"></div><div class="prop" id="op-ct"></div><div id="op-till"></div><div class="fig dim" id="op-w" data-fig="acc:cap"></div><div class="fig" id="op-c" data-fig="acc:pony; propB:bag"></div></div>
-  <div class="ask" id="op-q3">«عندك سكر؟»</div><div class="ask" id="op-q2">«عندك بيض؟»</div><div class="ask" id="op-q">«عندك زيت ذرة؟»<u></u></div>
+  <div class="ask" id="op-q3">«عندك سكر؟»</div><div class="ask" id="op-q2">«عندك بيض؟»</div><div class="ask" id="op-q">«عندك زيت؟»<u></u></div>
   <div id="op-th"><svg width="350" height="400" viewBox="0 0 350 400" style="overflow:visible"><path d="M86 262a62 62 0 0 1-34-112a72 72 0 0 1 78-108a80 80 0 0 1 128 14a68 68 0 0 1 60 92a60 60 0 0 1-42 114z" fill="#EFF3F5"/><circle cx="170" cy="310" r="17" fill="#EFF3F5"/><circle cx="172" cy="358" r="10" fill="#EFF3F5"/></svg><div class="bt" data-prod="oil:190"></div><div class="qm">؟</div></div>
   <div class="ask" id="op-a">«ثواني، هشوفلك في المخزن»<u></u></div>
   <div data-h="خلص،|*ومحدش أخد باله*" id="op-h"></div>
@@ -31,8 +31,14 @@
   </div>
   <script>
     (function () {
-      const B = {"a":[0.6,11.25],"b":[12.25,5.09]}, END = 17.7;
-      const T = (id, f) => B[id][0] + B[id][1] * (f || 0);
+      const B = {"a":[0.6,9.67,[[0,0],[0.034,0.037],[0.105,0.116],[0.139,0.145],[0.173,0.165],[0.207,0.184],[0.241,0.234],[0.275,0.259],[0.309,0.338],[0.343,0.368],[0.388,0.438],[0.422,0.449],[0.456,0.476],[0.501,0.56],[0.569,0.6],[0.604,0.629],[0.638,0.66],[0.672,0.678],[0.717,0.743],[0.785,0.771],[0.83,0.854],[0.875,0.9],[0.909,0.956],[1,1]]],"b":[10.67,4.74,[[0,0],[0.073,0.08],[0.145,0.114],[0.242,0.19],[0.314,0.333],[0.387,0.401],[0.46,0.451],[0.587,0.571],[0.66,0.608],[0.733,0.65],[0.806,0.726],[0.878,0.81],[1,1]]]}, END = 15.8;
+      const T = (id, f) => {
+        // f counts along the written line; the recording says where that word really falls
+        const [at, dur, w] = B[id]; f = f || 0;
+        if (f <= 0 || f >= 1) return at + dur * f;
+        const i = w.findIndex((p) => p[0] > f), a = w[i - 1], b = w[i];
+        return at + dur * (a[1] + (b[1] - a[1]) * (f - a[0]) / (b[0] - a[0]));
+      };
       const R = document.querySelector('[data-composition-id="open"]');
       const $ = (q) => R.querySelector(q), $$ = (q) => Array.from(R.querySelectorAll(q));
       const tl = gsap.timeline({ paused: true });

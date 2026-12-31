@@ -15,8 +15,14 @@
   </div>
   <script>
     (function () {
-      const B = {"w":[0.5,3.98]}, END = 7.3;
-      const T = (id, f) => B[id][0] + B[id][1] * (f || 0);
+      const B = {"w":[0.5,3.62,[[0,0],[0.349,0.227],[0.442,0.47],[0.535,0.558],[0.628,0.591],[0.751,0.796],[0.844,0.884],[1,1]]]}, END = 6.9;
+      const T = (id, f) => {
+        // f counts along the written line; the recording says where that word really falls
+        const [at, dur, w] = B[id]; f = f || 0;
+        if (f <= 0 || f >= 1) return at + dur * f;
+        const i = w.findIndex((p) => p[0] > f), a = w[i - 1], b = w[i];
+        return at + dur * (a[1] + (b[1] - a[1]) * (f - a[0]) / (b[0] - a[0]));
+      };
       const R = document.querySelector('[data-composition-id="end"]');
       const $ = (q) => R.querySelector(q), $$ = (q) => Array.from(R.querySelectorAll(q));
       const tl = gsap.timeline({ paused: true });

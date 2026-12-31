@@ -44,8 +44,14 @@
   </div>
   <script>
     (function () {
-      const B = {"h":[0.3,4.56],"i":[5.26,5.21]}, END = 11;
-      const T = (id, f) => B[id][0] + B[id][1] * (f || 0);
+      const B = {"h":[0.3,4.09,[[0,0],[0.081,0.071],[0.162,0.125],[0.27,0.296],[0.351,0.364],[0.458,0.482],[0.539,0.609],[0.621,0.677],[0.702,0.8],[0.783,0.888],[0.864,0.917],[1,1]]],"i":[4.79,4.54,[[0,0],[0.071,0.037],[0.142,0.126],[0.236,0.264],[0.307,0.333],[0.432,0.49],[0.503,0.54],[0.574,0.623],[0.668,0.707],[0.739,0.848],[0.81,0.883],[0.881,0.927],[1,1]]]}, END = 9.8;
+      const T = (id, f) => {
+        // f counts along the written line; the recording says where that word really falls
+        const [at, dur, w] = B[id]; f = f || 0;
+        if (f <= 0 || f >= 1) return at + dur * f;
+        const i = w.findIndex((p) => p[0] > f), a = w[i - 1], b = w[i];
+        return at + dur * (a[1] + (b[1] - a[1]) * (f - a[0]) / (b[0] - a[0]));
+      };
       const R = document.querySelector('[data-composition-id="get"]');
       const $ = (q) => R.querySelector(q), $$ = (q) => Array.from(R.querySelectorAll(q));
       const tl = gsap.timeline({ paused: true });

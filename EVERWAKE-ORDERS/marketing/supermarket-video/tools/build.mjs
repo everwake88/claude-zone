@@ -9,14 +9,20 @@ const T = JSON.parse(readFileSync(here + 'script/timing.json', 'utf8'));
 const hosts = T.scenes.map((s, i) => {
   const src = readFileSync(here + `scenes/${s.id}.html`, 'utf8');
   const js = src.match(/<script>([\s\S]*)<\/script>/)[1];
-  const beats = Object.fromEntries(s.lines.map((l) => [l.id, [l.at, l.dur]]));
+  const beats = Object.fromEntries(s.lines.map((l) => [l.id, [l.at, l.dur, l.warp || [[0, 0], [1, 1]]]]));
   writeFileSync(here + `compositions/${s.id}.html`, `<template>
 ${src.replace(/<script>[\s\S]*<\/script>\s*/, '').replace('<style>', '<style>\n    #root { position: absolute; inset: 0; }').trim().replace(/(<\/style>)\s*/, `$1\n  <div id="root" data-composition-id="${s.id}" data-width="1920" data-height="1080">\n`)}
   </div>
   <script>
     (function () {
       const B = ${JSON.stringify(beats)}, END = ${s.duration};
-      const T = (id, f) => B[id][0] + B[id][1] * (f || 0);
+      const T = (id, f) => {
+        // f counts along the written line; the recording says where that word really falls
+        const [at, dur, w] = B[id]; f = f || 0;
+        if (f <= 0 || f >= 1) return at + dur * f;
+        const i = w.findIndex((p) => p[0] > f), a = w[i - 1], b = w[i];
+        return at + dur * (a[1] + (b[1] - a[1]) * (f - a[0]) / (b[0] - a[0]));
+      };
       const R = document.querySelector('[data-composition-id="${s.id}"]');
       const $ = (q) => R.querySelector(q), $$ = (q) => Array.from(R.querySelectorAll(q));
       const tl = gsap.timeline({ paused: true });

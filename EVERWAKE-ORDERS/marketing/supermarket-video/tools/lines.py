@@ -8,7 +8,7 @@ import json, re, pathlib
 here = pathlib.Path(__file__).resolve().parent.parent
 # scene, silence before its first line, silence after its last, its lines
 SCENES = [
-  ('open',  0.6, 0.4, [('a', '«عندك زيت ذرة؟»… سؤال زي ده بتسمعه كل يوم. وعشان ترد، يا تقعد تفتكر، يا تبعت حد يبص على الرف، يا تقول للزبون: «ثواني، هشوفلك في المخزن».'),
+  ('open',  0.6, 0.4, [('a', '«عندك زيت؟»… سؤال زي ده بتسمعه كل يوم. وعشان ترد، يا تقعد تفتكر، يا تبعت حد يبص على الرف، يا تقول للزبون: «ثواني، هشوفلك في المخزن».'),
                        ('b', 'والصنف اللي خلص، محدش بياخد باله منه… غير لما الزبون ييجي ومايلاقيهوش.')]),
   ('title', 0.5, 0.6, [('c', 'ده حل Everwake للسوبر ماركت… زباينك تطلب من موبايلها، وإنت شايف مخزنك كله قدامك.')]),
   ('qr',    0.4, 0.7, [('d', 'QR واحد بس… مطبوع على شنطة المشتريات، وعلى كارت بتحطه جواها… الزبون يعلقه على التلاجة، ويعمل scan وقت ما يحب يطلب.')]),
@@ -34,6 +34,7 @@ SCENES = [
 ]
 GAP = 0.4
 REAL = json.loads((here / 'script/voice.json').read_text()) if (here / 'script/voice.json').exists() else {}
+WARP = json.loads((here / 'script/words.json').read_text()) if (here / 'script/words.json').exists() else {}
 def est(t):
     words = len(re.findall(r'[^\s…،؟.:«»]+', t.replace('الـ ', 'الـ')))
     return round(words / 2.7 + 0.28 * t.count('…') + 0.12 * len(re.findall('[،؟:]', t)) + 0.25, 2)
@@ -41,7 +42,7 @@ t, out = 0.0, []
 for sid, lead, tail, lines in SCENES:
     at, L = lead, []
     for i, (lid, text) in enumerate(lines):
-        d = REAL.get(lid) or est(text); L.append(dict(id=lid, at=round(at, 2), dur=d, text=text)); at += d + (GAP if i < len(lines) - 1 else 0)
+        d = REAL.get(lid) or est(text); L.append(dict(id=lid, at=round(at, 2), dur=d, text=text, **({'warp': WARP[lid]} if lid in WARP else {}))); at += d + (GAP if i < len(lines) - 1 else 0)
     dur = round(at + tail, 1); out.append(dict(id=sid, start=round(t, 2), duration=dur, lines=L)); t += dur
 if __name__ == '__main__':
     (here / 'script/timing.json').write_text(json.dumps(dict(total=round(t, 2), scenes=out), ensure_ascii=False, indent=1))
