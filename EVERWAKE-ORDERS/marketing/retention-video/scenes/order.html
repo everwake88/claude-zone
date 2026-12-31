@@ -1,0 +1,68 @@
+<style>
+    #or-done { position: absolute; inset: 0; background: var(--porc); direction: rtl; font-family: 'EW Text', sans-serif; color: var(--ink); }
+    #or-done .hd { height: 190px; background: #0E2430; color: #fff; font-family: 'EW Board', sans-serif; font-size: 46px; padding: 72px 26px 0; }
+    #or-done .cd { margin: -46px 18px 0; background: #fff; border-radius: 26px; padding: 26px 20px 30px; text-align: center; position: relative; }
+    #or-done .cd p { font-size: 25px; font-weight: 600; } #or-done .cd b { font-family: 'EW Board', sans-serif; font-weight: 400; font-size: 46px; color: var(--ok); display: block; }
+    #or-tick { width: 210px; height: 210px; margin: 18px auto 12px; display: block; }
+    #or-rate { position: absolute; left: 18px; right: 18px; top: 500px; background: #fff; border-radius: 26px; padding: 24px 20px 28px; }
+    #or-rate p { font-family: 'EW Board', sans-serif; font-size: 38px; text-align: center; line-height: 1.3; margin-bottom: 14px; } #or-rate .stars { justify-content: center; }
+    #or-w { opacity: 0; } #or-fl { opacity: 0; }
+    #or-g { position: absolute; left: 84px; top: 500px; width: 912px; background: #fff; border-radius: 44px; padding: 32px 48px 24px; direction: rtl; font-family: 'EW Text', sans-serif; color: var(--ink); }
+    #or-g .h { display: flex; align-items: center; gap: 24px; } #or-g .h .a { width: 92px; height: 92px; border-radius: 50%; background: var(--gold); color: #fff; display: grid; place-items: center; font-family: 'EW Board', sans-serif; font-size: 54px; padding-bottom: 8px; }
+    #or-g .h b { font-size: 42px; font-weight: 700; display: block; line-height: 1.3; } #or-g .h small { font-size: 32px; color: var(--ink-2); display: block; }
+    #or-g .stars { margin: 14px 0 6px; } #or-g .t { font-size: 44px; font-weight: 600; line-height: 1.4; height: 66px; }
+    #or-g .ok { position: absolute; left: 52px; top: 62px; display: flex; gap: 12px; align-items: center; color: var(--ok); font-weight: 700; font-size: 36px; } #or-g .ok i { width: 44px; height: 44px; display: block; }
+    #or-cart { transform-origin: 50% 50%; bottom: 60px !important; height: 92px !important; }
+    #or-cart b { font-size: 26px; }
+</style>
+<div class="stage"><div class="cam" id="or-cam">
+  <div class="pw" id="or-pw"><div class="ps"><div class="phone" style="left:0;top:0"><div class="island"></div><div class="scr">
+    <div class="qr"><div data-qr="menu"></div><div class="cart" id="or-cart"><span class="n">1</span><b>ابعت الطلب</b><em>140 ج</em></div></div>
+    <div id="or-done"><div class="hd">برجر هاوس</div><div class="cd"><p>طلب رقم BH-123</p><svg id="or-tick" viewBox="0 0 100 100"><circle cx="50" cy="50" r="43" fill="none" stroke="#0E2430" stroke-width="8"/><path id="or-tp" d="M31 52l13 13 26-29" fill="none" stroke="#2E7D5B" stroke-width="8" stroke-linecap="round" stroke-linejoin="round"/></svg><b id="or-t1">طلبك اتأكد</b></div>
+      <div id="or-rate"><p>الأكل كان عامل إيه؟</p><div class="stars" data-stars="58" id="or-s1"></div></div></div>
+  </div></div></div></div></div>
+  <div class="floor" id="or-fl"></div><div class="w" id="or-w"><div class="fig hero" id="or-a" data-fig="acc:hair; propF:phone; smile:1"></div></div>
+  <div id="or-g"><i style="position:absolute;left:180px;bottom:-20px;width:52px;height:52px;background:#fff;border-radius:8px;transform:rotate(45deg)"></i><div class="h"><span class="a">أ</span><div><b>أحمد</b><small>review على Google</small></div></div><div class="ok"><i data-icon="check"></i>اتنشر</div><div class="stars" data-stars="64" id="or-s2"></div><div class="t" id="or-t"></div></div>
+  <div class="vh" id="or-h1" data-h="اختار، وطلب|*من مكانه*"></div>
+  <div class="vh" id="or-h2" data-h="وبعد الأكل،|*نسمع رأيه*"></div>
+  <div class="vh" id="or-h3" data-h="ولو مبسوط،|*review على Google*"></div>
+</div>
+<script>
+      V.mount(R);
+      Kit.enter(tl, $('#or-cam'), 0);
+      const pan = R.querySelector('.qr-pan'), done = $('#or-done'), rate = $('#or-rate');
+      // the strips Nour recommended, already in view
+      const row = R.querySelector('[data-item="shish"]');
+      gsap.set(pan, { y: -812 }); gsap.set($('#or-cart'), { y: 180 });
+      gsap.set(done, { xPercent: -104 }); gsap.set([rate, $('#or-g'), $('#or-g .ok')], { opacity: 0 });
+      gsap.set($$('.stars em'), { scale: 0 });
+      V.say(tl, $('#or-h1'), 0.12);
+      const t1 = T('l', 0.2);
+      tl.fromTo(row, { boxShadow: '0 0 0 0px #D4A94B' }, { boxShadow: '0 0 0 5px #D4A94B', duration: 0.15 }, t1);
+      V.tap(tl, $('#or-pw'), 90, 390, t1 + 0.05, row);
+      tl.to($('#or-cart'), { y: 0, duration: 0.35, ease: 'back.out(1.3)' }, t1 + 0.12);
+      const t2 = T('l', 0.66);
+      V.tap(tl, $('#or-pw'), 300, 1088, t2, $('#or-cart'));
+      tl.to(done, { xPercent: 0, duration: 0.4, ease: 'power4.out' }, t2 + 0.12); tl.set($('#or-pw .qr'), { autoAlpha: 0 }, t2 + 0.52);
+      const tp = $('#or-tp'); gsap.set(tp, { strokeDasharray: 62, strokeDashoffset: 62 });
+      tl.to(tp, { strokeDashoffset: 0, duration: 0.35, ease: 'power2.out' }, t2 + 0.4);
+      // after the meal
+      const m = T('m', 0);
+      V.hush(tl, $('#or-h1'), m - 0.02); V.say(tl, $('#or-h2'), m + 0.16);
+      tl.set($('#or-t1'), { textContent: 'بالهنا والشفا' }, m + 0.2);
+      V.rise(tl, rate, T('m', 0.14), { y: 260 });
+      const s0 = T('m', 0.4);
+      V.tap(tl, $('#or-pw'), 118, 876, s0);
+      $$('#or-s1 em').forEach((e, i) => tl.to(e, { scale: 1, duration: 0.24, ease: 'back.out(2.4)' }, s0 + 0.04 + i * 0.08));
+      // happy: the same words, on Google
+      const g = T('m', 0.58);
+      V.hush(tl, $('#or-h2'), g - 0.1); V.say(tl, $('#or-h3'), g + 0.1);
+      tl.to($('#or-pw'), { y: 1500, duration: 0.5, ease: 'power3.in' }, g - 0.2);
+      Kit.place(tl, $('#or-a'), { x: 140, f: 1, pose: 'phone' }); gsap.set(R.querySelector('#or-a .mini-phone i'), { opacity: 1 });
+      [$('#or-fl'), $('#or-w')].forEach((e) => { tl.set(e, { opacity: 1 }, g + 0.1); tl.fromTo(e, { y: 600 }, { y: 0, duration: 0.5, ease: 'power4.out', immediateRender: false }, g + 0.1); });
+      V.pop(tl, $('#or-g'), g + 0.2, { s: 0.7, y: 120 }); gsap.set($('#or-g'), { transformOrigin: '22% 100%' });
+      $$('#or-s2 em').forEach((e, i) => tl.to(e, { scale: 1, duration: 0.2, ease: 'back.out(2)' }, g + 0.4 + i * 0.05));
+      V.type(tl, $('#or-t'), 'أحلى ستربس أكلتها، وهرجع تاني أكيد', g + 0.6, T('m', 0.86) - g - 0.6);
+      V.pop(tl, $('#or-g .ok'), T('m', 0.9));
+      Kit.exit(tl, $('#or-cam'), END); Kit.exit(tl, $('#or-g'), END); Kit.exit(tl, $('#or-w'), END); V.hush(tl, $('#or-h3'), END - 0.2);
+</script>

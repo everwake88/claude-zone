@@ -1,0 +1,50 @@
+<style>
+    #le-shop { position: absolute; left: 280px; top: -250px; }
+    #le-cal { position: absolute; left: 330px; top: 540px; width: 420px; height: 440px; border-radius: 44px; background: var(--paper); overflow: hidden; direction: rtl; text-align: center; color: var(--ink); }
+    #le-cal .m { height: 112px; background: var(--gold); color: var(--navy-deep); font-family: 'EW Board', sans-serif; font-size: 62px; line-height: 100px; }
+    #le-cal .d { font-family: 'EW Board', sans-serif; font-size: 250px; line-height: 1; padding-top: 22px; }
+    #le-cake { position: absolute; left: 790px; top: 640px; width: 190px; height: 190px; color: var(--gold-b); }
+    #le-7 { position: absolute; right: 790px; top: 655px; font-family: 'EW Board', sans-serif; font-size: 62px; line-height: 1.2; color: var(--paper); direction: rtl; text-align: center; white-space: nowrap; }
+    #le-msg { left: 84px; top: 500px; width: 912px; }
+    #le-msg .tail { left: 150px; }
+</style>
+<div class="stage"><div class="cam" id="le-cam">
+  <div class="floor"></div>
+  <div class="w" id="le-w">
+    <div id="le-shop" data-shop></div>
+    <div class="fig hero" id="le-a" data-fig="acc:hair; propF:phone; smile:1"></div>
+  </div></div>
+  <div class="vh" id="le-h1" data-h="العلاقة *مش بتخلص*|لما يمشي"></div>
+  <div class="vh" id="le-h2" data-h="قبل عيد ميلاده|*بأسبوع*"></div>
+  <div class="vh" id="le-h3" data-h="رسالة *باسمه*|ومعاها هدية"></div>
+  <div id="le-cal"><div class="m">ديسمبر</div><div class="d" id="le-d">9</div></div>
+  <div id="le-cake" data-icon="cake"></div><div id="le-7">فاضل<br /><span class="gold">7 أيام</span></div>
+  <div class="msg" id="le-msg"></div>
+</div>
+<script>
+      $('#le-msg').innerHTML = V.FROM() + '<p id="le-p1">كل سنة وإنت طيب يا أحمد!</p><p id="le-p2">عاملينلك هدية: <b>حلو ببلاش</b></p><i class="tail"></i>';
+      V.mount(R);
+      const a = $('#le-a');
+      Kit.enter(tl, $('#le-cam'), 0);
+      Kit.place(tl, a, { x: 400, f: -1 });
+      V.say(tl, $('#le-h1'), 0.1);
+      const n1 = T('n', 1);
+      Kit.walk(tl, a, 0, n1 - 0.1, 400, 110, { ease: 'power1.out' });
+      // he leaves, and a line keeps hold of him
+      V.arc(tl, $('#le-w'), [330, -262], [112, -262], 120, 18, T('n', 0.35), T('n', 0.95) - T('n', 0.35)).forEach((d) => tl.to(d, { opacity: 0, duration: 0.2 }, T('o', 0) + 0.1));
+      gsap.set([$('#le-cal'), $('#le-cake'), $('#le-7'), $('#le-msg'), $('#le-p1'), $('#le-p2')], { opacity: 0 });
+      const o = T('o', 0);
+      V.hush(tl, $('#le-h1'), o - 0.1); V.say(tl, $('#le-h2'), o + 0.12);
+      V.pop(tl, $('#le-cal'), o + 0.05);
+      Kit.count(tl, $('#le-d'), o + 0.3, 9, 15, 0.8);
+      V.pop(tl, $('#le-7'), o + 1.05); V.pop(tl, $('#le-cake'), o + 1.15);
+      const g = T('o', 0.44);
+      [$('#le-7'), $('#le-cake'), $('#le-cal')].forEach((e, i) => { tl.to(e, { x: 260, opacity: 0, duration: 0.26, ease: 'power3.in' }, g - 0.3 + i * 0.03); });
+      V.hush(tl, $('#le-h2'), g - 0.2); V.say(tl, $('#le-h3'), g);
+      Kit.pose(tl, a, 'phone', g - 0.2, 0.35);
+      tl.to(a.querySelector('.mini-phone i'), { opacity: 1, duration: 0.05 }, g);
+      V.pop(tl, $('#le-msg'), g + 0.05, { s: 0.7, y: 80 });
+      gsap.set($('#le-msg'), { transformOrigin: '18% 100%' });
+      V.rise(tl, $('#le-p1'), g + 0.2, { y: 30, d: 0.3 }); V.rise(tl, $('#le-p2'), T('o', 0.72), { y: 30, d: 0.3 });
+      Kit.exit(tl, $('#le-cam'), END); Kit.exit(tl, $('#le-msg'), END); V.hush(tl, $('#le-h3'), END - 0.2);
+</script>

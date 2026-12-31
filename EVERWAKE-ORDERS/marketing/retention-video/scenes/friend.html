@@ -1,0 +1,63 @@
+<style>
+    #fr-card { position: absolute; left: 84px; top: 502px; width: 912px; border-radius: 48px; background: var(--navy-soft); direction: rtl; font-family: 'EW Text', sans-serif; color: #fff; padding: 32px 48px 38px; box-sizing: border-box; }
+    #fr-card .ic { position: absolute; left: 52px; top: 52px; width: 92px; height: 92px; color: var(--gold-b); }
+    #fr-card b { font-family: 'EW Board', sans-serif; font-weight: 400; font-size: 68px; line-height: 1.2; display: block; } #fr-card p { font-size: 40px; font-weight: 500; margin: 2px 0 22px; line-height: 1.4; }
+    #fr-card u { display: flex; height: 104px; border-radius: 32px; background: #2AC065; color: #06291A; text-decoration: none; font-weight: 700; font-size: 44px; align-items: center; justify-content: center; gap: 20px; } #fr-card u i { width: 54px; height: 54px; display: block; }
+    #fr-tok { position: absolute; left: 0; top: 0; width: 46px; height: 46px; margin: -23px; border-radius: 14px; background: var(--gold-b); color: var(--navy-deep); padding: 10px; box-sizing: border-box; }
+    .fr-i { position: absolute; width: 150px; height: 150px; margin: -75px 0 0 -75px; border-radius: 50%; background: var(--navy-soft); color: var(--paper); padding: 42px; box-sizing: border-box; }
+    .fr-i u { position: absolute; inset: 0; border-radius: 50%; background: var(--gold-b); color: var(--navy-deep); padding: 42px; display: block; }
+    #fr-ring { position: absolute; left: 0; top: 0; width: 1080px; height: 1920px; } #fr-mid { position: absolute; left: 340px; width: 400px; top: 862px; text-align: center; font-family: 'EW Board', sans-serif; font-size: 72px; line-height: 1.1; color: var(--paper); direction: rtl; }
+</style>
+<div class="stage"><div class="cam" id="fr-cam">
+  <div class="floor"></div>
+  <div class="w" id="fr-w">
+    <div class="fig" id="fr-b" data-fig="acc:cap; propF:phone"></div>
+    <div class="fig hero" id="fr-a" data-fig="acc:hair; propF:phone; smile:1"></div>
+    <div class="ntag" id="fr-nb" style="left:58px;top:-338px;background:var(--paper)">صاحبه</div>
+    <div id="fr-tok" data-icon="gift"></div>
+  </div></div>
+  <div class="vh" id="fr-h1" data-h="هدية لصاحبك،|*وهدية ليك*"></div>
+  <div class="vh" id="fr-h2" data-h="صاحبه بقى|*زبون جديد*"></div>
+  <div class="vh" id="fr-h3" data-h="ونفس الرحلة|*من الأول*"></div>
+  <div id="fr-card"><i class="ic" data-icon="gift"></i><b>ابعت لصاحبك هدية</b><p id="fr-p">ولما يطلب، إنت كمان تاخد هدية</p><u id="fr-bt"><i data-icon="chat"></i>ابعتها على واتساب</u></div>
+  <div id="fr-ring"><svg width="1080" height="1920" style="position:absolute;inset:0"><circle id="fr-c" cx="540" cy="910" r="300" fill="none" stroke="#2B4A59" stroke-width="6"/></svg><div id="fr-mid">scan<br /><span class="gold">جديد</span></div></div>
+</div>
+<script>
+      V.mount(R);
+      const a = $('#fr-a'), b = $('#fr-b'), tok = $('#fr-tok'), ring = $('#fr-ring');
+      Kit.enter(tl, $('#fr-cam'), 0); V.say(tl, $('#fr-h1'), 0.1);
+      Kit.place(tl, a, { x: 470, f: -1, pose: 'phone' }); Kit.place(tl, b, { x: -90, f: 1 });
+      gsap.set([$('#fr-nb'), tok, $('#fr-card'), $('#fr-p'), ring], { opacity: 0 });
+      tl.set($('#fr-card'), { opacity: 1 }, T('t', 0.12)); tl.fromTo($('#fr-card'), { y: 420, x: 300, scale: 0.4 }, { y: 0, x: 0, scale: 1, duration: 0.5, ease: 'power4.out', immediateRender: false }, T('t', 0.12));
+      V.rise(tl, $('#fr-p'), T('t', 0.62), { y: 30, d: 0.3 });
+      V.tap(tl, $('#fr-card'), 456, 286, T('t', 0.97), $('#fr-bt'));
+      // the link flies to the friend, who lights up
+      const u = T('u', 0);
+      Kit.walk(tl, b, u - 0.9, 0.95, -90, 96, { step: 0.3, A: 28 });
+      tl.to($('#fr-card'), { x: 320, y: 420, scale: 0.08, duration: 0.42, ease: 'power3.in' }, u - 0.12); tl.to($('#fr-card'), { opacity: 0, duration: 0.08 }, u + 0.24);
+      V.pop(tl, $('#fr-nb'), u + 0.15, { y: 14 });
+      const f0 = u + 0.3, f1 = T('u', 0.34);
+      V.arc(tl, $('#fr-w'), [440, -240], [130, -240], 230, 20, f0, f1 - f0).forEach((d) => tl.to(d, { opacity: 0, duration: 0.2 }, f1 + 0.5));
+      tl.set(tok, { opacity: 1 }, f0);
+      const fly = { u: 0 }; tl.fromTo(fly, { u: 0 }, { u: 1, duration: f1 - f0, ease: 'power1.inOut', immediateRender: false, onUpdate: () => { const v = fly.u; gsap.set(tok, { x: 440 - 310 * v, y: (1 - v) * (1 - v) * -240 + 2 * v * (1 - v) * -470 + v * v * -240 }); } }, f0);
+      tl.to(tok, { scale: 0, duration: 0.2, ease: 'power3.in' }, f1);
+      Kit.pose(tl, b, 'phone', f1 - 0.3, 0.3);
+      V.hush(tl, $('#fr-h1'), f1 - 0.2); V.say(tl, $('#fr-h2'), f1);
+      tl.to(b, { color: '#D4A94B', duration: 0.25 }, f1 + 0.1); tl.to($('#fr-nb'), { backgroundColor: '#D4A94B', duration: 0.25 }, f1 + 0.1);
+      Kit.smile(tl, b, f1 + 0.2); Kit.pose(tl, a, { aF: -58, eF: -30, aB: 9, eB: -6, n: 0, t: 0 }, f1 + 0.3, 0.3);
+      // the same journey, from the top
+      const g = T('u', 0.64);
+      V.hush(tl, $('#fr-h2'), g - 0.15); V.say(tl, $('#fr-h3'), g + 0.05);
+      tl.to($('#fr-w'), { x: 1150, duration: 0.4, ease: 'power3.in' }, g - 0.3);
+      tl.set(ring, { opacity: 1 }, g); tl.fromTo(ring, { x: -900, transformOrigin: '540px 910px' }, { x: 0, duration: 0.5, ease: 'power4.out', immediateRender: false }, g);
+      const ic = ['qr', 'gift', 'chat', 'star', 'bell', 'heart', 'users'], n = ic.length, span = T('u', 0.98) - g - 0.2;
+      ic.forEach((name, i) => {
+        const an = -Math.PI / 2 - i * 2 * Math.PI / n, e = document.createElement('div'); // anticlockwise, the way Arabic reads
+        e.className = 'fr-i'; e.style.left = 540 + 300 * Math.cos(an) + 'px'; e.style.top = 910 + 300 * Math.sin(an) + 'px';
+        e.innerHTML = Kit.icon(name) + `<u>${Kit.icon(name)}</u>`; ring.appendChild(e);
+        gsap.set(e.querySelector('u'), { opacity: 0 });
+        const t = g + 0.2 + span * i / n;
+        tl.set(e.querySelector('u'), { opacity: 1 }, t); tl.fromTo(e, { scale: 1.22 }, { scale: 1, duration: 0.3, ease: 'power3.out', immediateRender: false }, t);
+      });
+      Kit.zoomOut(tl, ring, END, { blur: 10 }); tl.to(R.querySelector('.floor'), { y: 520, duration: 0.3, ease: 'power3.in' }, END - 0.32); V.hush(tl, $('#fr-h3'), END - 0.2);
+</script>

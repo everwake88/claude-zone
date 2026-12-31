@@ -1,0 +1,82 @@
+<style>
+    #no-chat .r { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 9px 0; font-weight: 600; border-top: 2px solid #ECEEEA; }
+    #no-chat .r:first-of-type { margin-top: 8px; }
+    #no-chat .r span { position: relative; } #no-chat .r em { font-style: normal; font-weight: 700; color: var(--ink-2); white-space: nowrap; }
+    #no-chat .r .x { position: absolute; right: -4px; left: -4px; top: 54%; height: 4px; border-radius: 2px; background: var(--bad); transform-origin: 100% 50%; }
+    #no-chat .r .k { width: 26px; height: 26px; color: var(--ok); flex: none; order: -1; display: none; }
+    #no-chat .m.in { width: 92%; max-width: none; }
+    #no-st { position: relative; display: block; height: 28px; }
+    #no-st i { position: absolute; right: 0; top: 0; font-style: normal; white-space: nowrap; }
+    #no-int { position: absolute; left: 0; right: 0; top: 250px; text-align: center; } #no-int span { display: block; width: 170px; height: 170px; margin: 0 auto 14px; border-radius: 50%; background: var(--navy); padding: 24px; box-sizing: border-box; } #no-int b { font-family: 'EW Board', sans-serif; font-weight: 400; font-size: 62px; line-height: 1.15; display: block; } #no-int em { font-style: normal; font-size: 25px; font-weight: 500; color: var(--ink-2); }
+    #no-bar i { display: flex; align-items: center; padding: 0 20px; font-style: normal; font-size: 24px; color: var(--ink); }
+    .no-pl { position: absolute; width: 210px; height: 210px; border-radius: 50%; overflow: hidden; border: 10px solid var(--navy); box-sizing: border-box; }
+    .no-pl svg { position: absolute; inset: 0; width: 100%; height: 100%; }
+</style>
+<div class="stage"><div class="cam" id="no-cam">
+  <div class="pw" id="no-pw"><div class="ps"><div class="phone" style="left:0;top:0"><div class="island"></div><div class="scr">
+    <div class="qr" data-qr="menu"></div>
+    <div class="chat" id="no-chat"><div class="top"><span class="av" data-mark style="padding:7px;opacity:1"></span><div><b>نور · برجر هاوس</b><span id="no-st"><i id="no-s1">متصلة دلوقتي</i><i id="no-s2">بتراجع الـ menu…</i></span></div></div>
+      <div class="list">
+        <div class="m out" id="no-m1">عندكم فراخ؟</div>
+        <div class="m in" id="no-m2">أكيد يا أحمد، عندنا:<div class="r"><span>كرسبي تشيكن ساندوتش</span><em>85 ج</em></div><div class="r" id="no-hot"><span>أجنحة سبايسي<i class="x"></i></span><em>120 ج</em></div><div class="r"><span>تشيكن ستربس</span><em>140 ج</em></div><div class="r"><span>بوكس فرايد تشيكن</span><em>286 ج</em></div></div>
+        <div class="m out" id="no-m3">فيه حاجة مش سبايسي؟</div>
+        <div class="m in" id="no-m4">كلهم مش سبايسي إلا الأجنحة.<br />أرشحلك <b>التشيكن ستربس</b></div>
+      </div>
+      <div id="no-int"><span data-mark></span><b>نور</b><em>بترد على زباينك 24 ساعة</em></div>
+      <div class="bar" id="no-bar"><u></u><i id="no-in"></i></div></div>
+  </div></div></div></div>
+  <div class="no-pl" id="no-p1" style="left:18px;top:850px" data-dish="crispy"></div>
+  <div class="no-pl" id="no-p2" style="left:852px;top:930px" data-dish="wings"></div>
+  <div class="no-pl" id="no-p3" style="left:18px;top:1080px" data-dish="strips"></div>
+  <div class="no-pl" id="no-p4" style="left:852px;top:1160px" data-dish="bucket"></div>
+  </div>
+  <div class="vh" id="no-h1" data-h="الـ menu|*طويل؟*"></div>
+  <div class="vh" id="no-h2" data-h="*يسأل نور*"></div>
+  <div class="sub" id="no-sub" style="top:326px">الموظفة الذكية بتاعتك على الـ WhatsApp</div>
+  <div class="vh" id="no-h3" data-h="كل أصناف الفراخ|*بأسعارها*"></div>
+  <div class="vh" id="no-h4" data-h="بتراجع الـ menu|*وترشحله الأنسب*"></div>
+</div>
+<script>
+      V.mount(R);
+      Kit.enter(tl, $('#no-cam'), 0);
+      const pan = R.querySelector('.qr-pan'), chat = $('#no-chat'), ms = ['#no-m1', '#no-m2', '#no-m3', '#no-m4'].map($);
+      gsap.set(chat, { xPercent: -104 });
+      gsap.set([...ms, $('#no-s2'), $('#no-sub'), ...$$('.no-pl'), ...$$('#no-m2 .r')], { opacity: 0 });
+      gsap.set($('#no-hot .x'), { scaleX: 0 });
+      V.say(tl, $('#no-h1'), 0.12);
+      tl.to(pan, { y: -640, duration: T('i', 0.2) - 0.3, ease: 'power2.inOut' }, 0.3);
+      tl.to(pan, { y: -1010, duration: T('i', 0.36) - T('i', 0.2), ease: 'power2.inOut' }, T('i', 0.2));
+      const n = T('i', 0.42);
+      V.hush(tl, $('#no-h1'), n - 0.1); V.say(tl, $('#no-h2'), n + 0.1); V.rise(tl, $('#no-sub'), T('i', 0.54), { y: 50, d: 0.35 });
+      tl.to(pan, { x: 120, duration: 0.5, ease: 'power3.out' }, n);
+      tl.to(chat, { xPercent: 0, duration: 0.5, ease: 'power4.out' }, n);
+      tl.set($('#no-pw .qr'), { autoAlpha: 0 }, n + 0.5);
+      const msg = (el, t, right) => { tl.set(el, { opacity: 1 }, t); tl.fromTo(el, { scale: 0.8, transformOrigin: right ? '100% 0%' : '0% 0%' }, { scale: 1, duration: 0.3, ease: 'back.out(1.5)', immediateRender: false }, t); };
+      V.pop(tl, $('#no-int'), n + 0.35, { s: 0.7 });
+      const s = T('i', 0.93);
+      V.type(tl, $('#no-in'), 'عندكم فراخ؟', T('i', 0.76), T('i', 0.89) - T('i', 0.76));
+      tl.set($('#no-in'), { textContent: '' }, s); tl.to($('#no-bar u'), { scale: 0.85, duration: 0.08, yoyo: true, repeat: 1 }, s - 0.08);
+      tl.to($('#no-int'), { y: -60, opacity: 0, duration: 0.18, ease: 'power3.in' }, s - 0.14);
+      msg(ms[0], s, false);
+      // she lists the chicken, with prices
+      const j = T('j', 0);
+      V.hush(tl, $('#no-h2'), j - 0.1); V.hush(tl, $('#no-sub'), j - 0.1); V.say(tl, $('#no-h3'), j + 0.1);
+      msg(ms[1], j + 0.05, true);
+      Kit.cascade(tl, $$('#no-m2 .r'), j + 0.3, { y: 20, gap: 0.26, dur: 0.22 });
+      $$('.no-pl').forEach((p, i) => V.pop(tl, p, j + 0.3 + i * 0.24, { s: 0.7 }));
+      // "مش سبايسي؟": she checks the menu, crosses one out, recommends one
+      msg(ms[2], T('k', 0.18), false);
+      const c = T('k', 0.44);
+      V.hush(tl, $('#no-h3'), c - 0.1); V.say(tl, $('#no-h4'), c + 0.1);
+      tl.set($('#no-s1'), { opacity: 0 }, c - 0.1); tl.set($('#no-s2'), { opacity: 1 }, c - 0.1);
+      tl.to($('#no-hot .x'), { scaleX: 1, duration: 0.25, ease: 'power3.out' }, c + 0.3);
+      tl.to($('#no-hot'), { opacity: 0.45, duration: 0.2 }, c + 0.4);
+      tl.to($('#no-p2'), { scale: 0.7, opacity: 0, duration: 0.25, ease: 'power3.in' }, c + 0.35);
+      const a = T('k', 0.64);
+      tl.set($('#no-s2'), { opacity: 0 }, a); tl.set($('#no-s1'), { opacity: 1 }, a);
+      msg(ms[3], a, true);
+      const f = T('k', 0.8);
+      tl.to([$('#no-p1'), $('#no-p4')], { scale: 0.7, opacity: 0, duration: 0.25, ease: 'power3.in' }, f - 0.1);
+      tl.to($('#no-p3'), { scale: 1.1, x: 8, borderColor: '#D4A94B', duration: 0.45, ease: 'back.out(1.5)' }, f);
+      Kit.exit(tl, $('#no-cam'), END); V.hush(tl, $('#no-h4'), END - 0.2);
+</script>

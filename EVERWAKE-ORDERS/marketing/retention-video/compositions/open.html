@@ -1,0 +1,56 @@
+<template>
+<style>
+    #root { position: absolute; inset: 0; }
+    #op-lock { position: absolute; right: 84px; top: 506px; width: 700px; }
+    #op-lock img { width: 700px; display: block; }
+    #op-lock span { position: absolute; right: 2px; top: 122px; font-family: 'EW Text', sans-serif; font-weight: 600; font-size: 34px; letter-spacing: .42em; margin-right: -.42em; color: var(--gold-b); }
+    #op-shop { position: absolute; left: 22px; top: -250px; }
+</style>
+  <div id="root" data-composition-id="open" data-width="1080" data-height="1920">
+<div class="stage"><div class="cam" id="op-cam">
+  <div class="floor"></div>
+  <div class="w">
+    <div id="op-shop" data-shop></div>
+    <div class="fig" id="op-b" data-fig="acc:hijab; propB:bag"></div>
+    <div class="fig" id="op-c" data-fig="acc:curly"></div>
+    <div class="fig hero" id="op-a" data-fig="acc:hair; smile:1"></div>
+  </div></div>
+  <div class="vh" id="op-h1" data-h="زباين مطعمك|*يرجعوا تاني*"></div>
+  <div id="op-lock"><img src="assets/brand/everwake-lockup.svg" alt="Everwake" /><span>ORDERS</span></div>
+  <div class="sub f-board" id="op-sub" style="top:690px;font-family:'EW Board',sans-serif;font-size:84px;line-height:1.2;color:var(--paper)">حل كامل</div>
+  <div class="vh" id="op-h2" data-h="والمشكلة|*اللي بيحلها؟*"></div>
+</div>
+  </div>
+  <script>
+    (function () {
+      const B = {"a":[0.5,5.72]}, END = 6.6;
+      const T = (id, f) => B[id][0] + B[id][1] * (f || 0);
+      const R = document.querySelector('[data-composition-id="open"]');
+      const $ = (q) => R.querySelector(q), $$ = (q) => Array.from(R.querySelectorAll(q));
+      const tl = gsap.timeline({ paused: true });
+
+      V.mount(R);
+      const a = $('#op-a'), b = $('#op-b'), c = $('#op-c');
+      K_place(a, 430); K_place(b, 560); K_place(c, 690);
+      function K_place(f, x) { Kit.place(tl, f, { x: x, f: -1 }); }
+      // frame 0 is mid-walk, the promise already on screen
+      Kit.walk(tl, a, 0, 1.5, 430, 292);
+      Kit.walk(tl, b, 0.1, 1.7, 560, 408);
+      Kit.walk(tl, c, 0.2, 2.1, 690, 512);
+      gsap.set('#op-lock', { opacity: 0 }); gsap.set('#op-sub', { opacity: 0 });
+      tl.set($('#op-lock'), { opacity: 1 }, T('a', 0.02));
+      tl.fromTo($('#op-lock'), { x: -120 }, { x: 0, duration: 0.6, ease: 'power4.out', immediateRender: false }, T('a', 0.02));
+      V.rise(tl, $('#op-sub'), T('a', 0.27), { y: 60, d: 0.35 });
+      Kit.pose(tl, a, 'wave', T('a', 0.45), 0.35);
+      Kit.pose(tl, a, 'stand', T('a', 0.66), 0.3);
+      // "ودي المشكلة": the lights go out and they turn around and leave
+      const q = T('a', 0.7);
+      V.hush(tl, $('#op-h1'), q); V.hush(tl, $('#op-lock'), q + 0.05); V.hush(tl, $('#op-sub'), q + 0.05);
+      V.say(tl, $('#op-h2'), q + 0.22);
+      tl.to($$('#op-shop .lit'), { attr: { fill: '#1D4254' }, duration: 0.25 }, q + 0.1);
+      [[c, 512, 0], [b, 408, 0.12], [a, 292, 0.24]].forEach(([f, x, d]) => { Kit.turn(tl, f, q + 0.1 + d, 1); Kit.walk(tl, f, q + 0.25 + d, END - q - 0.25 - d, x, x + 190, { ease: 'power1.in' }); });
+      Kit.exit(tl, $('#op-cam'), END); V.hush(tl, $('#op-h2'), END - 0.2);
+      window.__timelines["open"] = tl;
+    })();
+  </script>
+</template>

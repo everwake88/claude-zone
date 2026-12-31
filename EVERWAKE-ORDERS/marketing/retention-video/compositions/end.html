@@ -1,0 +1,32 @@
+<template>
+<style>
+    #root { position: absolute; inset: 0; }
+    #en-g { position: absolute; left: 84px; right: 84px; top: 600px; }
+    #en-logo { width: 912px; display: block; }
+    #en-o { position: absolute; right: 0; top: 162px; font-family: 'EW Text', sans-serif; font-weight: 600; font-size: 42px; letter-spacing: .42em; margin-right: -.42em; color: var(--gold-b); }
+    #en-r { position: absolute; right: 0; top: 262px; width: 912px; height: 4px; background: var(--hair); transform-origin: 100% 50%; }
+    #en-h { top: 306px; right: 0; left: 0; font-size: 176px; line-height: 1.14; }
+</style>
+  <div id="root" data-composition-id="end" data-width="1080" data-height="1920">
+<div class="stage"><div id="en-g"><img id="en-logo" src="assets/brand/everwake-lockup.svg" alt="Everwake" /><div id="en-o">ORDERS</div><div id="en-r"></div><div class="vh" id="en-h" data-h="scan واحد،|وزبون *على طول*"></div></div></div>
+  </div>
+  <script>
+    (function () {
+      const B = {"w":[0.5,3.24]}, END = 6.3;
+      const T = (id, f) => B[id][0] + B[id][1] * (f || 0);
+      const R = document.querySelector('[data-composition-id="end"]');
+      const $ = (q) => R.querySelector(q), $$ = (q) => Array.from(R.querySelectorAll(q));
+      const tl = gsap.timeline({ paused: true });
+
+      V.mount(R);
+      Kit.pullIn(tl, $('#en-g'), 0, { blur: 10 });
+      gsap.set($('#en-o'), { opacity: 0 }); gsap.set($('#en-r'), { scaleX: 0 });
+      V.rise(tl, $('#en-o'), T('w', 0.16), { y: 30, d: 0.35 });
+      tl.to($('#en-r'), { scaleX: 1, duration: 0.6, ease: 'power3.inOut' }, T('w', 0.26));
+      const w = $$('#en-h .wd'); gsap.set(w, { opacity: 0 });
+      Kit.cascade(tl, w.slice(0, 2), T('w', 0.46), { y: 70, gap: 0.16, dur: 0.32 });
+      Kit.cascade(tl, w.slice(2), T('w', 0.74), { y: 70, gap: 0.16, dur: 0.32 });
+      window.__timelines["end"] = tl;
+    })();
+  </script>
+</template>

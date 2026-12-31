@@ -1,0 +1,54 @@
+<style>
+    #ba-ct { left: 20px; top: -112px; width: 230px; height: 117px; border-radius: 6px 6px 0 0; background: var(--navy-soft); border: 3px solid var(--hair); }
+    #ba-tk { left: 360px; top: 500px; transform-origin: 0 0; }
+    #ba-st { position: absolute; left: 120px; top: 120px; border: 12px solid var(--ok); color: var(--ok); border-radius: 26px; font-family: 'EW Board', sans-serif; font-size: 130px; line-height: 1.1; padding: 0 40px 18px; white-space: nowrap; }
+    #ba-pl { position: absolute; left: 172px; top: -176px; width: 66px; height: 66px; border-radius: 50%; overflow: hidden; } #ba-pl svg { width: 66px; height: 66px; display: block; }
+    #ba-ly { position: absolute; left: 84px; top: 504px; width: 912px; height: 376px; border-radius: 44px; background: var(--paper); color: var(--ink); direction: rtl; font-family: 'EW Text', sans-serif; padding: 26px 48px; box-sizing: border-box; }
+    #ba-ly b { font-family: 'EW Board', sans-serif; font-weight: 400; font-size: 58px; line-height: 1.2; display: block; } #ba-ly > span { font-size: 34px; font-weight: 500; color: var(--ink-2); position: absolute; left: 48px; top: 52px; }
+    #ba-ly .g { display: grid; grid-template-columns: repeat(5, 1fr); gap: 18px 40px; justify-items: center; margin-top: 22px; }
+    #ba-ly .g i { position: relative; width: 94px; height: 94px; border-radius: 50%; border: 5px dashed #BFC5BF; box-sizing: border-box; display: grid; place-items: center; color: #9AA09A; padding: 22px; }
+    #ba-ly .g i u { position: absolute; inset: -5px; border-radius: 50%; background: var(--navy); color: #fff; padding: 24px; display: block; }
+</style>
+<div class="stage"><div class="cam" id="ba-cam">
+  <div class="floor"></div>
+  <div class="w"><div class="fig dim" id="ba-k" data-fig="acc:cap; smile:1"></div><div class="prop" id="ba-ct"></div><div id="ba-pl" data-dish="fries"></div><div class="fig hero" id="ba-a" data-fig="acc:hair; smile:1"></div></div></div>
+  <div class="vh" id="ba-h1" data-h="رجع،|*وخد هديته*"></div>
+  <div class="vh" id="ba-h2" data-h="وختم جديد على|الـ *loyalty~card*"></div>
+  <div class="tk" id="ba-tk"></div>
+  <div id="ba-ly"><b>كل عاشر طلب خصم 50 ج</b><span id="ba-n">1 من 10</span><div class="g" id="ba-g"></div></div>
+</div>
+<script>
+      $('#ba-tk').innerHTML = V.TICKET({ d: 'فاضل 7 أيام' }) + '<div id="ba-st" data-layout-allow-overlap>اتستخدم</div>';
+      $('#ba-g').innerHTML = Array.from({ length: 10 }, (_, i) => `<i${i === 9 ? ' data-icon="gift"' : ''}></i>`).join('');
+      V.mount(R);
+      const st = $$('#ba-g > i').slice(0, 2).map((e) => { const u = document.createElement('u'); u.innerHTML = Kit.icon('check'); e.appendChild(u); return u; });
+      $$('#ba-tk .d14 u').forEach((u, i) => { if (i > 6) u.style.opacity = 0; });
+      const a = $('#ba-a'), k = $('#ba-k'), tk = $('#ba-tk');
+      Kit.enter(tl, $('#ba-cam'), 0); V.say(tl, $('#ba-h1'), 0.1);
+      Kit.place(tl, k, { x: 96, f: 1 }); Kit.place(tl, a, { x: 620, f: -1 });
+      Kit.walk(tl, a, 0, T('s', 0.14), 620, 352, { step: 0.3, A: 28 });
+      gsap.set([tk, $('#ba-st'), $('#ba-pl'), $('#ba-ly')], { opacity: 0 });
+      const c = T('s', 0.16);
+      Kit.pose(tl, a, 'hold', c - 0.05, 0.25);
+      gsap.set(tk, { scale: 0.7 });
+      tl.set(tk, { opacity: 1 }, c);
+      tl.fromTo(tk, { x: 230, y: 640, scale: 0.08 }, { x: 0, y: 30, scale: 0.7, duration: 0.45, ease: 'power4.out', immediateRender: false }, c);
+      const s1 = T('s', 0.34);
+      tl.set($('#ba-st'), { opacity: 1 }, s1);
+      tl.fromTo($('#ba-st'), { scale: 1.9, rotation: -4 }, { scale: 1, rotation: -11, duration: 0.18, ease: 'power4.in', immediateRender: false }, s1);
+      tl.to(tk, { y: 42, duration: 0.06 }, s1 + 0.18); tl.to(tk, { y: 30, duration: 0.2, ease: 'back.out(2)' }, s1 + 0.24);
+      tl.set($('#ba-tk .cd'), { opacity: 0.2 }, s1 + 0.14);
+      V.pop(tl, $('#ba-pl'), T('s', 0.46), { y: -40 });
+      Kit.pose(tl, k, 'hold', T('s', 0.42), 0.25);
+      const l = T('s', 0.64);
+      Kit.pose(tl, a, 'hold', l + 0.1, 0.3);
+      V.hush(tl, $('#ba-h1'), l - 0.12); V.say(tl, $('#ba-h2'), l + 0.08);
+      tl.to(tk, { x: 420, opacity: 0, duration: 0.28, ease: 'power3.in' }, l - 0.2);
+      tl.set($('#ba-ly'), { opacity: 1 }, l); tl.fromTo($('#ba-ly'), { x: -960 }, { x: 0, duration: 0.45, ease: 'power4.out', immediateRender: false }, l);
+      gsap.set(st[1], { opacity: 0 });
+      const s2 = T('s', 0.86);
+      tl.set(st[1], { opacity: 1 }, s2); tl.fromTo(st[1], { scale: 2.6, rotation: 14 }, { scale: 1, rotation: 0, duration: 0.2, ease: 'power4.in', immediateRender: false }, s2);
+      tl.to($('#ba-ly'), { y: 10, duration: 0.06 }, s2 + 0.2); tl.to($('#ba-ly'), { y: 0, duration: 0.2, ease: 'back.out(2)' }, s2 + 0.26);
+      tl.set($('#ba-n'), { textContent: '2 من 10' }, s2 + 0.2);
+      Kit.exit(tl, $('#ba-cam'), END); Kit.exit(tl, $('#ba-ly'), END); V.hush(tl, $('#ba-h2'), END - 0.2);
+</script>

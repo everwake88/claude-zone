@@ -1,0 +1,36 @@
+<template>
+<style>
+    #root { position: absolute; inset: 0; }
+    #tu-card { left: 220px; top: 580px; width: 640px; height: 640px; border-radius: 56px; }
+    #tu-q { left: 284px; top: 644px; width: 512px; height: 512px; color: var(--gold-b); }
+</style>
+  <div id="root" data-composition-id="turn" data-width="1080" data-height="1920">
+<div class="stage">
+  <div class="vh" id="tu-h" data-h="وإحنا بنغير|*ده إزاي؟*"></div>
+  <div class="qcard" id="tu-card"></div><div id="tu-q" data-vq></div>
+</div>
+  </div>
+  <script>
+    (function () {
+      const B = {"d":[0.25,1.85]}, END = 2.6;
+      const T = (id, f) => B[id][0] + B[id][1] * (f || 0);
+      const R = document.querySelector('[data-composition-id="turn"]');
+      const $ = (q) => R.querySelector(q), $$ = (q) => Array.from(R.querySelectorAll(q));
+      const tl = gsap.timeline({ paused: true });
+
+      V.mount(R);
+      V.say(tl, $('#tu-h'), 0.02);
+      // the dust they left behind gathers into the code
+      const r = Kit.rng(77), cells = $$('#tu-q i:not(.o)'), land = END - 0.75;
+      cells.forEach((c) => {
+        const s = 0.05 + r() * 0.35, d = 0.7 + r() * 0.35;
+        tl.fromTo(c, { x: (r() - 0.35) * 1300, y: (r() - 0.45) * 1300, scale: 0.35, borderRadius: '50%', opacity: 1 }, { x: 0, y: 0, scale: 1.02, borderRadius: '0%', duration: Math.min(d, land - s), ease: 'power3.inOut', immediateRender: true }, s);
+      });
+      gsap.set($('#tu-card'), { opacity: 0 });
+      V.pop(tl, $('#tu-card'), land, { s: 0.9, d: 0.35 });
+      tl.to($('#tu-q'), { color: '#0B222E', duration: 0.12 }, land);
+      V.hush(tl, $('#tu-h'), END - 0.2);
+      window.__timelines["turn"] = tl;
+    })();
+  </script>
+</template>

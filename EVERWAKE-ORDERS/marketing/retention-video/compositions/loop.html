@@ -1,0 +1,57 @@
+<template>
+<style>
+    #root { position: absolute; inset: 0; }
+    #lo-q { left: 430px; top: 870px; width: 220px; height: 220px; border-radius: 26px; } #lo-q .vq { left: 22px; top: 22px; width: 176px; height: 176px; }
+    #lo-svg { position: absolute; inset: 0; } #lo-svg path, #lo-svg circle { fill: none; stroke-linecap: round; }
+    .lo-p { position: absolute; width: 0; height: 0; } .lo-p svg { position: absolute; left: -36px; top: -36px; width: 72px; height: 72px; overflow: visible; }
+    .lo-v { position: absolute; width: 60px; height: 60px; margin: -30px 0 0 -30px; border-radius: 50%; background: var(--gold-b); color: var(--navy-deep); padding: 15px; box-sizing: border-box; }
+</style>
+  <div id="root" data-composition-id="loop" data-width="1080" data-height="1920">
+<div class="stage"><div class="cam" id="lo-cam"><svg id="lo-svg" width="1080" height="1920"><circle id="lo-c" cx="540" cy="980" r="205" stroke="#D4A94B" stroke-width="9"/><g id="lo-l"></g></svg>
+  <div class="qcard" id="lo-q"><div data-vq></div></div></div>
+  <div class="vh" id="lo-h1" data-h="scan *واحد*"></div>
+  <div class="vh" id="lo-h2" data-h="بقى علاقة|*مستمرة*"></div>
+  <div class="vh" id="lo-h3" data-h="وزبون|*بيجيب زبون*"></div>
+</div>
+  </div>
+  <script>
+    (function () {
+      const B = {"v":[0.3,4.35]}, END = 5.1;
+      const T = (id, f) => B[id][0] + B[id][1] * (f || 0);
+      const R = document.querySelector('[data-composition-id="loop"]');
+      const $ = (q) => R.querySelector(q), $$ = (q) => Array.from(R.querySelectorAll(q));
+      const tl = gsap.timeline({ paused: true });
+
+      V.mount(R);
+      Kit.zoomIn(tl, $('#lo-cam'), 0, { blur: 10 });
+      V.say(tl, $('#lo-h1'), 0.08); gsap.set($('#lo-q'), { scale: 2.3 }); tl.to($('#lo-q'), { scale: 1, duration: 0.45, ease: 'power4.inOut' }, T('v', 0.24) - 0.3);
+      const t2 = T('v', 0.24), t3 = T('v', 0.76), cam = $('#lo-cam');
+      V.hush(tl, $('#lo-h1'), t2 - 0.12); V.say(tl, $('#lo-h2'), t2 + 0.05); V.hush(tl, $('#lo-h2'), t3 - 0.15); V.say(tl, $('#lo-h3'), t3 + 0.02);
+      // visits come round: the ring draws, a tick on every lap
+      const c = $('#lo-c'), len = 2 * Math.PI * 205;
+      gsap.set(c, { strokeDasharray: len, strokeDashoffset: len, rotation: -90, transformOrigin: '50% 50%', scaleY: -1, opacity: 0 }); tl.set(c, { opacity: 1 }, t2 + 0.02);
+      tl.to(c, { strokeDashoffset: 0, duration: t3 - t2 - 0.25, ease: 'power1.inOut' }, t2);
+      for (let i = 0; i < 6; i++) {
+        const an = -Math.PI / 2 - i * Math.PI / 3, v = document.createElement('div');
+        v.className = 'lo-v'; v.style.left = 540 + 205 * Math.cos(an) + 'px'; v.style.top = 980 + 205 * Math.sin(an) + 'px'; v.innerHTML = Kit.icon('check');
+        cam.appendChild(v); V.pop(tl, v, t2 + 0.05 + (t3 - t2 - 0.3) * i / 6, { s: 0.6 });
+      }
+      // each guest brings another
+      const head = (col) => `<svg viewBox="0 0 48 48"><circle cx="24" cy="24" r="23" fill="#0B222E"/><circle cx="24" cy="17" r="8" fill="none" stroke="${col}" stroke-width="4"/><path d="M8 41c2-9 8-13 16-13s14 4 16 13" fill="none" stroke="${col}" stroke-width="4" stroke-linecap="round"/></svg>`;
+      const g = $('#lo-l'), r = Kit.rng(23);
+      const link = (x0, y0, x1, y1, t, col) => {
+        const p = document.createElementNS('http://www.w3.org/2000/svg', 'path'), L = Math.hypot(x1 - x0, y1 - y0);
+        p.setAttribute('d', `M${x0} ${y0}L${x1} ${y1}`); p.setAttribute('stroke', '#5C6F62'); p.setAttribute('stroke-width', '6'); g.appendChild(p);
+        gsap.set(p, { strokeDasharray: L + 2, strokeDashoffset: L + 2, opacity: 0 }); tl.set(p, { opacity: 1 }, t); tl.to(p, { strokeDashoffset: 0, duration: 0.24, ease: 'power2.out' }, t);
+        const n = document.createElement('div'); n.className = 'lo-p'; n.style.left = x1 + 'px'; n.style.top = y1 + 'px'; n.innerHTML = head(col); cam.appendChild(n); V.pop(tl, n, t + 0.16, { s: 0.6 });
+      };
+      for (let i = 0; i < 6; i++) {
+        const an = -Math.PI / 2 - i * Math.PI / 3 - 0.0, x = 540 + 205 * Math.cos(an), y = 980 + 205 * Math.sin(an), R1 = 330, x1 = 540 + R1 * Math.cos(an - 0.24), y1 = 980 + R1 * Math.sin(an - 0.24), t = t3 - 0.1 + i * 0.05;
+        link(x + 30 * Math.cos(an), y + 30 * Math.sin(an), x1, y1, t, '#D4A94B');
+        [-0.12, -0.52].forEach((d, k) => { const R2 = 425 + r() * 16; link(x1, y1, 540 + R2 * Math.cos(an + d), 980 + R2 * Math.sin(an + d), t + 0.3 + k * 0.07, '#F3F5F6'); });
+      }
+      V.hush(tl, $('#lo-h3'), END - 0.2); Kit.pullOut(tl, cam, END, { blur: 10 });
+      window.__timelines["loop"] = tl;
+    })();
+  </script>
+</template>

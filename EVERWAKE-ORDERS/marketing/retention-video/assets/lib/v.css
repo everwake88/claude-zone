@@ -1,0 +1,58 @@
+/* The vertical (1080 x 1920) layer over kit.css. Words and product sit between y 168 and 1440;
+   the figures live in a "world" whose origin is the floor's left edge, 1 unit = 1.8 px. */
+:root { --floor-y: 1440px; }
+.floor { bottom: -300px; border-top-width: 4px; }
+.w { position: absolute; left: 0; top: 1440px; width: 600px; height: 0; transform: scale(1.8); transform-origin: 0 0; }
+.w .fig { left: 0; top: -126px; }
+.w .prop { border-width: 3px; }
+/* round joints, so the bigger figures show no gap at hip, knee and elbow */
+.fig .leg::before, .fig .knee::before, .fig .elbow::before, .fig .torso::before { content: ''; position: absolute; left: -4px; top: -4px; width: 8px; height: 8px; border-radius: 50%; background: currentColor; }
+.vh { position: absolute; right: 84px; left: 60px; top: 172px; direction: rtl; text-align: right; font-family: 'EW Board', 'EW Text', sans-serif; font-size: 120px; line-height: 1.16; color: var(--paper); white-space: nowrap; }
+.vh > div { height: 1.16em; }
+.vh.s { font-size: 108px; }
+.vh .g { color: var(--gold-b); }
+.vh .en { direction: ltr; unicode-bidi: isolate; }
+.sub { position: absolute; right: 84px; direction: rtl; font-family: 'EW Text', sans-serif; font-weight: 500; font-size: 42px; line-height: 1.4; color: var(--muted); white-space: nowrap; }
+.pw { position: absolute; left: 239px; top: 496px; width: 602px; height: 1260px; }
+.ps { position: absolute; left: 0; top: 0; transform: scale(1.4); transform-origin: 0 0; }
+.tapr { position: absolute; width: 96px; height: 96px; margin: -48px 0 0 -48px; border-radius: 50%; border: 8px solid var(--gold-b); opacity: 0; z-index: 30; box-sizing: border-box; }
+.du { position: absolute; width: 7px; height: 7px; border-radius: 50%; background: var(--paper); opacity: 0; }
+.pt { position: absolute; width: 8px; height: 8px; margin: -4px 0 0 -4px; border-radius: 50%; background: var(--gold-b); opacity: 0; }
+.ntag { position: absolute; font-family: 'EW Board', sans-serif; font-size: 34px; line-height: 1.25; color: var(--navy-deep); background: var(--gold-b); padding: 3px 14px 5px; border-radius: 9px; white-space: nowrap; direction: rtl; }
+/* a dense QR-like pattern, drawn, not a real code */
+.vq { position: absolute; display: grid; }
+.vq i { display: block; background: currentColor; }
+.vq i.o { visibility: hidden; }
+.qcard { position: absolute; background: var(--paper); color: var(--navy); }
+/* the gift ticket: used where he gets it, is reminded of it, and redeems it */
+.tk { position: absolute; width: 860px; height: 520px; border-radius: 40px; background: var(--paper); color: var(--ink); direction: rtl; font-family: 'EW Text', sans-serif; }
+.tk::before, .tk::after { content: ''; position: absolute; top: 306px; width: 56px; height: 56px; border-radius: 50%; background: var(--navy); }
+.tk::before { left: -28px; } .tk::after { right: -28px; }
+.tk .top { position: absolute; right: 52px; top: 34px; left: 52px; display: flex; align-items: center; justify-content: space-between; }
+.tk .top b { font-family: 'EW Board', sans-serif; font-weight: 400; font-size: 62px; line-height: 1.2; }
+.tk .top span { font-size: 32px; font-weight: 600; color: var(--ink-2); }
+.tk .cd { position: absolute; left: 0; right: 0; top: 138px; text-align: center; direction: ltr; font-family: 'EW Text', sans-serif; font-weight: 700; font-size: 148px; line-height: 1.1; letter-spacing: 14px; text-indent: 14px; color: var(--navy); font-variant-numeric: tabular-nums; }
+.tk .cd.off { opacity: .2; }
+.tk .cut { position: absolute; left: 44px; right: 44px; top: 332px; border-top: 5px dashed #C9CEC9; }
+.tk .days { position: absolute; right: 52px; left: 52px; bottom: 44px; display: flex; align-items: center; justify-content: space-between; }
+.tk .days b { font-family: 'EW Board', sans-serif; font-weight: 400; font-size: 58px; line-height: 1; white-space: nowrap; }
+.tk .d14 { display: grid; grid-template-columns: repeat(7, 46px); gap: 12px 14px; }
+.tk .d14 i { width: 46px; height: 46px; border-radius: 50%; border: 4px solid #C9CEC9; box-sizing: border-box; position: relative; display: block; }
+.tk .d14 i u { position: absolute; inset: -4px; border-radius: 50%; background: var(--gold); display: block; }
+/* one WhatsApp message, enlarged */
+.msg { position: absolute; background: #fff; color: var(--ink); border-radius: 44px; direction: rtl; font-family: 'EW Text', sans-serif; padding: 30px 44px 36px; box-sizing: border-box; }
+.msg .fr { display: flex; align-items: center; gap: 18px; font-size: 32px; font-weight: 600; color: #1C7A47; margin-bottom: 12px; }
+.msg .fr .av { width: 62px; height: 62px; border-radius: 50%; background: var(--navy); padding: 8px; box-sizing: border-box; }
+.msg .fr small { font-size: 28px; font-weight: 500; color: var(--ink-2); margin-inline-start: auto; }
+.msg p { font-size: 46px; font-weight: 600; line-height: 1.42; }
+.msg p b { color: var(--gold-ink); }
+.msg .tail { position: absolute; bottom: -20px; width: 52px; height: 52px; background: #fff; border-radius: 8px; transform: rotate(45deg); }
+.qr .info span, .qr .row .tx span, .qr .hd .sb, .qr .hd .tb, .qr .tabs i, .qr .feat .fc .lb small { font-size: 20px; }
+.qr .row .tx b span { font-size: 20px !important; }
+/* chat rows on the phone, sized for a phone-sized film */
+.chat .top b { font-size: 27px; } .chat .top span { font-size: 20px; }
+.chat .list { justify-content: flex-start; padding: 20px 14px; gap: 14px; }
+.chat .m { font-size: 24px; line-height: 1.4; max-width: 90%; }
+.stars { display: flex; gap: 10px; direction: rtl; }
+.stars span { position: relative; display: block; }
+.stars svg { position: absolute; inset: 0; width: 100%; height: 100%; }

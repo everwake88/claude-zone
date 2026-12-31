@@ -1,0 +1,80 @@
+<template>
+<style>
+    #root { position: absolute; inset: 0; }
+    #on-tb { left: 262px; top: -84px; width: 148px; height: 8px; border-radius: 4px; background: #9FB3BC; border: 0; }
+    #on-leg { left: 332px; top: -76px; width: 8px; height: 76px; background: #5E7682; }
+    .on-st { left: 0; top: -58px; width: 54px; height: 7px; border-radius: 4px; background: #5E7682; }
+    .on-sl { left: 0; top: -51px; width: 6px; height: 51px; background: #5E7682; }
+    .on-pl { position: absolute; top: -118px; width: 34px; height: 34px; border-radius: 50%; overflow: hidden; }
+    .on-pl svg { width: 34px; height: 34px; display: block; }
+    #on-ct { left: 26px; top: -112px; width: 118px; height: 117px; border-radius: 6px 6px 0 0; background: var(--navy-soft); border: 3px solid var(--hair); }
+    #on-coin { position: absolute; left: 0; top: 0; width: 40px; height: 40px; margin: -20px; color: var(--gold-b); }
+    .on-w { position: absolute; right: 84px; top: 500px; font-family: 'EW Board', sans-serif; font-size: 190px; line-height: 1.15; color: var(--gold-b); direction: rtl; white-space: nowrap; }
+</style>
+  <div id="root" data-composition-id="once" data-width="1080" data-height="1920">
+<div class="stage"><div class="cam" id="on-cam">
+  <div class="floor"></div>
+  <div class="w">
+    <div class="fig dim" id="on-k" data-fig="acc:cap" style="left:0"></div>
+    <div class="prop" id="on-ct"></div>
+    <div class="prop" id="on-leg"></div><div class="prop" id="on-tb"></div>
+    <div class="prop on-st" style="left:206px;border:0"></div><div class="prop on-sl" style="left:230px;border:0"></div>
+    <div class="prop on-st" style="left:414px;border:0"></div><div class="prop on-sl" style="left:438px;border:0"></div>
+    <div class="fig" id="on-a" data-fig="acc:curly"></div>
+    <div class="fig" id="on-b" data-fig="acc:pony"></div>
+    <div class="on-pl" id="on-p1" style="left:282px" data-dish="burger"></div>
+    <div class="on-pl" id="on-p2" style="left:354px" data-dish="bucket"></div>
+    <div id="on-coin" data-icon="cash"></div>
+  </div></div>
+  <div class="vh" id="on-h1" data-h="بييجوا|*مرة واحدة*"></div>
+  <div class="on-w" id="on-w1">ياكلوا</div><div class="on-w" id="on-w2">يدفعوا</div><div class="on-w" id="on-w3" style="color:var(--muted)">ويختفوا</div>
+  <div class="vh" id="on-h2" data-h="ومفيش عنهم|*أي خبر تاني*"></div>
+  <div class="on-w" id="on-d1" style="font-size:112px;color:var(--muted)">بعد أسبوع</div><div class="on-w" id="on-d2" style="font-size:112px;color:var(--muted)">بعد شهر</div><div class="on-w" id="on-d3" style="font-size:112px;color:var(--muted)">بعد سنة</div>
+</div>
+  </div>
+  <script>
+    (function () {
+      const B = {"b":[0.3,4.1],"c":[4.8,2.47]}, END = 7.7;
+      const T = (id, f) => B[id][0] + B[id][1] * (f || 0);
+      const R = document.querySelector('[data-composition-id="once"]');
+      const $ = (q) => R.querySelector(q), $$ = (q) => Array.from(R.querySelectorAll(q));
+      const tl = gsap.timeline({ paused: true });
+
+      V.mount(R);
+      const a = $('#on-a'), b = $('#on-b'), k = $('#on-k'), w = R.querySelector('.w');
+      Kit.place(tl, k, { x: 78, f: 1 });
+      Kit.place(tl, a, { x: 520, f: -1 }); Kit.place(tl, b, { x: 640, f: -1 });
+      Kit.enter(tl, $('#on-cam'), 0);
+      V.say(tl, $('#on-h1'), 0.1);
+      const s = T('b', 0.34);
+      Kit.walk(tl, a, 0, s, 520, 228, { step: 0.3, A: 30 });
+      Kit.walk(tl, b, 0, s - 0.1, 640, 444, { step: 0.3, A: 26 });
+      Kit.turn(tl, a, s, 1);
+      Kit.sit(tl, a, s + 0.1, 58); Kit.sit(tl, b, s, 58);
+      gsap.set([$('#on-p1'), $('#on-p2'), $('#on-coin'), ...$$('.on-w')], { opacity: 0 });
+      V.pop(tl, $('#on-p1'), s + 0.1); V.pop(tl, $('#on-p2'), s + 0.18);
+      const word = (el, t, out) => { tl.set(el, { opacity: 1 }, t); tl.fromTo(el, { y: 70 }, { y: 0, duration: 0.24, ease: 'power4.out', immediateRender: false }, t); if (out) tl.set(el, { opacity: 0 }, out); };
+      const e1 = T('b', 0.56), e2 = T('b', 0.72), e3 = T('b', 0.86);
+      word($('#on-w1'), e1, e2); word($('#on-w2'), e2, e3); word($('#on-w3'), e3);
+      Kit.pose(tl, a, 'sitEat', e1, 0.25); Kit.pose(tl, b, 'sitEat', e1 + 0.05, 0.25);
+      tl.to($$('.on-pl'), { scale: 0.55, duration: 0.45, ease: 'steps(3)' }, e1 + 0.1);
+      tl.to($$('.on-pl'), { opacity: 0, duration: 0.1 }, e2 - 0.05);
+      Kit.pose(tl, a, 'sitTalk', e2, 0.2); Kit.pose(tl, b, 'sit', e2, 0.2);
+      // the money hops to the counter
+      tl.set($('#on-coin'), { opacity: 1 }, e2);
+      tl.fromTo($('#on-coin'), { x: 280 }, { x: 118, duration: 0.5, ease: 'none', immediateRender: false }, e2);
+      tl.fromTo($('#on-coin'), { y: -130 }, { y: -285, duration: 0.25, ease: 'power2.out', immediateRender: false }, e2);
+      tl.to($('#on-coin'), { y: -126, duration: 0.25, ease: 'power2.in' }, e2 + 0.25);
+      tl.to($('#on-coin'), { opacity: 0, scale: 0.6, duration: 0.12 }, e2 + 0.5);
+      V.dust(tl, w, a, 240, e3, 5); V.dust(tl, w, b, 432, e3 + 0.12, 9);
+      // the restaurant is left with an empty table
+      const n = T('c', 0);
+      V.hush(tl, $('#on-h1'), n - 0.05); V.hush(tl, $('#on-w3'), n - 0.05);
+      V.say(tl, $('#on-h2'), n + 0.12);
+      word($('#on-d1'), n + 0.3, T('c', 0.45)); word($('#on-d2'), T('c', 0.45), T('c', 0.78)); word($('#on-d3'), T('c', 0.78));
+      Kit.pose(tl, k, { aF: -72, eF: -150, n: 12 }, n + 0.2, 0.4);
+      Kit.exit(tl, $('#on-cam'), END); V.hush(tl, $('#on-h2'), END - 0.2); V.hush(tl, $('#on-d3'), END - 0.2);
+      window.__timelines["once"] = tl;
+    })();
+  </script>
+</template>

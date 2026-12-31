@@ -1,0 +1,89 @@
+<template>
+<style>
+    #root { position: absolute; inset: 0; }
+    #gi-scr { position: absolute; inset: 0; background: rgba(7,24,34,.62); }
+    #gi-sh { position: absolute; left: 0; right: 0; top: 96px; bottom: 0; border-radius: 34px 34px 0 0; background: var(--porc); overflow: hidden; direction: rtl; font-family: 'EW Text', sans-serif; color: var(--ink); }
+    #gi-in { position: absolute; left: 0; right: 0; top: 0; }
+    #gi-hero { height: 252px; background: #0E2430; display: grid; place-items: center; }
+    #gi-hero div { width: 196px; height: 196px; border-radius: 50%; overflow: hidden; }
+    #gi-hero svg { width: 196px; height: 196px; display: block; }
+    #gi-in h3 { font-family: 'EW Board', sans-serif; font-weight: 400; font-size: 46px; line-height: 1.2; padding: 16px 24px 0; }
+    #gi-in h4 { font-size: 27px; font-weight: 600; padding: 2px 24px 0; }
+    #gi-in .v { font-size: 21px; color: var(--ink-2); font-weight: 500; padding: 8px 24px 0; }
+    #gi-in label { display: block; font-size: 22px; font-weight: 600; padding: 20px 24px 6px; }
+    #gi-in .f.l { direction: ltr; justify-content: flex-end; }
+    #gi-in .f { margin: 0 24px; height: 62px; border-radius: 16px; background: #fff; border: 3px solid #E3E5E1; font-size: 26px; font-weight: 600; display: flex; align-items: center; padding: 0 18px; }
+    #gi-bt { position: absolute; left: 0; right: 0; bottom: 0; height: 196px; background: #fff; padding: 20px 24px; text-align: center; }
+    #gi-bt b { display: flex; height: 76px; border-radius: 20px; background: #0E2430; color: #fff; font-size: 28px; font-weight: 700; align-items: center; justify-content: center; gap: 14px; }
+    #gi-bt b i { width: 34px; height: 34px; display: block; }
+    #gi-bt span { display: block; padding-top: 16px; font-size: 23px; font-weight: 500; color: var(--ink-2); }
+    #gi-tk { left: 110px; top: 356px; }
+    #gi-w { opacity: 0; } #gi-fl { opacity: 0; }
+    #gi-wa { position: absolute; right: 84px; top: 1500px; display: flex; gap: 18px; align-items: center; direction: rtl; font-family: 'EW Text', sans-serif; font-weight: 600; font-size: 38px; color: var(--paper); }
+    #gi-wa i { width: 52px; height: 52px; color: #37C878; display: block; }
+</style>
+  <div id="root" data-composition-id="gift" data-width="1080" data-height="1920">
+<div class="stage"><div class="cam" id="gi-cam">
+  <div class="pw" id="gi-pw"><div class="ps"><div class="phone" style="left:0;top:0"><div class="island"></div><div class="scr">
+    <div class="qr" data-qr="menu" data-layout-allow-overlap></div><div id="gi-scr"></div>
+    <div id="gi-sh"><div id="gi-in"><div id="gi-hero"><div data-dish="fries"></div></div><h3>هدية ترحيب ليك</h3><h4>بطاطس هدية مننا</h4><div class="v">صالحة من زيارتك الجاية، لمدة 14 يوم</div>
+      <label>اسمك</label><div class="f" id="gi-f1"></div><label>رقم موبايلك</label><div class="f l" id="gi-f2"></div><label>عيد ميلادك</label><div class="f" id="gi-f3"></div></div>
+      <div id="gi-bt"><b id="gi-ok"><i data-icon="gift"></i>خد الهدية</b><span>مش دلوقتي</span></div></div>
+  </div></div></div></div></div>
+  <div class="floor" id="gi-fl"></div><div class="w" id="gi-w"><div class="fig hero" id="gi-a" data-fig="acc:hair; smile:1"></div></div>
+  <div class="tk" id="gi-tk"></div>
+  <div id="gi-wa"><i data-icon="chat"></i>واتبعتله على WhatsApp كمان</div>
+  <div class="vh" id="gi-h1" data-h="*هدية* قبل|ما الـ menu يفتح"></div>
+  <div class="vh" id="gi-h2" data-h="الاسم، الرقم،|*وعيد الميلاد*"></div>
+  <div class="vh" id="gi-h3" data-h="code *باسمه هو بس*"></div>
+</div>
+  </div>
+  <script>
+    (function () {
+      const B = {"f":[0.35,5.05],"g":[5.8,3.36],"h":[9.56,3.7]}, END = 13.8;
+      const T = (id, f) => B[id][0] + B[id][1] * (f || 0);
+      const R = document.querySelector('[data-composition-id="gift"]');
+      const $ = (q) => R.querySelector(q), $$ = (q) => Array.from(R.querySelectorAll(q));
+      const tl = gsap.timeline({ paused: true });
+
+      $('#gi-tk').innerHTML = V.TICKET({});
+      V.mount(R);
+      Kit.zoomIn(tl, $('#gi-cam'), 0, { blur: 10 });
+      const sh = $('#gi-sh');
+      gsap.set($('#gi-scr'), { opacity: 0 }); gsap.set(sh, { yPercent: 104 });
+      gsap.set([$('#gi-tk'), $('#gi-wa')], { opacity: 0 });
+      V.say(tl, $('#gi-h1'), 0.15);
+      // the menu is loading; the gift slides over it first
+      const g0 = T('f', 0.3);
+      tl.to($('#gi-scr'), { opacity: 1, duration: 0.3 }, g0);
+      tl.to(sh, { yPercent: 0, duration: 0.6, ease: 'power4.out' }, g0);
+      tl.fromTo($('#gi-hero div'), { scale: 0.6, rotation: -30 }, { scale: 1, rotation: 0, duration: 0.6, ease: 'back.out(1.6)', immediateRender: true }, g0 + 0.25);
+      Kit.shake(tl, $('#gi-hero div'), T('f', 0.62), 0.5, 7);
+      // name, phone, birthday
+      const y0 = T('g', 0.05);
+      V.hush(tl, $('#gi-h1'), y0 - 0.1); V.say(tl, $('#gi-h2'), y0 + 0.12, { gap: 0.16 });
+      tl.to($('#gi-in'), { y: -318, duration: 0.55, ease: 'power3.inOut' }, y0);
+      const field = (id, txt, f0, f1) => { tl.to($(id), { borderColor: '#B8913F', duration: 0.08 }, T('g', f0) - 0.06); V.type(tl, $(id), txt, T('g', f0), T('g', f1) - T('g', f0)); tl.to($(id), { borderColor: '#E3E5E1', duration: 0.1 }, T('g', f1) + 0.1); };
+      field('#gi-f1', 'أحمد', 0.34, 0.46); field('#gi-f2', '01•• ••• ••42', 0.54, 0.7); field('#gi-f3', '22 ديسمبر', 0.76, 0.9);
+      V.tap(tl, $('#gi-pw'), 300, 1048, T('g', 1.03), $('#gi-ok'));
+      // the ticket comes up out of the phone
+      const h = T('h', 0);
+      V.hush(tl, $('#gi-h2'), h - 0.12); V.say(tl, $('#gi-h3'), h + 0.1);
+      tl.to($('#gi-pw'), { y: 1500, duration: 0.55, ease: 'power3.in' }, h - 0.1);
+      const a = $('#gi-a'); Kit.place(tl, a, { x: 300, f: 1 });
+      [$('#gi-fl'), $('#gi-w')].forEach((e) => { tl.set(e, { opacity: 1 }, h + 0.08); tl.fromTo(e, { y: 600 }, { y: 0, duration: 0.55, ease: 'power4.out', immediateRender: false }, h + 0.08); });
+      Kit.pose(tl, a, { aF: -164, eF: -8, aB: 164, eB: 8, n: -6 }, h + 0.12, 0.45, 'back.out(1.4)');
+      tl.set($('#gi-tk'), { opacity: 1 }, h);
+      tl.fromTo($('#gi-tk'), { y: 640, scale: 0.55, rotation: 5 }, { y: 0, scale: 1, rotation: 0, duration: 0.6, ease: 'power4.out', immediateRender: false }, h);
+      V.scramble(tl, $('#gi-tk .cd'), '85VA4D', h + 0.05, T('h', 0.42) - h);
+      const dn = $('#gi-tk .dn'), us = $$('#gi-tk .d14 u'), d0 = T('h', 0.52), dd = T('h', 0.94) - d0;
+      gsap.set(us, { scale: 0 });
+      us.forEach((u, i) => tl.to(u, { scale: 1, duration: 0.18, ease: 'back.out(2)' }, d0 + dd * i / 14));
+      Kit.count(tl, dn, d0, 1, 14, dd, (v) => 'صالح ' + Math.round(v) + ' يوم');
+      dn.textContent = 'صالح';
+      V.rise(tl, $('#gi-wa'), T('h', 0.62), { y: 50, d: 0.35 });
+      Kit.exit(tl, $('#gi-tk'), END); Kit.exit(tl, $('#gi-w'), END); tl.to($('#gi-fl'), { y: 520, duration: 0.3, ease: 'power3.in' }, END - 0.32); Kit.exit(tl, $('#gi-wa'), END); V.hush(tl, $('#gi-h3'), END - 0.2);
+      window.__timelines["gift"] = tl;
+    })();
+  </script>
+</template>
