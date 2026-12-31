@@ -216,6 +216,7 @@ declare
   sym text;
 begin
   select * into t from everwake.tenants where id = p_tenant;
+  if t.kind = 'supermarket' then return everwake.shop_report_text(p_tenant, p_from, p_to); end if;      -- 021
   s := everwake.merged_settings(t.settings);
   v_pct := coalesce((s ->> 'aggregator_commission_percent')::numeric, 25);
   sym := ' ' || coalesce(nullif(t.currency_symbol_ar, ''), 'ج');

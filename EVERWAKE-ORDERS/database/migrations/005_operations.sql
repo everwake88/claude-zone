@@ -581,6 +581,9 @@ begin
     from gone where p.checkout_id = gone.id and p.status in ('creating', 'pending');
   get diagnostics n_qr = row_count;
 
+  -- a supermarket's products that ran low (021): the branch is told, once each
+  perform everwake.stock_alerts();
+
   -- guests who come back (019): WhatsApp follow-ups, paced; pushes and phones from the last days forgotten
   n_fu := everwake.retention_followups();
   delete from everwake.push_queue where created_at < now() - interval '2 days';

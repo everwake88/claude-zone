@@ -341,6 +341,8 @@ begin
 
   -- the agent is OFF ---------------------------------------------------------
   if not t.agent_enabled then
+    -- a supermarket has no agent (021): the link to its ordering page, and the team answers on the phone
+    if t.kind = 'supermarket' then return base || everwake.shop_reply(t, conv.id, cust.id, v_text); end if;
     v_pause := t.current_pause_id;
     if v_pause is null then
       insert into everwake.agent_pauses (tenant_id, reason) values (t.id, 'switched off') returning id into v_pause;

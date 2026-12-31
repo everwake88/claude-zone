@@ -182,7 +182,7 @@ begin
 
   return jsonb_build_object(
     'ok', true,
-    'restaurant', jsonb_build_object('name_ar', t.name_ar, 'name_en', t.name_en, 'currency', t.currency,
+    'restaurant', jsonb_build_object('kind', t.kind, 'name_ar', t.name_ar, 'name_en', t.name_en, 'currency', t.currency,
                                      'currency_symbol', t.currency_symbol_ar, 'language', t.default_language,
                                      'logo_url', t.profile -> 'brand' ->> 'logo_url', 'color', t.profile -> 'brand' ->> 'color'),
     'branch', jsonb_build_object('id', b.id, 'code', b.code, 'name_ar', b.name_ar, 'name_en', b.name_en,
@@ -201,7 +201,10 @@ begin
                        'price', (e.value ->> 'price')::numeric, 'unit', e.value ->> 'unit',
                        'qty_step', (e.value ->> 'qty_step')::numeric, 'min_qty', (e.value ->> 'min_qty')::numeric,
                        'signature', coalesce((e.value ->> 'signature')::boolean, false) or coalesce((e.value ->> 'featured')::boolean, false),
-                       'available', coalesce((e.value ->> 'available')::boolean, true) and (e.value ->> 'sold_out_until') is null,
+                       -- a counted product (021) can be bought while there is enough of it; how many is said when few are left
+                       'available', coalesce((e.value ->> 'available')::boolean, true) and (e.value ->> 'sold_out_until') is null
+                                    and (sl.qty is null or sl.qty >= everwake.stock_least(mi.unit, mi.qty_step, mi.min_qty)),
+                       'left', case when sl.qty <= 20 then greatest(sl.qty, 0) end,
                        'photo', (select m.url from everwake.item_media m where m.item_id = (e.value ->> 'id')::uuid
                                   order by m.is_primary desc, m.sort limit 1),
                        'levels', coalesce(lk -> 'choices' -> e.key -> 'levels', '[]'::jsonb))
@@ -209,6 +212,7 @@ begin
                 from jsonb_each(coalesce(lk -> 'items', '{}'::jsonb)) e
                 join everwake.menu_items mi on mi.id = (e.value ->> 'id')::uuid
                 left join everwake.menu_categories cat on cat.id = (e.value ->> 'category_id')::uuid
+                left join everwake.stock_levels sl on t.kind = 'supermarket' and sl.item_id = mi.id and sl.branch_id = b.id
                where coalesce((e.value ->> 'orderable')::boolean, true) or q.table_label is not null
                group by cat.id, cat.name_ar, cat.name_en, cat.sort) c), '[]'::jsonb),
     'offers', coalesce((
@@ -223,7 +227,8 @@ begin
 end $$;
 
 -- what the server needs to price a QR cart (the dashboard prices it, the same way the agent's cart does)
-create or replace function everwake.qr_pricing_context(p_code text, p_phone text default null, p_reward text default null)
+-- p_codes: only what this cart needs (a supermarket has thousands of products)
+create or replace function everwake.qr_pricing_context(p_code text, p_phone text default null, p_reward text default null, p_codes text[] default null)
 returns jsonb language plpgsql as $$
 declare
   q everwake.qr_codes%rowtype;
@@ -231,23 +236,34 @@ declare
   b everwake.branches%rowtype;
   v_phone text;
   v_cust bigint;
+  lk jsonb; v_offers jsonb; v_codes text[];
 begin
   select * into q from everwake.qr_codes where code = p_code and is_active;
   if not found then return jsonb_build_object('ok', false, 'error', 'NOT_FOUND'); end if;
   select * into t from everwake.tenants where id = q.tenant_id;
   select * into b from everwake.branches where id = q.branch_id;
   perform everwake.ensure_snapshot(t.id);
+  select lookup into lk from everwake.menu_snapshot where tenant_id = t.id and scope = b.id::text;
+  select lookup -> 'offers' into v_offers from everwake.menu_snapshot where tenant_id = t.id and scope = 'all';
+  -- … and what an offer may give away with it
+  v_codes := p_codes || coalesce((select array_agg(o ->> 'free_item_code') from jsonb_array_elements(v_offers) o where o ->> 'free_item_code' is not null), '{}');
   v_phone := everwake.wa_phone(p_phone, t.country);
   if v_phone is not null then
     select ci.customer_id into v_cust from everwake.customer_identities ci
      where ci.tenant_id = t.id and ci.kind = 'phone' and ci.value = v_phone limit 1;
   end if;
   return jsonb_build_object(
-    'ok', true, 'tenant_id', t.id, 'branch_id', b.id, 'branch_state', everwake.branch_state(b.id), 'timezone', t.timezone,
+    'ok', true, 'kind', t.kind, 'tenant_id', t.id, 'branch_id', b.id, 'branch_state', everwake.branch_state(b.id), 'timezone', t.timezone,
     'vat_percent', b.vat_percent, 'currency', t.currency,
-    'items', (select lookup -> 'items' from everwake.menu_snapshot where tenant_id = t.id and scope = b.id::text),
-    'choices', (select lookup -> 'choices' from everwake.menu_snapshot where tenant_id = t.id and scope = b.id::text),
-    'offers', (select lookup -> 'offers' from everwake.menu_snapshot where tenant_id = t.id and scope = 'all'),
+    'items', case when p_codes is null then lk -> 'items'
+                  else (select coalesce(jsonb_object_agg(x, lk -> 'items' -> x), '{}'::jsonb) from (select distinct unnest(v_codes) as x) c where lk -> 'items' ? x) end,
+    'choices', case when p_codes is null then lk -> 'choices'
+                    else (select coalesce(jsonb_object_agg(x, lk -> 'choices' -> x), '{}'::jsonb) from (select distinct unnest(v_codes) as x) c where lk -> 'choices' ? x) end,
+    'offers', v_offers,
+    -- a supermarket's counted products (021): what is left of each
+    'stock', case when t.kind = 'supermarket' then (
+       select coalesce(jsonb_object_agg(i.code, greatest(l.qty, 0)), '{}'::jsonb) from everwake.stock_levels l join everwake.menu_items i on i.id = l.item_id
+        where l.branch_id = b.id and (v_codes is null or i.code = any (v_codes))) end,
     'orders_count', coalesce((select count(*) from everwake.orders o
                                where o.tenant_id = t.id and o.customer_id = v_cust
                                  and o.status not in ('draft', 'rejected', 'cancelled')), 0),
@@ -274,6 +290,7 @@ declare
   v_ticket int;
   c       everwake.qr_checkouts%rowtype;
   tot     jsonb := coalesce(p -> 'totals', '{}'::jsonb);
+  v_short jsonb;
 begin
   select * into q from everwake.qr_codes where code = p ->> 'code' and is_active;
   -- a branch's online code has its own checkout, with an address and a delivery fee (020)
@@ -289,6 +306,10 @@ begin
     return jsonb_build_object('ok', false, 'error', 'EMPTY');
   end if;
   if p ->> 'payment_method' not in ('card', 'cash') then return jsonb_build_object('ok', false, 'error', 'PAYMENT'); end if;
+  if t.kind = 'supermarket' then
+    v_short := everwake.stock_short(t.id, b.id, p -> 'cart' -> 'items');
+    if v_short is not null then return jsonb_build_object('ok', false, 'error', 'NOT_ENOUGH', 'items', v_short); end if;
+  end if;
 
   -- the customer, by the number they gave (the same person as their WhatsApp chats)
   v_phone := everwake.wa_phone(p -> 'customer' ->> 'phone', t.country);
@@ -424,7 +445,10 @@ begin
   -- they asked for WhatsApp before paying: the order number and the wait, there too
   if v_conv is not null then
     perform everwake.queue_customer_message(t.id, v_wa, 'order_status',
-      case when c.fulfilment is not null then
+      case when t.kind = 'supermarket' then
+             case when v_lang = 'en' then 'Your order ' || v_no || ' is confirmed ✅ ' || case when c.fulfilment = 'delivery' then 'We are putting it together and will bring it to you' else 'It will be ready to collect in about ' || v_min || ' minutes' end || '. We will message you here.'
+                  else 'طلبك رقم ' || v_no || ' اتأكد ✅ ' || case when c.fulfilment = 'delivery' then 'بنجهزه ونبعتهولك' else 'هيكون جاهز للاستلام خلال حوالي ' || v_min || ' دقيقة' end || '، وهنبعتلك هنا أول بأول.' end
+           when c.fulfilment is not null then
              case when v_lang = 'en' then 'Your order ' || v_no || ' is in 👨‍🍳 ' || case when c.fulfilment = 'delivery' then 'We are preparing it for delivery' else 'Ready to collect in about ' || v_min || ' minutes' end || ' — we will message you here.'
                   else 'طلبك رقم ' || v_no || ' اتأكد 👨‍🍳 ' || case when c.fulfilment = 'delivery' then 'بنجهزه ونبعتهولك' else 'هيكون جاهز للاستلام خلال حوالي ' || v_min || ' دقيقة' end || '، وهنبعتلك هنا أول بأول.' end
            when v_lang = 'en' then 'Your order ' || v_no || ' is in 👨‍🍳 Ready in about ' || v_min || ' minutes — we will message you here.'
@@ -485,7 +509,7 @@ begin
   select ch.phone_number into wa from everwake.whatsapp_channels ch where ch.tenant_id = t.id and ch.is_active order by ch.created_at limit 1;
   return jsonb_build_object(
     'ok', true,
-    'restaurant', jsonb_build_object('name_ar', t.name_ar, 'name_en', t.name_en, 'currency_symbol', t.currency_symbol_ar,
+    'restaurant', jsonb_build_object('kind', t.kind, 'name_ar', t.name_ar, 'name_en', t.name_en, 'currency_symbol', t.currency_symbol_ar,
                                      'logo_url', t.profile -> 'brand' ->> 'logo_url', 'color', t.profile -> 'brand' ->> 'color',
                                      'language', t.default_language),
     'branch', jsonb_build_object('name_ar', b.name_ar, 'name_en', b.name_en),
@@ -593,6 +617,7 @@ declare
   r jsonb;
   v_state text;
   en boolean;
+  v_short jsonb; v_names text;
 begin
   select * into c from everwake.qr_checkouts
    where tenant_id = p_tenant and token like lower(substring(p_text from '[Qq]-([0-9a-fA-F]{10})')) || '%'
@@ -611,6 +636,18 @@ begin
         when en then 'That order timed out before it was confirmed. Please order again.'
         else 'الطلب ده وقته خلص قبل ما يتأكد. اطلب من تاني وهنجهزهولك.' end);
       return jsonb_build_object('route', 'qr_linked', 'order_no', null);
+    end if;
+    -- a supermarket (021): someone else may have bought the last one since
+    if (select kind from everwake.tenants where id = p_tenant) = 'supermarket' then
+      v_short := everwake.stock_short(p_tenant, c.branch_id, c.cart -> 'items');
+      if v_short is not null then
+        select string_agg(case when en then coalesce(x ->> 'name_en', x ->> 'name') else x ->> 'name' end || case when (x ->> 'left')::numeric > 0
+                 then case when en then ' (' || (x ->> 'left') || ' left)' else ' (فاضل ' || (x ->> 'left') || ')' end else '' end, case when en then ', ' else '، ' end)
+          into v_names from jsonb_array_elements(v_short) x;
+        perform everwake.queue_customer_message(p_tenant, p_wa, 'order_status', case when en then 'Sorry, there is not enough of this any more: ' || v_names || '. Change your basket on the page and order again.'
+          else 'معلش، الكمية دي مبقتش موجودة: ' || v_names || '. عدّل السلة من صفحة الطلب واطلب تاني.' end);
+        return jsonb_build_object('route', 'qr_linked', 'order_no', null);
+      end if;
     end if;
     -- the order belongs to the number that confirmed it
     update everwake.qr_checkouts set wa_id = p_wa, customer_id = coalesce(p_customer, customer_id) where id = c.id;
@@ -808,11 +845,23 @@ create or replace function everwake.api_set_stock(p_tenant uuid, p jsonb)
 returns jsonb language plpgsql as $$
 declare v_item uuid; v_branch uuid; v_until timestamptz := nullif(p ->> 'until', '')::timestamptz;
 begin
-  select id into v_item from everwake.menu_items where tenant_id = p_tenant and code = upper(p ->> 'item_code') and is_active;
+  -- by our code, or (021) by the barcode on the pack
+  select id into v_item from everwake.menu_items where tenant_id = p_tenant and is_active
+     and case when nullif(p ->> 'item_code', '') is not null then code = upper(p ->> 'item_code') else barcodes @> array[everwake.norm_barcode(p ->> 'barcode')] end;
   if v_item is null then return jsonb_build_object('ok', false, 'error', 'ITEM_NOT_FOUND'); end if;
   if nullif(p ->> 'branch_code', '') is not null then
     select id into v_branch from everwake.branches where tenant_id = p_tenant and code = p ->> 'branch_code';
     if v_branch is null then return jsonb_build_object('ok', false, 'error', 'BRANCH_NOT_FOUND'); end if;
+  end if;
+  -- how many are left there now (021, supermarkets): what is missing since last time was sold
+  if p ->> 'quantity' is not null then
+    if (select kind from everwake.tenants where id = p_tenant) <> 'supermarket' then return jsonb_build_object('ok', false, 'error', 'NOT_A_SUPERMARKET'); end if;
+    if v_branch is null and (select count(*) from everwake.branches where tenant_id = p_tenant and is_active) = 1 then
+      select id into v_branch from everwake.branches where tenant_id = p_tenant and is_active;
+    end if;
+    if v_branch is null then return jsonb_build_object('ok', false, 'error', 'BRANCH_NOT_FOUND'); end if;
+    perform everwake.stock_move(p_tenant, v_branch, v_item, 'pos', (p ->> 'quantity')::numeric, true);
+    if not p ? 'available' then return jsonb_build_object('ok', true); end if;
   end if;
   perform everwake.set_item_availability(v_item, coalesce((p ->> 'available')::boolean, true), v_branch, v_until);
   return jsonb_build_object('ok', true);
@@ -857,21 +906,28 @@ $$;
 -- the menu as the agent sells it in a branch: codes to map to the POS's own
 create or replace function everwake.api_menu(p_tenant uuid, p_branch_code text default null)
 returns jsonb language plpgsql as $$
-declare v_scope text := 'all'; lk jsonb;
+declare v_scope text := 'all'; lk jsonb; v_shop boolean := (select kind = 'supermarket' from everwake.tenants where id = p_tenant); v_branch uuid;
 begin
   if nullif(p_branch_code, '') is not null then
     select id::text into v_scope from everwake.branches where tenant_id = p_tenant and code = p_branch_code and is_active;
     if v_scope is null then return jsonb_build_object('ok', false, 'error', 'BRANCH_NOT_FOUND'); end if;
   end if;
   perform everwake.ensure_snapshot(p_tenant);
+  if v_shop and v_scope = 'all' and (select count(*) from everwake.branches where tenant_id = p_tenant and is_active) = 1 then
+    select id::text into v_scope from everwake.branches where tenant_id = p_tenant and is_active;
+  end if;
+  if v_shop and v_scope <> 'all' then v_branch := v_scope::uuid; end if;
   select lookup into lk from everwake.menu_snapshot where tenant_id = p_tenant and scope = v_scope;
   return jsonb_build_object('ok', true, 'branch', nullif(p_branch_code, ''), 'items', coalesce((
     select jsonb_agg(jsonb_build_object('code', e.key, 'name', e.value ->> 'name', 'name_en', e.value ->> 'name_en',
                                         'category', e.value ->> 'category', 'price', (e.value ->> 'price')::numeric,
                                         'unit', e.value ->> 'unit',
                                         'available', coalesce((e.value ->> 'available')::boolean, true) and (e.value ->> 'sold_out_until') is null,
-                                        'sold_out_until', e.value ->> 'sold_out_until') order by e.key)
-      from jsonb_each(coalesce(lk -> 'items', '{}'::jsonb)) e), '[]'::jsonb));
+                                        'sold_out_until', e.value ->> 'sold_out_until')
+                     || case when v_shop then jsonb_build_object('barcodes', to_jsonb(i.barcodes), 'quantity', l.qty) else '{}'::jsonb end order by e.key)
+      from jsonb_each(coalesce(lk -> 'items', '{}'::jsonb)) e
+      left join everwake.menu_items i on v_shop and i.id = (e.value ->> 'id')::uuid
+      left join everwake.stock_levels l on l.item_id = i.id and l.branch_id = v_branch), '[]'::jsonb));
 end $$;
 
 -- ---------------------------------------------------------------------

@@ -79,7 +79,8 @@ $$;
 -- ---------------------------------------------------------------------
 create or replace function everwake.create_tenant(p_name_ar text, p_name_en text, p_slug text default null,
                                                   p_country text default 'EG', p_timezone text default 'Africa/Cairo',
-                                                  p_currency text default 'EGP', p_language text default 'ar')
+                                                  p_currency text default 'EGP', p_language text default 'ar',
+                                                  p_kind text default 'restaurant')
 returns uuid language plpgsql security definer set search_path = everwake, pg_temp as $$
 declare
   v_uid   uuid := everwake.current_user_id();
@@ -90,10 +91,10 @@ declare
   v_email text := nullif(current_setting('request.jwt.claims', true), '')::jsonb ->> 'email';
 begin
   if coalesce(btrim(p_name_ar), '') = '' and coalesce(btrim(p_name_en), '') = '' then
-    raise exception 'the restaurant needs a name';
+    raise exception 'it needs a name';
   end if;
   v_base := coalesce(nullif(everwake.slugify(p_slug), ''), nullif(everwake.slugify(p_name_en), ''),
-                     'restaurant_' || substr(md5(random()::text), 1, 6));
+                     case when p_kind = 'supermarket' then 'shop_' else 'restaurant_' end || substr(md5(random()::text), 1, 6));
   if length(v_base) < 2 or v_base !~ '^[a-z]' then v_base := 'r_' || v_base; end if;
   v_slug := v_base;
   while exists (select 1 from everwake.tenants where slug = v_slug) loop
@@ -109,6 +110,10 @@ begin
           coalesce(nullif(upper(left(regexp_replace(v_slug, '[^a-z]', '', 'g'), 3)), ''), 'EW'),
           jsonb_build_object('brand_facts', jsonb_build_array()))
   returning id into v_id;
+  -- a supermarket (021): no agent, a counted stock, its own words for the customers
+  if p_kind = 'supermarket' then
+    update everwake.tenants set kind = 'supermarket', agent_enabled = false, settings = everwake.shop_settings() where id = v_id;
+  end if;
 
   if v_uid is not null then
     insert into everwake.tenant_members (tenant_id, user_id, role, email, display_name)
@@ -122,7 +127,7 @@ end $$;
 create or replace function everwake.my_tenants()
 returns jsonb language sql stable security definer set search_path = everwake, pg_temp as $$
   select coalesce(jsonb_agg(jsonb_build_object(
-           'id', t.id, 'slug', t.slug, 'name_ar', t.name_ar, 'name_en', t.name_en, 'status', t.status,
+           'id', t.id, 'slug', t.slug, 'kind', coalesce(to_jsonb(t) ->> 'kind', 'restaurant'), 'name_ar', t.name_ar, 'name_en', t.name_en, 'status', t.status,
            'agent_enabled', t.agent_enabled, 'currency', t.currency, 'currency_symbol', t.currency_symbol_ar,
            'timezone', t.timezone, 'default_language', t.default_language,
            'role', everwake.member_role(t.id)) order by t.name_en), '[]'::jsonb)
@@ -145,6 +150,7 @@ declare
 begin
   perform everwake.require_role(p_tenant, array['owner', 'manager', 'staff']);
   select * into t from everwake.tenants where id = p_tenant;
+  if t.kind = 'supermarket' then return everwake.shop_checklist(p_tenant); end if;
   s := everwake.merged_settings(t.settings);
   pr := everwake.merged_profile(t.profile);
 

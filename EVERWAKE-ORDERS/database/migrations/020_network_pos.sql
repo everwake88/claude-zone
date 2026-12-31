@@ -173,8 +173,9 @@ end $$;
 -- open to the public, and to an assistant when p_where = 'assistants' · 'listed' for the directory
 create or replace function everwake.network_open(t everwake.tenants, p_where text default 'on')
 returns boolean language sql stable as $$
+  -- a supermarket (021) has its own page; the directory and the assistants are for somewhere to eat
   select t.status = 'live' and (s ->> 'on')::boolean
-         and (p_where not in ('listed', 'assistants') or (s ->> p_where)::boolean)
+         and (p_where not in ('listed', 'assistants') or (s ->> p_where)::boolean and coalesce(to_jsonb(t) ->> 'kind', 'restaurant') = 'restaurant')
     from (select everwake.network_settings(t.settings) as s) x
 $$;
 
@@ -245,7 +246,7 @@ begin
        order by i.is_signature desc, i.sort limit 4) y;
   end if;
   return jsonb_build_object(
-    'slug', t.slug, 'name_ar', t.name_ar, 'name_en', nullif(t.name_en, ''), 'about_ar', nullif(s ->> 'about_ar', ''),
+    'slug', t.slug, 'kind', t.kind, 'name_ar', t.name_ar, 'name_en', nullif(t.name_en, ''), 'about_ar', nullif(s ->> 'about_ar', ''),
     'about_en', nullif(s ->> 'about_en', ''), 'cuisines', s -> 'cuisines', 'currency', t.currency, 'currency_symbol', t.currency_symbol_ar,
     'language', t.default_language, 'logo_url', t.profile -> 'brand' ->> 'logo_url', 'color', t.profile -> 'brand' ->> 'color',
     'cover_url', coalesce(nullif(s ->> 'cover_url', ''),
@@ -437,6 +438,7 @@ declare
   v_addr  text;
   v_chan  text;
   v_ticket int;
+  v_short jsonb;
 begin
   select * into q from everwake.qr_codes where code = p ->> 'code' and is_active and kind = 'online';
   if not found then return jsonb_build_object('ok', false, 'error', 'NOT_FOUND'); end if;
@@ -497,6 +499,11 @@ begin
     a := null; loc := null; v_fee := 0; v_addr := 'استلام من الفرع';
   else
     return jsonb_build_object('ok', false, 'error', 'FULFILMENT');
+  end if;
+
+  if t.kind = 'supermarket' then
+    v_short := everwake.stock_short(t.id, b.id, p -> 'cart' -> 'items');
+    if v_short is not null then return jsonb_build_object('ok', false, 'error', 'NOT_ENOUGH', 'items', v_short); end if;
   end if;
 
   v_off := least(coalesce((tot ->> 'delivery_discount')::numeric, 0), coalesce(v_fee, 0));
@@ -646,15 +653,22 @@ begin
   if not found then return jsonb_build_object('ok', false, 'error', 'NOT_FOUND'); end if;
   -- their product is gone: an automatic match goes with it
   delete from everwake.pos_items i where i.connection_id = c.id and i.matched = 'auto'
-     and not exists (select 1 from jsonb_array_elements(c.catalog) x where x ->> 'id' = i.pos_id);
+     and i.pos_id not in (select x ->> 'id' from jsonb_array_elements(c.catalog) x where x ->> 'id' is not null);
+  -- by barcode (021), then by name in either language; of two with one name, the one at our price
+  with theirs as materialized (
+    select x ->> 'id' as id, x ->> 'name' as name, (x ->> 'price')::numeric as price, everwake.norm(x ->> 'name') as n1, everwake.norm(x ->> 'name_en') as n2,
+           everwake.norm_barcode(x ->> 'barcode') as bc from jsonb_array_elements(c.catalog) x),
+  ours as materialized (
+    select m.code, m.price, m.barcodes, everwake.norm(m.name_ar) as n1, everwake.norm(m.name_en) as n2 from everwake.menu_items m
+     where m.tenant_id = c.tenant_id and m.is_active and not exists (select 1 from everwake.pos_items i where i.connection_id = c.id and i.item_code = m.code)),
+  hit as (
+    select o.code, h.id, h.name, 0 as far from ours o cross join lateral unnest(o.barcodes) b(b) join theirs h on h.bc = b.b
+    union all
+    select o.code, h.id, h.name, case when h.price is not distinct from o.price then 1 else 2 end
+      from (select code, price, n1 as k from ours union select code, price, n2 from ours) o
+      join (select id, name, price, n1 as k from theirs union select id, name, price, n2 from theirs) h on h.k = o.k and o.k <> '')
   insert into everwake.pos_items (connection_id, tenant_id, item_code, pos_id, pos_name)
-  select distinct on (m.code) c.id, c.tenant_id, m.code, x ->> 'id', x ->> 'name'
-    from everwake.menu_items m
-    join lateral jsonb_array_elements(c.catalog) x on
-         everwake.norm(x ->> 'name') <> '' and everwake.norm(x ->> 'name') in (everwake.norm(m.name_ar), everwake.norm(m.name_en))
-      or everwake.norm(x ->> 'name_en') <> '' and everwake.norm(x ->> 'name_en') in (everwake.norm(m.name_ar), everwake.norm(m.name_en))
-   where m.tenant_id = c.tenant_id and m.is_active
-   order by m.code, ((x ->> 'price')::numeric is not distinct from m.price) desc
+  select distinct on (hit.code) c.id, c.tenant_id, hit.code, hit.id, hit.name from hit order by hit.code, hit.far
   on conflict (connection_id, item_code) do nothing;
   get diagnostics n = row_count;
   return jsonb_build_object('ok', true, 'added', n, 'matched', (select count(*) from everwake.pos_items where connection_id = c.id));
@@ -801,10 +815,14 @@ end $$;
 -- the POS said what is in stock. p_rows: [{pos_id, place: our branch id or null, available}]
 create or replace function everwake.pos_stock(p_id uuid, p_rows jsonb)
 returns int language plpgsql security definer set search_path = everwake, pg_temp as $$
-declare r record; n int := 0; v_place text; v_item uuid;
+declare r record; n int := 0; v_place text; v_item uuid; v_shop boolean;
 begin
+  select t.kind = 'supermarket' into v_shop from everwake.pos_connections c join everwake.tenants t on t.id = c.tenant_id where c.id = p_id;
+  -- a supermarket takes the numbers themselves (021); what is left decides if it can be bought
+  if v_shop then n := everwake.pos_levels(p_id, p_rows); end if;
   for r in
-    select i.item_code, i.tenant_id, i.stock, x ->> 'place' as place, (x ->> 'available')::boolean as available
+    select i.item_code, i.tenant_id, i.stock, x ->> 'place' as place,
+           case when v_shop and x ->> 'quantity' is not null then not coalesce((x ->> 'off')::boolean, false) else (x ->> 'available')::boolean end as available
       from everwake.pos_items i join jsonb_array_elements(coalesce(p_rows, '[]'::jsonb)) x on x ->> 'pos_id' = i.pos_id
      where i.connection_id = p_id loop
     v_place := coalesce(nullif(r.place, ''), 'all');

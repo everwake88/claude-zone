@@ -231,7 +231,7 @@ begin
   if new.code is null or btrim(new.code) = '' then
     loop
       update everwake.tenants set item_seq = item_seq + 1 where id = new.tenant_id returning item_seq into s;
-      new.code := 'M' || lpad(s::text, 3, '0');
+      new.code := 'M' || lpad(s::text, greatest(3, length(s::text)), '0');      -- lpad alone cuts 1000 to 100
       exit when not exists (select 1 from everwake.menu_items where tenant_id = new.tenant_id and code = new.code);
     end loop;
   end if;
