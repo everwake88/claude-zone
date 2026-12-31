@@ -2,7 +2,7 @@
 <style>
     #root { position: absolute; inset: 0; }
     .lb { font-size: 78px; } #tw-l { right: 1240px; }
-    #tw-hc { left: 400px; right: 400px; text-align: center; top: 104px; font-size: 156px; }
+    #tw-hc { left: 400px; right: 400px; text-align: center; top: 118px; font-size: 128px; }
     #tw-gr, #tw-gl { position: absolute; left: 0; top: 0; width: 1280px; height: 0; }
     .ct { top: -112px; width: 350px; height: 112px; border-radius: 6px 6px 0 0; background: var(--navy-soft); border: 3px solid var(--hair); }
     #tw-pc { position: absolute; left: 862px; top: -212px; }
@@ -29,13 +29,13 @@
   <div class="wc" id="tw-n"><div class="p" data-prod="milk:140"></div><b id="tw-v">46</b><small>فاضل</small></div>
   <div data-h="والبيع من الكاشير؟|*فيه طريقتين*" id="tw-h"></div>
   <div data-h="عندك برنامج كاشير؟|*نوصله بالحل*" class="lb" id="tw-r"></div><div data-h="معندكش؟|*سجل على Everwake*" class="lb" id="tw-l"></div>
-  <div data-h="*رقم واحد* بس" id="tw-hc"></div>
+  <div data-h="الكمية *دايما مظبوطة*" id="tw-hc"></div>
   <div class="sr" style="left:1046px"><i data-icon="store"></i>الرف</div><div class="sr" style="left:875px"><i data-icon="cash"></i>الكاشير</div><div class="sr" style="left:704px"><i data-icon="scooter"></i><span style="direction:ltr">Delivery</span></div>
 </div></div>
   </div>
   <script>
     (function () {
-      const B = {"p":[0.3,3.94],"q":[4.64,5.46],"r":[10.5,4.35],"s":[15.25,4.22]}, END = 20.2;
+      const B = {"p":[0.3,3.94],"q":[4.64,5.46],"r":[10.5,4.35],"s":[15.25,7.19]}, END = 23.1;
       const T = (id, f) => B[id][0] + B[id][1] * (f || 0);
       const R = document.querySelector('[data-composition-id="two"]');
       const $ = (q) => R.querySelector(q), $$ = (q) => Array.from(R.querySelectorAll(q));
@@ -69,9 +69,9 @@
       press(T('r', 0.76), k2); sale($('#tw-s2'), [640, 420], [770, 346], T('r', 0.76), 43);
       // either way
       dim([...right, $('#tw-s1')], T('s', 0), 1); S.hush(tl, $('#tw-l'), T('s', 0) - 0.05);
-      S.say(tl, $('#tw-hc'), T('s', 0.26), { y: 80 });
-      tl.to(n, { scale: 1.07, y: -18, duration: 0.3, ease: 'power3.out' }, T('s', 0.28));
-      $$('.sr').forEach((e, i) => S.pop(tl, e, T('s', [0.56, 0.68, 0.82][i]), { y: 30, s: 0.9 }));
+      S.say(tl, $('#tw-hc'), T('s', 0.36), { y: 80 });
+      tl.to(n, { scale: 1.07, y: -18, duration: 0.3, ease: 'power3.out' }, T('s', 0.38));
+      $$('.sr').forEach((e, i) => S.pop(tl, e, T('s', [0.64, 0.76, 0.89][i]), { y: 30, s: 0.9 }));
       Kit.exit(tl, cam, END);
       window.__timelines["two"] = tl;
     })();

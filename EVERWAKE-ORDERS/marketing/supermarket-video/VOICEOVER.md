@@ -1,6 +1,6 @@
 # Supermarket film: voice-over
 
-The lines to record are in `voiceover-lines.txt`, one per paragraph, ready to paste. 23 lines, about 2:17 with pauses.
+The lines to record are in `voiceover-lines.txt`, one per paragraph, ready to paste. 23 lines, about 2:24 with pauses.
 
 **ElevenLabs settings**
 - Voice: Egyptian Arabic, warm and friendly, not a news reader. Same voice as the other films, if you liked it.

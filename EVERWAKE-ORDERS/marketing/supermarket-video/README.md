@@ -1,6 +1,6 @@
 # Everwake for supermarkets film
 
-A wide film (1920x1080, 30 fps, about 2:17) for a supermarket owner: QR ordering, delivery and pickup, the stock on one screen, the two ways to follow till sales, and the dashboard. Egyptian Arabic, no AI. Built with HyperFrames, like `../retention-video`, whose kit, brand, fonts and sound effects it copies.
+A wide film (1920x1080, 30 fps, about 2:24) for a supermarket owner: QR ordering, delivery and pickup, the stock on one screen, the two ways to follow till sales, and the dashboard. Egyptian Arabic, no AI. Built with HyperFrames, like `../retention-video`, whose kit, brand, fonts and sound effects it copies.
 
 The idea: every product on the shelf wears its stock number, and the dashboard shows the same number. The gold figure is the owner.
 

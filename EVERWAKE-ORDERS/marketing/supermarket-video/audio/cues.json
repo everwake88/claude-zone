@@ -6,7 +6,7 @@
   ["open", "a", 0.0, "ui-message-pop", 0.5], ["open", "a", 0.17, "ui-message-pop", 0.35], ["open", "a", 0.25, "ui-message-pop", 0.35], ["open", "a", 0.46, "ui-select-click", 0.35], ["open", "a", 0.86, "ui-message-pop", 0.45],
   ["open", "b", 0.2, "ui-select-click", 0.45],
   ["title", "c", 0.56, "ui-select-click", 0.45], ["title", "c", 0.79, "ui-success-soft", 0.4],
-  ["qr", "d", 0.24, "ui-select-click", 0.35], ["qr", "d", 0.5, "ui-select-click", 0.35], ["qr", "d", 0.76, "ui-select-click", 0.35], ["qr", "d", 1.0, "ui-success-soft", 0.5],
+  ["qr", "d", 0.17, "ui-select-click", 0.35], ["qr", "d", 0.35, "ui-select-click", 0.35], ["qr", "d", 0.6, "ui-select-click", 0.35], ["qr", "d", 0.77, "ui-success-soft", 0.5],
   ["shop", "f", 0.03, "ui-select-click", 0.45], ["shop", "f", 0.12, "ui-select-click", 0.45], ["shop", "f", 0.215, "ui-select-click", 0.45], ["shop", "f", 0.33, "ui-select-click", 0.45], ["shop", "f", 0.4, "ui-success-soft", 0.35],
   ["shop", "g", 0.3, "ui-message-pop", 0.45],
   ["get", "h", 0.7, "ui-message-pop", 0.4], ["get", "i", 0.26, "ui-select-click", 0.45], ["get", "i", 0.8, "ui-success-soft", 0.4],
@@ -15,7 +15,7 @@
   ["stock", "n", 0.12, "ui-select-click", 0.45], ["stock", "n", 0.31, "ui-select-click", 0.45], ["stock", "n", 0.5, "sweep-short", 0.2], ["stock", "n", 0.78, "ui-select-click", 0.45], ["stock", "n", 0.84, "ui-confirm-tone", 0.4],
   ["stock", "o", 0.41, "ui-notify-tech", 0.6],
   ["two", "q", 0.56, "ui-select-click", 0.5], ["two", "q", 0.65, "ui-message-pop", 0.32], ["two", "q", 0.8, "ui-select-click", 0.5], ["two", "q", 0.88, "ui-message-pop", 0.32],
-  ["two", "r", 0.36, "ui-select-click", 0.5], ["two", "r", 0.86, "ui-message-pop", 0.32], ["two", "s", 0.28, "chime-crystal", 0.4],
+  ["two", "r", 0.36, "ui-select-click", 0.5], ["two", "r", 0.86, "ui-message-pop", 0.32], ["two", "s", 0.38, "chime-crystal", 0.4],
   ["dash", "t", 0.24, "ui-select-click", 0.28], ["dash", "t", 0.4, "ui-select-click", 0.28], ["dash", "t", 0.56, "ui-select-click", 0.28], ["dash", "t", 0.76, "ui-select-click", 0.28], ["dash", "t", 0.9, "ui-select-click", 0.28],
   ["dash", "u", 0.0, "sweep-short", 0.18], ["dash", "v", 0.0, "sweep-short", 0.18], ["dash", "v", 0.62, "ui-select-click", 0.5], ["dash", "v", 0.72, "ui-notify-tech", 0.5],
   ["end", "w", 0.8, "chime-crystal", 0.42]
