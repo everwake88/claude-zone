@@ -1,6 +1,6 @@
 import { NextResponse, type NextRequest } from 'next/server';
 import { createIntention, type Prepared } from '@/lib/paymob';
-import { priceCart, type CartRequestLine, type PricingContext } from '@/lib/qr-pricing';
+import { priceCart, type CartRequestLine, type PricingContext, type Short } from '@/lib/qr-pricing';
 import { adminClient } from '@/lib/supabase/server';
 
 export const dynamic = 'force-dynamic';
@@ -20,14 +20,15 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ cod
     items?: CartRequestLine[]; method?: 'card' | 'cash'; name?: string; phone?: string; notes?: string; quote?: boolean; reward?: string };
   const admin = adminClient();
   const rewardCode = typeof body.reward === 'string' ? body.reward.trim().slice(0, 20) : '';
+  const items = (Array.isArray(body.items) ? body.items : []).slice(0, 150);
   const { data: ctxData, error } = await admin.rpc('qr_pricing_context', {
-    p_code: code, p_phone: body.phone || null, p_reward: rewardCode || null });
+    p_code: code, p_phone: body.phone || null, p_reward: rewardCode || null, p_codes: items.map(l => String(l?.code)) });
   const ctx = ctxData as PricingContext | null;
   if (error || !ctx?.ok) return NextResponse.json({ ok: false, error: ctx?.error || 'NOT_FOUND' }, { status: 404 });
 
   const rw = ctx.reward && ctx.reward.ok && ctx.reward.promo_code ? ctx.reward : null;
-  const priced = priceCart(ctx, (body.items || []).slice(0, 40), rw ? [rw.promo_code!] : []);
-  if (!priced.ok) return NextResponse.json({ ok: false, error: priced.error, detail: priced.detail }, { status: body.quote ? 200 : 400 });
+  const priced = priceCart(ctx, items, rw ? [rw.promo_code!] : []);
+  if (!priced.ok) return NextResponse.json({ ok: false, error: priced.error, detail: priced.detail, short: priced.short }, { status: body.quote ? 200 : 400 });
   const rewardApplied = !!rw && priced.applied_offers.some(o => String(o.id) === String(rw.offer_id));
   // what the cart says about the code: used here, or why not
   const reward = !rewardCode ? null : rewardApplied ? { ok: true, code: rw!.code, title_ar: rw!.title_ar, title_en: rw!.title_en }
@@ -45,8 +46,8 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ cod
               vat: priced.vat, total: priced.total },
     customer: { full_name: (body.name || '').slice(0, 60), phone: (body.phone || '').slice(0, 20) },
     notes: (body.notes || '').slice(0, 300) } });
-  const c = made as { ok: boolean; error?: string; token?: string; ticket?: number; total?: number; hours?: string } | null;
-  if (e2 || !c?.ok) return NextResponse.json({ ok: false, error: c?.error || e2?.message, hours: c?.hours }, { status: 400 });
+  const c = made as { ok: boolean; error?: string; token?: string; ticket?: number; total?: number; hours?: string; items?: Short[] } | null;
+  if (e2 || !c?.ok) return NextResponse.json({ ok: false, error: c?.error || e2?.message, hours: c?.hours, short: c?.items }, { status: 400 });
   if (body.method !== 'card') return NextResponse.json({ ok: true, token: c.token, ticket: c.ticket, total: c.total });
 
   // by card: Paymob's checkout, coming back to the waiting page

@@ -18,12 +18,13 @@ export async function generateMetadata({ params }: { params: Promise<{ slug: str
   if (!r) return { title: 'Everwake', robots: { index: false } };
   const en = (await serverLang()) === 'en';
   const name = (en && r.name_en) || r.name_ar;
+  const title = r.kind === 'supermarket' ? (en ? `${name}: groceries delivered, order online` : `${name}: اطلب طلبات البيت أونلاين`)
+    : en ? `${name}: menu, prices and online ordering` : `منيو ${name} وأسعاره والطلب أونلاين`;
   const areas = [...new Set(r.zones.flatMap(z => z.areas.filter(a => /[\u0600-\u06FF]/.test(a) !== en)))].slice(0, 6).join('، ');
   const description = [(en && r.about_en) || r.about_ar, areas && (en ? `Delivers to ${areas}` : `توصيل لـ ${areas}`)].filter(Boolean).join('. ').slice(0, 300)
-    || (en ? `${name}: menu, prices and online ordering` : `منيو ${name} وأسعاره والطلب أونلاين`);
+    || title;
   return {
-    title: en ? `${name}: menu, prices and online ordering` : `منيو ${name} وأسعاره والطلب أونلاين`,
-    description, metadataBase: new URL(siteUrl()), alternates: { canonical: `/eat/${r.slug}`, languages: { ar: `/eat/${r.slug}`, en: `/eat/${r.slug}?lang=en` } },
+    title, description, metadataBase: new URL(siteUrl()), alternates: { canonical: `/eat/${r.slug}`, languages: { ar: `/eat/${r.slug}`, en: `/eat/${r.slug}?lang=en` } },
     robots: r.listed ? undefined : { index: false },
     icons: r.logo_url ? { icon: r.logo_url } : undefined,
     openGraph: { title: name, description, url: `/eat/${r.slug}`, images: r.cover_url ? [r.cover_url] : undefined, type: 'website' }

@@ -1,6 +1,6 @@
 'use client';
 import { moneySign } from '@/lib/cuisines';
-import { Bell, BellOff, BellRing, Bike, Check, ChefHat, CreditCard, Gift, MapPin, MessageCircle, Phone, Share, SquarePlus, XCircle } from 'lucide-react';
+import { Bell, BellOff, BellRing, Bike, Check, ChefHat, CreditCard, Gift, MapPin, MessageCircle, Phone, Share, ShoppingBasket, SquarePlus, Store, XCircle } from 'lucide-react';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { lalezar, readex } from '@/lib/fonts';
 import { enablePush, markSeen, pushState, type PushState } from '@/lib/push-client';
@@ -20,7 +20,7 @@ import { brandVars } from './QrMenu';
 // the manager) and a gift to give a friend.
 export interface QrStatus {
   ok: boolean;
-  restaurant: { name_ar: string; name_en: string | null; currency_symbol: string; logo_url: string | null; color: string | null; language: string };
+  restaurant: { kind?: 'restaurant' | 'supermarket'; name_ar: string; name_en: string | null; currency_symbol: string; logo_url: string | null; color: string | null; language: string };
   branch: { name_ar: string; name_en: string | null };
   ticket: number; table: string | null; payment_method: 'card' | 'cash'; status: 'awaiting_payment' | 'paid' | 'cancelled' | 'expired';
   expires_at: string; total: number; cancel_reason: string | null;
@@ -84,6 +84,11 @@ const W = {
     }
   }
 };
+// a supermarket (021) packs the order; it has no kitchen and no menu
+const SHOP = {
+  ar: { kitchen: 'من المحل', collected: 'شكرا ليك', on: { confirmSub: 'ابعت الرسالة دي على واتساب من رقمك، وهنبدأ نجهز طلبك على طول', again: 'اطلب تاني' } },
+  en: { kitchen: 'From the shop', collected: 'Thank you', on: { confirmSub: 'Send this message on WhatsApp from your number and we start packing your order straight away', again: 'Order again' } }
+};
 const mmss = (ms: number) => { const s = Math.max(0, Math.floor(ms / 1000)); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`; };
 
 type Step = 'placed' | 'preparing' | 'ready' | 'out_for_delivery' | 'delivered';
@@ -98,7 +103,8 @@ export function QrWaiting({ token, initial, payFailed, lang }: { token: string; 
   const audio = useRef<AudioContext | null>(null);
   const lock = useRef<{ release: () => void } | null>(null);
   const seenNotes = useRef(initial.notes.length);
-  const w = W[lang];
+  const shop = s.restaurant.kind === 'supermarket';
+  const w: typeof W.ar = shop ? { ...W[lang], ...SHOP[lang], on: { ...W[lang].on, ...SHOP[lang].on } } : W[lang];
   const sym = moneySign(s.restaurant.currency_symbol, null, lang);
   const online = s.online || null;
   const delivering = online?.fulfilment === 'delivery';
@@ -312,7 +318,7 @@ export function QrWaiting({ token, initial, payFailed, lang }: { token: string; 
                       style={{ width: `calc((100% - 4rem) * ${Math.max(0, atIdx) / (steps.length - 1)})` }} />
                 {steps.map((st, i) => {
                   const done = atIdx >= i, current = atIdx === i && !ready;
-                  const Icon = st === 'placed' || st === 'delivered' ? Check : st === 'preparing' ? ChefHat : st === 'out_for_delivery' ? Bike : Bell;
+                  const Icon = st === 'placed' || st === 'delivered' ? Check : st === 'preparing' ? (shop ? ShoppingBasket : ChefHat) : st === 'out_for_delivery' ? Bike : Bell;
                   return (
                     <li key={st} className="relative flex w-16 flex-col items-center gap-1.5" aria-current={atIdx === i ? 'step' : undefined}>
                       <span className={`flex size-11 items-center justify-center rounded-full border-4 border-white
@@ -353,7 +359,7 @@ export function QrWaiting({ token, initial, payFailed, lang }: { token: string; 
             <div className="space-y-2">
               {s.notes.map((n, i) => (
                 <div key={i} className="qr-rise flex items-end gap-2">
-                  <span className="flex size-10 shrink-0 items-center justify-center rounded-full bg-[#1D1C1A] text-white"><ChefHat className="size-5" /></span>
+                  <span className="flex size-10 shrink-0 items-center justify-center rounded-full bg-[#1D1C1A] text-white">{shop ? <Store className="size-5" /> : <ChefHat className="size-5" />}</span>
                   <div className="rounded-2xl rounded-es-md bg-white px-4 py-3 shadow-[0_1px_0_#E2E1DC]">
                     <p className="text-xs font-medium text-[#6E6A64]">{w.kitchen}</p>
                     <p className="mt-0.5" dir="auto">{n.text}</p>
@@ -431,7 +437,7 @@ export function QrWaiting({ token, initial, payFailed, lang }: { token: string; 
 
           {/* after the meal: how was it, and a gift for a friend */}
           {served && s.feedback?.on && s.feedback.stars == null && (
-            <FeedbackCard token={token} lang={lang} low={s.feedback.low ?? 3} />
+            <FeedbackCard token={token} lang={lang} shop={shop} low={s.feedback.low ?? 3} />
           )}
           {served && s.can_refer && <ReferralCard token={token} lang={lang} restaurant={restaurantName} />}
 

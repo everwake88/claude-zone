@@ -35,7 +35,7 @@ export const barcode = (s: string) => {
   return /^\d{12}$/.test(x) ? `0${x}` : x;
 };
 
-interface Findable { name_ar?: string; name?: string; name_en?: string | null; code: string; barcodes?: string[] }
+export interface Findable { name_ar?: string; name?: string; name_en?: string | null; code: string; barcodes?: string[] }
 // search over thousands of products as you type: every word must be somewhere in the name, or the number is a barcode or a code
 export function useSearch<T extends Findable>(items: T[] | undefined, q: string): T[] {
   const index = useMemo(() => (items || []).map(i => ({ i, text: ` ${plain(`${i.name_ar || i.name || ''} ${i.name_en || ''}`)}` })), [items]);

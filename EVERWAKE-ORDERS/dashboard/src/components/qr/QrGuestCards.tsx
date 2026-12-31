@@ -32,8 +32,11 @@ const T = {
   }
 };
 
-export function FeedbackCard({ token, lang, low }: { token: string; lang: Lang; low: number }) {
-  const t = T[lang];
+// a supermarket's order wasn't a meal (021)
+const SHOP_TITLE = { ar: 'طلبك كان عامل إيه؟', en: 'How was your order?' };
+
+export function FeedbackCard({ token, lang, low, shop }: { token: string; lang: Lang; low: number; shop?: boolean }) {
+  const t = shop ? { ...T[lang], title: SHOP_TITLE[lang] } : T[lang];
   const [stars, setStars] = useState(0);
   const [phase, setPhase] = useState<'pick' | 'comment' | 'sending' | 'thanks' | 'sent'>('pick');
   const [comment, setComment] = useState('');

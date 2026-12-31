@@ -129,8 +129,14 @@ export function priceCart(ctx: PricingContext, request: CartRequestLine[], promo
   if (request.length > (shop ? 150 : 40)) return fail('TOO_MANY');
   const items = ctx.items || {};
   const lines: PricedLine[] = [];
+  // a customer's basket from a supermarket (its stock came along) hears about everything that ran out at once
+  const gone: Short[] = [];
   for (const [i, r] of request.entries()) {
     const e = items[String(r.code)];
+    if (shop && ctx.stock && (!e || e.available === false || e.price == null || (e.sold_out_until && new Date(e.sold_out_until) > new Date()))) {
+      gone.push({ code: String(r.code), name: e?.name || '', unit: e?.unit || 'piece', left: 0 });
+      continue;
+    }
     if (!e) return fail('NOT_ON_MENU', r.code);
     if (e.available === false || (e.sold_out_until && new Date(e.sold_out_until) > new Date())) return fail('SOLD_OUT', e.name);
     if (e.orderable === false && !ctx.table) return fail('DINE_IN_ONLY', e.name);
@@ -176,6 +182,7 @@ export function priceCart(ctx: PricingContext, request: CartRequestLine[], promo
     for (const l of lines) asked.set(l.code, (asked.get(l.code) || 0) + l.quantity);
     const short = [...asked].filter(([code, q]) => ctx.stock![code] != null && q > Number(ctx.stock![code]))
       .map(([code]) => ({ code, name: items[code].name, unit: items[code].unit, left: Math.max(0, Number(ctx.stock![code])) }));
+    short.push(...gone.filter(x => !short.some(y => y.code === x.code)));
     if (short.length) return { ...fail('NOT_ENOUGH', short.map(x => x.name).join('، ')), short };
   }
   const offers = applyOffers(lines, (ctx.offers || []) as Obj[], {

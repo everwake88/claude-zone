@@ -1,10 +1,12 @@
 'use client';
 import { Package, ScanBarcode, Search } from 'lucide-react';
-import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { useMemo, useState, type ReactNode } from 'react';
 import { cx } from '@/lib/format';
 import { useLang, useT } from '@/lib/i18n';
 import { amount, byBarcode, useSearch, type ShelfItem, type ShelfState } from '@/lib/shop';
 import { Scanner } from './Scanner';
+
+export { useWindowed } from './windowed';
 
 // Pieces the supermarket's pages share
 
@@ -83,19 +85,4 @@ export function FindProduct({ items, onPick, hint, open: startOpen = false }: { 
       {hint && !q && !missing && <p className="text-xs text-muted">{hint}</p>}
     </div>
   );
-}
-
-// long lists show a part, and more when its end comes near: thousands of rows would slow a phone down
-export function useWindowed(total: number, key: string, step = 60) {
-  const [n, setN] = useState(step);
-  const end = useRef<HTMLDivElement>(null);
-  useEffect(() => setN(step), [key, step]);
-  useEffect(() => {
-    const el = end.current;
-    if (!el || n >= total) return;
-    const io = new IntersectionObserver(e => { if (e[0].isIntersecting) setN(x => x + step); }, { rootMargin: '600px' });
-    io.observe(el);
-    return () => io.disconnect();
-  }, [n, total, step]);
-  return { n, end: <div ref={end} aria-hidden className="h-px" /> };
 }

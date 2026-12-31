@@ -1,6 +1,6 @@
 import 'server-only';
 import { createIntention, type Prepared } from './paymob';
-import { priceCart, type CartRequestLine, type Priced, type PricingContext } from './qr-pricing';
+import { priceCart, type CartRequestLine, type Priced, type PricingContext, type Short } from './qr-pricing';
 import { adminClient } from './supabase/server';
 
 // Ordering online (020): one engine behind the restaurant's page, the
@@ -14,7 +14,7 @@ export interface NetworkBranch {
   prep_minutes: number; pickup: boolean; delivery: boolean; km: number | null;
 }
 export interface NetworkCard {
-  slug: string; name_ar: string; name_en: string | null; about_ar: string | null; about_en: string | null; cuisines: string[];
+  slug: string; kind?: 'restaurant' | 'supermarket'; name_ar: string; name_en: string | null; about_ar: string | null; about_en: string | null; cuisines: string[];
   currency: string; currency_symbol: string; language: string; logo_url: string | null; color: string | null; cover_url: string | null;
   open: boolean; branches: NetworkBranch[]; dishes: { name_ar: string; name_en: string | null; price: number | null }[];
   delivery_here: Delivery | null; delivery: boolean; pickup: boolean; min_price: number | null; rating: { stars: number; count: number } | null;
@@ -64,7 +64,7 @@ export interface OrderRequest {
   items?: CartRequestLine[]; fulfilment?: Mode; area?: string; location?: { lat: number; lng: number } | null; phone?: string; reward?: string;
 }
 export interface Quoted {
-  ok: boolean; error?: string; detail?: string; min_order?: number;
+  ok: boolean; error?: string; detail?: string; min_order?: number; short?: Short[];
   priced?: Priced; ctx?: PricingContext; delivery?: Delivery | null; total?: number; fee?: number | null; fee_known?: boolean;
   reward?: Record<string, unknown> | null; reward_code?: string | null;
 }
@@ -76,7 +76,8 @@ export async function quoteOnline(code: string, r: OrderRequest): Promise<Quoted
   if (!/^[0-9a-f]{6,20}$/.test(code)) return { ok: false, error: 'NOT_FOUND' };
   const admin = adminClient();
   const rewardCode = typeof r.reward === 'string' ? r.reward.trim().slice(0, 20) : '';
-  const { data } = await admin.rpc('qr_pricing_context', { p_code: code, p_phone: r.phone || null, p_reward: rewardCode || null });
+  const items = (Array.isArray(r.items) ? r.items : []).slice(0, 150);
+  const { data } = await admin.rpc('qr_pricing_context', { p_code: code, p_phone: r.phone || null, p_reward: rewardCode || null, p_codes: items.map(l => String(l?.code)) });
   const ctx = data as PricingContext | null;
   if (!ctx?.ok) return { ok: false, error: ctx?.error || 'NOT_FOUND' };
 
@@ -99,8 +100,8 @@ export async function quoteOnline(code: string, r: OrderRequest): Promise<Quoted
     }
   }
   const rw = ctx.reward?.ok && ctx.reward.promo_code ? ctx.reward : null;
-  const priced = priceCart(ctx, (r.items || []).slice(0, 40), rw ? [rw.promo_code!] : [], fee == null ? null : Number(fee));
-  if (!priced.ok) return { ok: false, error: priced.error, detail: priced.detail };
+  const priced = priceCart(ctx, items, rw ? [rw.promo_code!] : [], fee == null ? null : Number(fee));
+  if (!priced.ok) return { ok: false, error: priced.error, detail: priced.detail, short: priced.short };
   const applied = !!rw && priced.applied_offers.some(o => String(o.id) === String(rw.offer_id));
   const net = fee == null ? null : Math.round((Number(fee) - priced.delivery_discount) * 100) / 100;
   return {
