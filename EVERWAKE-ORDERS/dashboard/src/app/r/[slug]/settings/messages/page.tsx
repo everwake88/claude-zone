@@ -19,7 +19,7 @@ const render = (t: string) => Object.entries(SAMPLE).reduce((s, [k, v]) => s.rep
 
 // The automatic WhatsApp messages, in the restaurant's own words.
 export default function MessagesSettings() {
-  const { can } = useTenant();
+  const { can, shop } = useTenant();
   const { row, save, busy } = useTenantRow();
   const t = useT();
   const [tpl, setTpl] = useState<Record<string, string>>({});
@@ -42,7 +42,7 @@ export default function MessagesSettings() {
         <p className="text-sm text-muted">{t('Placeholders:')} <code>{'{name}'}</code> {t('first name')} · <code>{'{order_no}'}</code> · <code>{'{branch}'}</code> · <code>{'{eta}'}</code> · <code>{'{reason}'}</code>. {t('A customer gets the language they wrote in.')}</p>
         <Tabs value={lang} onChange={setLang} tabs={[{ value: 'ar', label: t('Arabic') }, { value: 'en', label: t('English') }]} />
       </div>
-      {GROUPS.map(g => (
+      {GROUPS.slice(shop ? 2 : 0).map(g => (
         <Card key={g.title} title={t(g.title)}>
           <p className="mb-3 text-sm text-muted">{t(g.hint)}</p>
           <div className="space-y-4">

@@ -1,5 +1,5 @@
 'use client';
-import { CalendarDays, CheckCircle2, ChefHat, Clock, CreditCard, MapPin, Pause, Pencil, Phone, Play, Truck, UtensilsCrossed } from 'lucide-react';
+import { CalendarDays, CheckCircle2, ChefHat, Clock, CreditCard, MapPin, Pause, Pencil, Phone, Play, ShoppingBasket, Truck, UtensilsCrossed } from 'lucide-react';
 import Link from 'next/link';
 import type { ReactNode } from 'react';
 import { Sparkline } from '@/components/charts';
@@ -7,6 +7,7 @@ import { Button, CountUp, Switch } from '@/components/ui';
 import { clock, cx, money, timeAgo } from '@/lib/format';
 import { today as todayOf } from '@/lib/hours';
 import { useLang } from '@/lib/i18n';
+import { useTenant } from '@/components/tenant';
 import type { Branch } from '@/lib/types';
 
 // one branch right now, from the database (branch_board); fields are missing until the update runs
@@ -71,22 +72,23 @@ export function BranchCard({ b, row, tz, sym, now, base, canEdit, canMoney, busy
   onAccepting: (v: boolean) => void; onPause: () => void; onResume: () => void; onEdit: () => void; payName: (m: string) => string; restPay: string[];
 }) {
   const { t, lang } = useLang();
+  const { shop } = useTenant();
   const hoursLine = useHoursLine();
   const state = row?.state || 'unknown', st = STATE[state] || STATE.unknown;
   const name = lang === 'ar' ? b.name_ar : b.name_en || b.name_ar, other = lang === 'ar' ? b.name_en : b.name_ar;
   const live = row?.live, today = row?.today;
   const queue = live ? [
     { key: 'waiting', n: live.waiting, label: t('waiting'), icon: Clock, href: `${base}/orders?branch=${b.id}`, hot: live.waiting > 0 },
-    { key: 'cooking', n: live.cooking, label: t('in the kitchen'), icon: ChefHat, href: `${base}/kitchen` },
-    { key: 'ready', n: live.ready, label: t('ready'), icon: CheckCircle2, href: `${base}/kitchen` },
+    { key: 'cooking', n: live.cooking, label: t('in the kitchen'), icon: shop ? ShoppingBasket : ChefHat, href: shop ? `${base}/orders?branch=${b.id}` : `${base}/kitchen` },
+    { key: 'ready', n: live.ready, label: t('ready'), icon: CheckCircle2, href: shop ? `${base}/orders?branch=${b.id}` : `${base}/kitchen` },
     ...(b.delivery_enabled ? [{ key: 'out', n: live.out, label: t('on the way'), icon: Truck, href: `${base}/orders?branch=${b.id}` }] : [])
   ] : [];
   const facts: { icon: typeof Clock; text: string }[] = [
     { icon: Truck, text: b.delivery_enabled ? t('Delivery {fee}', { fee: b.delivery_fee != null ? money(b.delivery_fee, sym) : t('(fee by zone)') }) : t('No delivery') },
     ...(b.pickup_enabled ? [{ icon: CheckCircle2, text: t('Pickup') }] : []),
-    ...(b.dine_in != null ? [{ icon: UtensilsCrossed, text: b.dine_in ? t('Seating') : t('No seating') }] : []),
-    ...(b.reservations !== 'off' ? [{ icon: CalendarDays, text: b.reservations === 'whatsapp' ? t('Bookings on WhatsApp') : t('Bookings by phone') }] : []),
-    { icon: CreditCard, text: (b.payment_methods || restPay).map(payName).join('، ') },
+    ...(b.dine_in != null && !shop ? [{ icon: UtensilsCrossed, text: b.dine_in ? t('Seating') : t('No seating') }] : []),
+    ...(b.reservations !== 'off' && !shop ? [{ icon: CalendarDays, text: b.reservations === 'whatsapp' ? t('Bookings on WhatsApp') : t('Bookings by phone') }] : []),
+    ...(shop ? [] : [{ icon: CreditCard, text: (b.payment_methods || restPay).map(payName).join('، ') }]),
     ...(b.phone ? [{ icon: Phone, text: b.phone }] : [])
   ];
   return (

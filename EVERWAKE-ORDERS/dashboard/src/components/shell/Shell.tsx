@@ -1,5 +1,5 @@
 'use client';
-import { Bell, BookOpen, ChevronDown, Code2, Flame, LayoutDashboard, LogOut, Menu as MenuIcon, MessageCircle, Search, ShoppingBag, X } from 'lucide-react';
+import { Bell, BookOpen, Boxes, ChevronDown, Code2, ExternalLink, Flame, LayoutDashboard, LogOut, Menu as MenuIcon, MessageCircle, ScanBarcode, Search, ShoppingBag, Store, X } from 'lucide-react';
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
@@ -13,16 +13,17 @@ import { Badge, useToast } from '../ui';
 import { useTenant } from '../tenant';
 import { AgentSwitch } from './AgentSwitch';
 import { CommandPalette, useCommandPalette } from './CommandPalette';
-import { NAV } from './nav';
+import { navFor, RESTAURANT_ONLY, SHOP_ONLY } from './nav';
 import { ThemePicker } from './ThemePicker';
 
 export function Shell({ children }: { children: ReactNode }) {
-  const { tenant, tenants, base, brand, can, isAdmin } = useTenant();
+  const { tenant, tenants, base, brand, can, isAdmin, shop, stock } = useTenant();
   const path = usePathname();
   const router = useRouter();
   const toast = useToast();
   const [newOrders, setNewOrders] = useState(0);
   const [attention, setAttention] = useState(0);
+  const [low, setLow] = useState(0);              // a supermarket: products to reorder
   // table bookings: shown once a branch takes them (or one is still waiting)
   const [bookings, setBookings] = useState({ waiting: 0, on: false });
   const [mobileNav, setMobileNav] = useState(false);
@@ -42,10 +43,24 @@ export function Shell({ children }: { children: ReactNode }) {
   // the dashboard in the restaurant's colours, from its logo
   useBrandTheme(tenant.id, brand);
 
+  // a page the other kind of business has (an old link, a typed address): its own overview instead
+  const under = (list: string[]) => list.some(h => path === base + h || path.startsWith(base + h + '/'));
+  const wrongPage = under(shop ? RESTAURANT_ONLY : SHOP_ONLY);
+  useEffect(() => { if (wrongPage) router.replace(base); }, [wrongPage, router, base]);
+
   // badges + the new-order alarm, on every page
   useEffect(() => {
     const db = sb();
     const counts = async () => {
+      if (shop) {
+        const [o, l] = await Promise.all([
+          db.from('orders').select('id', { count: 'exact', head: true }).eq('tenant_id', tenant.id).eq('status', 'placed'),
+          db.rpc('stock_low_count', { p_tenant: tenant.id })
+        ]);
+        setNewOrders(o.count || 0);
+        setLow(Number(l.data) || 0);
+        return;
+      }
       const [o, c, r, b] = await Promise.all([
         db.from('orders').select('id', { count: 'exact', head: true }).eq('tenant_id', tenant.id).eq('status', 'placed'),
         db.from('conversations').select('id', { count: 'exact', head: true }).eq('tenant_id', tenant.id)
@@ -59,6 +74,9 @@ export function Shell({ children }: { children: ReactNode }) {
     };
     counts();
     askNotificationPermission();
+    // the stock moves with every sale and delivery: its badge is asked for again as pages open and every minute
+    const again = shop ? setInterval(counts, 60000) : undefined;
+    window.addEventListener('ew-stock', counts);
     const ch = db.channel('shell-' + tenant.id)
       .on('postgres_changes', { event: '*', schema: 'everwake', table: 'orders', filter: `tenant_id=eq.${tenant.id}` }, (p) => {
         const row = p.new as { id: number; status: string; order_no: string; total: number };
@@ -70,7 +88,7 @@ export function Shell({ children }: { children: ReactNode }) {
         }
         counts();
       })
-      .on('postgres_changes', { event: '*', schema: 'everwake', table: 'conversations', filter: `tenant_id=eq.${tenant.id}` }, () => counts())
+      .on('postgres_changes', { event: '*', schema: 'everwake', table: 'conversations', filter: `tenant_id=eq.${tenant.id}` }, () => { if (!shop) counts(); })
       .on('postgres_changes', { event: '*', schema: 'everwake', table: 'reservations', filter: `tenant_id=eq.${tenant.id}` }, (p) => {
         const row = p.new as { id: number; status: string; ref_no: string; guests: number };
         if (row && row.status === 'requested' && !seenBookings.current.has(row.id)) {
@@ -82,17 +100,17 @@ export function Shell({ children }: { children: ReactNode }) {
         counts();
       })
       .subscribe();
-    return () => { db.removeChannel(ch); };
-  }, [tenant.id, tenant.currency_symbol, toast, t]);
+    return () => { clearInterval(again); window.removeEventListener('ew-stock', counts); db.removeChannel(ch); };
+  }, [tenant.id, tenant.currency_symbol, toast, t, shop]);
 
   const dark = path.startsWith(base + '/kitchen');
   const active = (href: string) => href === '' ? path === base : path.startsWith(base + href);
   const signOut = async () => { await sb().auth.signOut(); router.replace('/login'); };
 
-  const count = (badge?: string) => badge === 'orders' ? newOrders : badge === 'inbox' ? attention : badge === 'bookings' ? bookings.waiting : 0;
+  const count = (badge?: string) => badge === 'orders' ? newOrders : badge === 'inbox' ? attention : badge === 'bookings' ? bookings.waiting : badge === 'low' ? low : 0;
   const nav = (
     <nav className="flex flex-col gap-0.5 px-3" aria-label={t('Main')}>
-      {NAV.map((g, gi) => (
+      {navFor(shop, stock.cashier).map((g, gi) => (
         <div key={gi} className={cx(gi > 0 && 'mt-3', g.group === null && gi > 0 && 'border-t border-white/10 pt-3')}>
           {g.group && <p className="px-3 pb-1.5 text-xs font-medium text-on-navy-muted/70">{t(g.group)}</p>}
           {g.items.filter(x => (x.badge !== 'bookings' || bookings.on) && (!x.editors || can.edit)).map(({ href, label, icon: Icon, badge }) => {
@@ -107,7 +125,7 @@ export function Shell({ children }: { children: ReactNode }) {
                 <span className="flex-1 truncate">{t(label)}</span>
                 {n > 0 && (
                   <span className={cx('flex h-5 min-w-5 items-center justify-center rounded-full px-1.5 text-xs font-semibold tabular-nums',
-                    badge === 'inbox' ? 'bg-critical text-white' : on ? 'bg-navy text-white' : 'bg-white text-navy')}>{n}</span>
+                    badge === 'inbox' ? 'bg-critical text-white' : badge === 'low' ? 'bg-gold text-on-gold' : on ? 'bg-navy text-white' : 'bg-white text-navy')}>{n}</span>
                 )}
               </Link>
             );
@@ -119,7 +137,8 @@ export function Shell({ children }: { children: ReactNode }) {
   const name = (lang === 'ar' ? tenant.name_ar : tenant.name_en) || tenant.name_ar || tenant.name_en;
   const other = lang === 'ar' ? tenant.name_en : tenant.name_ar;
   const agentOn = tenant.agent_enabled;
-  const bell = newOrders + attention;
+  const bell = newOrders + (shop ? low : attention);
+  const bellTo = newOrders ? 'orders' : shop ? 'stock' : 'inbox';
   const roundBtn = dark ? 'bg-white/10 text-white hover:bg-white/15' : 'ew-card !rounded-full text-ink hover:text-gold-ink';
 
   return (
@@ -136,8 +155,8 @@ export function Shell({ children }: { children: ReactNode }) {
                   ? <img src={brand.logo_url} alt="" crossOrigin="anonymous" className="size-16 rounded-full bg-white object-contain p-1" />
                   : <span className="flex size-16 items-center justify-center rounded-full bg-navy-soft text-2xl font-bold">{name.slice(0, 1).toUpperCase()}</span>}
               </span>
-              <span title={agentOn ? t('Agent ON') : t('Agent OFF')}
-                className={cx('absolute bottom-1 end-1 size-4 rounded-full border-[3px] border-navy', agentOn ? 'ew-live bg-positive' : 'bg-critical')} />
+              {!shop && <span title={agentOn ? t('Agent ON') : t('Agent OFF')}
+                className={cx('absolute bottom-1 end-1 size-4 rounded-full border-[3px] border-navy', agentOn ? 'ew-live bg-positive' : 'bg-critical')} />}
             </span>
             <span className="min-w-0">
               <span className="flex items-center justify-center gap-1 text-[15px] font-semibold">
@@ -154,7 +173,7 @@ export function Shell({ children }: { children: ReactNode }) {
                   {x.name_en || x.name_ar}
                 </Link>
               ))}
-              <Link href="/new" className="block rounded-xl px-3 py-2 text-sm text-gold-ink hover:bg-paper">+ {t('Add a restaurant')}</Link>
+              <Link href="/new" className="block rounded-xl px-3 py-2 text-sm text-gold-ink hover:bg-paper">+ {t('Add a business')}</Link>
             </div>
           )}
         </div>
@@ -193,36 +212,43 @@ export function Shell({ children }: { children: ReactNode }) {
               <kbd className={cx('ms-auto hidden rounded-md px-1.5 py-0.5 text-xs sm:block', dark ? 'bg-white/10' : 'bg-paper-sunk')}>/</kbd>
             </button>
             <div className="flex shrink-0 items-center gap-2">
-              {tenant.status === 'onboarding' && <Badge tone="caution" className="hidden xl:inline-flex">{t('Onboarding — only test numbers reach the agent')}</Badge>}
+              {tenant.status === 'onboarding' && <Badge tone="caution" className="hidden xl:inline-flex">{shop ? t('Not open to customers yet') : t('Onboarding — only test numbers reach the agent')}</Badge>}
               {tenant.status === 'suspended' && <Badge tone="critical">{t('Suspended')}</Badge>}
-              <Link href={`${base}/${newOrders ? 'orders' : 'inbox'}`} aria-label={t('{n} things need you', { n: bell })} title={t('{n} things need you', { n: bell })}
+              <Link href={`${base}/${bellTo}`} aria-label={t('{n} things need you', { n: bell })} title={t('{n} things need you', { n: bell })}
                 className={cx('relative hidden size-10 items-center justify-center rounded-full transition-transform duration-150 active:scale-95 sm:flex', roundBtn)}>
                 <Bell className="size-[18px]" aria-hidden />
                 {bell > 0 && <span key={bell} className="ew-pop absolute -end-0.5 -top-0.5 flex h-5 min-w-5 items-center justify-center rounded-full bg-critical px-1 text-[11px] font-semibold text-white ring-2 ring-white">{bell}</span>}
               </Link>
               <ThemePicker dark={dark} />
               <LangSwitch compact />
-              <AgentSwitch />
+              {!shop ? <AgentSwitch /> : (
+                <a href={`/eat/${tenant.slug}`} target="_blank" rel="noreferrer" aria-label={t('See your ordering page')} title={t('See your ordering page')}
+                  className={cx('hidden h-10 items-center gap-2 rounded-full px-4 text-sm font-medium transition-transform duration-150 active:scale-[.97] md:flex', roundBtn)}>
+                  <Store className="size-4" aria-hidden /> <span className="max-xl:hidden">{t('Your ordering page')}</span> <ExternalLink className="size-3.5 text-muted" aria-hidden />
+                </a>
+              )}
             </div>
           </header>
 
           {/* a page arrives through a short blur; the kitchen screen uses every pixel, the others keep a readable width */}
           <main key={path.split('/').slice(0, 4).join('/')}
-                className={cx('ew-page', dark ? 'w-full' : 'mx-auto w-full max-w-[1400px] px-4 pb-10 pt-2 lg:px-7')}>{children}</main>
+                className={cx('ew-page', dark ? 'w-full' : 'mx-auto w-full max-w-[1400px] px-4 pb-10 pt-2 lg:px-7')}>{wrongPage ? null : children}</main>
         </div>
       </div>
 
       {/* a phone: the everyday pages in a dock under the thumb, the rest behind "Menu" */}
       <nav aria-label={t('Main')} className="ew-card fixed inset-x-3 bottom-3 z-30 flex items-center justify-between gap-1 !rounded-full p-1.5 lg:hidden">
         {[{ href: '', label: 'Overview', icon: LayoutDashboard }, { href: '/orders', label: 'Orders', icon: ShoppingBag, badge: 'orders' },
-          { href: '/kitchen', label: 'Kitchen', icon: Flame }, { href: '/inbox', label: 'Inbox', icon: MessageCircle, badge: 'inbox' }].map(it => {
+          ...(shop ? [...(stock.cashier === 'everwake' ? [{ href: '/till', label: 'Till', icon: ScanBarcode }] : []), { href: '/stock', label: 'Stock', icon: Boxes, badge: 'low' }]
+            : [{ href: '/kitchen', label: 'Kitchen', icon: Flame }, { href: '/inbox', label: 'Inbox', icon: MessageCircle, badge: 'inbox' }])
+        ].map((it: { href: string; label: string; icon: typeof Flame; badge?: string }) => {
           const on = active(it.href), n = count(it.badge);
           return (
             <Link key={it.href} href={base + it.href} prefetch aria-current={on ? 'page' : undefined}
               className={cx('relative flex h-12 flex-1 flex-col items-center justify-center gap-0.5 rounded-full text-[11px] font-medium transition-colors duration-200',
                 on ? 'bg-navy text-white' : 'text-muted')}>
               <it.icon className="size-[18px]" aria-hidden />{t(it.label)}
-              {n > 0 && <span className="absolute end-3 top-1 flex h-4 min-w-4 items-center justify-center rounded-full bg-critical px-1 text-[10px] text-white">{n}</span>}
+              {n > 0 && <span className="absolute end-3 top-1 flex h-4 min-w-4 items-center justify-center rounded-full bg-critical px-1 text-[10px] text-white">{n > 99 ? '99+' : n}</span>}
             </Link>
           );
         })}

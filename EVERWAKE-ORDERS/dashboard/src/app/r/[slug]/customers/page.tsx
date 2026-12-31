@@ -17,7 +17,7 @@ interface RatingRow { id: number; stars: number; comment: string | null; created
 const GIFT_SOURCE: Record<string, string> = { welcome: 'Welcome gift', friend: 'From a friend', referral: 'For bringing a friend', birthday: 'Birthday', winback: 'We miss you', manual: 'Given by hand' };
 
 export default function CustomersPage() {
-  const { tenant, base } = useTenant();
+  const { tenant, base, shop } = useTenant();
   const [list, setList] = useState<Customer[] | null>(null);
   // a link from the search (…/customers?q=…) starts with that search
   const [q, setQ] = useState('');
@@ -128,7 +128,8 @@ export default function CustomersPage() {
       )}
 
       <Drawer open={!!open} onClose={() => setOpen(null)} title={<span dir="auto">{displayName(open)}</span>}
-        footer={<>{convId && <Link href={`${base}/inbox?c=${convId}`}><Button variant="outline"><MessageCircle className="size-4" /> {t('Open the chat')}</Button></Link>}
+        footer={<>{shop ? open?.phone && <a href={`https://wa.me/${open.phone}`} target="_blank" rel="noreferrer"><Button variant="outline"><MessageCircle className="size-4" /> {t('Open the chat')}</Button></a>
+          : convId && <Link href={`${base}/inbox?c=${convId}`}><Button variant="outline"><MessageCircle className="size-4" /> {t('Open the chat')}</Button></Link>}
           <Button variant="gold" busy={busy} onClick={save}>{t('Save')}</Button></>}>
         {open && (
           <div className="space-y-5 text-sm">
@@ -136,7 +137,7 @@ export default function CustomersPage() {
               {[['Orders', String(open.orders_count)], ['Spent', money(open.total_spent, tenant.currency_symbol)], ['Since', day(open.first_seen_at, tenant.timezone)]].map(([k, v]) => (
                 <div key={k} className="rounded-lg bg-paper p-3"><p className="label-caps">{t(k)}</p><p className="mt-0.5 font-semibold">{v}</p></div>))}
             </div>
-            <p className="text-muted">{phoneLabel(open.wa_id, open.phone, open.phone_hidden)}{open.alt_phone ? ` · ${open.alt_phone}` : ''}{open.language ? ' · ' + (open.language === 'en' ? t('writes in English') : t('writes in Arabic')) : ''}</p>
+            <p className="text-muted">{phoneLabel(open.wa_id, open.phone, open.phone_hidden)}{open.alt_phone ? ` · ${open.alt_phone}` : ''}{open.language && !shop ? ' · ' + (open.language === 'en' ? t('writes in English') : t('writes in Arabic')) : ''}</p>
             {open.food_prefs && <p dir="auto">{t('Avoids: {prefs}', { prefs: open.food_prefs })}</p>}
             <section className="space-y-3">
               <p className="label-caps">{t('Gifts and offers')}</p>

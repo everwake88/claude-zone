@@ -3,7 +3,7 @@ import { LayoutGrid } from 'lucide-react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { useEffect, useRef, type ReactNode } from 'react';
-import { SETTINGS_SECTIONS } from '@/components/settings/sections';
+import { sectionsFor } from '@/components/settings/sections';
 import { PageHeader } from '@/components/ui';
 import { useTenant } from '@/components/tenant';
 import { cx } from '@/lib/format';
@@ -13,12 +13,13 @@ import { useT } from '@/lib/i18n';
 // that stays put while the page scrolls; on a phone a row of choices that slides
 // sideways with no scrollbar, the one you're on brought into view.
 export default function SettingsLayout({ children }: { children: ReactNode }) {
-  const { base } = useTenant();
+  const { base, shop } = useTenant();
+  const sections = sectionsFor(shop);
   const path = usePathname();
   const t = useT();
   const rail = useRef<HTMLDivElement>(null);
-  const current = SETTINGS_SECTIONS.find(s => path.endsWith(`/settings/${s.key}`));
-  const groups = [...new Set(SETTINGS_SECTIONS.map(s => s.group))];
+  const current = sections.find(s => path.endsWith(`/settings/${s.key}`));
+  const groups = [...new Set(sections.map(s => s.group))];
 
   useEffect(() => {
     const r = rail.current, on = r?.querySelector<HTMLElement>('[aria-current="page"]');
@@ -44,7 +45,7 @@ export default function SettingsLayout({ children }: { children: ReactNode }) {
 
       {/* a phone: one row that slides */}
       <div ref={rail} className="rail -mx-4 mb-5 flex gap-2 overflow-x-auto px-4 lg:hidden" role="navigation" aria-label={t('Settings')}>
-        {[{ key: '', label: 'All settings', icon: LayoutGrid }, ...SETTINGS_SECTIONS].map(s => {
+        {[{ key: '', label: 'All settings', icon: LayoutGrid }, ...sections].map(s => {
           const on = s.key ? current?.key === s.key : !current;
           return (
             <Link key={s.key || 'all'} href={`${base}/settings${s.key ? '/' + s.key : ''}`} aria-current={on ? 'page' : undefined}
@@ -65,7 +66,7 @@ export default function SettingsLayout({ children }: { children: ReactNode }) {
               <div key={g}>
                 <p className="mb-1 px-3 text-xs font-medium text-muted/80">{t(g)}</p>
                 <div className="space-y-0.5">
-                  {SETTINGS_SECTIONS.filter(s => s.group === g).map(s => item(`${base}/settings/${s.key}`, t(s.label), s.icon, current?.key === s.key))}
+                  {sections.filter(s => s.group === g).map(s => item(`${base}/settings/${s.key}`, t(s.label), s.icon, current?.key === s.key))}
                 </div>
               </div>
             ))}

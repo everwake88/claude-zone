@@ -220,10 +220,11 @@ export default function OrdersBoard() {
 
 function OrderDrawer({ order, onClose, base, branchName, onCancel, onChanged }:
   { order: Order | null; onClose: () => void; base: string; branchName: Record<string, string>; onCancel: (o: Order) => void; onChanged: () => Promise<void> }) {
-  const { tenant } = useTenant();
+  const { tenant, shop } = useTenant();
   const t = useT();
   const toast = useToast();
   const { busy, run } = useAction();
+  const picked = usePicked(shop ? order?.id : undefined);
   const [events, setEvents] = useState<OrderEvent[]>([]);
   const [payments, setPayments] = useState<Payment[]>([]);
   const [linkFor, setLinkFor] = useState<string | null>(null);     // the amount for a new link, while the box is open
@@ -267,7 +268,9 @@ function OrderDrawer({ order, onClose, base, branchName, onCancel, onChanged }:
     <Drawer open={!!order} onClose={onClose} title={t('Order {no}', { no: order.order_no })}
       footer={<>
         {active && <Button variant="outline" onClick={() => { onClose(); onCancel(order); }}><X className="size-4" /> {t('Cancel order')}</Button>}
-        {order.conversation_id && <Link href={`${base}/inbox?c=${order.conversation_id}`}><Button variant="primary"><MessageCircle className="size-4" /> {t('Open the chat')}</Button></Link>}
+        {/* a supermarket has no inbox: its own WhatsApp, on the customer's number */}
+        {shop ? c.phone && <a href={`https://wa.me/${c.phone}`} target="_blank" rel="noreferrer"><Button variant="primary"><MessageCircle className="size-4" /> {t('Open the chat')}</Button></a>
+          : order.conversation_id && <Link href={`${base}/inbox?c=${order.conversation_id}`}><Button variant="primary"><MessageCircle className="size-4" /> {t('Open the chat')}</Button></Link>}
       </>}>
       <div className="space-y-5 text-sm">
         <div className="flex flex-wrap gap-2">
@@ -327,11 +330,15 @@ function OrderDrawer({ order, onClose, base, branchName, onCancel, onChanged }:
         </section>
 
         <section>
-          <p className="label-caps mb-2">{t('Items')}</p>
+          <p className="label-caps mb-2">{t('Items')}
+            {shop && active && <span className="ms-2 font-normal normal-case text-muted">{t('{a} of {b} in the bag', { a: order.cart.items.filter((i, n) => picked.has(i.line_id || String(n))).length, b: order.cart.items.length })}</span>}</p>
           <ul className="divide-y divide-hairline rounded-lg border border-hairline">
             {order.cart.items.map((i, n) => (
               <li key={i.line_id || n} className="flex justify-between gap-3 px-3 py-2">
-                <div dir="auto">
+                {/* the list the order is packed from: tick each product as it goes in the bag (kept on this device) */}
+                {shop && active && <input type="checkbox" checked={picked.has(i.line_id || String(n))} onChange={() => picked.toggle(i.line_id || String(n))}
+                  aria-label={t('{item} is in the bag', { item: i.display_name || i.item_name })} className="mt-0.5 size-6 shrink-0 cursor-pointer accent-[var(--color-positive)]" />}
+                <div dir="auto" className={cx('min-w-0 flex-1', shop && active && picked.has(i.line_id || String(n)) && 'text-muted line-through decoration-muted/60')}>
                   <p className="font-medium">{i.display_name || i.item_name} <span className="text-muted">{qty(i.quantity, i.unit)}</span></p>
                   {i.choices?.length > 0 && <p className="text-xs text-muted">{i.choices.map(ch => ch.selected.map(s => s.name).join(' + ')).join(' · ')}</p>}
                   {i.notes && <p className="text-xs text-caution">{i.notes}</p>}
@@ -368,6 +375,25 @@ function OrderDrawer({ order, onClose, base, branchName, onCancel, onChanged }:
       </div>
     </Drawer>
   );
+}
+
+// which lines of an order are already in the bag, remembered on this device while it is being packed
+function usePicked(order: number | undefined) {
+  const [set, setSet] = useState<Set<string>>(new Set());
+  const key = `ew-pick-${order}`;
+  useEffect(() => {
+    if (!order) return;
+    try { setSet(new Set(JSON.parse(localStorage.getItem(key) || '[]') as string[])); } catch { setSet(new Set()); }
+  }, [key, order]);
+  return {
+    has: (line: string) => set.has(line),
+    toggle: (line: string) => setSet(s => {
+      const next = new Set(s);
+      if (!next.delete(line)) next.add(line);
+      try { localStorage.setItem(key, JSON.stringify([...next])); } catch { /* private mode: kept while the page is open */ }
+      return next;
+    })
+  };
 }
 
 function SourceBadge({ source, label }: { source?: string; label: string }) {

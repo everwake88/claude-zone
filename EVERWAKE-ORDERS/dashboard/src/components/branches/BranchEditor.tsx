@@ -16,7 +16,7 @@ export function BranchEditor({ edit, setEdit, list, restPay, onSaved }: {
   edit: Partial<Branch> | null; setEdit: (f: Partial<Branch> | null | ((e: Partial<Branch> | null) => Partial<Branch> | null)) => void;
   list: Branch[]; restPay: string[]; onSaved: () => Promise<unknown> | void;
 }) {
-  const { tenant } = useTenant();
+  const { tenant, shop } = useTenant();
   const { busy, run } = useAction();
   const t = useT();
   const payName = (m: string) => t(PAYMENTS.find(p => p[0] === m)?.[1] || m);
@@ -59,7 +59,7 @@ export function BranchEditor({ edit, setEdit, list, restPay, onSaved }: {
           <Field label={t('Name (Arabic)')}><Input dir="rtl" value={edit.name_ar || ''} onChange={e => set('name_ar', e.target.value)} /></Field>
           <Field label={t('Name (English)')}><Input value={edit.name_en || ''} onChange={e => set('name_en', e.target.value)} /></Field>
           <Field label={t('Code')} hint={t('Short, English, never changes (e.g. zamalek).')}><Input dir="ltr" value={edit.code || ''} disabled={!!edit.id} onChange={e => set('code', e.target.value)} /></Field>
-          <Field label={t('Other names customers use')} hint={t('Comma separated.')}><Input value={Array.isArray(edit.aliases) ? edit.aliases.join('، ') : (edit.aliases as unknown as string) || ''} onChange={e => set('aliases', e.target.value as unknown as string[])} /></Field>
+          {!shop && <Field label={t('Other names customers use')} hint={t('Comma separated.')}><Input value={Array.isArray(edit.aliases) ? edit.aliases.join('، ') : (edit.aliases as unknown as string) || ''} onChange={e => set('aliases', e.target.value as unknown as string[])} /></Field>}
           <Field label={t('Address (Arabic)')} className="sm:col-span-2"><Input dir="rtl" value={edit.address_ar || ''} onChange={e => set('address_ar', e.target.value)} /></Field>
           <Field label={t('Google Maps link or coordinates')} hint={edit.lat ? t('Pinned at {lat}, {lng}', { lat: edit.lat.toFixed(5), lng: edit.lng?.toFixed(5) }) : t("Paste the branch's Maps link — used for distances and the nearest branch.")} className="sm:col-span-2">
             <Input dir="ltr" value={edit.maps_url || ''} onChange={e => { const ll = parseLatLng(e.target.value); setEdit(x => ({ ...x, maps_url: e.target.value, ...(ll ? { lat: ll[0], lng: ll[1] } : {}) })); }} />
@@ -67,7 +67,7 @@ export function BranchEditor({ edit, setEdit, list, restPay, onSaved }: {
           <Field label={t('Branch phone')}><Input dir="ltr" value={edit.phone || ''} onChange={e => set('phone', e.target.value)} /></Field>
           <Field label={t('WhatsApp for new-order tickets')} hint={t("The kitchen's number; empty = the restaurant's (Settings → Ordering rules).")}><Input dir="ltr" value={edit.ops_whatsapp || ''} onChange={e => set('ops_whatsapp', e.target.value)} /></Field>
           <div className="sm:col-span-2"><p className="mb-2 text-sm font-medium">{t('Opening hours')}</p><HoursEditor value={edit.hours || {}} onChange={h => set('hours', h)} /></div>
-          <Field label={t('Hours as the agent should say them')} hint={t('Optional — e.g.') + ' كل يوم من 12 الضهر لـ 2 بالليل'} className="sm:col-span-2"><Input dir="rtl" value={edit.hours_text_ar || ''} onChange={e => set('hours_text_ar', e.target.value)} /></Field>
+          {!shop && <Field label={t('Hours as the agent should say them')} hint={t('Optional — e.g.') + ' كل يوم من 12 الضهر لـ 2 بالليل'} className="sm:col-span-2"><Input dir="rtl" value={edit.hours_text_ar || ''} onChange={e => set('hours_text_ar', e.target.value)} /></Field>}
           <div className="flex flex-wrap gap-5 sm:col-span-2">
             <Checkbox checked={edit.delivery_enabled !== false} onChange={v => set('delivery_enabled', v)} label={t('Delivers')} />
             <Checkbox checked={edit.pickup_enabled !== false} onChange={v => set('pickup_enabled', v)} label={t('Pickup')} />
@@ -81,8 +81,9 @@ export function BranchEditor({ edit, setEdit, list, restPay, onSaved }: {
           <Field label={t('Usual delivery time')} hint={t('e.g.') + ' 45–60 دقيقة'}><Input dir="rtl" value={edit.delivery_eta_text || ''} onChange={e => set('delivery_eta_text', e.target.value)} /></Field>
           <Field label={t('Pickup ready in (minutes)')}><Input type="number" value={edit.prep_minutes ?? ''} onChange={e => set('prep_minutes', num(e.target.value))} /></Field>
           <Field label={t('Areas it usually serves')} hint={t('For customers who type an area instead of sharing a pin.')} className="sm:col-span-2"><Input dir="rtl" value={edit.serves_hint_ar || ''} onChange={e => set('serves_hint_ar', e.target.value)} /></Field>
-          <Field label={t('Note about prices')} className="sm:col-span-2"><Textarea dir="rtl" rows={2} value={edit.price_note_ar || ''} onChange={e => set('price_note_ar', e.target.value)} placeholder="الأسعار من غير ضريبة 14%" /></Field>
-          <div className="space-y-3 border-t border-hairline pt-4 sm:col-span-2">
+          {!shop && <Field label={t('Note about prices')} className="sm:col-span-2"><Textarea dir="rtl" rows={2} value={edit.price_note_ar || ''} onChange={e => set('price_note_ar', e.target.value)} placeholder="الأسعار من غير ضريبة 14%" /></Field>}
+          {/* a supermarket seats nobody, and is paid as its ordering page says */}
+          {!shop && <div className="space-y-3 border-t border-hairline pt-4 sm:col-span-2">
             <p className="flex items-center gap-2 text-sm font-medium"><Store className="size-4 text-gold" /> {t('What is different at this branch')}</p>
             <div className="grid gap-4 sm:grid-cols-2">
               <Field label={t('Seating (dine-in)')} hint={t('No seating: the agent never offers to eat in here, takes no table bookings, and leaves out dine-in only dishes.')}>
@@ -112,8 +113,8 @@ export function BranchEditor({ edit, setEdit, list, restPay, onSaved }: {
             )}
             {edit.payment_methods && !restPay.includes('online') && <p className="text-xs text-muted">{t('Online payment links can be ticked here once Paymob is on (Settings → Online payments).')}</p>}
             <p className="text-xs text-muted">{t('Its own dishes, prices and choices: Menu, with this branch chosen at the top.')}</p>
-          </div>
-          <div className="space-y-3 border-t border-hairline pt-4 sm:col-span-2">
+          </div>}
+          {!shop && <div className="space-y-3 border-t border-hairline pt-4 sm:col-span-2">
             <p className="flex items-center gap-2 text-sm font-medium"><CalendarDays className="size-4 text-gold" /> {t('Table bookings (dine-in)')}</p>
             <div className="grid gap-4 sm:grid-cols-2">
               <Field label={t('How this branch takes bookings')} hint={edit.dine_in === false ? t('No seating at this branch, so no table bookings.') : undefined}>
@@ -136,7 +137,7 @@ export function BranchEditor({ edit, setEdit, list, restPay, onSaved }: {
               )}
             </div>
             {edit.reservations === 'whatsapp' && <p className="text-xs text-muted">{t('The agent collects the day, time, number of people, name and any occasion, shows a summary, and after the customer says yes sends the request to this branch’s WhatsApp for new-order tickets and to Table bookings here. The customer is told it is confirmed only when your team presses Confirm.')}</p>}
-          </div>
+          </div>}
         </div>
       )}
     </Drawer>

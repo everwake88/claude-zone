@@ -9,7 +9,7 @@ export const CSV_TEMPLATE =
   'ساندوتشات,Sandwiches,شاورما فراخ,Chicken Shawarma,85,portion,شاورما فراخ بالثومية,yes,"الحجم*: عادي=0 | كبير=30 ; إضافات: جبنة=10 | بطاطس=15"\n' +
   'مشويات,Grills,كفتة,Kofta,480,kg,كفتة على الفحم,no,\n';
 
-export function parseCsv(text: string): string[][] {
+export function parseCsv(text: string, comma = ','): string[][] {
   const rows: string[][] = [];
   let row: string[] = [], cell = '', quoted = false;
   const t = text.replace(/^﻿/, '');
@@ -20,7 +20,7 @@ export function parseCsv(text: string): string[][] {
       else if (ch === '"') quoted = false;
       else cell += ch;
     } else if (ch === '"') quoted = true;
-    else if (ch === ',') { row.push(cell); cell = ''; }
+    else if (ch === comma) { row.push(cell); cell = ''; }
     else if (ch === '\n' || ch === '\r') {
       if (ch === '\r' && t[i + 1] === '\n') i++;
       row.push(cell); cell = '';

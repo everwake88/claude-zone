@@ -4,6 +4,7 @@ import Link from 'next/link';
 import { useEffect, useMemo, useState } from 'react';
 import { AreaChart, Columns, RankList, Ring, SplitBar } from '@/components/charts';
 import { Kpi } from '@/components/insights/Kpi';
+import { ShopOverview } from '@/components/shop/ShopOverview';
 import { Badge, Button, Card, Spinner, Tabs, useAction } from '@/components/ui';
 import { useTenant } from '@/components/tenant';
 import { cx, money, timeAgo, displayName } from '@/lib/format';
@@ -62,6 +63,10 @@ interface Live { waiting: number; cooking: number; ready: number; last: { order_
 // weeks drawn — revenue, where orders come from, the busy hours, the dishes that sell. Owners and
 // managers see the numbers; the team sees the live service and what is waiting for them.
 export default function Overview() {
+  return useTenant().shop ? <ShopOverview /> : <RestaurantOverview />;
+}
+
+function RestaurantOverview() {
   const { tenant, base, can, brand } = useTenant();
   const { t, lang } = useLang();
   const tz = tenant.timezone || 'Africa/Cairo';

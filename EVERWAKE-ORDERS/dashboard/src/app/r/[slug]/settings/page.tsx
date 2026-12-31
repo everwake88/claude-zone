@@ -1,23 +1,24 @@
 'use client';
 import { ChevronRight } from 'lucide-react';
 import Link from 'next/link';
-import { SETTINGS_SECTIONS } from '@/components/settings/sections';
+import { sectionsFor } from '@/components/settings/sections';
 import { useTenant } from '@/components/tenant';
 import { useT } from '@/lib/i18n';
 
 // The settings, each with what it changes, grouped as in the list beside them,
 // so nobody has to open them one by one to find out.
 export default function SettingsIndex() {
-  const { base } = useTenant();
+  const { base, shop } = useTenant();
+  const sections = sectionsFor(shop);
   const t = useT();
-  const groups = [...new Set(SETTINGS_SECTIONS.map(s => s.group))];
+  const groups = [...new Set(sections.map(s => s.group))];
   return (
     <div className="space-y-7">
       {groups.map(g => (
         <section key={g}>
           <h2 className="mb-2.5 text-sm font-semibold text-ink">{t(g)}</h2>
           <ul className="grid gap-3 sm:grid-cols-2 2xl:grid-cols-3">
-            {SETTINGS_SECTIONS.filter(s => s.group === g).map(({ key, label, about, icon: Icon }) => (
+            {sections.filter(s => s.group === g).map(({ key, label, about, icon: Icon }) => (
               <li key={key}>
                 <Link href={`${base}/settings/${key}`}
                   className="group flex h-full items-start gap-3.5 rounded-2xl border border-hairline/80 bg-white p-4 transition-[border-color,box-shadow,transform] duration-200

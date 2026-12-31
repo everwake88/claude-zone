@@ -7,6 +7,7 @@ import { AreaChart, ChartTable, Columns, Funnel, Heatmap, Legend, RankList, Ring
 import { MissedSales } from '@/components/growth/MissedSales';
 import { GuestsSection } from '@/components/insights/GuestsSection';
 import { ChangeLine, changeOf, Kpi, type Change } from '@/components/insights/Kpi';
+import { ShopReports } from '@/components/shop/ShopReports';
 import { Card, Empty, Input, Spinner, Tabs } from '@/components/ui';
 import { useTenant } from '@/components/tenant';
 import { clock, cx, money } from '@/lib/format';
@@ -62,6 +63,10 @@ function periodOf(range: Range, from: string, to: string, tz: string) {
 const hueOf = (s: string) => [...s].reduce((h, c) => (h * 31 + c.charCodeAt(0)) % 360, 7);
 
 export default function Analytics() {
+  return useTenant().shop ? <ShopReports /> : <RestaurantAnalytics />;
+}
+
+function RestaurantAnalytics() {
   const { tenant, base, can } = useTenant();
   const { t, lang } = useLang();
   const router = useRouter(), pathname = usePathname(), params = useSearchParams();

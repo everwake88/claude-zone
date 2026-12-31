@@ -2,12 +2,12 @@
 import { CornerDownLeft, Search, ShoppingBag, User } from 'lucide-react';
 import { useRouter } from 'next/navigation';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { SETTINGS_SECTIONS } from '@/components/settings/sections';
+import { sectionsFor } from '@/components/settings/sections';
 import { cx, money } from '@/lib/format';
 import { useT } from '@/lib/i18n';
 import { sb } from '@/lib/supabase/client';
 import { useTenant } from '../tenant';
-import { NAV } from './nav';
+import { navFor } from './nav';
 
 interface Hit { key: string; label: string; sub?: string; href: string; icon: typeof Search; group: string }
 
@@ -28,7 +28,7 @@ export function useCommandPalette() {
 }
 
 export function CommandPalette({ open, onClose }: { open: boolean; onClose: () => void }) {
-  const { tenant, base } = useTenant();
+  const { tenant, base, shop, stock, can } = useTenant();
   const router = useRouter();
   const t = useT();
   const [q, setQ] = useState('');
@@ -39,9 +39,9 @@ export function CommandPalette({ open, onClose }: { open: boolean; onClose: () =
   useEffect(() => { if (open) { setQ(''); setFound([]); setAt(0); setTimeout(() => input.current?.focus(), 0); } }, [open]);
 
   const pages = useMemo<Hit[]>(() => [
-    ...NAV.flatMap(g => g.items.map(i => ({ key: 'p' + i.href, label: t(i.label), href: base + i.href, icon: i.icon, group: t('Pages') }))),
-    ...SETTINGS_SECTIONS.map(s => ({ key: 's' + s.key, label: t(s.label), sub: t('Settings'), href: `${base}/settings/${s.key}`, icon: s.icon, group: t('Pages') }))
-  ], [base, t]);
+    ...navFor(shop, stock.cashier).flatMap(g => g.items.filter(i => !i.editors || can.edit).map(i => ({ key: 'p' + i.href, label: t(i.label), href: base + i.href, icon: i.icon, group: t('Pages') }))),
+    ...sectionsFor(shop).map(s => ({ key: 's' + s.key, label: t(s.label), sub: t('Settings'), href: `${base}/settings/${s.key}`, icon: s.icon, group: t('Pages') }))
+  ], [base, t, shop, stock.cashier, can.edit]);
 
   // orders and customers, asked of the database as they type
   useEffect(() => {

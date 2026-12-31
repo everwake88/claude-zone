@@ -1,7 +1,7 @@
 'use client';
 import { Languages } from 'lucide-react';
 import { createContext, useCallback, useContext, useState, type ReactNode } from 'react';
-import { LANG_COOKIE, setCurrentLang, translate, type Lang, type Vars } from './i18n-core';
+import { LANG_COOKIE, setCurrentLang, setCurrentShop, translate, type Lang, type Vars } from './i18n-core';
 
 export { translate, type Lang, type Vars };
 
@@ -19,6 +19,14 @@ export function LangProvider({ initial, children }: { initial: Lang; children: R
     setLangState(l);
   }, []);
   const t = useCallback<T>((key, vars) => translate(lang, key, vars), [lang]);
+  return <LangCtx.Provider value={{ lang, setLang, t }}>{children}</LangCtx.Provider>;
+}
+
+// the same language in a supermarket's words, for everything inside
+export function ShopWords({ on, children }: { on: boolean; children: ReactNode }) {
+  const { lang, setLang } = useContext(LangCtx);
+  setCurrentShop(on);
+  const t = useCallback<T>((key, vars) => translate(lang, key, vars, on), [lang, on]);
   return <LangCtx.Provider value={{ lang, setLang, t }}>{children}</LangCtx.Provider>;
 }
 

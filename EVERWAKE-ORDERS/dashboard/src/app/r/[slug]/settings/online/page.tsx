@@ -1,5 +1,5 @@
 'use client';
-import { Check, Copy, ExternalLink, ImagePlus, TriangleAlert } from 'lucide-react';
+import { Check, Copy, Download, ExternalLink, ImagePlus, TriangleAlert } from 'lucide-react';
 import Link from 'next/link';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { PageGuide } from '@/components/guide';
@@ -10,9 +10,12 @@ import { Button, Card, Field, Spinner, Switch, Textarea, useAction, useToast } f
 import { useTenant } from '@/components/tenant';
 import { CUISINES, cuisineList, cuisineName } from '@/lib/cuisines';
 import { cx } from '@/lib/format';
-import { useLang } from '@/lib/i18n';
+import { cairo } from '@/lib/fonts';
+import { useLang, useT } from '@/lib/i18n';
+import { loadImage } from '@/lib/menu-art';
+import { drawCard, qrCanvas, toPng } from '@/lib/qr-card';
 import { sb } from '@/lib/supabase/client';
-import type { Branch, NetworkSettings } from '@/lib/types';
+import type { Brand, Branch, NetworkSettings } from '@/lib/types';
 
 const MOST = 4;       // kinds of food: the directory has room for about this many
 
@@ -22,7 +25,7 @@ interface Facts { dishes: number; branches: Branch[]; zones: number; paymob: boo
 // restaurant's own page, the Everwake directory, and AI assistants. One set of
 // answers behind all three, kept in settings.network; one Save.
 export default function OnlineOrdering() {
-  const { tenant, brand, base, can } = useTenant();
+  const { tenant, brand, base, can, shop } = useTenant();
   const { row, save, busy } = useTenantRow();
   const { t, lang } = useLang();
   const toast = useToast();
@@ -69,7 +72,7 @@ export default function OnlineOrdering() {
   // what a customer would run into, with the page that fixes it
   const missing: { text: string; href: string; go: string }[] = [
     tenant.status !== 'live' && { text: t('Your restaurant is not live yet, so nobody can open the page.'), href: base, go: t('Open the go-live list') },
-    !facts.dishes && { text: t('Your menu has no dish with a price.'), href: `${base}/menu`, go: t('Go to the menu') },
+    !facts.dishes && { text: t('Your menu has no dish with a price.'), href: shop ? `${base}/products` : `${base}/menu`, go: t('Go to the menu') },
     n.delivery && !facts.zones && { text: t('Delivery is on, but you have no delivery zones: no address can be served.'), href: `${base}/zones`, go: t('Add a zone') },
     n.pickup && !pickupBranches && { text: t('Pickup is on, but no branch accepts it.'), href: `${base}/branches`, go: t('Go to Branches') },
     n.card && !facts.paymob && { text: t('Card is on, but Paymob is not connected: customers are not offered it.'), href: `${base}/settings/payments`, go: t('Connect Paymob') },
@@ -132,16 +135,16 @@ export default function OnlineOrdering() {
               </div>
             )}
           </Place>
-          <Place title={t('The Everwake directory')} on={n.on && n.listed} ro={ro || !n.on} onChange={v => set({ listed: v })}
+          {!shop && <Place title={t('The Everwake directory')} on={n.on && n.listed} ro={ro || !n.on} onChange={v => set({ listed: v })}
             text={t('People looking for food near them find you beside other restaurants, by area and by dish.')}>
             {was.on && was.listed && (
               <a href={`${origin}/eat`} target="_blank" rel="noreferrer" className="mt-2 inline-flex items-center gap-1.5 text-sm font-medium text-gold-ink hover:underline">
                 <ExternalLink className="size-3.5" aria-hidden /> {t('Open the directory')}</a>
             )}
-          </Place>
-          <Place title={t('AI assistants')} on={n.on && n.assistants} ro={ro || !n.on} onChange={v => set({ assistants: v })}
-            text={t('Someone asks ChatGPT, Claude or another assistant that has Everwake for food. It finds your dishes and fills the cart; they check it, confirm and pay on your page.')} />
-          {!n.on && <p className="py-3 text-xs text-muted">{t('The directory and the assistants open with your ordering page.')}</p>}
+          </Place>}
+          {!shop && <Place title={t('AI assistants')} on={n.on && n.assistants} ro={ro || !n.on} onChange={v => set({ assistants: v })}
+            text={t('Someone asks ChatGPT, Claude or another assistant that has Everwake for food. It finds your dishes and fills the cart; they check it, confirm and pay on your page.')} />}
+          {!n.on && !shop && <p className="py-3 text-xs text-muted">{t('The directory and the assistants open with your ordering page.')}</p>}
         </div>
       </Card>
 
@@ -149,7 +152,7 @@ export default function OnlineOrdering() {
       <Card title={t('What customers see')}>
         <div className="grid gap-6 xl:grid-cols-[minmax(0,1fr)_340px]">
           <div className="space-y-5">
-            <fieldset disabled={ro}>
+            {!shop && <fieldset disabled={ro}>
               <legend className="text-sm font-medium text-ink">{t('Your kind of food')}</legend>
               <p className="mt-0.5 text-xs text-muted">{t('Up to {n}. People and assistants search by these.', { n: MOST })}</p>
               <div className="mt-2.5 flex flex-wrap gap-1.5">
@@ -164,7 +167,7 @@ export default function OnlineOrdering() {
                   );
                 })}
               </div>
-            </fieldset>
+            </fieldset>}
             <div className="grid gap-4 sm:grid-cols-2">
               <Field label={t('About you, in Arabic')} hint={t('One or two sentences, shown under your name.')}>
                 <Textarea dir="rtl" rows={3} maxLength={240} disabled={ro} value={n.about_ar} onChange={e => set({ about_ar: e.target.value })} />
@@ -175,9 +178,9 @@ export default function OnlineOrdering() {
             </div>
           </div>
           <div>
-            <p className="mb-1.5 text-sm font-medium text-ink">{t('How you look in the directory')}</p>
+            <p className="mb-1.5 text-sm font-medium text-ink">{shop ? t('The top of your page') : t('How you look in the directory')}</p>
             <Sign name={(lang === 'en' && row.name_en) || row.name_ar} kinds={cuisineList(n.cuisines.slice(0, 3), lang)} color={brand.color || null} logo={brand.logo_url || null}
-              cover={n.cover_url || facts.photo} line={[n.delivery && t('Delivery'), n.pickup && t('Pickup')].filter(Boolean).join(' · ')} open={t('Open now')} />
+              cover={n.cover_url || (shop ? null : facts.photo)} line={[n.delivery && t('Delivery'), n.pickup && t('Pickup')].filter(Boolean).join(' · ')} open={t('Open now')} />
             <input ref={pick} type="file" accept="image/png,image/jpeg,image/webp" className="hidden" onChange={e => { const f = e.target.files?.[0]; if (f) void cover(f); e.target.value = ''; }} />
             {!ro && (
               <div className="mt-3 flex flex-wrap items-center gap-2">
@@ -185,10 +188,12 @@ export default function OnlineOrdering() {
                 {n.cover_url && <Button size="sm" variant="ghost" onClick={() => set({ cover_url: '' })}>{t('Remove it')}</Button>}
               </div>
             )}
-            <p className="mt-2 text-xs text-muted">{n.cover_url ? t('Also at the top of your ordering page.') : t('A wide photo of your best dish. Without one, a dish photo from your menu is used.')}</p>
+            <p className="mt-2 text-xs text-muted">{n.cover_url ? t('Also at the top of your ordering page.') : shop ? t('A wide photo of your shop or its shelves. Without one, your logo is shown.') : t('A wide photo of your best dish. Without one, a dish photo from your menu is used.')}</p>
           </div>
         </div>
       </Card>
+
+      {shop && was.on && <PrintQr link={link} name={row.name_ar} branch={facts.branches.length === 1 ? facts.branches[0].name_ar : null} brand={brand} />}
 
       {/* 3 · how they get it and pay */}
       <Card title={t('How customers get it and pay')}>
@@ -224,6 +229,35 @@ export default function OnlineOrdering() {
       {!ro && (dirty || (tried && problems.length > 0)) &&
         <SaveBar problem={tried ? problems[0] : undefined} busy={busy} onUndo={() => { setN(was); setTried(false); }} onSave={store} />}
     </div>
+  );
+}
+
+// the ordering page as a QR code to print: on the door, beside the till, in the delivery bags
+function PrintQr({ link, name, branch, brand }: { link: string; name: string; branch: string | null; brand: Brand }) {
+  const t = useT();
+  const { busy, run } = useAction();
+  const [src, setSrc] = useState('');
+  useEffect(() => { qrCanvas(link, 480).then(c => setSrc(c.toDataURL()), () => null); }, [link]);
+  const save = (blob: Blob, file: string) => { const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = file; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 5000); };
+  const card = () => run(async () => {
+    await Promise.all(['600', '700', '800'].map(w => document.fonts.load(`${w} 40px ${cairo.style.fontFamily}`, 'امسح واطلب 0123').catch(() => null)));
+    const logo = brand.logo_url ? await loadImage(brand.logo_url).catch(() => null) : null;
+    save(await toPng(await drawCard({ link, title: name, headline: 'امسح واطلب', offer: 'اطلب من بيتك، نوصلك أو تيجي تستلم من الفرع', branch, phone: '', place: 'من غير تطبيق ولا حساب',
+      logo, color: brand.color || '#0B222E', font: cairo.style.fontFamily })), 'qr-order.png');
+  });
+  return (
+    <Card title={t('The QR code of your page')}>
+      <div className="flex flex-wrap items-center gap-5">
+        {src ? <img src={src} alt={t('The QR code of your page')} className="size-32 rounded-xl border border-hairline bg-white p-1.5" /> : <span className="ew-skeleton size-32 rounded-xl" />}
+        <div className="min-w-0 flex-1 basis-64">
+          <p className="max-w-[60ch] text-sm leading-relaxed text-muted">{t('Put it on the door, beside the till and in every delivery bag. A customer points their phone at it and your page opens.')}</p>
+          <div className="mt-3 flex flex-wrap gap-2">
+            <Button variant="outline" busy={busy} onClick={card}><Download className="size-4" aria-hidden /> {t('Download a card to print')}</Button>
+            <Button variant="ghost" onClick={() => run(async () => save(await toPng(await qrCanvas(link, 1600)), 'qr.png'))}>{t('Only the code')}</Button>
+          </div>
+        </div>
+      </div>
+    </Card>
   );
 }
 

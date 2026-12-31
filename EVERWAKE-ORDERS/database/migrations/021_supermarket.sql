@@ -427,7 +427,7 @@ begin
 end $$;
 
 -- the products a branch sells, for its till: prices, barcodes and what is left, from its own menu
-create or replace function everwake.till_catalog(p_tenant uuid, p_branch uuid)
+create or replace function everwake.till_catalog(p_tenant uuid, p_branch uuid, p_codes text[] default null)
 returns jsonb language plpgsql security definer set search_path = everwake, pg_temp as $$
 declare lk jsonb;
 begin
@@ -449,7 +449,10 @@ begin
                order by i.name_ar)
         from jsonb_each(coalesce(lk -> 'items', '{}'::jsonb)) e
         join everwake.menu_items i on i.id = (e.value ->> 'id')::uuid
-        left join everwake.stock_levels l on l.item_id = i.id and l.branch_id = p_branch), '[]'::jsonb));
+        left join everwake.stock_levels l on l.item_id = i.id and l.branch_id = p_branch
+       -- pricing one basket needs only its products, and whatever an offer may give with them
+       where p_codes is null or i.code = any (p_codes)
+          or i.code in (select o ->> 'free_item_code' from everwake.menu_snapshot s, jsonb_array_elements(coalesce(s.lookup -> 'offers', '[]'::jsonb)) o where s.tenant_id = p_tenant and s.scope = 'all')), '[]'::jsonb));
 end $$;
 
 -- a day at the till: its totals for whoever closes it, and its sales
@@ -995,7 +998,7 @@ grant all on all sequences in schema everwake to service_role;
 revoke execute on all functions in schema everwake from public, anon;
 grant execute on all functions in schema everwake to service_role;
 grant execute on function everwake.default_stock(), everwake.stock_settings(jsonb), everwake.norm_barcode(text), everwake.stock_change(uuid, jsonb), everwake.stock_undo(bigint),
-  everwake.till_void(bigint, text), everwake.till_catalog(uuid, uuid), everwake.till_day(uuid, uuid, date), everwake.stock_board(uuid, uuid, int), everwake.stock_item(uuid, uuid),
+  everwake.till_void(bigint, text), everwake.till_catalog(uuid, uuid, text[]), everwake.till_day(uuid, uuid, date), everwake.stock_board(uuid, uuid, int), everwake.stock_item(uuid, uuid),
   everwake.stock_docs_list(uuid, uuid, int), everwake.stock_low_count(uuid), everwake.products_import(uuid, jsonb, uuid), everwake.shop_today(uuid),
   everwake.shop_report(uuid, timestamptz, timestamptz)
   to authenticated;

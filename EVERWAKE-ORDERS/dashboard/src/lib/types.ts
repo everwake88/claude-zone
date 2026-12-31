@@ -6,6 +6,7 @@ export interface TenantSummary {
   status: 'onboarding' | 'live' | 'suspended' | 'cancelled';
   agent_enabled: boolean; currency: string; currency_symbol: string; timezone: string;
   default_language: 'ar' | 'en'; role: Role;
+  kind?: 'restaurant' | 'supermarket';            // (021) a supermarket has its own sections, words and stock
 }
 
 export interface Tenant extends Omit<TenantSummary, 'role' | 'currency_symbol'> {
@@ -55,7 +56,18 @@ export interface Settings {
   retention?: Partial<RetentionSettings>;
   // ordering online (020): Settings → Online ordering
   network?: Partial<NetworkSettings>;
+  // a supermarket's stock (021): Settings → Stock
+  stock?: Partial<StockSettings>;
 }
+
+// tenants.settings.stock, merged over everwake.default_stock()
+export interface StockSettings {
+  low_at: number;                                // "running low" from this many (a product may have its own)
+  alert: boolean;                                // … said on the branch's WhatsApp too
+  cover_days: number;                            // what to order lasts this long
+  cashier: 'everwake' | 'program';               // who records the shop's sales: the Till page, or their cashier program
+}
+export const STOCK_DEFAULT: StockSettings = { low_at: 5, alert: true, cover_days: 14, cashier: 'everwake' };
 
 // tenants.settings.network, merged over everwake.default_network()
 export interface NetworkSettings {

@@ -16,7 +16,7 @@ const FIELDS: [string, string][] = [
 ];
 
 export default function OrderingSettings() {
-  const { can, base } = useTenant();
+  const { can, base, shop } = useTenant();
   const { row, save, busy } = useTenantRow();
   const t = useT();
   const [s, setS] = useState<Settings | null>(null);
@@ -50,7 +50,8 @@ export default function OrderingSettings() {
 
   return (
     <div className="grid gap-4 xl:grid-cols-2">
-      <Card title={t('Payment')}>
+      {/* a supermarket's customers order on its page, not in a chat: how they pay is in Online ordering */}
+      {!shop && <Card title={t('Payment')}>
         <p className="mb-3 text-sm text-muted">{t('The agent only offers these, and never promises anything else.')}</p>
         <div className="grid grid-cols-2 gap-2">
           {PAYMENTS.map(([k, label]) => (
@@ -62,9 +63,9 @@ export default function OrderingSettings() {
           {(s.payment_methods || []).includes('online') ? t('Online by card or wallet: on (a Paymob link after the order is placed).') : t('Online by card or wallet: off.')}{' '}
           <Link href={`${base}/settings/payments`} className="text-gold-ink underline">{t('Settings → Online payments')}</Link>
         </p>
-      </Card>
+      </Card>}
 
-      <Card title={t('What the agent collects before placing an order')}>
+      {!shop && <Card title={t('What the agent collects before placing an order')}>
         <div className="grid grid-cols-[1fr_auto_auto] items-center gap-x-6 gap-y-2 text-sm">
           <span /><span className="label-caps">{t('Delivery')}</span><span className="label-caps">{t('Pickup')}</span>
           {FIELDS.map(([f, label]) => (
@@ -76,7 +77,7 @@ export default function OrderingSettings() {
           ))}
         </div>
         <p className="mt-3 text-xs text-muted">{t('A shared location pin counts as the street. The agent asks one or two things at a time, never the whole form.')}</p>
-      </Card>
+      </Card>}
 
       <Card title={t('Delivery and opening hours')}>
         <div className="space-y-3">
@@ -88,7 +89,7 @@ export default function OrderingSettings() {
         </div>
       </Card>
 
-      <Card title={t('When a person takes over')}>
+      {!shop && <Card title={t('When a person takes over')}>
         <div className="space-y-3">
           <Field label={t('Hand back to the agent after (minutes of no reply from your team)')} hint={t('0 = never by itself.')}>
             <Input type="number" min="0" disabled={ro} value={s.human_auto_release_minutes ?? 30} onChange={e => set('human_auto_release_minutes', Number(e.target.value))} />
@@ -98,7 +99,7 @@ export default function OrderingSettings() {
           <Checkbox checked={!!s.auto_takeover_on_handoff} onChange={v => set('auto_takeover_on_handoff', v)}
             label={t('When the agent asks for a person, it stops replying until someone hands the chat back')} />
         </div>
-      </Card>
+      </Card>}
 
       <Card title={t('New-order tickets on WhatsApp')}>
         <div className="space-y-3">
@@ -112,7 +113,7 @@ export default function OrderingSettings() {
         </div>
       </Card>
 
-      <Card title={t('Testing and reports')}>
+      {!shop && <Card title={t('Testing and reports')}>
         <div className="space-y-3">
           <Field label={t('Test numbers')} hint={t('While the restaurant is onboarding, only these numbers reach the agent. Digits, comma separated.')}>
             <Input dir="ltr" disabled={ro} value={tests} onChange={e => setTests(e.target.value)} placeholder="201012345678, 201098765432" />
@@ -121,7 +122,7 @@ export default function OrderingSettings() {
             <Input type="number" disabled={ro} value={s.aggregator_commission_percent ?? 25} onChange={e => set('aggregator_commission_percent', Number(e.target.value))} />
           </Field>
         </div>
-      </Card>
+      </Card>}
 
       {!ro && <div className="xl:col-span-2"><Button variant="gold" busy={busy} onClick={submit}>{t('Save')}</Button></div>}
     </div>
