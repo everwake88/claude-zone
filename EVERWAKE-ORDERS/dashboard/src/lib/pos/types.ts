@@ -3,13 +3,15 @@
 
 export type Provider = 'foodics' | 'odoo' | 'loyverse';
 export interface Named { id: string; name: string }
-// name = what the cashier sees there; adds_tax: it adds the tax to the price itself
-export interface CatalogItem extends Named { name_en?: string | null; price: number | null; available: boolean; category?: string | null; description?: string | null; adds_tax?: boolean; taxes?: { id: string; rate: number }[] }
+// name = what the cashier sees there; adds_tax: it adds the tax to the price itself, tax_added: how many percent
+export interface CatalogItem extends Named { name_en?: string | null; price: number | null; available: boolean; category?: string | null; description?: string | null; adds_tax?: boolean; tax_added?: number; taxes?: { id: string; rate: number }[];
+                                             barcode?: string | null; unit?: 'kg' | 'piece' }
 export interface Lists { places?: Named[]; payments?: (Named & { cash?: boolean })[]; charges?: Named[] }
-export interface Options { send_orders?: boolean; send_when?: 'placed' | 'completed'; stock?: boolean; status?: boolean; pay_cash?: string; pay_card?: string; charge_id?: string }
+export interface Options { send_orders?: boolean; send_when?: 'placed' | 'completed'; stock?: boolean; status?: boolean; prices?: boolean; pay_cash?: string; pay_card?: string; charge_id?: string }
 export interface Connection {
   id: string; tenant_id: string; provider: Provider; status: string; secret: string | null; hook_token: string;
   config: Record<string, string | number | boolean | null>; branches: Record<string, Named>; options: Options; lists: Lists; catalog: CatalogItem[];
+  shop?: boolean;               // a supermarket: it wants the quantities, not only what ran out
 }
 export interface PosOrder {
   id: number; order_no: string; source: string; branch_id: string; delivery_method: string | null; table: string | null; address: string | null; location: { lat?: number; lng?: number; maps_url?: string } | null;
@@ -17,7 +19,10 @@ export interface PosOrder {
   delivery_fee: number | null; total: number; notes: string | null; placed_at: string;
   items: { code: string; name: string; quantity: number; unit: string; unit_price: number | null; line_total: number | null; choices: { selected?: { name: string }[] }[] | null; notes: string | null; gift: boolean }[];
 }
-export interface StockRow { pos_id: string; place: string | null; available: boolean }
+// quantity: how many are left there (null = not counted there); off: not for sale there, however many are left
+export interface StockRow { pos_id: string; place: string | null; available: boolean; quantity?: number | null; off?: boolean }
+// a finished sale there, on one of our branches; a return is a minus
+export interface Sale { ref: string; branch_id: string; lines: { pos_id: string; quantity: number }[] }
 export interface OpenRef { ref: string; delivery: boolean; paid: boolean }
 export interface Pos {
   // sign in with what the owner typed: the account's name, what to choose from, and settings worth keeping
@@ -26,6 +31,8 @@ export interface Pos {
   send(c: Connection, o: PosOrder, items: Record<string, string>, again: boolean): Promise<{ ref: string; no?: string }>;
   cancel(c: Connection, ref: string, reason: string | null): Promise<void>;
   stock(c: Connection): Promise<StockRow[]>;
+  // for a system that says what it sold and not what is left: the sales since the last look, and where that look ended
+  sales?(c: Connection): Promise<{ sales: Sale[]; config: Connection['config'] }>;
   // where each order is now, in our words; 'done' = handed over
   statuses(c: Connection, refs: OpenRef[]): Promise<{ ref: string; status: string }[]>;
 }
@@ -63,7 +70,7 @@ export interface Line { pos_id: string; name: string; qty: number; unit: number;
 // the order's lines as the POS prices them. The full unit price goes with each
 // line, choices included; the choices themselves are written as the line's note.
 // Our VAT comes on top of our prices: a product whose tax the POS adds itself
-// gets the bare price, any other gets it included, so the totals agree.
+// gets the price before that tax, any other gets it included, so the totals agree.
 export function linesOf(c: Connection, o: PosOrder, items: Record<string, string>, spreadDiscount: boolean): Line[] {
   const missing = o.items.filter(i => !items[i.code]).map(i => i.name);
   if (missing.length) throw unmatched([...new Set(missing)]);
@@ -73,7 +80,8 @@ export function linesOf(c: Connection, o: PosOrder, items: Record<string, string
   const tax = o.vat && net > 0 ? 1 + o.vat / net : 1;
   return o.items.map(i => {
     const pos_id = items[i.code], qty = Number(i.quantity) || 1;
-    const total = i.gift ? 0 : Number(i.line_total ?? Number(i.unit_price || 0) * qty) * off * (cat.get(pos_id)?.adds_tax ? 1 : tax);
+    const p = cat.get(pos_id), paid = i.gift ? 0 : Number(i.line_total ?? Number(i.unit_price || 0) * qty) * off * tax;
+    const total = !p?.adds_tax ? paid : p.tax_added ? paid / (1 + p.tax_added / 100) : paid / tax;
     const picks = (i.choices || []).flatMap(x => (x.selected || []).map(s => s.name));
     return { pos_id, name: i.name, qty, unit: total / qty, total, gift: i.gift, note: [picks.join('، '), i.notes, i.gift ? 'هدية' : ''].filter(Boolean).join(' · ') };
   });

@@ -18,7 +18,7 @@ interface Delivery { id: number; endpoint_id: string; event: string; status: str
 // there as it happens (signed, retried), and that system can tell us back
 // what sold out and where an order is. Nobody types an order twice.
 export default function Integrations() {
-  const { tenant, base, can } = useTenant();
+  const { tenant, base, can, shop } = useTenant();
   const t = useT();
   const toast = useToast();
   const { busy, run } = useAction();
@@ -194,7 +194,30 @@ const ok = 'sha256=' + crypto.createHmac('sha256', SECRET).update(rawBody).diges
           </div>
           <div>
             <p className="mb-1 font-medium">API (Authorization: Bearer ew_…)</p>
-            <pre className="overflow-x-auto rounded-lg bg-paper p-3 text-xs leading-relaxed">{`POST ${api}/stock                     {"item_code":"KOFTA","available":false,"branch_code":"zamalek","until":"2026-10-31T05:00:00+02:00"}
+            <pre className="overflow-x-auto rounded-lg bg-paper p-3 text-xs leading-relaxed">{shop ? `# each sale at your till, as it happens or every few minutes
+# the same ref counts once; a return is a minus quantity
+# many at once: {"sales":[ … up to 100 ]}
+POST ${api}/sales
+{"branch_code":"main","ref":"<receipt number>",
+ "lines":[{"barcode":"6221000000017","quantity":2}]}
+
+# or tell us how many are left (then don't send sales)
+# {"available":false} stops selling it online
+# many at once: {"items":[ … up to 200 ]}
+POST ${api}/stock
+{"barcode":"6221000000017","quantity":36,"branch_code":"main"}
+
+# online orders placed or changed since your last ask,
+# if you cannot receive webhooks
+GET  ${api}/orders?since=<until>
+
+# accepted | preparing | ready | out_for_delivery
+# delivered | picked_up | rejected | cancelled
+POST ${api}/orders/<order_no>/status
+{"status":"ready"}
+
+# every product: code, barcodes, name, price, how many are left
+GET  ${api}/menu?branch=<code>` : `POST ${api}/stock                     {"item_code":"KOFTA","available":false,"branch_code":"zamalek","until":"2026-10-31T05:00:00+02:00"}
                                         or {"items":[ … up to 200 ]}
 POST ${api}/orders/<order_no>/status  {"status":"ready","note":"…"}   accepted | preparing | ready | out_for_delivery | delivered | picked_up | rejected | cancelled
 GET  ${api}/orders?since=<until>      what changed since your last ask (for a system that cannot receive webhooks)

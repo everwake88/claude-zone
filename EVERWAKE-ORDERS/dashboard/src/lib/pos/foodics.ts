@@ -1,4 +1,4 @@
-import { byCard, call, cashierNote, linesOf, mode, orderTitle, PosError, r2, type Connection, type Pos, type PosOrder } from './types';
+import { byCard, call, cashierNote, linesOf, mode, orderTitle, PosError, r2, type Connection, type Pos, type PosOrder, type Sale } from './types';
 
 // Foodics, through its marketplace app: the owner signs in to Foodics and
 // allows Everwake (FOODICS_CLIENT_ID / FOODICS_CLIENT_SECRET, from Foodics).
@@ -18,7 +18,7 @@ export async function foodicsToken(code: string, redirect: string): Promise<stri
 const api = (c: Connection, path: string, init: { method?: string; json?: unknown } = {}) => call(`${HOST()}/v5${path}`, { ...init, headers: { authorization: `Bearer ${c.secret}` } });
 async function all<T>(c: Connection, path: string): Promise<T[]> {
   const out: T[] = [];
-  for (let page = 1; page < 60; page++) {
+  for (let page = 1; page <= 85; page++) {                       // 90 calls a minute is their limit
     const r = await api(c, `${path}${path.includes('?') ? '&' : '?'}page=${page}`);
     out.push(...((r.data as T[]) || []));
     const last = Number((r.meta as { last_page?: number } | undefined)?.last_page || 1);
@@ -26,9 +26,11 @@ async function all<T>(c: Connection, path: string): Promise<T[]> {
   }
   return out;
 }
-interface Product { id: string; name: string; name_localized: string | null; description?: string | null; description_localized?: string | null; price: number | null; is_active: boolean; is_ready?: boolean; deleted_at?: string | null;
+interface Product { id: string; name: string; name_localized: string | null; description?: string | null; description_localized?: string | null; barcode?: string | null; selling_method?: number; price: number | null; is_active: boolean; is_ready?: boolean; deleted_at?: string | null;
                     category?: { name: string; name_localized: string | null } | null; tax_group?: { id: string } | null; branches?: { id: string; pivot?: { is_active?: boolean; is_in_stock?: boolean } }[] }
 const AR = /[\u0600-\u06FF]/;
+interface Sold { quantity: number; status?: number; is_ingredients_wasted?: boolean | number; product?: { id: string } | null }
+interface Bill { id: string; reference: string | null; status: number; created_at: string; closed_at: string | null; branch?: { id: string } | null; products?: Sold[]; combos?: { products?: Sold[] }[] }
 
 export const foodics: Pos = {
   async check(c) {
@@ -46,7 +48,8 @@ export const foodics: Pos = {
       const [ar, en] = AR.test(p.name) ? [p.name, p.name_localized] : [p.name_localized || p.name, p.name];
       const taxes = tax.get(p.tax_group?.id || '') || [];
       return { id: p.id, name: ar, name_en: en && en !== ar ? en : null, price: p.price == null ? null : Number(p.price), available: p.is_active, category: p.category?.name_localized || p.category?.name || null,
-               description: p.description_localized || p.description || null, taxes, adds_tax: !c.config.tax_included && taxes.some(t => t.rate > 0) };
+               description: p.description_localized || p.description || null, taxes, adds_tax: !c.config.tax_included && taxes.some(t => t.rate > 0), tax_added: c.config.tax_included ? 0 : taxes.reduce((n, t) => n + t.rate, 0),
+               barcode: p.barcode || null, unit: p.selling_method === 2 ? 'kg' as const : 'piece' as const };
     });
   },
   async send(c, o, items, again) {
@@ -88,6 +91,35 @@ export const foodics: Pos = {
       const at = p.branches?.find(x => x.id === b.id)?.pivot;
       return { pos_id: p.id, place, available: p.is_active && !p.deleted_at && at?.is_active !== false && at?.is_in_stock !== false };
     }));
+  },
+  // Bills in the order of their numbers. A number is given when the bill opens, so the place we keep stops before the
+  // oldest one still open (for a day and a half at most); what is read again after it is recognised by its id.
+  async sales(c): Promise<{ sales: Sale[]; config: Connection['config'] }> {
+    const now = new Date(), utc = (d: Date) => d.toISOString().slice(0, 19).replace('T', ' '), open = (o: Bill) => [1, 2, 8].includes(o.status) && o.created_at > utc(new Date(now.getTime() - 36 * 3600e3));
+    if (!c.config.sales_from) {                                  // the first look: from here on
+      const last = ((await api(c, '/orders?sort=-created_at')).data as Bill[] || []).filter(o => Number(o.reference) > 0), waiting = last.filter(open);
+      return { sales: [], config: { sales_from: utc(now), sales_after: waiting.length ? Math.min(...waiting.map(o => Number(o.reference))) - 1 : Math.max(0, ...last.map(o => Number(o.reference))) } };
+    }
+    const ours = new Map(Object.entries(c.branches).map(([branch, there]) => [there.id, branch])), sales: Sale[] = [];
+    let at = Number(c.config.sales_after || 0), keep = at, held = false;
+    for (let n = 0; n < 40; n++) {
+      const page = (await api(c, `/orders?sort=reference&filter[reference_after]=${at}&include=branch,products.product,combos.products.product`)).data as Bill[] || [];
+      const before = at;
+      for (const o of page) {
+        at = Math.max(at, Number(o.reference) || 0);
+        held ||= open(o);
+        if (!held) keep = at;
+        const branch_id = ours.get(o.branch?.id || '');
+        if (!branch_id || (o.status !== 4 && o.status !== 5) || (o.closed_at || o.created_at) < String(c.config.sales_from)) continue;
+        // 5 = a return: back on the shelf, except what was thrown away. Lines moved to another bill, voided or declined don't count
+        const lines = [...(o.products || []), ...(o.combos || []).flatMap(x => x.products || [])]
+          .filter(l => l.product?.id && l.quantity && ![4, 5, 7].includes(l.status || 0) && !(o.status === 5 && l.is_ingredients_wasted))
+          .map(l => ({ pos_id: l.product!.id, quantity: o.status === 5 ? -Math.abs(l.quantity) : l.quantity }));
+        if (lines.length) sales.push({ ref: o.id, branch_id, lines });
+      }
+      if (at === before) break;
+    }
+    return { sales, config: { sales_after: keep } };
   },
   async statuses(c, refs) {
     const out: { ref: string; status: string }[] = [];

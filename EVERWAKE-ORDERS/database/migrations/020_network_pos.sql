@@ -570,14 +570,25 @@ end $$;
 -- what the dashboard shows (never a key)
 create or replace function everwake.pos_view(p_tenant uuid)
 returns jsonb language plpgsql stable security definer set search_path = everwake, pg_temp as $$
+declare v_shop boolean;
 begin
   perform everwake.require_role(p_tenant, array['owner', 'manager']);
+  -- a supermarket has thousands of products: the page gets how many are matched and the first that are not (pos_catalog has the rest)
+  v_shop := (select kind = 'supermarket' from everwake.tenants where id = p_tenant);
   return coalesce((select jsonb_agg(jsonb_build_object(
       'id', c.id, 'provider', c.provider, 'status', c.status, 'name', c.name, 'config', c.config - 'origin', 'has_key', c.secret_id is not null,
-      'branches', c.branches, 'options', c.options, 'lists', c.lists, 'catalog', c.catalog, 'catalog_at', c.catalog_at,
+      'branches', c.branches, 'options', c.options, 'lists', c.lists, 'catalog', case when v_shop then '[]'::jsonb else c.catalog end, 'catalog_at', c.catalog_at,
+      'products', case when v_shop then (
+        with ours as (select m.code, m.name_ar, m.name_en, m.price, exists (select 1 from everwake.pos_items i where i.connection_id = c.id and i.item_code = m.code) as on_it
+                        from everwake.menu_items m where m.tenant_id = p_tenant and m.is_active)
+        select jsonb_build_object('there', jsonb_array_length(c.catalog), 'ours', count(*), 'matched', count(*) filter (where on_it),
+                 'more', (select count(*) from jsonb_array_elements(c.catalog) x left join (select distinct i.pos_id from everwake.pos_items i where i.connection_id = c.id) m on m.pos_id = x ->> 'id'
+                           where m.pos_id is null and (x ->> 'price')::numeric > 0 and x ->> 'id' <> coalesce(c.options ->> 'charge_id', '')),
+                 'fee', (select x ->> 'name' from jsonb_array_elements(c.catalog) x where x ->> 'id' = c.options ->> 'charge_id' limit 1),
+                 'open', coalesce((select jsonb_agg(to_jsonb(o) - 'on_it' order by o.name_ar) from (select * from ours where not on_it order by name_ar limit 12) o), '[]'::jsonb)) from ours) end,
       'last_ok_at', c.last_ok_at, 'last_error', c.last_error, 'created_at', c.created_at,
-      'items', coalesce((select jsonb_object_agg(i.item_code, jsonb_build_object('pos_id', i.pos_id, 'pos_name', i.pos_name, 'matched', i.matched))
-                           from everwake.pos_items i where i.connection_id = c.id), '{}'::jsonb),
+      'items', case when v_shop then '{}'::jsonb else coalesce((select jsonb_object_agg(i.item_code, jsonb_build_object('pos_id', i.pos_id, 'pos_name', i.pos_name, 'matched', i.matched))
+                           from everwake.pos_items i where i.connection_id = c.id), '{}'::jsonb) end,
       'jobs', jsonb_build_object(
         'sent', (select count(*) from everwake.pos_jobs j where j.connection_id = c.id and j.status = 'sent' and j.created_at > now() - interval '7 days'),
         'waiting', (select count(*) from everwake.pos_jobs j where j.connection_id = c.id and j.status in ('queued', 'sending')),
@@ -612,6 +623,11 @@ begin
          last_error = case when nullif(p ->> 'secret', '') is not null or p ->> 'status' = 'on' then null else x.last_error end,
          next_pull_at = now(), updated_at = now()
    where x.id = c.id returning * into c;
+  -- a supermarket that turns it on rings its sales up there, not on our till page
+  if c.status = 'on' and not v_on then
+    update everwake.tenants set settings = settings || jsonb_build_object('stock', everwake.stock_settings(settings) || '{"cashier": "program"}'::jsonb)
+     where id = p_tenant and kind = 'supermarket';
+  end if;
   return jsonb_build_object('ok', true, 'id', c.id, 'status', c.status);
 end $$;
 
@@ -619,7 +635,8 @@ end $$;
 create or replace function everwake.pos_connection(p_id uuid)
 returns jsonb language sql stable security definer set search_path = everwake, pg_temp as $$
   select jsonb_build_object('id', c.id, 'tenant_id', c.tenant_id, 'provider', c.provider, 'status', c.status, 'config', c.config,
-           'branches', c.branches, 'options', c.options, 'lists', c.lists, 'catalog', c.catalog, 'hook_token', c.hook_token, 'secret', everwake.vault_get(c.secret_id))
+           'branches', c.branches, 'options', c.options, 'lists', c.lists, 'catalog', c.catalog, 'hook_token', c.hook_token, 'secret', everwake.vault_get(c.secret_id),
+           'shop', coalesce((select to_jsonb(t) ->> 'kind' = 'supermarket' from everwake.tenants t where t.id = c.tenant_id), false))   -- (the column comes with 021)
     from everwake.pos_connections c where c.id = p_id
 $$;
 
@@ -807,7 +824,8 @@ returns int language plpgsql security definer set search_path = everwake, pg_tem
 declare n int;
 begin
   update everwake.pos_connections c set next_pull_at = now()
-   where c.status = 'on' and c.next_pull_at < now() + interval '4 minutes 50 seconds'
+   -- (a supermarket's till sells all day long, and a look reads its whole stock: once a minute is enough)
+   where c.status = 'on' and c.next_pull_at < now() + case when exists (select 1 from everwake.tenants t where t.id = c.tenant_id and t.kind = 'supermarket') then interval '4 minutes' else interval '4 minutes 50 seconds' end
      and case when p_token = 'foodics' then c.provider = 'foodics' and c.config ->> 'reference' = p_reference else c.hook_token::text = p_token end;
   get diagnostics n = row_count;
   return n;

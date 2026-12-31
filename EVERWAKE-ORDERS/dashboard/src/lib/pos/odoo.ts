@@ -1,6 +1,6 @@
 import { createHash } from 'node:crypto';
 import { checkHost } from '../public-url';
-import { byCard, call, cashierNote, keyRefused, linesOf, mode, orderTitle, PosError, r2, type Connection, type Pos } from './types';
+import { byCard, call, cashierNote, keyRefused, linesOf, mode, orderTitle, PosError, r2, type Connection, type Pos, type StockRow } from './types';
 
 // Odoo 18 and newer, through its own external API (JSON-RPC): on Odoo's Custom
 // plan, Odoo.sh or your own server. The order lands on the till as an open
@@ -30,6 +30,38 @@ async function rpc(c: Connection, service: string, method: string, args: unknown
 const run = <T = Row[]>(c: Connection, model: string, method: string, args: unknown[], kw: Record<string, unknown> = {}) =>
   rpc(c, 'object', 'execute_kw', [c.config.db, c.config.uid, c.secret, model, method, args, kw]) as Promise<T>;
 const read = (c: Connection, model: string, domain: unknown[], fields: string[], more: Record<string, unknown> = {}) => run(c, model, 'search_read', [domain], { fields, ...more });
+
+const added = (taxes: Row[]) => {
+  const on = taxes.filter(t => Number(t.amount) > 0 && !t.price_include);
+  return { adds_tax: on.length > 0, tax_added: on.every(t => t.amount_type === 'percent') ? on.reduce((n, t) => n + Number(t.amount), 0) : 0 };
+};
+
+// How many are left where each branch's till takes its goods from. An open bill has not touched Odoo's stock yet, and a
+// company may have it move only when the till closes: both are taken off here. (Our own orders there are open bills too.)
+async function shelves(c: Connection, ids: number[]): Promise<StockRow[]> {
+  const all = { context: { active_test: false } };
+  const tills = await read(c, 'pos.config', [], ['picking_type_id'], all);
+  const kinds = await read(c, 'stock.picking.type', [['id', 'in', tills.map(t => (t.picking_type_id as [number, string] | false) || [0]).map(x => x[0])]], ['default_location_src_id'], all);
+  const from = new Map(kinds.map(k => [k.id, (k.default_location_src_id as [number, string] | false) || null]));
+  const place = new Map(tills.map(t => [t.id, from.get((t.picking_type_id as [number, string] | false) ? (t.picking_type_id as [number, string])[0] : 0)?.[0]]));
+  const out: StockRow[] = [];
+  for (const where of new Set(Object.values(c.branches).map(b => place.get(Number(b.id))))) {
+    if (!where) continue;
+    const branches = Object.entries(c.branches).filter(([, b]) => place.get(Number(b.id)) === where).map(([k]) => k);
+    const waiting = new Map<number, number>();
+    const lines = await read(c, 'pos.order.line', [['order_id.session_id.state', '!=', 'closed'], ['order_id.config_id', 'in', [...place].filter(([, l]) => l === where).map(([t]) => t)],
+      ['order_id.state', 'in', ['draft', 'paid', 'done', 'invoiced']], ['order_id.picking_ids', '=', false]], ['product_id', 'qty']);
+    for (const l of lines) { const p = (l.product_id as [number, string])[0]; waiting.set(p, (waiting.get(p) || 0) + Number(l.qty)); }
+    for (let i = 0; i < ids.length; i += 2000) {
+      const rows = await read(c, 'product.product', [['id', 'in', ids.slice(i, i + 2000)]], ['available_in_pos', 'sale_ok', 'active', 'is_storable', 'qty_available'], { context: { active_test: false, location: where } });
+      for (const p of rows) {
+        const off = !p.active || !p.available_in_pos || !p.sale_ok, quantity = p.is_storable ? Math.round((Number(p.qty_available) - (waiting.get(p.id) || 0)) * 1000) / 1000 : null;
+        for (const b of branches) out.push({ pos_id: String(p.id), place: b, quantity, off, available: !off });
+      }
+    }
+  }
+  return out;
+}
 
 export const odoo: Pos = {
   async check(c) {
@@ -64,20 +96,21 @@ export const odoo: Pos = {
   async catalog(c) {
     const [rows, ar] = await Promise.all(['en_US', 'ar_001'].map(async lang => {
       const out: Row[] = [];
-      for (let offset = 0; offset < 5000; offset += 500) {
+      for (let offset = 0; offset < 20000; offset += 1000) {
         const page = await read(c, 'product.product', [['available_in_pos', '=', true], ['sale_ok', '=', true]],
-          ['display_name', 'lst_price', 'pos_categ_ids', 'taxes_id', 'description_sale'], { offset, limit: 500, order: 'id', context: { lang, display_default_code: false } }).catch(e => { if (lang === 'en_US') throw e; return []; });
+          ['display_name', 'lst_price', 'pos_categ_ids', 'taxes_id', 'description_sale', 'barcode', 'to_weight'], { offset, limit: 1000, order: 'id', context: { lang, display_default_code: false } }).catch(e => { if (lang === 'en_US') throw e; return []; });
         out.push(...page);
-        if (page.length < 500) break;
+        if (page.length < 1000) break;
       }
       return out;
     }));
-    const [cats, taxes] = await Promise.all([read(c, 'pos.category', [], ['name']), read(c, 'account.tax', [['type_tax_use', '=', 'sale']], ['price_include', 'amount'])]);
+    const [cats, taxes] = await Promise.all([read(c, 'pos.category', [], ['name']), read(c, 'account.tax', [['type_tax_use', '=', 'sale']], ['price_include', 'amount', 'amount_type'])]);
     const cat = new Map(cats.map(x => [x.id, String(x.name)])), tax = new Map(taxes.map(x => [x.id, x])), arabic = new Map(ar.map(x => [x.id, String(x.display_name)]));
     return rows.map(p => {
       const en = String(p.display_name), name = arabic.get(p.id) || en, mine = (p.taxes_id as number[]).map(t => tax.get(t)).filter((t): t is Row => !!t);
       return { id: String(p.id), name, name_en: en === name ? null : en, price: Number(p.lst_price), available: true, category: cat.get((p.pos_categ_ids as number[])[0]) || null,
-               description: (p.description_sale as string) || null, adds_tax: mine.some(t => Number(t.amount) > 0 && !t.price_include), taxes: (p.taxes_id as number[]).map(id => ({ id: String(id), rate: Number(tax.get(id)?.amount || 0) })) };
+               description: (p.description_sale as string) || null, ...added(mine), barcode: (p.barcode as string) || null, unit: p.to_weight ? 'kg' as const : 'piece' as const,
+               taxes: (p.taxes_id as number[]).map(id => ({ id: String(id), rate: Number(tax.get(id)?.amount || 0) })) };
     });
   },
 
@@ -134,11 +167,13 @@ export const odoo: Pos = {
     await run(c, 'pos.order', 'write', [[o.id], { state: 'cancel' }]);
   },
 
-  // Odoo keeps selling at zero stock; the switch in the settings is for those who count it
+  // Odoo keeps selling at zero stock; the switch in the settings is for those who count it.
+  // A supermarket always gets the numbers, each branch from the shelf its till sells from.
   async stock(c) {
     const has = await run<Record<string, unknown>>(c, 'product.product', 'fields_get', [['is_storable', 'qty_available']], { attributes: ['type'] });
     const counted = 'is_storable' in has && 'qty_available' in has;
     const ids = c.catalog.map(x => Number(x.id));
+    if (c.shop && counted) return shelves(c, ids);
     const rows = ids.length ? await read(c, 'product.product', [['id', 'in', ids]], ['available_in_pos', 'sale_ok', ...(counted ? ['is_storable', 'qty_available'] : [])], { context: { active_test: false } }) : [];
     return rows.map(p => ({ pos_id: String(p.id), place: null, available: !!p.available_in_pos && !!p.sale_ok && !(counted && p.is_storable && Number(p.qty_available) <= 0) }));
   },

@@ -2383,4 +2383,12 @@ export const AR: Record<string, string> = {
   "Product photos": "صور الأصناف",
   "A first order from your own phone": "أول طلب من موبايلك",
   "Your shop": "محلك",
+  "{n} products brought in": "اتضاف {n} صنف",
+  "And {n} more after these.": "وكمان {n} بعد دول.",
+  "Bring in the {n} other products there": "هات باقي الأصناف اللي هناك ({n})",
+  "What {who} sells comes off the stock here within five minutes. Enter deliveries and counts here, on the Stock page.": "كل بيعة على {who} بتنقص من المخزن هنا في خلال خمس دقايق. التوريد والجرد بيتسجلوا هنا في صفحة المخزن.",
+  "The stock here is the stock in {who}, within five minutes. Enter deliveries and counts there.": "المخزن هنا هو نفسه مخزن {who}، بيتحدث في خلال خمس دقايق. التوريد والجرد بيتسجلوا هناك.",
+  "Use the prices in {who}": "امشي على أسعار {who}",
+  "A price you change there changes here within three hours, or at once with “Update”.": "السعر اللي تغيره هناك بيتغير هنا في خلال 3 ساعات، أو على طول لو دوست «حدّث».",
+  "More than 20,000 products at once. Bring them in from Excel sheets": "أكتر من 20,000 صنف مرة واحدة. ضيفهم من شيتات Excel",
 };

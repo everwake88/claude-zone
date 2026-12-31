@@ -7,15 +7,15 @@ import { byCard, call, cashierNote, linesOf, mode, orderTitle, PosError, r2, typ
 const api = (c: Connection, path: string, json?: unknown) => call(`${process.env.LOYVERSE_API_URL || 'https://api.loyverse.com/v1.0'}${path}`, { json, headers: { authorization: `Bearer ${c.secret}` } });
 async function all<T>(c: Connection, path: string, key: string): Promise<T[]> {
   const out: T[] = [];
-  for (let cursor = '', n = 0; n < 40; n++) {
+  for (let cursor = '', n = 0; n < 200; n++) {
     const r = await api(c, `${path}${path.includes('?') ? '&' : '?'}limit=250${cursor ? `&cursor=${encodeURIComponent(cursor)}` : ''}`);
     out.push(...((r[key] as T[]) || []));
     if (!(cursor = String(r.cursor || ''))) break;
   }
   return out;
 }
-interface Item { id: string; item_name: string; description?: string; category_id?: string; track_stock?: boolean; tax_ids?: string[];
-                 variants: { variant_id: string; option1_value?: string; option2_value?: string; option3_value?: string; default_price?: number | null; stores?: { store_id: string; available_for_sale?: boolean }[] }[] }
+interface Item { id: string; item_name: string; description?: string; category_id?: string; track_stock?: boolean; sold_by_weight?: boolean; tax_ids?: string[];
+                 variants: { variant_id: string; option1_value?: string; option2_value?: string; option3_value?: string; barcode?: string | null; default_price?: number | null; stores?: { store_id: string; available_for_sale?: boolean }[] }[] }
 const items = (c: Connection) => all<Item>(c, '/items', 'items');
 
 export const loyverse: Pos = {
@@ -27,10 +27,13 @@ export const loyverse: Pos = {
   },
   async catalog(c) {
     const [list, cats, taxes] = await Promise.all([items(c), all<{ id: string; name: string }>(c, '/categories', 'categories'), all<{ id: string; type: string; rate: number }>(c, '/taxes', 'taxes')]);
-    const cat = new Map(cats.map(x => [x.id, x.name])), adds = new Set(taxes.filter(t => t.type === 'ADDED' && t.rate > 0).map(t => t.id));
-    return list.flatMap(i => i.variants.map(v => ({
+    const cat = new Map(cats.map(x => [x.id, x.name])), adds = new Map(taxes.filter(t => t.type === 'ADDED' && t.rate > 0).map(t => [t.id, Number(t.rate)]));
+    return list.flatMap(i => i.variants.map(v => {
+      const added = (i.tax_ids || []).reduce((n, t) => n + (adds.get(t) || 0), 0);
+      return {
       id: v.variant_id, name: [i.item_name, [v.option1_value, v.option2_value, v.option3_value].filter(Boolean).join(' / ')].filter(Boolean).join(' '),
-      price: v.default_price ?? null, available: true, category: cat.get(i.category_id || '') || null, description: i.description?.replace(/<[^>]+>/g, ' ').trim() || null, adds_tax: (i.tax_ids || []).some(t => adds.has(t)) })));
+      price: v.default_price ?? null, available: true, category: cat.get(i.category_id || '') || null, description: i.description?.replace(/<[^>]+>/g, ' ').trim() || null, adds_tax: added > 0, tax_added: added,
+      barcode: v.barcode || null, unit: i.sold_by_weight ? 'kg' as const : 'piece' as const }; }));
   },
   async send(c, o, map, again) {
     // the last try may have got through before the line dropped
@@ -58,7 +61,8 @@ export const loyverse: Pos = {
     const ours = Object.entries(c.branches);
     return list.flatMap(i => i.variants.flatMap(v => ours.map(([place, b]) => {
       const at = v.stores?.find(s => s.store_id === b.id);
-      return { pos_id: v.variant_id, place, available: at?.available_for_sale !== false && !(i.track_stock && (left.get(`${v.variant_id}:${b.id}`) ?? 1) <= 0) };
+      const off = at?.available_for_sale === false, n = i.track_stock ? left.get(`${v.variant_id}:${b.id}`) ?? null : null;
+      return { pos_id: v.variant_id, place, quantity: n, off, available: !off && !(n != null && n <= 0) };
     })));
   },
   async statuses() { return []; }       // a receipt is already finished

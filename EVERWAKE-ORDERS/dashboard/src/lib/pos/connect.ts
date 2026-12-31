@@ -39,10 +39,11 @@ export async function connect(tenant: string, provider: Provider, given: { confi
   const options = { ...(!c.options.pay_cash || !still(c.options.pay_cash) ? { pay_cash: pays.find(p => p.cash)?.id || '' } : {}),
                     ...(!c.options.pay_card || !still(c.options.pay_card) ? { pay_card: (pays.find(p => !p.cash && /online|اونلاين|أونلاين|card|visa|فيزا|بطاق|كارت/i.test(p.name)) || pays.find(p => !p.cash))?.id || '' } : {}) };
   const { data, error } = await db.rpc('pos_save', { p_tenant: tenant, p: { provider, name: me.name, secret: given.secret || null, catalog, lists: me.lists, branches, options,
-                                                                            config: { ...c.config, ...(given.origin ? { origin: given.origin } : {}) } } });
+                                                                            config: { ...c.config, catalog_read: Date.now(), ...(given.origin ? { origin: given.origin } : {}) } } });
   if (error) throw new Error(error.message);
   const id = (data as { id: string }).id;
   const { data: m } = await db.rpc('pos_match', { p_id: id });
+  if (had?.shop && had.options.prices !== false) await db.rpc('pos_prices', { p_id: id });
   return { id, name: me.name, matched: (m as { matched: number }).matched };
 }
 

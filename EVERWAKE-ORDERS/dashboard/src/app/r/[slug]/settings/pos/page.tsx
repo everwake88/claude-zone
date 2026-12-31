@@ -9,6 +9,7 @@ import { useTenant } from '@/components/tenant';
 import { money, timeAgo } from '@/lib/format';
 import { useLang, useT } from '@/lib/i18n';
 import type { CatalogItem, Lists, Named, Options, Provider } from '@/lib/pos/types';
+import { stockChanged } from '@/lib/shop';
 import { sb } from '@/lib/supabase/client';
 import type { Branch } from '@/lib/types';
 
@@ -18,8 +19,10 @@ interface View {
   branches: Record<string, Named>; options: Options; lists: Lists; catalog: CatalogItem[]; catalog_at: string | null; last_ok_at: string | null; last_error: string | null;
   items: Record<string, { pos_id: string; pos_name: string; matched: 'auto' | 'hand' }>;
   jobs: { sent: number; waiting: number; failed: number; recent: Job[] };
+  // a supermarket's thousands of products, counted: there, here, matched, there but not here; and the first unmatched ones
+  products: { there: number; ours: number; matched: number; more: number; fee: string | null; open: Dish[] } | null;
 }
-interface Dish { code: string; name_ar: string; name_en: string | null; price: number | null; orderable: boolean }
+interface Dish { code: string; name_ar: string; name_en: string | null; price: number | null; orderable?: boolean }
 type T = ReturnType<typeof useT>;
 
 const NAME: Record<Provider, string> = { foodics: 'Foodics', odoo: 'Odoo', loyverse: 'Loyverse' };
@@ -36,7 +39,7 @@ const say = (t: T, msg: string) => { const i = msg.indexOf(': '); return i < 0 ?
 // are its owner's to say (which branch, which product, how payments are named);
 // everything else happens on its own. Each choice saves as it is made.
 export default function PosSettings() {
-  const { tenant, base, can } = useTenant();
+  const { tenant, base, can, shop } = useTenant();
   const { t } = useLang();
   const router = useRouter();
   const params = useSearchParams();
@@ -56,11 +59,11 @@ export default function PosSettings() {
     if (!can.edit) return;
     void load();
     sb().from('branches').select('*').eq('tenant_id', tenant.id).eq('is_active', true).order('sort').then(({ data }) => setBranches((data || []) as Branch[]));
-    sb().from('menu_items').select('code, name_ar, name_en, price, orderable').eq('tenant_id', tenant.id).eq('is_active', true).order('sort').then(({ data }) => setDishes(((data || []) as Dish[]).filter(d => d.orderable)));
+    if (!shop) sb().from('menu_items').select('code, name_ar, name_en, price, orderable').eq('tenant_id', tenant.id).eq('is_active', true).order('sort').then(({ data }) => setDishes(((data || []) as Dish[]).filter(d => d.orderable)));
     fetch('/api/pos/connect').then(r => r.json()).then(j => setFoodics(!!j.foodics)).catch(() => null);
     const tick = setInterval(() => { if (document.visibilityState === 'visible') void load(); }, 20000);
     return () => clearInterval(tick);
-  }, [load, tenant.id, can.edit]);
+  }, [load, tenant.id, can.edit, shop]);
   // back from signing in to Foodics
   useEffect(() => {
     const ok = params.get('connected'), bad = params.get('error');
@@ -185,7 +188,8 @@ function KeyForm({ provider, tenant, was, cancel, done }: { provider: 'odoo' | '
 // ---- one that is connected ----------------------------------------------------------
 
 function Connected({ v, branches, dishes, load, base, more }: { v: View; branches: Branch[]; dishes: Dish[]; load: () => Promise<void>; base: string; more: ReactNode }) {
-  const { tenant } = useTenant();
+  const { tenant, stock: shelf, setStock } = useTenant();
+  const toast = useToast();
   const { t, lang } = useLang();
   const router = useRouter();
   const { busy, run } = useAction();
@@ -197,6 +201,7 @@ function Connected({ v, branches, dishes, load, base, more }: { v: View; branche
   const act = (body: Record<string, unknown>, done?: string) => run(async () => {
     try { await post(`/api/pos/${v.id}`, body); } catch (e) { throw new Error(say(t, e instanceof Error ? e.message : String(e))); }
     await load();
+    return true;
   }, done);
   const rpc = (fn: string, args: Record<string, unknown>, done?: string) => run(async () => {
     const { data, error } = await sb().rpc(fn, args);
@@ -208,14 +213,21 @@ function Connected({ v, branches, dishes, load, base, more }: { v: View; branche
 
   const places = v.lists.places || [], pays = v.lists.payments || [], charges = v.lists.charges || [];
   const linked = branches.filter(b => v.branches[b.id]).length;
-  const open = dishes.filter(d => !v.items[d.code]);
-  const shown = all ? dishes : open.slice(0, 12);
+  const P = v.products, total = P ? P.ours : dishes.length, there = P ? P.there : v.catalog.length;
+  const missing = P ? P.ours - P.matched : dishes.filter(d => !v.items[d.code]).length;
+  const shown = P ? P.open : all ? dishes : dishes.filter(d => !v.items[d.code]).slice(0, 12);
+  // a supermarket's products are read only when one is being chosen
+  const [full, setFull] = useState<CatalogItem[] | null>(null);
+  const pick = (d: Dish | 'fee') => { setPicking(d); if (P && !full) sb().rpc('pos_catalog', { p_id: v.id }).then(({ data }) => setFull((data || []) as CatalogItem[])); };
   const price = (p: number | null) => (p == null ? '' : money(p, tenant.currency_symbol));
-  const feeName = v.provider === 'foodics' ? charges.find(c => c.id === v.options.charge_id)?.name : v.catalog.find(c => c.id === v.options.charge_id)?.name;
+  const feeName = v.provider === 'foodics' ? charges.find(c => c.id === v.options.charge_id)?.name : P ? P.fee : v.catalog.find(c => c.id === v.options.charge_id)?.name;
   const stock = v.options.stock ?? v.provider === 'foodics';
-  const ready = linked > 0 && open.length === 0;
+  const ready = linked > 0 && missing === 0;
 
-  const turn = (on: boolean) => act({ action: 'save', status: on ? 'on' : 'off' }, on ? t('On: new orders go to {who} from now', { who }) : t('Off: orders stay in Everwake only'));
+  const turn = async (on: boolean) => {
+    const ok = await act({ action: 'save', status: on ? 'on' : 'off' }, on ? t('On: new orders go to {who} from now', { who }) : t('Off: orders stay in Everwake only'));
+    if (ok && on && P) setStock({ ...shelf, cashier: 'program' });          // its sales are rung up there from now on
+  };
   const retry = (j: Job) => run(async () => {
     const { error } = await sb().rpc('pos_retry', { p_job: j.id });
     if (error) throw new Error(error.message);
@@ -224,6 +236,7 @@ function Connected({ v, branches, dishes, load, base, more }: { v: View; branche
   }, t('Sending it again'));
   const asMenu = () => run(async () => {
     const r = await post(`/api/pos/${v.id}`, { action: 'menu' }).catch(e => { throw new Error(say(t, (e as Error).message)); });
+    if (P) { toast(t('{n} products brought in', { n: r.count || 0 })); stockChanged(); return load(); }
     router.push(`${base}/menu/import?import=${r.id}`);
   });
   const remove = () => { if (confirm(t('Disconnect {who}? Orders stop going there, and the matches are deleted.', { who }))) void rpc('pos_remove', { p_id: v.id }, t('Disconnected')); };
@@ -246,7 +259,7 @@ function Connected({ v, branches, dishes, load, base, more }: { v: View; branche
           <p className="text-sm text-ink">{v.jobs.sent ? t('Orders sent there in the last 7 days: {n}.', { n: v.jobs.sent }) : v.provider === 'loyverse' ? t('Waiting for the next order. It goes there once it is handed over.') : t('Waiting for the next order. It goes there the moment it is placed.')}
             {v.last_ok_at && <span className="text-muted"> {t('It last answered {ago}.', { ago: timeAgo(v.last_ok_at) })}</span>}</p>
         ) : (
-          <p className="text-sm text-ink">{!linked ? t('First, choose which branch is which below.') : ready ? t('Everything is matched. Switch it on when you are ready.') : t('Match the {n} dishes below, then switch it on. An order with a dish that has no product cannot go through.', { n: open.length })}</p>
+          <p className="text-sm text-ink">{!linked ? t('First, choose which branch is which below.') : ready ? t('Everything is matched. Switch it on when you are ready.') : t('Match the {n} dishes below, then switch it on. An order with a dish that has no product cannot go through.', { n: missing })}</p>
         )}
         {v.jobs.recent.length > 0 && (
           <ul className="mt-4 divide-y divide-hairline/70 border-t border-hairline/70 text-sm" aria-label={t('Latest orders')}>
@@ -282,13 +295,13 @@ function Connected({ v, branches, dishes, load, base, more }: { v: View; branche
       </Card>
 
       <Card title={t('Dishes and their products')} action={<Button size="sm" variant="ghost" busy={busy} onClick={() => act({ action: 'refresh' }, t('Products updated'))}><RefreshCw className="size-3.5" aria-hidden /> {t('Update')}</Button>}>
-        {dishes.length === 0 ? (
+        {total === 0 ? (
           <div className="text-sm">
-            <p className="text-ink">{t('Your menu here is empty. Bring in the {n} products from {who}, check them, and publish.', { n: v.catalog.length, who })}</p>
-            <Button variant="gold" className="mt-3" busy={busy} disabled={!v.catalog.length} onClick={asMenu}>{t('Bring them in as my menu')}</Button>
+            <p className="text-ink">{t('Your menu here is empty. Bring in the {n} products from {who}, check them, and publish.', { n: there, who })}</p>
+            <Button variant="gold" className="mt-3" busy={busy} disabled={!there} onClick={asMenu}>{t('Bring them in as my menu')}</Button>
           </div>
         ) : <>
-          <p className="text-sm text-ink">{open.length ? t('{a} of {b} dishes have their product. These don’t yet:', { a: dishes.length - open.length, b: dishes.length }) : t('All {n} dishes have their product.', { n: dishes.length })}</p>
+          <p className="text-sm text-ink">{missing ? t('{a} of {b} dishes have their product. These don’t yet:', { a: total - missing, b: total }) : t('All {n} dishes have their product.', { n: total })}</p>
           {shown.length > 0 && (
             <ul className="mt-3 divide-y divide-hairline/70 border-y border-hairline/70 text-sm">
               {shown.map(d => {
@@ -297,16 +310,18 @@ function Connected({ v, branches, dishes, load, base, more }: { v: View; branche
                   <li key={d.code} className="flex flex-wrap items-center gap-x-3 gap-y-1.5 py-2.5">
                     <span className="min-w-0 flex-1 basis-40"><span className="font-medium text-ink">{nm(d)}</span> <span className="text-xs tabular-nums text-muted">{price(d.price)}</span></span>
                     {m && <span className="min-w-0 truncate text-muted"><bdi>{m.pos_name}</bdi></span>}
-                    <Button size="sm" variant={m ? 'ghost' : 'outline'} disabled={busy} onClick={() => setPicking(d)} aria-label={t('Choose the product for {dish}', { dish: nm(d) })}>{m ? t('Change') : t('Choose the product')}</Button>
+                    <Button size="sm" variant={m ? 'ghost' : 'outline'} disabled={busy} onClick={() => pick(d)} aria-label={t('Choose the product for {dish}', { dish: nm(d) })}>{m ? t('Change') : t('Choose the product')}</Button>
                   </li>
                 );
               })}
             </ul>
           )}
           <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-2 text-sm">
-            {(all || dishes.length > shown.length) && <button type="button" onClick={() => setAll(!all)} aria-expanded={all} className="font-medium text-gold-ink hover:underline">{all ? t('Show only the ones without a product') : t('Show all {n} dishes', { n: dishes.length })}</button>}
-            <button type="button" onClick={asMenu} disabled={busy || !v.catalog.length} className="font-medium text-gold-ink hover:underline disabled:opacity-50">{t('Add its other products to my menu')}</button>
-            <span className="text-xs text-muted sm:ms-auto">{t('{n} products there, read {ago}', { n: v.catalog.length, ago: timeAgo(v.catalog_at) })}</span>
+            {P && missing > shown.length && <span className="text-muted">{t('And {n} more after these.', { n: missing - shown.length })}</span>}
+            {!P && (all || dishes.length > shown.length) && <button type="button" onClick={() => setAll(!all)} aria-expanded={all} className="font-medium text-gold-ink hover:underline">{all ? t('Show only the ones without a product') : t('Show all {n} dishes', { n: dishes.length })}</button>}
+            {P ? P.more > 0 && <Button size="sm" variant="outline" busy={busy} onClick={asMenu}>{t('Bring in the {n} other products there', { n: P.more })}</Button>
+              : <button type="button" onClick={asMenu} disabled={busy || !v.catalog.length} className="font-medium text-gold-ink hover:underline disabled:opacity-50">{t('Add its other products to my menu')}</button>}
+            <span className="text-xs text-muted sm:ms-auto">{t('{n} products there, read {ago}', { n: there, ago: timeAgo(v.catalog_at) })}</span>
           </div>
         </>}
       </Card>
@@ -339,7 +354,7 @@ function Connected({ v, branches, dishes, load, base, more }: { v: View; branche
               <p><span className="text-sm font-medium text-ink">{t('The delivery fee goes in as')}</span></p>
               <div className="mt-1.5 flex min-h-10 flex-wrap items-center gap-2 text-sm">
                 <span className={feeName ? 'text-ink' : 'text-muted'}>{feeName ? <bdi>{feeName}</bdi> : t('Only written in the note')}</span>
-                <Button size="sm" variant="outline" disabled={busy} onClick={() => setPicking('fee')}>{feeName ? t('Change') : t('Choose a product')}</Button>
+                <Button size="sm" variant="outline" disabled={busy} onClick={() => pick('fee')}>{feeName ? t('Change') : t('Choose a product')}</Button>
                 {feeName && <Button size="sm" variant="ghost" disabled={busy} onClick={() => opt({ charge_id: '' })}>{t('Remove it')}</Button>}
               </div>
               <p className="mt-1 text-xs text-muted">{t('Make a product called “Delivery” there, then choose it, so its total equals ours.')}</p>
@@ -348,8 +363,12 @@ function Connected({ v, branches, dishes, load, base, more }: { v: View; branche
         </div>
         <fieldset disabled={busy} className="mt-5 space-y-1.5 border-t border-hairline/70 pt-4">
           <legend className="sr-only">{t('What comes back from there')}</legend>
-          <Tick checked={stock} onChange={x => opt({ stock: x })} label={t('Sold out there means sold out here')}
-            hint={v.provider === 'foodics' ? t('Within five minutes, on WhatsApp, the QR menu and your online page. It comes back the same way.') : t('Only if you count stock there: a product with none left stops being sold here, within five minutes.')} />
+          {P && <p className="pb-2 text-sm leading-relaxed text-ink">{v.provider === 'foodics'
+            ? t('What {who} sells comes off the stock here within five minutes. Enter deliveries and counts here, on the Stock page.', { who })
+            : t('The stock here is the stock in {who}, within five minutes. Enter deliveries and counts there.', { who })}</p>}
+          {P && <Tick checked={v.options.prices !== false} onChange={x => opt({ prices: x })} label={t('Use the prices in {who}', { who })} hint={t('A price you change there changes here within three hours, or at once with “Update”.')} />}
+          {(!P || v.provider === 'foodics') && <Tick checked={stock} onChange={x => opt({ stock: x })} label={t('Sold out there means sold out here')}
+            hint={v.provider === 'foodics' ? t('Within five minutes, on WhatsApp, the QR menu and your online page. It comes back the same way.') : t('Only if you count stock there: a product with none left stops being sold here, within five minutes.')} />}
           {v.provider !== 'loyverse' && <Tick checked={v.options.status !== false} onChange={x => opt({ status: x })} label={t('Follow the order there')}
             hint={v.provider === 'foodics' ? t('When the kitchen or the driver moves it in Foodics, it moves here and the customer is told.') : t('When the cashier closes or cancels it in Odoo, it changes here and the customer is told.')} />}
         </fieldset>
@@ -362,7 +381,7 @@ function Connected({ v, branches, dishes, load, base, more }: { v: View; branche
       </div>
 
       <Picker open={!!picking} title={picking === 'fee' ? t('Which product is the delivery fee?') : picking ? t('Which product is “{dish}”?', { dish: nm(picking) }) : ''}
-        near={picking === 'fee' ? 'توصيل delivery' : picking ? `${picking.name_ar} ${picking.name_en || ''}` : ''} products={v.catalog} price={price}
+        near={picking === 'fee' ? 'توصيل delivery' : picking ? `${picking.name_ar} ${picking.name_en || ''}` : ''} products={P ? full : v.catalog} price={price}
         now={picking === 'fee' ? v.options.charge_id : picking ? v.items[picking.code]?.pos_id : undefined} onClose={() => setPicking(null)}
         onPick={p => {
           const d = picking; setPicking(null);
@@ -380,7 +399,7 @@ const words = (s: string) => plain(s).split(/[^\p{L}\p{N}]+/u).filter(w => w.len
 
 // the closest names first, and a search for the rest
 function Picker({ open, title, near, products, now, price, onPick, onClose }: {
-  open: boolean; title: string; near: string; products: CatalogItem[]; now?: string; price: (p: number | null) => string; onPick: (p: CatalogItem | null) => void; onClose: () => void;
+  open: boolean; title: string; near: string; products: CatalogItem[] | null; now?: string; price: (p: number | null) => string; onPick: (p: CatalogItem | null) => void; onClose: () => void;
 }): ReactNode {
   const t = useT();
   const [q, setQ] = useState('');
@@ -392,7 +411,7 @@ function Picker({ open, title, near, products, now, price, onPick, onClose }: {
     return () => window.removeEventListener('keydown', esc);
   }, [open, onClose]);
   const found = useMemo(() => {
-    if (!open) return [];
+    if (!open || !products) return [];
     const text = (p: CatalogItem) => plain(`${p.name} ${p.name_en || ''}`);
     if (q.trim()) { const ask = words(q).length ? words(q) : [plain(q.trim())]; return products.filter(p => ask.every(w => text(p).includes(w))); }
     const like = words(near), score = (p: CatalogItem) => like.reduce((n, w) => n + (text(p).includes(w) ? w.length : 0), 0);
@@ -405,7 +424,7 @@ function Picker({ open, title, near, products, now, price, onPick, onClose }: {
         <Search className="pointer-events-none absolute start-3 top-3 size-4 text-muted" aria-hidden />
         <Input autoFocus className="ps-9" value={q} onChange={e => setQ(e.target.value)} placeholder={t('Search the products')} />
       </label>
-      <ul className="-mx-2 mt-3 max-h-[48dvh] overflow-y-auto overscroll-contain">
+      {!products ? <Spinner /> : <ul className="-mx-2 mt-3 max-h-[48dvh] overflow-y-auto overscroll-contain">
         {found.slice(0, 60).map(p => (
           <li key={p.id}>
             <button type="button" onClick={() => onPick(p)} aria-current={p.id === now ? 'true' : undefined}
@@ -417,7 +436,7 @@ function Picker({ open, title, near, products, now, price, onPick, onClose }: {
         ))}
         {!found.length && <li className="px-3 py-6 text-center text-sm text-muted">{t('No product with this name. If it is new there, press “Update” first.')}</li>}
         {found.length > 60 && <li className="px-3 py-2 text-xs text-muted">{t('{n} more: write part of the name.', { n: found.length - 60 })}</li>}
-      </ul>
+      </ul>}
     </Modal>
   );
 }

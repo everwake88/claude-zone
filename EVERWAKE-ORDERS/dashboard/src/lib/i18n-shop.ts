@@ -137,7 +137,9 @@ export const SHOP: Record<string, [en: string, ar: string]> = {
   "Match the {n} dishes below, then switch it on. An order with a dish that has no product cannot go through.": ["Match the {n} products below, then switch it on. An order with a product that is not matched cannot go through.", "اربط الأصناف الناقصة تحت ({n}) وبعدها شغله. الطلب اللي فيه صنف مش مربوط مش هيعدي."],
   "Show all {n} dishes": ["Show all {n} products", "وريني كل الأصناف ({n})"],
   "When the kitchen or the driver moves it in Foodics, it moves here and the customer is told.": ["When someone moves it in Foodics, it moves here and the customer is told.", "لما حد يحركه في فودكس، بيتحرك هنا والعميل بيتبلغ."],
-  "Within five minutes, on WhatsApp, the QR menu and your online page. It comes back the same way.": ["Within five minutes, on your ordering page. It comes back the same way.", "في خلال خمس دقايق، على صفحة الطلب. وبيرجع بنفس الطريقة."],
+  "Within five minutes, on WhatsApp, the QR menu and your online page. It comes back the same way.": ["A product marked out of stock there stops being sold on your ordering page within the hour. It comes back the same way.", "الصنف اللي يتعلم هناك إنه خلص بيقف على صفحة الطلب في خلال ساعة، وبيرجع بنفس الطريقة."],
+  "Switch it on. From then on every order from WhatsApp, QR and online is written there with its notes, and nobody types it twice.": ["Switch it on. From then on every online order is written there, and everything the till sells comes off the stock here.", "شغله. من ساعتها كل طلب أونلاين بيتكتب هناك لوحده، وكل حاجة تتباع على الكاشير بتنقص من المخزن هنا."],
+  "Every product there is on your menu already": ["Every product there is here already", "كل الأصناف اللي هناك موجودة هنا"],
   "Your menu here is empty. Bring in the {n} products from {who}, check them, and publish.": ["You have no products here yet. Bring in the {n} products from {who}, with their barcodes and prices.", "مفيش أصناف هنا لسه. هات أصناف {who} ({n})، بالباركود والأسعار بتاعتها."],
   "{a} of {b} dishes have their product. These don’t yet:": ["{a} of {b} products are matched. These are not yet:", "{a} من {b} صنف مربوطين. الناقص:"],
 
@@ -196,4 +198,7 @@ export const SHOP: Record<string, [en: string, ar: string]> = {
   "{n} products in the sheet": ["{n#1 product|# products} in the sheet", "{n#صنف واحد|صنفين|# أصناف|# صنف} في الشيت"],
   "{n} products have no price: customers can’t order them until you write it.": ["{n#1 product has|# products have} no price: customers can’t order without one.", "{n#صنف واحد|صنفين|# أصناف|# صنف} من غير سعر: العملاء مش هيعرفوا يطلبوهم غير لما تكتبه."],
   "{n} products have no barcode: find them by name at the till.": ["{n#1 product has|# products have} no barcode: search by name at the till.", "{n#صنف واحد|صنفين|# أصناف|# صنف} من غير باركود: دور عليهم بالاسم على الكاشير."],
+  "{n} products brought in": ["{n#1 product|# products} brought in", "اتضاف {n#صنف واحد|صنفين|# أصناف|# صنف}"],
+  "And {n} more after these.": ["And {n#1 more|# more} after these.", "وكمان {n#صنف|صنفين|# أصناف|# صنف} بعد دول."],
+  "Bring in the {n} other products there": ["Bring in the {n#other product|# other products} there", "هات {n#الصنف التاني|الصنفين التانيين|# أصناف تانية|# صنف تاني} من هناك"],
 };

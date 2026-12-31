@@ -699,8 +699,8 @@ end $$;
 -- ---------------------------------------------------------------------
 -- Their cashier program
 -- ---------------------------------------------------------------------
--- What our online orders took from the shelf and its count doesn't show yet: still on the way there, or
--- (Odoo) an open order whose stock moves only when it is paid.
+-- What our online orders took from the shelf and its count doesn't show yet: still on the way there. (Once there,
+-- it counts: in Odoo an open bill doesn't move the stock, so the reader takes open bills off itself.)
 create or replace function everwake.pos_pending(p_id uuid)
 returns table (branch_id uuid, item_id uuid, qty numeric) language sql stable as $$
   select o.branch_id, m.item_id, -sum(m.qty)
@@ -709,9 +709,35 @@ returns table (branch_id uuid, item_id uuid, qty numeric) language sql stable as
     join everwake.stock_moves m on m.order_id = o.id
     left join everwake.pos_jobs j on j.connection_id = c.id and j.order_id = o.id and j.kind = 'order'
    where c.id = p_id
-     and case when o.status in ('delivered', 'picked_up') then j.status in ('queued', 'sending', 'failed') else c.provider = 'odoo' or j.status is distinct from 'sent' end
+     and case when o.status in ('delivered', 'picked_up') then j.status in ('queued', 'sending', 'failed') else j.status is distinct from 'sent' end
    group by 1, 2
 $$;
+
+-- every product there, for choosing one by hand (pos_view only counts them)
+create or replace function everwake.pos_catalog(p_id uuid)
+returns jsonb language plpgsql stable security definer set search_path = everwake, pg_temp as $$
+declare c everwake.pos_connections%rowtype;
+begin
+  select * into c from everwake.pos_connections where id = p_id;
+  if not found then return '[]'::jsonb; end if;
+  perform everwake.require_role(c.tenant_id, array['owner', 'manager']);
+  return (select coalesce(jsonb_agg(jsonb_build_object('id', x -> 'id', 'name', x -> 'name', 'name_en', x -> 'name_en', 'price', x -> 'price', 'category', x -> 'category')), '[]'::jsonb)
+            from jsonb_array_elements(c.catalog) x);
+end $$;
+
+-- the price written there is the price here (the till may add the tax on top of it; the shelf says what is paid)
+create or replace function everwake.pos_prices(p_id uuid)
+returns int language plpgsql security definer set search_path = everwake, pg_temp as $$
+declare n int;
+begin
+  update everwake.menu_items m set price = x.price
+    from (select i.tenant_id, i.item_code, round((p ->> 'price')::numeric * (1 + case when (p ->> 'adds_tax')::boolean then coalesce((p ->> 'tax_added')::numeric, 0) else 0 end / 100), 2) as price
+            from everwake.pos_connections c cross join lateral jsonb_array_elements(c.catalog) p join everwake.pos_items i on i.connection_id = c.id and i.pos_id = p ->> 'id'
+           where c.id = p_id) x
+   where m.tenant_id = x.tenant_id and m.code = x.item_code and m.is_active and x.price > 0 and m.price is distinct from x.price;
+  get diagnostics n = row_count;
+  return n;
+end $$;
 
 -- how many are left there, per branch: [{pos_id, place (our branch), quantity}]. Fewer than last time = sold there;
 -- more = came in. A first look is only a count.
@@ -742,6 +768,7 @@ create or replace function everwake.api_sale(p_tenant uuid, p jsonb)
 returns jsonb language plpgsql security definer set search_path = everwake, pg_temp as $$
 declare v_branch uuid; v_ref text := left(nullif(btrim(p ->> 'ref'), ''), 80); v_doc bigint; v_missing jsonb; v_left jsonb := '[]'::jsonb; r record;
 begin
+  if (select kind from everwake.tenants where id = p_tenant) <> 'supermarket' then return jsonb_build_object('ok', false, 'error', 'NOT_A_SUPERMARKET'); end if;
   select b.id into v_branch from everwake.branches b where b.tenant_id = p_tenant and b.is_active
      and case when nullif(p ->> 'branch_id', '') is not null then b.id::text = p ->> 'branch_id'
               when nullif(p ->> 'branch_code', '') is not null then b.code = p ->> 'branch_code'
@@ -999,6 +1026,6 @@ revoke execute on all functions in schema everwake from public, anon;
 grant execute on all functions in schema everwake to service_role;
 grant execute on function everwake.default_stock(), everwake.stock_settings(jsonb), everwake.norm_barcode(text), everwake.stock_change(uuid, jsonb), everwake.stock_undo(bigint),
   everwake.till_void(bigint, text), everwake.till_catalog(uuid, uuid, text[]), everwake.till_day(uuid, uuid, date), everwake.stock_board(uuid, uuid, int), everwake.stock_item(uuid, uuid),
-  everwake.stock_docs_list(uuid, uuid, int), everwake.stock_low_count(uuid), everwake.products_import(uuid, jsonb, uuid), everwake.shop_today(uuid),
+  everwake.stock_docs_list(uuid, uuid, int), everwake.stock_low_count(uuid), everwake.products_import(uuid, jsonb, uuid), everwake.shop_today(uuid), everwake.pos_catalog(uuid),
   everwake.shop_report(uuid, timestamptz, timestamptz)
   to authenticated;

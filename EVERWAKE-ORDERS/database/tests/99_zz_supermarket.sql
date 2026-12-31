@@ -166,6 +166,14 @@ begin
   pc := (everwake.pos_save(t, jsonb_build_object('provider', 'loyverse', 'status', 'on', 'branches', jsonb_build_object(b1, '{"id":"st1","name":"Main"}'::jsonb), 'options', '{"stock":true,"send_orders":true}'::jsonb,
     'catalog', '[{"id":"v1","name":"Milk","price":45,"barcode":"6221000000017"},{"id":"v2","name":"طماطم","price":22}]'::jsonb)) ->> 'id')::uuid;
   assert (everwake.pos_match(pc) ->> 'matched')::int = 2;
+  assert (select everwake.stock_settings(settings) ->> 'cashier' from everwake.tenants where id = t) = 'program', 'its till is there from now on';
+  assert (everwake.pos_connection(pc) ->> 'shop')::boolean;
+  r := everwake.pos_view(t) -> 0;
+  assert r -> 'catalog' = '[]' and r -> 'items' = '{}' and (r -> 'products' ->> 'there')::int = 2 and (r -> 'products' ->> 'matched')::int = 2 and (r -> 'products' ->> 'more')::int = 0
+     and jsonb_array_length(r -> 'products' -> 'open') = least(12, (r -> 'products' ->> 'ours')::int - 2), (r -> 'products')::text;
+  assert jsonb_array_length(everwake.pos_catalog(pc)) = 2 and not (everwake.pos_catalog(pc) -> 0) ? 'taxes';
+  update everwake.pos_connections set next_pull_at = now() + interval '4 minutes 30 seconds' where id = pc;
+  assert everwake.pos_nudge((select hook_token::text from everwake.pos_connections where id = pc)) = 0, 'it looked half a minute ago';
   assert everwake.pos_stock(pc, jsonb_build_array(jsonb_build_object('pos_id', 'v1', 'place', b1, 'available', false, 'quantity', 40), jsonb_build_object('pos_id', 'v2', 'place', b1, 'available', true, 'quantity', 12.5))) = 1;
   assert (select qty from everwake.stock_levels where item_id = milk and branch_id = b1) = 40;
   assert (select kind from everwake.stock_moves where item_id = milk order by id desc limit 1) = 'pos_in';
@@ -181,6 +189,10 @@ begin
   assert (everwake.shop_today(t) ->> 'program')::numeric = 135;
   assert everwake.pos_sales(pc, jsonb_build_array(jsonb_build_object('ref', 'R-1', 'branch_id', b1, 'lines', '[{"pos_id":"v1","quantity":4}]'::jsonb), jsonb_build_object('ref', 'R-2', 'branch_id', b1, 'lines', '[{"pos_id":"v1","quantity":2}]'::jsonb))) = 1, 'ours is not counted twice';
   assert (select qty from everwake.stock_levels where item_id = milk and branch_id = b1) = 31;
+  update everwake.pos_connections set catalog = '[{"id":"v1","name":"Milk","price":50,"adds_tax":true,"tax_added":14},{"id":"v2","name":"طماطم","price":0}]'::jsonb where id = pc;
+  assert everwake.pos_prices(pc) = 1;
+  assert (select price from everwake.menu_items where id = milk) = 57 and (select price from everwake.menu_items where id = tom) = 22, 'the price there, with the tax the till adds';
+  update everwake.menu_items set price = 45 where id = milk;
   perform everwake.pos_remove(pc);
 
   -- any other program, over the API: a sale once per receipt, a quantity, by barcode
