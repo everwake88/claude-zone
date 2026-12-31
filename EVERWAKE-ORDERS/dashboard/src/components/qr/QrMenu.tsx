@@ -161,6 +161,7 @@ export function QrMenu({ data, code, initialLang, online, rating }: { data: QrMe
   const [cat, setCat] = useState(0);
   const cartRef = useRef<HTMLButtonElement>(null);
   const bubbleRef = useRef<HTMLSpanElement>(null);
+  const sideRef = useRef<HTMLHeadingElement>(null);
   const navRef = useRef<HTMLElement>(null);
   const chipRefs = useRef<(HTMLAnchorElement | null)[]>([]);
   const closed = ['closed', 'not_accepting'].includes(data.branch.state);
@@ -262,7 +263,9 @@ export function QrMenu({ data, code, initialLang, online, rating }: { data: QrMe
     };
     if (!from || reduced()) { land(); return; }
     const a = from.getBoundingClientRect();
-    const b = bubbleRef.current && lines.length ? bubbleRef.current.getBoundingClientRect() : { left: innerWidth / 2 - 20, top: innerHeight - 56, width: 40, height: 40 };
+    // the bar at the bottom of a phone, the basket beside the products on a computer
+    const side = sideRef.current?.getBoundingClientRect();
+    const b = side?.width ? { left: side.left, top: side.top, width: 40, height: side.height } : bubbleRef.current && lines.length ? bubbleRef.current.getBoundingClientRect() : { left: innerWidth / 2 - 20, top: innerHeight - 56, width: 40, height: 40 };
     const dot = document.createElement('div');
     const size = 46;
     Object.assign(dot.style, {
@@ -404,7 +407,7 @@ export function QrMenu({ data, code, initialLang, online, rating }: { data: QrMe
                 </> : null} />
               {/* on a computer the order stays beside the menu */}
               <section aria-label={w.yourOrder} className="hidden rounded-2xl bg-white p-5 lg:block">
-                <h2 className="board text-[28px]">{w.yourOrder}</h2>
+                <h2 ref={sideRef} className="board text-[28px]">{w.yourOrder}</h2>
                 {lines.length === 0 ? <p className="mt-3 text-[#6E6A64]">{w.empty}</p> : <>
                   <ul className="mt-3 max-h-[38vh] space-y-2.5 overflow-y-auto">
                     {lines.map(l => { const i = items.get(l.code); return i && (
@@ -467,12 +470,12 @@ export function QrMenu({ data, code, initialLang, online, rating }: { data: QrMe
               </button>
             )}
             {data.offers.map((o, i) => (
-              <div key={i} className="flex w-[78%] max-w-72 shrink-0 snap-start gap-3 rounded-2xl border-2 border-dashed border-[var(--brand)] bg-[var(--brand-wash)] p-3.5">
+              <div key={i} className={`flex shrink-0 snap-start items-center gap-3 rounded-2xl border-2 border-dashed border-[var(--brand)] bg-[var(--brand-wash)] p-3.5 ${data.offers.length === 1 && !reward && !welcome ? 'w-full sm:w-auto sm:pe-6' : 'w-[78%] max-w-72'}`}>
                 <span className="flex size-10 shrink-0 items-center justify-center rounded-full bg-[var(--brand)] text-[var(--brand-on)]">
                   {o.every_nth_order ? <Gift className="size-5" aria-hidden /> : <Ticket className="size-5" aria-hidden />}
                 </span>
                 <span className="min-w-0">
-                  <span className="block font-semibold leading-snug text-[var(--brand-deep)]">{(lang === 'en' && o.title_en) || o.title_ar}</span>
+                  <span className="block font-semibold text-balance leading-snug text-[var(--brand-deep)]">{(lang === 'en' && o.title_en) || o.title_ar}</span>
                   {(o.description_ar || o.every_nth_order) && (
                     <span className="mt-0.5 line-clamp-2 block text-xs text-[#6E6A64]">{o.every_nth_order ? w.every(o.every_nth_order) : o.description_ar}</span>
                   )}
@@ -684,7 +687,7 @@ function ItemSheet({ item, w, lang, sym, onClose, onAdd, shop, most }:
   const step = kg ? Number(item.qty_step || 0.25) : 1;
   const least = kg ? Math.max(step, Number(item.min_qty || step)) : 1;
   const top = Math.floor(most / step + 1e-6) * step;      // as many as there are
-  const [q, setQ] = useState(Math.max(least, Math.min(top, kg ? Math.max(Number(item.min_qty || 0.5), step) : 1)));
+  const [q, setQ] = useState(Math.max(least, Math.min(top, kg ? Math.max(Number(item.min_qty || 0.5), step, shop ? 1 : 0) : 1)));
   const [sel, setSel] = useState<Record<number, string[]>>({});
   const [notes, setNotes] = useState('');
   const levelRefs = useRef<Record<number, HTMLFieldSetElement | null>>({});
@@ -806,6 +809,7 @@ function CartSheet({ data, code, w, lang, lines, setLines, items, linePrice, tot
   const [method, setMethod] = useState<'card' | 'cash' | null>(data.pay.card && !data.pay.cash ? 'card' : data.pay.cash && !data.pay.card ? 'cash' : null);
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState('');
+  const [short, setShort] = useState('');       // the last one went to somebody else: said beside the button until they press again
   const [quote, setQuote] = useState<Quote | null>(null);
   const payRef = useRef<HTMLFieldSetElement>(null);
   // a gift code: the guest's own one is used by itself when it works today
@@ -829,7 +833,7 @@ function CartSheet({ data, code, w, lang, lines, setLines, items, linePrice, tot
       fetch(endpoint, { method: 'POST', headers: { 'content-type': 'application/json' }, signal: ctl.signal,
         body: JSON.stringify({ items: request, phone, quote: true, reward: giftCode || undefined, ...going }) })
         .then(r => r.json()).then((j: Quote) => {
-          if (j.short?.length) { fitShelf(j.short); return; }      // the basket changes, and is priced again
+          if (j.short?.length) { setShort(fitShelf(j.short)); return; }      // the basket changes, and is priced again
           setQuote(j.ok ? j : null); setErr(j.ok ? '' : errorText(j)); })
         .catch(() => null);
     }, 350);
@@ -867,13 +871,14 @@ function CartSheet({ data, code, w, lang, lines, setLines, items, linePrice, tot
       buzz(30); setErr(w.payFirst);
       return;
     }
-    setBusy(true); setErr('');
+    setBusy(true); setErr(''); setShort('');
     try { localStorage.setItem('qr-name', name); localStorage.setItem('qr-phone', phone); if (delivering) localStorage.setItem('eat-address', JSON.stringify(address)); } catch { /* private mode */ }
     const res = await fetch(endpoint, { method: 'POST', headers: { 'content-type': 'application/json' },
       body: JSON.stringify({ items: request, method, name, phone, reward: giftCode || undefined, ...going }) }).catch(() => null);
     const j = await res?.json().catch(() => ({})) as { min_order?: number; branch?: string; ok?: boolean; token?: string; pay_url?: string; pay_error?: string; error?: string; detail?: string; short?: Short[] };
     if (!j?.ok || !j.token) {
-      setErr(j?.short?.length ? fitShelf(j.short) : errorText(j || {})); setBusy(false);
+      if (j?.short?.length) { buzz(30); setShort(fitShelf(j.short)); } else setErr(errorText(j || {}));
+      setBusy(false);
       if (online && j?.error === 'OTHER_BRANCH' && j.branch) setTimeout(() => goBranch(online.slug, j.branch!), 1400);
       return;
     }
@@ -897,19 +902,20 @@ function CartSheet({ data, code, w, lang, lines, setLines, items, linePrice, tot
   const field = 'h-12 w-full rounded-2xl border-2 border-[#ECEBE7] bg-white px-3.5 text-[15px] outline-none focus:border-[var(--brand)]';
 
   return (
-    <Sheet onClose={onClose} label={w.yourOrder} footer={lines.length > 0 && (
+    <Sheet onClose={onClose} label={w.yourOrder} footer={lines.length > 0 && (<>
+      {(err || short) && <p role="alert" className="mb-3 text-sm font-medium leading-relaxed text-[#B4232A]">{err || short}</p>}
       <button onClick={place} disabled={busy || blocked}
         className="flex h-16 w-full items-center justify-between rounded-[20px] bg-[var(--brand)] px-5 text-[var(--brand-on)] disabled:opacity-50">
         <span className="text-lg font-semibold">{blocked ? (data.branch.state === 'busy' ? w.busy : w.closed) : busy ? w.sending : !online ? w.place : method === 'card' ? o.placeCard : method === 'cash' && online.confirm === 'whatsapp' ? o.placeConfirm : o.place}</span>
         <span className="board text-[28px]">{fmt(charge)}<span className="ms-1 font-[family-name:var(--font-qr)] text-sm">{sym}</span></span>
       </button>
-    )}>
+    </>)}>
       <div className="flex items-center justify-between px-5 pb-3 pt-7">
         <h3 className="board text-[34px]">{w.yourOrder}</h3>
         <button onClick={onClose} aria-label={w.close} className="flex size-11 items-center justify-center rounded-full bg-white"><X className="size-5" /></button>
       </div>
 
-      {notice && <p className="mx-4 mb-3 rounded-2xl bg-[var(--brand-wash)] px-4 py-3 text-[15px] leading-relaxed text-[var(--brand-deep)]">{notice}</p>}
+      {notice && !(short && lines.length) && <p className="mx-4 mb-3 rounded-2xl bg-[var(--brand-wash)] px-4 py-3 text-[15px] leading-relaxed text-[var(--brand-deep)]">{notice}</p>}
 
       {/* the receipt */}
       <div className="mx-4 rounded-b-[20px] bg-white pb-4 pt-5 torn">
@@ -952,7 +958,7 @@ function CartSheet({ data, code, w, lang, lines, setLines, items, linePrice, tot
               <div className="flex justify-between"><dt className="text-[#6E6A64]">{w.subtotal}</dt><dd>{fmt(quote.subtotal)}&nbsp;{sym}</dd></div>
             )}
             {quote.offers.filter(o => o.amount > 0).map(o => (
-              <div key={o.id} className="flex justify-between gap-3 text-[#1F7A52]"><dt className="flex items-center gap-1.5"><Ticket className="size-4 shrink-0" aria-hidden /> {o.title}</dt><dd>−{fmt(o.amount)}&nbsp;{sym}</dd></div>
+              <div key={o.id} className="flex justify-between gap-3 text-[#1F7A52]"><dt className="flex items-center gap-1.5"><Ticket className="size-4 shrink-0" aria-hidden /> {(lang === 'en' && data.offers.find(x => x.title_ar === o.title)?.title_en) || o.title}</dt><dd>−{fmt(o.amount)}&nbsp;{sym}</dd></div>
             ))}
             {quote.gifts.map(g => (
               <div key={g.name} className="flex justify-between gap-3 text-[#1F7A52]"><dt className="flex items-center gap-1.5"><Gift className="size-4 shrink-0" aria-hidden /> {g.name}</dt><dd>{w.gift}</dd></div>
@@ -1043,7 +1049,6 @@ function CartSheet({ data, code, w, lang, lines, setLines, items, linePrice, tot
               })}
             </div>
           </fieldset>
-          {err && <p role="alert" className="rounded-2xl bg-[#FBE9E8] px-4 py-3 text-sm font-medium text-[#B4232A]">{err}</p>}
           {data.branch.vat_percent != null && !quote && <p className="text-center text-xs text-[#6E6A64]">{w.vat(data.branch.vat_percent)}</p>}
         </div>
       )}

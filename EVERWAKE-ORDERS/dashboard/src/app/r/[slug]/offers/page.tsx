@@ -4,7 +4,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { Badge, Button, Card, Checkbox, Drawer, Empty, Field, Input, PageHeader, Select, Spinner, Switch, Textarea, useAction } from '@/components/ui';
 import { PageGuide } from '@/components/guide';
 import { useTenant } from '@/components/tenant';
-import { money } from '@/lib/format';
+import { branchLabel, money } from '@/lib/format';
 import { useT } from '@/lib/i18n';
 import { sb } from '@/lib/supabase/client';
 import type { Branch, Category, Item, Offer } from '@/lib/types';
@@ -194,7 +194,7 @@ export default function OffersPage() {
             {branches.length > 1 && (
               <Field label={t('Branches (none selected = all)')} className="sm:col-span-2">
                 <select multiple className="h-28 w-full rounded-lg border border-hairline p-2 text-sm" value={edit.branch_ids || []} onChange={e => set('branch_ids', multi(e))}>
-                  {branches.map(b => <option key={b.id} value={b.id}>{b.name_en || b.name_ar}</option>)}
+                  {branches.map(b => <option key={b.id} value={b.id}>{branchLabel(b)}</option>)}
                 </select>
               </Field>
             )}

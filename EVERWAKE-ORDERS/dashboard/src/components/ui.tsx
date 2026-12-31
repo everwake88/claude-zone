@@ -205,7 +205,7 @@ export function Modal({ open, onClose, title, children, footer }:
 export function Tabs<T extends string>({ value, onChange, tabs, size = 'md' }:
   { value: T; onChange: (v: T) => void; tabs: { value: T; label: ReactNode }[]; size?: 'sm' | 'md' }) {
   return (
-    <div className="inline-flex rounded-[var(--ui-btn-radius)] border border-hairline bg-white p-1" role="tablist">
+    <div className="no-bar inline-flex max-w-full overflow-x-auto rounded-[var(--ui-btn-radius)] border border-hairline bg-white p-1" role="tablist">
       {tabs.map(t => (
         <button key={t.value} onClick={() => onChange(t.value)} role="tab" aria-selected={value === t.value}
           className={cx('whitespace-nowrap rounded-[var(--ui-btn-radius)] font-medium transition-colors duration-200', size === 'sm' ? 'px-2.5 py-1 text-xs' : 'px-3.5 py-1.5 text-sm',

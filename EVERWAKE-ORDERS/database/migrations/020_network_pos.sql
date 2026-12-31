@@ -249,9 +249,10 @@ begin
     'slug', t.slug, 'kind', t.kind, 'name_ar', t.name_ar, 'name_en', nullif(t.name_en, ''), 'about_ar', nullif(s ->> 'about_ar', ''),
     'about_en', nullif(s ->> 'about_en', ''), 'cuisines', s -> 'cuisines', 'currency', t.currency, 'currency_symbol', t.currency_symbol_ar,
     'language', t.default_language, 'logo_url', t.profile -> 'brand' ->> 'logo_url', 'color', t.profile -> 'brand' ->> 'color',
+    -- a dish makes a good cover; one product off a shelf doesn't, so a supermarket shows its colour
     'cover_url', coalesce(nullif(s ->> 'cover_url', ''),
         (select m.url from everwake.item_media m join everwake.menu_items i on i.id = m.item_id
-          where i.tenant_id = t.id and i.is_active and m.url is not null
+          where t.kind <> 'supermarket' and i.tenant_id = t.id and i.is_active and m.url is not null
           order by i.is_signature desc, i.is_featured desc, m.is_primary desc, i.sort limit 1)),
     'open', exists (select 1 from jsonb_array_elements(coalesce(v_branches, '[]'::jsonb)) b where b ->> 'state' in ('open', 'unknown')),
     'branches', coalesce(v_branches, '[]'::jsonb), 'dishes', coalesce(v_dishes, '[]'::jsonb), 'delivery_here', d,

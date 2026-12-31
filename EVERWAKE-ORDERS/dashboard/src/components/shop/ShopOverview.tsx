@@ -19,7 +19,7 @@ interface Side { count: number; total: number | null }
 export interface Today {
   online: Side; till: Side; program: number | null; yesterday: number | null; open: { placed: number; picking: number; ready: number; out: number }; low: number;
   low_items: { id: string; name_ar: string; name_en: string | null; unit: string; left: number; branch_id: string; order: number | null }[];
-  top: { name: string; unit: string; qty: number }[]; days: { day: string; online: number; shop: number }[] | null;
+  top: { name: string; name_en: string | null; unit: string; qty: number }[]; days: { day: string; online: number; shop: number }[] | null;
 }
 export const ONLINE = 'var(--color-gold)', INSHOP = 'var(--color-navy-soft)';
 
@@ -76,8 +76,8 @@ export function ShopOverview() {
               <div className="mb-5 flex flex-wrap items-end justify-between gap-x-8 gap-y-3">
                 <div>
                   <h2 className="text-sm font-medium text-muted">{t('Sold today')}</h2>
-                  <p className="mt-1 text-[40px] font-bold leading-none tabular-nums tracking-[-0.02em] text-ink">{m(sales)}</p>
-                  <ChangeLine className="mt-2" change={{ value: changeOf(sales, Number(d.yesterday || 0)), baseline: t('against this time yesterday') }} fallback={t('Nothing sold by this time yesterday to compare')} />
+                  <p className="mt-1 text-[40px] font-bold leading-[1.2] tabular-nums tracking-[-0.02em] text-ink">{m(sales)}</p>
+                  <ChangeLine className="mt-3" change={{ value: changeOf(sales, Number(d.yesterday || 0)), baseline: t('against this time yesterday') }} fallback={t('Nothing sold by this time yesterday to compare')} />
                 </div>
                 <dl className="flex gap-7 text-sm">
                   {([[names[0], d.online.total || 0, t('{n} orders', { n: d.online.count }), ONLINE], [names[1], shopSide, d.till.count ? t('{n} sales', { n: d.till.count }) : '', INSHOP]] as [string, number, string, string][]).map(([k, v, s, c]) => (
@@ -102,7 +102,7 @@ export function ShopOverview() {
               <ul className="mt-2 divide-y divide-hairline/70 border-t border-hairline/70">
                 {waiting.data.map(o => (
                   <li key={o.id}><Link href={`${base}/orders?o=${o.id}`} className="flex items-center gap-3 px-5 py-3 text-sm hover:bg-paper">
-                    <b className="w-16 shrink-0 tabular-nums"><bdi>{o.order_no}</bdi></b>
+                    <b className="w-[5.5rem] shrink-0 whitespace-nowrap tabular-nums"><bdi>{o.order_no}</bdi></b>
                     <span className="min-w-0 flex-1 truncate" dir="auto">{displayName(o.customer as never)}</span>
                     <span className={cx('shrink-0 text-xs', o.status === 'placed' ? 'font-semibold text-critical' : 'text-muted')}>{o.status === 'placed' ? t('waiting for you') : t('being packed')}</span>
                     <span className="hidden shrink-0 text-xs text-muted sm:inline">{timeAgo(o.placed_at)}</span>
@@ -131,7 +131,7 @@ export function ShopOverview() {
           <section className="ew-card px-5 py-4">
             <h2 className="mb-2 font-semibold text-ink">{t('Selling today')}</h2>
             {!d.top.length ? <p className="text-sm text-muted">{t('Nothing sold yet today.')}</p> : (
-              <ol className="divide-y divide-hairline/70">{d.top.map(x => <li key={x.name} className="flex justify-between gap-4 py-2 text-sm"><span className="min-w-0 truncate text-ink" dir="auto">{x.name}</span><b className="shrink-0 tabular-nums text-ink">{amount(x.qty, x.unit, t)}</b></li>)}</ol>
+              <ol className="divide-y divide-hairline/70">{d.top.map(x => <li key={x.name} className="flex justify-between gap-4 py-2 text-sm"><span className="min-w-0 truncate text-ink" dir="auto">{itemName({ name_ar: x.name, name_en: x.name_en }, lang)}</span><b className="shrink-0 tabular-nums text-ink">{amount(x.qty, x.unit, t)}</b></li>)}</ol>
             )}
             {can.edit && <Link href={`${base}/analytics`} className="mt-2 inline-block text-sm text-gold-ink hover:underline">{t('All reports')}</Link>}
           </section>

@@ -137,9 +137,9 @@ export default function TillPage() {
   const nameOf = (i: TillItem) => itemName({ name_ar: i.name, name_en: i.name_en }, lang);
 
   return (
-    <div className="space-y-4 pb-28 lg:pb-4">
+    <div className={cx('space-y-4 lg:pb-4', lines.length > 0 && 'pb-32')}>
       <PageHeader title={t('Till')} actions={<>
-        {branches.data.length > 1 && <Select value={branch} aria-label={t('Branch')} className="w-44" onChange={e => { setBranch(e.target.value); try { localStorage.setItem(`ew-till-${tenant.id}`, e.target.value); } catch { /* chosen again next time */ } }}>{branches.data.map(b => <option key={b.id} value={b.id}>{itemName(b, lang)}</option>)}</Select>}
+        {branches.data.length > 1 && <Select value={branch} aria-label={t('Branch')} className="!w-44" onChange={e => { setBranch(e.target.value); try { localStorage.setItem(`ew-till-${tenant.id}`, e.target.value); } catch { /* chosen again next time */ } }}>{branches.data.map(b => <option key={b.id} value={b.id}>{itemName(b, lang)}</option>)}</Select>}
         <Button variant="outline" onClick={() => setDay(true)}><ReceiptText className="size-4" aria-hidden /> {t('Today’s sales')}</Button></>} />
       {stock.cashier === 'program' && (
         <p className="rounded-[var(--ui-radius-inner)] bg-caution-wash px-4 py-2.5 text-sm text-caution">{t('Your sales are rung up in your cashier program. A sale written here too would come off the stock twice.')} {can.edit && <Link href={`${base}/settings/stock`} className="font-semibold underline underline-offset-2">{t('Change it')}</Link>}</p>
@@ -150,7 +150,7 @@ export default function TillPage() {
         t('Press Take the money, choose cash or card. The products come off the stock by themselves.')
       ]} />
       {!items.length ? <Empty title={t('No products yet')} action={can.edit && <Link href={`${base}/products`}><Button variant="gold">{t('Go to Products')}</Button></Link>}>{t('The till sells the products on your Products page.')}</Empty> : (
-        <div className="grid items-start gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(340px,400px)]">
+        <div className="grid items-start gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(340px,400px)] lg:grid-rows-[auto_1fr]">
           <div className="space-y-3" ref={box}>
             {camera ? <Scanner className="h-52 sm:h-64" onScan={scanned} onClose={() => setCamera(false)} />
               : <button type="button" onClick={() => setCamera(true)} className="flex h-14 w-full items-center justify-center gap-2.5 rounded-[var(--ui-radius-inner)] bg-navy text-base font-semibold text-white active:scale-[.99] lg:hidden"><ScanBarcode className="size-6" aria-hidden /> {t('Scan with the camera')}</button>}
@@ -170,7 +170,7 @@ export default function TillPage() {
                 {last.change != null && <p className="mt-0.5 text-2xl font-bold tabular-nums">{t('Give back {change}', { change: m(last.change) })}</p>}
               </div>
             )}
-            {q.trim() ? (found.length > 0 && (
+            {q.trim() && found.length > 0 && (
               <ul className="ew-card divide-y divide-hairline/70 overflow-hidden">
                 {found.map(i => (
                   <li key={i.id}><button type="button" onClick={() => add(i)} className="flex min-h-14 w-full items-center gap-3 px-4 py-2 text-start hover:bg-paper focus-visible:bg-paper focus-visible:outline-none">
@@ -178,21 +178,22 @@ export default function TillPage() {
                     <b className="shrink-0 tabular-nums text-ink">{i.price == null ? '—' : m(i.price)}</b></button></li>
                 ))}
               </ul>
-            )) : loose.length > 0 && (
-              <section>
-                <h2 className="mb-2 text-sm font-medium text-muted">{t('Without a barcode')}</h2>
-                <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 xl:grid-cols-4">
-                  {loose.map(i => (
-                    <button key={i.id} type="button" onClick={() => add(i)} className="flex min-h-16 items-center gap-2.5 rounded-[var(--ui-radius-inner)] border border-hairline bg-white p-2.5 text-start hover:border-ink/25 active:bg-paper focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold/60">
-                      <Thumb src={i.photo} /><span className="min-w-0"><span className="line-clamp-2 text-sm font-medium leading-snug text-ink" dir="auto">{nameOf(i)}</span><span className="text-xs tabular-nums text-muted">{m(i.price!)}{i.unit === 'kg' && ` ${t('a kilo')}`}</span></span>
-                    </button>
-                  ))}
-                </div>
-              </section>
             )}
           </div>
+          {!q.trim() && loose.length > 0 && (
+            <section className="max-lg:order-last lg:col-start-1">
+              <h2 className="mb-2 text-sm font-medium text-muted">{t('Without a barcode')}</h2>
+              <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 xl:grid-cols-4">
+                {loose.map(i => (
+                  <button key={i.id} type="button" onClick={() => add(i)} className="flex min-h-16 items-center gap-2.5 rounded-[var(--ui-radius-inner)] border border-hairline bg-white p-2.5 text-start hover:border-ink/25 active:bg-paper focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold/60">
+                    <Thumb src={i.photo} /><span className="min-w-0"><span className="line-clamp-2 text-sm font-medium leading-snug text-ink" dir="auto">{nameOf(i)}</span><span className="text-xs tabular-nums text-muted">{m(i.price!)}{i.unit === 'kg' && ` ${t('a kilo')}`}</span></span>
+                  </button>
+                ))}
+              </div>
+            </section>
+          )}
 
-          <section aria-label={t('The basket')} className="ew-card flex flex-col lg:sticky lg:top-4 lg:max-h-[calc(100dvh-7rem)]">
+          <section aria-label={t('The basket')} className={cx('ew-card flex flex-col lg:sticky lg:top-4 lg:col-start-2 lg:row-span-2 lg:row-start-1 lg:max-h-[calc(100dvh-7rem)]', !lines.length && 'max-lg:hidden')}>
             <header className="flex items-center justify-between px-5 pb-2 pt-4">
               <h2 className="font-semibold text-ink">{t('The basket')}{lines.length > 0 && <span className="ms-2 font-normal text-muted">{t('{n} products', { n: lines.length })}</span>}</h2>
               {lines.length > 0 && <button type="button" onClick={() => { if (confirm(t('Empty the basket?'))) put(fresh()); }} className="inline-flex h-9 items-center gap-1.5 rounded-full px-3 text-sm text-muted hover:bg-critical-wash hover:text-critical"><Trash2 className="size-4" aria-hidden /> {t('Empty it')}</button>}
@@ -213,7 +214,7 @@ export default function TillPage() {
                         <input type="number" inputMode="decimal" min={0} step={kg ? 0.001 : 1} value={l.qty} onChange={e => setQty(l.code, e.target.value)} placeholder={kg ? t('Weight') : '0'} aria-label={`${kg ? t('Weight in kilos') : t('Quantity')}: ${nameOf(i)}`}
                           ref={el => { if (el && weigh.current === l.code) { weigh.current = null; el.focus(); el.select(); } }}
                           onKeyDown={e => { if (e.key === 'Enter') { e.preventDefault(); box.current?.querySelector('input')?.focus(); } }}
-                          className={cx('h-10 rounded-[var(--ui-field-radius)] border bg-white text-center text-base font-semibold tabular-nums text-ink focus:border-gold focus:outline-none focus:ring-4 focus:ring-gold/15', kg ? 'w-24' : 'w-14', kg && !n ? 'border-caution' : 'border-hairline')} />
+                          className={cx('h-10 rounded-[var(--ui-field-radius)] border bg-white text-center text-base font-semibold tabular-nums text-ink [appearance:textfield] focus:border-gold focus:outline-none focus:ring-4 focus:ring-gold/15', kg ? 'w-24' : 'w-14', kg && !n ? 'border-caution' : 'border-hairline')} />
                         {kg ? <span className="w-8 text-xs text-muted">{t('kg')}</span> : <button type="button" onClick={() => step(l, 1)} aria-label={t('One more')} className="flex size-10 items-center justify-center rounded-full text-ink hover:bg-paper-sunk"><Plus className="size-4" /></button>}
                         <button type="button" onClick={() => drop(l.code)} aria-label={t('Remove {name}', { name: nameOf(i) })} className="flex size-10 items-center justify-center rounded-full text-muted hover:bg-critical-wash hover:text-critical"><X className="size-4" /></button>
                       </div>
@@ -223,11 +224,11 @@ export default function TillPage() {
               </ul>
             )}
             {lines.length > 0 && (
-              <footer className="border-t border-hairline px-5 py-4 max-lg:fixed max-lg:inset-x-0 max-lg:bottom-0 max-lg:z-30 max-lg:border-t max-lg:bg-white max-lg:pb-[max(1rem,env(safe-area-inset-bottom))]">
+              <footer className="border-t border-hairline px-5 py-4 max-lg:fixed max-lg:inset-x-3 max-lg:bottom-[calc(5.75rem+env(safe-area-inset-bottom))] max-lg:z-30 max-lg:rounded-[var(--ui-radius)] max-lg:border max-lg:bg-white max-lg:py-3 max-lg:shadow-[0_10px_30px_rgba(15,20,25,.18)]">
                 {offers.length > 0 && <ul className="mb-1 text-sm text-positive">{offers.map((o, k) => <li key={k} className="flex justify-between gap-3"><span dir="auto">{o.title}</span>{!!o.amount && <span className="tabular-nums" dir="ltr">−{m(o.amount)}</span>}</li>)}</ul>}
                 {!!priced?.vat && <p className="mb-1 flex justify-between text-sm text-muted"><span>{t('VAT')}</span><span className="tabular-nums">{m(priced.vat)}</span></p>}
                 <div className="flex items-center gap-4">
-                  <p className="min-w-0 flex-1"><span className="block text-xs text-muted">{t('Total')}</span><b className="text-[28px] font-bold leading-none tabular-nums tracking-[-0.02em] text-ink">{m(total)}</b></p>
+                  <p className="min-w-0 flex-1"><span className="block text-xs text-muted">{t('Total')}</span><b className="text-[28px] font-bold leading-[1.2] tabular-nums tracking-[-0.02em] text-ink">{m(total)}</b></p>
                   <Button variant="gold" className="!h-12 !px-6 !text-base" disabled={!priced?.ok || unweighed > 0} onClick={openPay}>{t('Take the money')}</Button>
                 </div>
                 {unweighed > 0 && <p className="mt-2 text-sm text-caution">{t('Write the weight first.')}</p>}
@@ -242,7 +243,7 @@ export default function TillPage() {
         <p className="text-center text-[40px] font-bold leading-tight tabular-nums tracking-[-0.02em] text-ink">{m(total)}</p>
         <label className="mt-4 block text-sm font-medium text-ink">{t('The customer gave (optional)')}
           <input type="number" inputMode="decimal" min={0} value={given} onChange={e => setGiven(e.target.value)} autoFocus onKeyDown={e => { if (e.key === 'Enter') { e.preventDefault(); save('cash'); } }}
-            className="mt-1.5 h-12 w-full rounded-[var(--ui-field-radius)] border border-hairline bg-white text-center text-xl font-semibold tabular-nums focus:border-gold focus:outline-none focus:ring-4 focus:ring-gold/15" /></label>
+            className="mt-1.5 h-12 w-full rounded-[var(--ui-field-radius)] border border-hairline bg-white text-center text-xl font-semibold tabular-nums [appearance:textfield] focus:border-gold focus:outline-none focus:ring-4 focus:ring-gold/15" /></label>
         <div className="mt-2 flex flex-wrap justify-center gap-2">{handed(total).map(n => <button key={n} type="button" onClick={() => setGiven(String(n))} className={cx('h-11 min-w-16 rounded-full border px-4 font-semibold tabular-nums active:scale-[.97]', Number(given) === n ? 'border-gold bg-gold-wash text-gold-ink' : 'border-hairline bg-white text-ink hover:bg-paper')}>{n}</button>)}</div>
         <p className={cx('mt-4 min-h-8 text-center text-xl font-bold tabular-nums', change != null && change < 0 ? 'text-critical' : 'text-positive')} aria-live="polite">
           {change == null ? '' : change < 0 ? t('{q} still missing', { q: m(-change) }) : change > 0 ? t('Give back {change}', { change: m(change) }) : t('Exact')}</p>

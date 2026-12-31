@@ -6,7 +6,7 @@ import { Badge, Button, Card, Checkbox, Field, Input, PageHeader, Select, Spinne
 import { PageGuide } from '@/components/guide';
 import { useTenant } from '@/components/tenant';
 import type { Shape } from '@/components/zones/ZoneMap';
-import { money } from '@/lib/format';
+import { branchLabel, money } from '@/lib/format';
 import { useT } from '@/lib/i18n';
 import { sb } from '@/lib/supabase/client';
 import type { Branch, Zone } from '@/lib/types';
@@ -124,7 +124,7 @@ export default function ZonesPage() {
                 <Field label={t('Name (Arabic)')}><Input dir="rtl" value={form.name_ar || ''} onChange={e => setForm({ ...form, name_ar: e.target.value })} /></Field>
                 <Field label={t('Branch that delivers here')}>
                   <Select value={form.branch_id || ''} onChange={e => setForm({ ...form, branch_id: e.target.value })}>
-                    {branches.map(b => <option key={b.id} value={b.id}>{b.name_en || b.name_ar}</option>)}
+                    {branches.map(b => <option key={b.id} value={b.id}>{branchLabel(b)}</option>)}
                   </Select>
                 </Field>
                 <Field label={t('Area names in this zone')} hint={t('Comma separated — matched when a customer types their area instead of sharing a pin.')}>
@@ -153,7 +153,7 @@ export default function ZonesPage() {
                   {branches.map((b, bi) => (
                     <li key={b.id}>
                       <p className="mt-2 flex items-center gap-2 text-xs font-semibold uppercase tracking-wide text-muted">
-                        <span className="size-2.5 rounded-full" style={{ background: PALETTE[bi % PALETTE.length] }} />{b.name_en || b.name_ar}</p>
+                        <span className="size-2.5 rounded-full" style={{ background: PALETTE[bi % PALETTE.length] }} />{branchLabel(b)}</p>
                       {zones.filter(z => z.branch_id === b.id).map(z => (
                         <button key={z.id} onClick={() => pick(z.id)} className="flex w-full items-center justify-between rounded-lg px-2 py-1.5 text-start text-sm hover:bg-paper">
                           <span dir="auto">{z.name_ar}</span>

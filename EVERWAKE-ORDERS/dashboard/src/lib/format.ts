@@ -7,6 +7,9 @@ export function money(n: number | string | null | undefined, sym = 'ج'): string
   return `${v.toLocaleString('en-US', { maximumFractionDigits: 2 })}${sym.length > 1 ? ' ' + sym : sym}`;
 }
 
+// a branch, in the language of the page
+export const branchLabel = (b: { name_ar: string; name_en?: string | null }) => (currentLang() === 'ar' ? b.name_ar : b.name_en || b.name_ar);
+
 export function timeAgo(iso: string | null | undefined): string {
   if (!iso) return '';
   const s = Math.max(0, (Date.now() - new Date(iso).getTime()) / 1000);

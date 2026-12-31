@@ -93,11 +93,11 @@ export default function ImportProducts() {
         </Card>
         {map.name == null ? <p role="alert" className="text-sm font-medium text-critical">{t('Choose the column that holds the products’ names.')}</p> : (
           <Card title={t('{n} products in the sheet', { n: rows.length })}>
-            <div className="-mx-5 overflow-x-auto"><table className="w-full min-w-[560px] text-sm">
-              <thead className="border-b border-hairline text-xs text-muted"><tr>{(['Name', 'Barcode', 'Section', 'Price', 'How many are left'] as const).slice(0, withQty ? 5 : 4).map((h, i) => <th key={h} className={cx('px-5 py-2 font-medium', i > 2 ? 'text-end' : 'text-start')}>{t(h)}</th>)}</tr></thead>
+            <div className="-mx-5 overflow-x-auto"><table className="w-full text-sm sm:min-w-[560px]">
+              <thead className="border-b border-hairline text-xs text-muted"><tr>{(['Name', 'Barcode', 'Section', 'Price', 'How many are left'] as const).slice(0, withQty ? 5 : 4).map((h, i) => <th key={h} className={cx('px-3 py-2 font-medium first:ps-5 last:pe-5 sm:px-5', i > 2 ? 'text-end' : 'text-start', i === 2 && 'max-sm:hidden')}>{t(h)}</th>)}</tr></thead>
               <tbody className="divide-y divide-hairline/70">{rows.slice(0, 8).map((r, i) => (
-                <tr key={i}><td className="px-5 py-2 text-ink" dir="auto">{r.name}</td><td className="px-5 py-2 tabular-nums text-muted"><bdi dir="ltr">{r.barcode || '—'}</bdi></td><td className="px-5 py-2 text-muted" dir="auto">{r.category || '—'}</td>
-                  <td className="px-5 py-2 text-end tabular-nums text-ink">{r.price == null ? <span className="text-critical">{t('No price')}</span> : `${money(r.price, tenant.currency_symbol)}${r.unit === 'kg' ? ` ${t('a kilo')}` : ''}`}</td>{withQty && <td className="px-5 py-2 text-end tabular-nums text-ink">{r.quantity ?? '—'}</td>}</tr>))}</tbody>
+                <tr key={i}><td className="py-2 pe-3 ps-5 text-ink sm:pe-5"><bdi>{r.name}</bdi></td><td className="px-3 py-2 tabular-nums text-muted sm:px-5"><bdi dir="ltr">{r.barcode || '—'}</bdi></td><td className="px-5 py-2 text-muted max-sm:hidden"><bdi>{r.category || '—'}</bdi></td>
+                  <td className="px-3 py-2 text-end tabular-nums text-ink last:pe-5 sm:px-5">{r.price == null ? <span className="text-critical">{t('No price')}</span> : `${money(r.price, tenant.currency_symbol)}${r.unit === 'kg' ? ` ${t('a kilo')}` : ''}`}</td>{withQty && <td className="py-2 pe-5 ps-3 sm:ps-5 text-end tabular-nums text-ink">{r.quantity ?? '—'}</td>}</tr>))}</tbody>
             </table></div>
             {rows.length > 8 && <p className="mt-2 text-xs text-muted">{t('and {n} more', { n: rows.length - 8 })}</p>}
             <ul className="mt-4 space-y-1 text-sm">

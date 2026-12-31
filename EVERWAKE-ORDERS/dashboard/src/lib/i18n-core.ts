@@ -13,8 +13,19 @@ export { LANG_COOKIE } from './lang-cookie';
 export function translate(lang: Lang, key: string, vars?: Vars, shop = false): string {
   const own = shop && Object.hasOwn(SHOP, key) ? SHOP[key] : null;
   let s = own ? own[lang === 'ar' ? 1 : 0] : lang === 'ar' ? (AR[key] ?? key) : key;
-  if (vars) for (const [k, v] of Object.entries(vars)) s = s.split(`{${k}}`).join(v == null ? '' : String(v));
+  if (vars) for (const [k, v] of Object.entries(vars)) {
+    s = s.split(`{${k}}`).join(v == null ? '' : String(v));
+    if (s.includes(`{${k}#`)) s = s.replace(new RegExp(`\\{${k}#([^{}]*)\\}`, 'g'), (_, forms: string) => counted(lang, forms.split('|'), v));
+  }
   return s;
+}
+
+// a counted word: "{n#1 order|# orders}" in English; in Arabic one, two, 3 to 10, and the rest:
+// "{n#طلب واحد|طلبين|# طلبات|# طلب}". The # is the number
+function counted(lang: Lang, forms: string[], v: string | number | null | undefined) {
+  const n = Number(String(v ?? '').replace(/,/g, '')), last = forms.length - 1, few = n % 100 >= 3 && n % 100 <= 10;
+  const f = n === 1 ? forms[0] : lang === 'ar' && last === 3 ? (n === 2 ? forms[1] : few ? forms[2] : forms[3]) : forms[last];
+  return f.replace('#', String(v ?? ''));
 }
 
 // the language in use in this browser tab, for helpers outside React

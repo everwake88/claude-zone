@@ -136,24 +136,29 @@ export function Legend({ items }: { items: { label: string; kind?: 'line' | 'das
 }
 
 // ---- how much per slot, against a usual day ----------------------------------------------------
-export function Columns({ bars, format, height = 200, now }: {
-  bars: { label: string; long: string; value: number; usual?: number }[]; format: (v: number) => string; height?: number; now?: number;
+// how many slots apart the day labels go, so the longest one never touches the next
+const labelEvery = (labels: string[], width: number) => Math.max(1, Math.ceil(labels.length * (Math.max(0, ...labels.map(l => l.length)) * 6 + 14) / Math.max(1, width)));
+// the scale's labels start inside the chart, however long the highest one is
+const axisRoom = (label: string) => Math.max(34, Math.ceil(label.length * 6.6) + 14);
+
+export function Columns({ bars, format, axis = format, height = 200, now }: {
+  bars: { label: string; long: string; value: number; usual?: number }[]; format: (v: number) => string; axis?: (v: number) => string; height?: number; now?: number;
 }) {
   const [ref, w] = useWidth<HTMLDivElement>();
   const [hover, setHover] = useState<number | null>(null);
-  const pad = { l: 34, r: 6, t: 10, b: 26 };
-  const iw = w - pad.l - pad.r, ih = height - pad.t - pad.b;
   const { top, step } = niceScale(Math.max(...bars.map(b => Math.max(b.value, b.usual || 0)), 0), 3);
+  const pad = { l: axisRoom(axis(top)), r: 6, t: 10, b: 26 };
+  const iw = w - pad.l - pad.r, ih = height - pad.t - pad.b;
   const slot = iw / Math.max(1, bars.length), bw = Math.max(4, Math.min(22, slot * 0.62));
   const y = (v: number) => pad.t + ih - (v / top) * ih;
-  const every = Math.max(1, Math.ceil(bars.length / Math.max(3, Math.floor(iw / 44))));
+  const every = labelEvery(bars.map(b => b.label), iw);
   return (
     <div ref={ref} dir="ltr" className="relative">
       <svg width={w} height={height} className="block max-w-full" role="img" onPointerLeave={() => setHover(null)}>
         {Array.from({ length: Math.round(top / step) + 1 }, (_, i) => i * step).map(v => (
           <g key={v}>
             <line x1={pad.l} x2={w - pad.r} y1={y(v)} y2={y(v)} stroke="var(--color-hairline)" strokeWidth={v === 0 ? 1.5 : 1} />
-            <text x={pad.l - 8} y={y(v) + 4} textAnchor="end" className="fill-muted text-[11px] tabular-nums">{format(v)}</text>
+            <text x={pad.l - 8} y={y(v) + 4} textAnchor="end" className="fill-muted text-[11px] tabular-nums">{axis(v)}</text>
           </g>
         ))}
         {bars.map((b, i) => {
@@ -372,12 +377,12 @@ export function StackColumns({ bars, colors, names, format, height = 190 }: {
 }) {
   const [ref, w] = useWidth<HTMLDivElement>();
   const [hover, setHover] = useState<number | null>(null);
-  const pad = { l: 34, r: 6, t: 10, b: 26 };
-  const iw = w - pad.l - pad.r, ih = height - pad.t - pad.b;
   const { top, step } = niceScale(Math.max(...bars.map(b => b.parts.reduce((a, c) => a + c, 0)), 0), 3);
+  const pad = { l: axisRoom(format(top)), r: 6, t: 10, b: 26 };
+  const iw = w - pad.l - pad.r, ih = height - pad.t - pad.b;
   const slot = iw / Math.max(1, bars.length), bw = Math.max(3, Math.min(20, slot * 0.62));
   const y = (v: number) => pad.t + ih - (v / top) * ih;
-  const every = Math.max(1, Math.ceil(bars.length / Math.max(3, Math.floor(iw / 48))));
+  const every = labelEvery(bars.map(b => b.label), iw);
   return (
     <div ref={ref} dir="ltr" className="relative">
       <svg width={w} height={height} className="block max-w-full" role="img" onPointerLeave={() => setHover(null)}>

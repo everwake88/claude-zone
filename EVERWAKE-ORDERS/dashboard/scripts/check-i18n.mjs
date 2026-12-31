@@ -9,7 +9,8 @@ const files = [];
 
 const ar = readFileSync(join(src, 'lib/i18n-ar.ts'), 'utf8');
 const AR = Object.fromEntries([...ar.matchAll(/^\s*("(?:[^"\\]|\\.)*"):\s*("(?:[^"\\]|\\.)*"),$/gm)].map(m => [JSON.parse(m[1]), JSON.parse(m[2])]));
-const ph = s => (s.match(/\{\w+\}/g) || []).sort().join(',');
+// a counted word, {n#one|two|# few|# many}, stands for {n}
+const ph = s => (s.replace(/\{(\w+)#[^{}]*\}/g, '{$1}').match(/\{\w+\}/g) || []).sort().join(',');
 
 // the supermarket's words over the shared pages: [english, arabic] with the key's placeholders, and no
 // restaurant word left on a page a shop can open, unless i18n-shop-hidden.txt says a shop never sees that text

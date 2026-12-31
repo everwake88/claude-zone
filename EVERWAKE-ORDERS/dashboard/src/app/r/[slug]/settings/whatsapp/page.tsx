@@ -3,7 +3,7 @@ import { Copy, Plug, Plus, QrCode, RefreshCw, Send, Trash2, Webhook } from 'luci
 import { useCallback, useEffect, useState } from 'react';
 import { Badge, Button, Card, Empty, Field, Input, Modal, Select, Spinner, useAction, useToast } from '@/components/ui';
 import { useTenant } from '@/components/tenant';
-import { timeAgo } from '@/lib/format';
+import { branchLabel, timeAgo } from '@/lib/format';
 import { useT } from '@/lib/i18n';
 import { sb } from '@/lib/supabase/client';
 import type { Branch, Channel } from '@/lib/types';
@@ -111,7 +111,7 @@ export default function WhatsAppSettings() {
               <Field label={t('Belongs to one branch? (optional)')}>
                 <Select value={edit.default_branch_id || ''} onChange={e => setEdit({ ...edit, default_branch_id: e.target.value || null })}>
                   <option value="">{t('No — the whole restaurant')}</option>
-                  {branches.map(b => <option key={b.id} value={b.id}>{b.name_en || b.name_ar}</option>)}
+                  {branches.map(b => <option key={b.id} value={b.id}>{branchLabel(b)}</option>)}
                 </Select>
               </Field>
             )}

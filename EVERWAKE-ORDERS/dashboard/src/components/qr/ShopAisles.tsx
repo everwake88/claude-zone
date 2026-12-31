@@ -118,7 +118,7 @@ export function ShopAisles({ data, lang, tools }: { data: QrMenuData; lang: 'ar'
       </div>
 
       {asked || now != null ? (
-        <section className="px-4 pt-2" aria-live={asked ? 'polite' : undefined}>
+        <section className="min-h-[calc(100dvh-5rem)] px-4 pt-2" aria-live={asked ? 'polite' : undefined}>
           <div className="flex items-baseline justify-between gap-3">
             <h2 className="board min-w-0 text-[30px]" dir="auto">{asked ? (shown.length ? w.results(asked) : w.none(asked)) : label(cats[now!])}</h2>
             {shown.length > 0 && <span className="shrink-0 text-sm text-[#6E6A64]">{tools.count(shown.length)}</span>}

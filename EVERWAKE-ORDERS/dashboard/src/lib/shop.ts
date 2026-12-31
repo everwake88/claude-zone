@@ -36,14 +36,18 @@ export const barcode = (s: string) => {
 };
 
 export interface Findable { name_ar?: string; name?: string; name_en?: string | null; code: string; barcodes?: string[] }
-// search over thousands of products as you type: every word must be somewhere in the name, or the number is a barcode or a code
+// search over thousands of products as you type. Every word must start a word of the name (بيض finds eggs, not white
+// sugar: سكر أبيض), with or without its ال; when nothing starts with it, anywhere in the name counts. A number is a barcode or a code
 export function useSearch<T extends Findable>(items: T[] | undefined, q: string): T[] {
   const index = useMemo(() => (items || []).map(i => ({ i, text: ` ${plain(`${i.name_ar || i.name || ''} ${i.name_en || ''}`)}` })), [items]);
   return useMemo(() => {
     const words = plain(q).split(' ').filter(Boolean);
     if (!words.length) return items || [];
     const number = barcode(q);
-    return index.filter(({ i, text }) => words.every(w => text.includes(w)) || (/\d/.test(number) && (i.code === number || i.barcodes?.some(b => b.includes(number)))))
+    const coded = (i: T) => /\d/.test(number) && (i.code === number || !!i.barcodes?.some(b => b.includes(number)));
+    const start = (text: string, w: string) => text.includes(` ${w}`) || text.includes(` ال${w}`) || (w.length > 3 && w.startsWith('ال') && text.includes(` ${w.slice(2)}`));
+    const exact = index.filter(({ i, text }) => words.every(w => start(text, w)) || coded(i));
+    return (exact.length ? exact : index.filter(({ text }) => words.every(w => text.includes(w))))
       // a word that starts the name comes before one in the middle of it
       .sort((a, b) => Number(b.text.startsWith(` ${words[0]}`)) - Number(a.text.startsWith(` ${words[0]}`))).map(x => x.i);
   }, [index, items, q]);

@@ -865,8 +865,8 @@ begin
                   cross join lateral (select greatest(coalesce(-sum(mv.qty), 0), 0) as sold from everwake.stock_moves mv where mv.item_id = l.item_id and mv.branch_id = l.branch_id
                                         and mv.created_at > now() - interval '30 days' and mv.kind in ('order', 'order_back', 'till', 'till_back', 'pos')) m
                  where l.tenant_id = p_tenant and l.branch_id = any (v_br) and l.low_since is not null order by l.qty <= 0 desc, m.sold desc, l.qty limit 6) x), '[]'::jsonb),
-      'top', coalesce((select jsonb_agg(jsonb_build_object('name', x.name, 'unit', x.unit, 'qty', x.q) order by x.q desc)
-          from (select max(li.name) as name, max(li.unit) as unit, sum(li.qty) as q from everwake.shop_lines(p_tenant, v_day, now() + interval '1 minute') li where li.branch_id = any (v_br)
+      'top', coalesce((select jsonb_agg(jsonb_build_object('name', x.name, 'name_en', (select i.name_en from everwake.menu_items i where i.id = x.id), 'unit', x.unit, 'qty', x.q) order by x.q desc)
+          from (select max(li.item_id::text)::uuid as id, max(li.name) as name, max(li.unit) as unit, sum(li.qty) as q from everwake.shop_lines(p_tenant, v_day, now() + interval '1 minute') li where li.branch_id = any (v_br)
                  group by coalesce(li.item_id::text, li.name) order by sum(li.qty) desc limit 5) x), '[]'::jsonb),
       'days', case when v_money then (select jsonb_agg(jsonb_build_object('day', g.d::date, 'online', coalesce(x.o, 0), 'shop', coalesce(x.t, 0)) order by g.d)
           from generate_series((v_day at time zone t.timezone) - interval '13 days', v_day at time zone t.timezone, interval '1 day') g(d)
@@ -885,8 +885,8 @@ begin
   return (
     with s as (select * from everwake.shop_sales(p_tenant, p_from, p_to)),
     p as (select * from everwake.shop_sales(p_tenant, v_prev, p_from)),
-    li as (select coalesce(x.item_id::text, x.name) as k, max(x.name) as name, max(x.unit) as unit, sum(x.qty) as q, sum(x.money) as r from everwake.shop_lines(p_tenant, p_from, p_to) x group by 1),
-    lp as (select coalesce(x.item_id::text, x.name) as k, max(x.name) as name, max(x.unit) as unit, sum(x.qty) as q from everwake.shop_lines(p_tenant, v_prev, p_from) x group by 1),
+    li as (select coalesce(x.item_id::text, x.name) as k, max(x.item_id::text)::uuid as id, max(x.name) as name, max(x.unit) as unit, sum(x.qty) as q, sum(x.money) as r from everwake.shop_lines(p_tenant, p_from, p_to) x group by 1),
+    lp as (select coalesce(x.item_id::text, x.name) as k, max(x.item_id::text)::uuid as id, max(x.name) as name, max(x.unit) as unit, sum(x.qty) as q from everwake.shop_lines(p_tenant, v_prev, p_from) x group by 1),
     ord as (select o.*, exists (select 1 from everwake.orders x where x.customer_id = o.customer_id and x.placed_at < o.placed_at and x.status not in ('draft', 'rejected', 'cancelled')) as came_back
               from everwake.orders o where o.tenant_id = p_tenant and o.placed_at >= p_from and o.placed_at < p_to and o.status not in ('draft', 'rejected', 'cancelled'))
     select jsonb_build_object(
@@ -899,10 +899,10 @@ begin
                             from (select (at at time zone t.timezone)::date as d, coalesce(sum(total) filter (where src = 'online'), 0) as o, coalesce(sum(total) filter (where src <> 'online'), 0) as tl, count(*) filter (where src <> 'program') as n from s group by 1) x), '[]'::jsonb),
       'by_weekday_hour', coalesce((select jsonb_agg(jsonb_build_object('dow', dw, 'hour', h, 'orders', n) order by dw, h)
                             from (select extract(dow from at at time zone t.timezone)::int as dw, extract(hour from at at time zone t.timezone)::int as h, count(*) as n from s where src <> 'program' group by 1, 2) x), '[]'::jsonb),
-      'top_items', coalesce((select jsonb_agg(jsonb_build_object('name', x.name, 'unit', x.unit, 'quantity', x.q, 'revenue', x.r, 'prev_quantity', coalesce(x.pq, 0)) order by x.r desc)
+      'top_items', coalesce((select jsonb_agg(jsonb_build_object('name', x.name, 'name_en', (select i.name_en from everwake.menu_items i where i.id = x.id), 'unit', x.unit, 'quantity', x.q, 'revenue', x.r, 'prev_quantity', coalesce(x.pq, 0)) order by x.r desc)
                             from (select li.*, lp.q as pq from li left join lp using (k) order by li.r desc limit 10) x), '[]'::jsonb),
-      'falling', coalesce((select jsonb_agg(jsonb_build_object('name', x.name, 'unit', x.unit, 'quantity', x.q, 'prev_quantity', x.pq) order by x.pq - x.q desc)
-                            from (select lp.name, lp.unit, coalesce(li.q, 0) as q, lp.q as pq from lp left join li using (k) where lp.q >= 3 and coalesce(li.q, 0) < lp.q * 0.7 order by lp.q - coalesce(li.q, 0) desc limit 6) x), '[]'::jsonb),
+      'falling', coalesce((select jsonb_agg(jsonb_build_object('name', x.name, 'name_en', (select i.name_en from everwake.menu_items i where i.id = x.id), 'unit', x.unit, 'quantity', x.q, 'prev_quantity', x.pq) order by x.pq - x.q desc)
+                            from (select lp.id, lp.name, lp.unit, coalesce(li.q, 0) as q, lp.q as pq from lp left join li using (k) where lp.q >= 3 and coalesce(li.q, 0) < lp.q * 0.7 order by lp.q - coalesce(li.q, 0) desc limit 6) x), '[]'::jsonb),
       -- money asleep on the shelf: in stock since before the period, and hardly sold in it
       'slow', coalesce((select jsonb_agg(jsonb_build_object('id', x.id, 'name', x.name_ar, 'name_en', x.name_en, 'unit', x.unit, 'left', x.q, 'sold', x.sold, 'value', x.q * coalesce(x.price, 0)) order by x.q * coalesce(x.price, 0) desc)
                             from (select i.id, i.name_ar, i.name_en, i.unit, i.price, l.q, coalesce(li.q, 0) as sold

@@ -5,7 +5,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Badge, Button, Drawer, Field, Input, Modal, PageHeader, Select, Spinner, Textarea, useAction, useToast } from '@/components/ui';
 import { PageGuide } from '@/components/guide';
 import { useTenant } from '@/components/tenant';
-import { clock, cx, dateTime, displayName, money, qty, statusLabel, timeAgo } from '@/lib/format';
+import { branchLabel, clock, cx, dateTime, displayName, money, qty, statusLabel, timeAgo } from '@/lib/format';
 import { useT } from '@/lib/i18n';
 import { isOnline, sourceIcon, sourceName, sourceSentence } from '@/lib/sources';
 import { sb } from '@/lib/supabase/client';
@@ -109,7 +109,7 @@ export default function OrdersBoard() {
     await load();
   }, driverId ? t('{no}: given to {name}', { no: o.order_no, name: drivers.find(d => d.id === driverId)?.name || '' }) : undefined);
 
-  const branchName = useMemo(() => Object.fromEntries(branches.map(b => [b.id, b.name_en || b.name_ar])), [branches]);
+  const branchName = useMemo(() => Object.fromEntries(branches.map(b => [b.id, branchLabel(b)])), [branches, t]);
   const shown = (orders || []).filter(o => !branch || o.branch_id === branch);
   if (!orders) return <Spinner />;
 
@@ -119,7 +119,7 @@ export default function OrdersBoard() {
         actions={branches.length > 1 && (
           <Select value={branch} onChange={e => setBranch(e.target.value)} className="w-48">
             <option value="">{t('All branches')}</option>
-            {branches.map(b => <option key={b.id} value={b.id}>{b.name_en || b.name_ar}</option>)}
+            {branches.map(b => <option key={b.id} value={b.id}>{branchLabel(b)}</option>)}
           </Select>
         )} />
       <PageGuide id="orders" steps={[

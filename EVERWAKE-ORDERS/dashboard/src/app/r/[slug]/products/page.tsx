@@ -80,8 +80,8 @@ export default function ProductsPage() {
         {camera && <Scanner className="h-56 max-w-xl" onClose={() => setCamera(false)} onScan={c => { const i = find(c); if (i) { setEdit(i); setCamera(false); } else toast(t('No product has this barcode: {code}', { code: c }), 'critical'); return !!i; }} />}
         <div className="flex flex-wrap gap-2.5">
           <SearchBox value={q} onChange={setQ} placeholder={t('Find a product by name or barcode')} onScan={() => setCamera(true)} className="min-w-0 flex-1 basis-72" />
-          <Select value={cat} onChange={e => setCat(e.target.value)} aria-label={t('Section')} className="!h-11 !w-52"><option value="">{t('All sections')}</option>{categories.map(c => <option key={c.id} value={c.id}>{itemName(c, lang)} ({inCat.get(c.id) || 0})</option>)}<option value="-">{t('No section')}</option></Select>
-          <Select value={miss} onChange={e => setMiss(e.target.value as Miss)} aria-label={t('What is missing')} className="!h-11 !w-52"><option value="">{t('All of them')}</option>
+          <Select value={cat} onChange={e => setCat(e.target.value)} aria-label={t('Section')} className="!h-11 !w-[calc(50%-5px)] sm:!w-52"><option value="">{t('All sections')}</option>{categories.map(c => <option key={c.id} value={c.id}>{itemName(c, lang)} ({inCat.get(c.id) || 0})</option>)}<option value="-">{t('No section')}</option></Select>
+          <Select value={miss} onChange={e => setMiss(e.target.value as Miss)} aria-label={t('What is missing')} className="!h-11 !w-[calc(50%-5px)] sm:!w-52"><option value="">{t('All of them')}</option>
             <option value="price">{t('Without a price')} ({noPrice})</option><option value="photo">{t('Without a photo')} ({noPhoto})</option><option value="barcode">{t('Without a barcode')} ({noCode})</option><option value="off">{t('Hidden from customers')} ({off})</option></Select>
         </div>
         {!rows.length ? <Empty title={t('No product here')} action={<Button variant="outline" onClick={() => { setQ(''); setMiss(''); setCat(''); }}>{t('Show them all')}</Button>}>{t('Nothing matches what you searched for.')}</Empty> : (

@@ -37,7 +37,7 @@ body { font-family: var(--font-sans); -webkit-font-smoothing: antialiased; lette
 [dir="rtl"], .ar { font-family: var(--font-ar); }
 
 /* table headers start where the reading starts (left in English, right in Arabic) */
-th { text-align: start; }
+@layer base { th { text-align: start; } }
 
 /* a small label above a value: sentence case, quiet */
 .label-caps { font-size: 0.8125rem; font-weight: 500; color: var(--color-muted); }

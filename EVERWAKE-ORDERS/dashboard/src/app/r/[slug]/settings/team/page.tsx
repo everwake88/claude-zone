@@ -3,7 +3,7 @@ import { Mail, Trash2 } from 'lucide-react';
 import { useCallback, useEffect, useState } from 'react';
 import { Badge, Button, Card, Field, Input, Select, Spinner, useAction } from '@/components/ui';
 import { useTenant } from '@/components/tenant';
-import { timeAgo } from '@/lib/format';
+import { branchLabel, timeAgo } from '@/lib/format';
 import { useT } from '@/lib/i18n';
 import { sb } from '@/lib/supabase/client';
 import type { Branch, Invite, Member, Role } from '@/lib/types';
@@ -62,7 +62,7 @@ export default function TeamSettings() {
                   {branches.length > 1 && (
                     <Select className="w-40" value={m.branch_ids?.[0] || ''} onChange={e => rpc('update_member', { p_tenant: tenant.id, p_user: m.user_id, p_role: m.role, p_branch_ids: e.target.value ? [e.target.value] : null, p_display_name: null }, t('Branch access updated'))}>
                       <option value="">{t('All branches')}</option>
-                      {branches.map(b => <option key={b.id} value={b.id}>{t('{branch} only', { branch: b.name_en || b.name_ar })}</option>)}
+                      {branches.map(b => <option key={b.id} value={b.id}>{t('{branch} only', { branch: branchLabel(b) })}</option>)}
                     </Select>
                   )}
                   <Button size="sm" variant="ghost" className="text-critical" onClick={() => rpc('remove_member', { p_tenant: tenant.id, p_user: m.user_id }, t('Removed'))}><Trash2 className="size-4" /></Button>
@@ -83,7 +83,7 @@ export default function TeamSettings() {
               </Field>
               {branches.length > 1 && (
                 <Field label={t('Branch')} hint={t("Branch staff see only that branch's orders.")}>
-                  <Select value={branch} onChange={e => setBranch(e.target.value)}><option value="">{t('All branches')}</option>{branches.map(b => <option key={b.id} value={b.id}>{b.name_en || b.name_ar}</option>)}</Select>
+                  <Select value={branch} onChange={e => setBranch(e.target.value)}><option value="">{t('All branches')}</option>{branches.map(b => <option key={b.id} value={b.id}>{branchLabel(b)}</option>)}</Select>
                 </Field>
               )}
               <Button variant="gold" busy={busy} onClick={() => rpc('invite_member', { p_tenant: tenant.id, p_email: email, p_role: role, p_branch_ids: branch ? [branch] : null }, t('Invited')).then(() => setEmail(''))}>

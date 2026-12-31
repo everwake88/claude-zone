@@ -19,7 +19,7 @@ interface Side { count: number; total: number }
 interface Report {
   online: Side; till: Side; program: number; prev: Side; cancelled: number;
   by_day: { day: string; online: number; shop: number; count: number }[]; by_weekday_hour: { dow: number; hour: number; orders: number }[];
-  top_items: { name: string; unit: string; quantity: number; revenue: number; prev_quantity: number }[]; falling: { name: string; unit: string; quantity: number; prev_quantity: number }[];
+  top_items: { name: string; name_en: string | null; unit: string; quantity: number; revenue: number; prev_quantity: number }[]; falling: { name: string; name_en: string | null; unit: string; quantity: number; prev_quantity: number }[];
   slow: { id: string; name: string; name_en: string | null; unit: string; left: number; sold: number; value: number }[];
   stock: { value: number; counted: number; low: number; out: number }; bought: Side; customers: { new: number; returning: number };
   customers_by_week: { week: string; customers: number }[]; by_method: { method: string; orders: number }[];
@@ -84,8 +84,8 @@ export function ShopReports() {
       {!count && !total ? <Empty title={t('Nothing sold in this period')}>{t('Choose another period, or come back after the first sales.')}</Empty> : <>
         <section className="ew-card p-5 sm:p-6">
           <div className="mb-5 flex flex-wrap items-end justify-between gap-x-10 gap-y-3">
-            <div><h2 className="text-sm font-medium text-muted">{t('Sales')}</h2><p className="mt-1 text-[40px] font-bold leading-none tabular-nums tracking-[-0.02em] text-ink">{m(total)}</p>
-              <ChangeLine className="mt-2" change={{ value: changeOf(total, Number(r.prev.total)), baseline: days === 1 ? t('against the day before') : t('against the {n} days before', { n: days }) }} fallback={t('Nothing before this period to compare')} /></div>
+            <div><h2 className="text-sm font-medium text-muted">{t('Sales')}</h2><p className="mt-1 text-[40px] font-bold leading-[1.2] tabular-nums tracking-[-0.02em] text-ink">{m(total)}</p>
+              <ChangeLine className="mt-3" change={{ value: changeOf(total, Number(r.prev.total)), baseline: days === 1 ? t('against the day before') : t('against the {n} days before', { n: days }) }} fallback={t('Nothing before this period to compare')} /></div>
             <dl className="flex flex-wrap gap-x-7 gap-y-2 text-sm">
               {([[names[0], r.online.total, t('{n} orders', { n: r.online.count }), ONLINE], [names[1], shop, r.till.count ? t('{n} sales', { n: r.till.count }) : '', INSHOP]] as [string, number, string, string][]).map(([k, v, s, c]) => (
                 <div key={k}><dt className="flex items-center gap-1.5 text-muted"><span className="size-2.5 rounded-sm" style={{ background: c }} aria-hidden />{k}</dt><dd className="mt-0.5 text-lg font-bold tabular-nums text-ink">{m(Number(v))}</dd><dd className="text-xs text-muted">{s}</dd></div>))}
@@ -101,7 +101,7 @@ export function ShopReports() {
 
         <div className="grid items-start gap-4 xl:grid-cols-2">
           <Card title={t('What sells most')}>
-            <RankList format={m} rows={r.top_items.map(x => ({ label: x.name, value: Number(x.revenue), sub: amount(Number(x.quantity), x.unit, t), trend: changeOf(Number(x.quantity), Number(x.prev_quantity)) }))} />
+            <RankList format={m} rows={r.top_items.map(x => ({ label: itemName({ name_ar: x.name, name_en: x.name_en }, lang), value: Number(x.revenue), sub: amount(Number(x.quantity), x.unit, t), trend: changeOf(Number(x.quantity), Number(x.prev_quantity)) }))} />
           </Card>
           <div className="space-y-4">
             <Card title={t('Sleeping on the shelf')} action={r.slow.length > 0 && <Link href={`${base}/offers`} className="text-sm font-medium text-gold-ink hover:underline">{t('Make an offer on them')}</Link>}>
@@ -110,36 +110,37 @@ export function ShopReports() {
                 <ul className="divide-y divide-hairline/70">{r.slow.map(x => <li key={x.id} className="flex items-center justify-between gap-4 py-2 text-sm"><span className="min-w-0"><span className="block truncate text-ink" dir="auto">{itemName({ name_ar: x.name, name_en: x.name_en }, lang)}</span><span className="text-xs text-muted">{t('{a} on the shelf, {b} sold', { a: amount(Number(x.left), x.unit, t), b: amount(Number(x.sold), x.unit, t) })}</span></span><b className="shrink-0 tabular-nums text-ink">{m(Number(x.value))}</b></li>)}</ul></>}
             </Card>
             {r.falling.length > 0 && <Card title={t('Selling less than before')}>
-              <ul className="divide-y divide-hairline/70">{r.falling.map(x => <li key={x.name} className="flex items-center justify-between gap-4 py-2 text-sm"><span className="min-w-0 truncate text-ink" dir="auto">{x.name}</span><span className="shrink-0 tabular-nums text-muted">{t('{a}, was {b}', { a: amount(Number(x.quantity), x.unit, t), b: amount(Number(x.prev_quantity), x.unit, t) })}</span></li>)}</ul></Card>}
+              <ul className="divide-y divide-hairline/70">{r.falling.map(x => <li key={x.name} className="flex items-center justify-between gap-4 py-2 text-sm"><span className="min-w-0 truncate text-ink" dir="auto">{itemName({ name_ar: x.name, name_en: x.name_en }, lang)}</span><span className="shrink-0 tabular-nums text-muted">{t('{a}, was {b}', { a: amount(Number(x.quantity), x.unit, t), b: amount(Number(x.prev_quantity), x.unit, t) })}</span></li>)}</ul></Card>}
+            <Card title={t('The stock')}>
+              <dl className="divide-y divide-hairline/70 text-sm">
+                {([[t('On the shelves now, at your prices'), m(Number(r.stock.value))], [t('Deliveries in this period'), String(r.bought.count)], [t('Paid to suppliers'), Number(r.bought.total) ? m(Number(r.bought.total)) : '—'], [t('Running low'), String(Math.max(0, r.stock.low - r.stock.out))], [t('Finished'), String(r.stock.out)]] as [string, string][]).map(([k, v]) => <div key={k} className="flex justify-between gap-4 py-2.5"><dt className="text-muted">{k}</dt><dd className="font-semibold tabular-nums text-ink">{v}</dd></div>)}
+              </dl>
+              <Link href={`${base}/stock`} className="mt-1 inline-block text-sm text-gold-ink hover:underline">{t('Open the stock')}</Link>
+            </Card>
           </div>
         </div>
 
         <div className="grid items-start gap-4 xl:grid-cols-3">
-          <Card className="xl:col-span-2" title={t('When the shop is busy')}>
-            {!r.by_weekday_hour.length ? <p className="text-sm text-muted">{t('The hours fill in as you sell here or online.')}</p> : <>
-              {peak && <p className="mb-3 text-sm text-ink/80">{t('Busiest: {day} at {hour}.', { day: longDay[peak.dow], hour: hour(peak.hour) })}</p>}
-              <Heatmap cells={r.by_weekday_hour.map(x => ({ dow: x.dow, hour: x.hour, value: Number(x.orders) }))} dayNames={dayNames} hourLabel={hour} format={v => t('{n} sales', { n: v })} less={t('Quiet')} more={t('Busy')} /></>}
-          </Card>
-          <Card title={t('The stock')}>
-            <dl className="divide-y divide-hairline/70 text-sm">
-              {([[t('On the shelves now, at your prices'), m(Number(r.stock.value))], [t('Deliveries in this period'), String(r.bought.count)], [t('Paid to suppliers'), Number(r.bought.total) ? m(Number(r.bought.total)) : '—'], [t('Running low'), String(Math.max(0, r.stock.low - r.stock.out))], [t('Finished'), String(r.stock.out)]] as [string, string][]).map(([k, v]) => <div key={k} className="flex justify-between gap-4 py-2.5"><dt className="text-muted">{k}</dt><dd className="font-semibold tabular-nums text-ink">{v}</dd></div>)}
-            </dl>
-            <Link href={`${base}/stock`} className="mt-1 inline-block text-sm text-gold-ink hover:underline">{t('Open the stock')}</Link>
-          </Card>
-        </div>
-
-        <div className="grid items-start gap-4 lg:grid-cols-2 xl:grid-cols-3">
-          <Card title={t('Customers ordering online, by week')}>
-            {!r.customers_by_week.length ? <p className="text-sm text-muted">{t('No online order yet.')}</p> : <>
-              <Columns height={170} format={v => t('{n} customers', { n: v })} bars={r.customers_by_week.slice(-8).map(x => ({ label: d1(x.week), long: t('Week of {day}', { day: d1(x.week) }), value: Number(x.customers) }))} />
-              {back + fresh > 0 && <div className="mt-4"><SplitBar parts={[{ label: t('Ordered before'), value: back, color: INSHOP }, { label: t('First time'), value: fresh, color: ONLINE }]} /></div>}</>}
-          </Card>
-          <Card title={t('Delivery and pickup')}>
-            {!r.by_method.length ? <p className="text-sm text-muted">{t('No online order yet.')}</p> : <><SplitBar parts={r.by_method.map(x => ({ label: METHOD[x.method]?.[0] || x.method, value: Number(x.orders), color: METHOD[x.method]?.[1] || 'var(--color-muted)' }))} />
-              {r.by_zone.length > 0 && <div className="mt-5"><h3 className="mb-2 text-sm font-medium text-ink">{t('Where it is delivered')}</h3><RankList format={v => t('{n} orders', { n: v })} rows={r.by_zone.map(z => ({ label: (lang === 'en' && z.zone_en) || z.zone, value: Number(z.orders), sub: m(Number(z.revenue)) }))} /></div>}</>}
-            {Number(r.cancelled) > 0 && <p className="mt-4 text-sm text-muted">{t('{n} orders were cancelled or refused.', { n: r.cancelled })}</p>}
-          </Card>
-          {r.by_branch.length > 1 && <Card title={t('Branches')}><RankList format={m} rows={r.by_branch.map(b => ({ label: (lang === 'en' && b.branch_en) || b.branch, value: Number(b.revenue), sub: t('{n} sales', { n: b.orders }) }))} /></Card>}
+          <div className="space-y-4 xl:col-span-2">
+            <Card title={t('When the shop is busy')}>
+              {!r.by_weekday_hour.length ? <p className="text-sm text-muted">{t('The hours fill in as you sell here or online.')}</p> : <>
+                {peak && <p className="mb-3 text-sm text-ink/80">{t('Busiest: {day} at {hour}.', { day: longDay[peak.dow], hour: hour(peak.hour) })}</p>}
+                <Heatmap cells={r.by_weekday_hour.map(x => ({ dow: x.dow, hour: x.hour, value: Number(x.orders) }))} dayNames={dayNames} hourLabel={hour} format={v => t('{n} sales', { n: v })} less={t('Quiet')} more={t('Busy')} /></>}
+            </Card>
+            {r.by_branch.length > 1 && <Card title={t('Branches')}><RankList format={m} rows={r.by_branch.map(b => ({ label: (lang === 'en' && b.branch_en) || b.branch, value: Number(b.revenue), sub: t('{n} sales', { n: b.orders }) }))} /></Card>}
+          </div>
+          <div className="space-y-4">
+            <Card title={t('Customers ordering online, by week')}>
+              {!r.customers_by_week.length ? <p className="text-sm text-muted">{t('No online order yet.')}</p> : <>
+                <Columns height={170} axis={String} format={v => t('{n} customers', { n: v })} bars={r.customers_by_week.slice(-8).map(x => ({ label: d1(x.week), long: t('Week of {day}', { day: d1(x.week) }), value: Number(x.customers) }))} />
+                {back + fresh > 0 && <div className="mt-4"><SplitBar parts={[{ label: t('Ordered before'), value: back, color: INSHOP }, { label: t('First time'), value: fresh, color: ONLINE }]} /></div>}</>}
+            </Card>
+            <Card title={t('Delivery and pickup')}>
+              {!r.by_method.length ? <p className="text-sm text-muted">{t('No online order yet.')}</p> : <><SplitBar parts={r.by_method.map(x => ({ label: METHOD[x.method]?.[0] || x.method, value: Number(x.orders), color: METHOD[x.method]?.[1] || 'var(--color-muted)' }))} />
+                {r.by_zone.length > 0 && <div className="mt-5"><h3 className="mb-2 text-sm font-medium text-ink">{t('Where it is delivered')}</h3><RankList format={v => t('{n} orders', { n: v })} rows={r.by_zone.map(z => ({ label: (lang === 'en' && z.zone_en) || z.zone, value: Number(z.orders), sub: m(Number(z.revenue)) }))} /></div>}</>}
+              {Number(r.cancelled) > 0 && <p className="mt-4 text-sm text-muted">{t('{n} orders were cancelled or refused.', { n: r.cancelled })}</p>}
+            </Card>
+          </div>
         </div>
         <p className={cx('text-xs text-muted', !share && 'hidden')}>{t('{p}% of your sales came online.', { p: share })}</p>
       </>}

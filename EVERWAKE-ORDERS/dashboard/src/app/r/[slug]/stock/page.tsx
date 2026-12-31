@@ -74,7 +74,7 @@ export default function StockPage() {
     <div className="space-y-5 pb-4">
       <PageHeader title={t('Stock')} subtitle={<span className="text-[15px] text-ink/75">{finding}{need > 0 && toOrder.length > 0 && view !== 'order' && <> <button type="button" onClick={() => setView('order')} className="font-semibold text-gold-ink underline underline-offset-2">{t('See what to order')}</button></>}</span>}
         actions={<>
-          {branches.length > 1 && <Select value={branch} onChange={e => setBranch(e.target.value)} aria-label={t('Branch')} className="w-44"><option value="">{t('All branches')}</option>{branches.map(b => <option key={b.id} value={b.id}>{itemName(b, lang)}</option>)}</Select>}
+          {branches.length > 1 && <Select value={branch} onChange={e => setBranch(e.target.value)} aria-label={t('Branch')} className="!w-44"><option value="">{t('All branches')}</option>{branches.map(b => <option key={b.id} value={b.id}>{itemName(b, lang)}</option>)}</Select>}
           {entries && items.length > 0 && <>
             <Button variant="outline" onClick={() => start({ kind: 'count' })}><ClipboardCheck className="size-4" aria-hidden /> {t('Count')}</Button>
             <Button variant="gold" onClick={() => start({ kind: 'delivery' })}><Truck className="size-4" aria-hidden /> {t('Record a delivery')}</Button>
@@ -134,7 +134,7 @@ export default function StockPage() {
                     <th className="px-3 py-2.5 text-start font-medium">{t('On the shelf')}</th>
                     <th className="hidden px-3 py-2.5 text-end font-medium md:table-cell">{t('Sold in 7 days')}</th>
                     <th className="hidden px-3 py-2.5 text-end font-medium lg:table-cell">{t('Lasts, at this pace')}</th>
-                    <th className="px-4 py-2.5 text-end font-medium"><span className="sr-only sm:not-sr-only">{t('To order')}</span></th>
+                    <th className="hidden px-4 py-2.5 text-end font-medium sm:table-cell">{t('To order')}</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-hairline/70">
@@ -154,10 +154,11 @@ export default function StockPage() {
                         <td className="px-3 py-2.5">
                           <p className={cx('mb-1 whitespace-nowrap font-semibold tabular-nums', STATE[i.state].text)}>{i.left == null ? <span className="text-xs font-normal">{t('not counted')}</span> : i.left <= 0 ? t('Finished') : amount(i.left, i.unit, t)}</p>
                           <Shelf item={i} low={low} />
+                          {!!i.order && <p className="mt-1.5 whitespace-nowrap text-xs font-semibold tabular-nums text-gold-ink sm:hidden">{t('Order {q}', { q: amount(i.order, i.unit, t) })}</p>}
                         </td>
                         <td className="hidden px-3 py-2.5 text-end tabular-nums text-ink md:table-cell">{i.sold ? amount(i.sold, i.unit, t) : <span className="text-muted">0</span>}</td>
                         <td className="hidden whitespace-nowrap px-3 py-2.5 text-end tabular-nums text-ink lg:table-cell">{days == null ? <span className="text-muted">—</span> : days > 90 ? t('over 3 months') : days < 1 ? t('less than a day') : t('{n} days', { n: days })}</td>
-                        <td className="px-4 py-2.5 text-end">
+                        <td className="hidden px-4 py-2.5 text-end sm:table-cell">
                           {i.order ? entries
                             ? <button type="button" onClick={e => { e.stopPropagation(); start({ kind: 'delivery', lines: [{ item: i, qty: i.order }] }); }} title={t('Press when it arrives')}
                                 className="inline-flex h-9 items-center whitespace-nowrap rounded-full bg-gold-wash px-3.5 text-xs font-semibold text-gold-ink transition-transform duration-150 hover:bg-gold-line active:scale-[.97] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold/60">{t('Order {q}', { q: amount(i.order, i.unit, t) })}</button>
