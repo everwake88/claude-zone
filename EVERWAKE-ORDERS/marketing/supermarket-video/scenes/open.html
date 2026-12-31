@@ -1,0 +1,51 @@
+<style>
+    #op-s { left: 90px; top: 316px; width: 780px; height: 584px; }
+    #op-ct { left: 960px; top: -112px; width: 250px; height: 112px; border-radius: 6px 6px 0 0; background: var(--navy-soft); border: 3px solid var(--hair); }
+    #op-till { position: absolute; left: 1116px; top: -166px; width: 74px; height: 54px; border-radius: 8px 8px 0 0; background: #9FB3BC; }
+    #op-till::before { content: ''; position: absolute; left: 8px; top: 8px; width: 34px; height: 18px; border-radius: 3px; background: var(--navy); }
+    .ask { position: absolute; direction: rtl; font-family: 'EW Board', sans-serif; white-space: nowrap; background: var(--paper); color: var(--ink); border-radius: 34px; line-height: 1.2; }
+    .ask u { position: absolute; bottom: -14px; width: 38px; height: 38px; background: inherit; border-radius: 6px; transform: rotate(45deg); }
+    #op-q { left: 1210px; top: 96px; font-size: 112px; padding: 14px 52px 26px; transform-origin: 70% 100%; }
+    #op-q u { right: 120px; }
+    #op-q2, #op-q3 { font-size: 62px; padding: 8px 32px 16px; background: #C7D2D7; transform-origin: 100% 100%; }
+    #op-q2 { left: 900px; top: 278px; } #op-q3 { left: 816px; top: 140px; }
+    #op-gap { position: absolute; left: 495px; top: 522px; width: 350px; height: 140px; border: 6px dashed var(--gold-b); border-radius: 16px; box-sizing: border-box; }
+    #op-z { position: absolute; left: 608px; top: 541px; width: 124px; height: 100px; font-family: 'EW Board', sans-serif; font-size: 110px; line-height: 116px; text-align: center; color: var(--gold-b); }
+</style>
+<div class="stage"><div class="cam" id="op-cam">
+  <div class="floor"></div>
+  <div id="op-s"></div><div id="op-gap"></div><div id="op-z">0</div>
+  <div class="w"><div class="fig hero" id="op-o" data-fig="acc:beard; propF:phone"></div><div class="prop" id="op-ct"></div><div id="op-till"></div><div class="fig" id="op-c" data-fig="acc:pony; propB:bag"></div></div>
+  <div class="ask" id="op-q3">«عندك بيض؟»</div><div class="ask" id="op-q2">«عندك زيت؟»</div><div class="ask" id="op-q">«عندك لبن؟»<u></u></div>
+  <div data-h="خلص،|*ومحدش أخد باله*" id="op-h"></div>
+</div></div>
+<script>
+      S.shelf($('#op-s'), [[['juice', 3], ['cheese', 3]], [['tea', 3], ['milk', 0]], [['rice', 3], ['pasta', 3]]], 132);
+      S.mount(R);
+      const o = $('#op-o'), c = $('#op-c');
+      Kit.place(tl, o, { x: 1070, f: -1, pose: 'phoneUp' }); Kit.place(tl, c, { x: -90, f: 1 });
+      gsap.set([$('#op-gap'), $('#op-z')], { opacity: 0 });
+      S.pop(tl, $('#op-q'), T('a', 0.01), { s: 0.7, d: 0.4 });
+      S.pop(tl, $('#op-q2'), T('a', 0.26), { s: 0.7 }); S.pop(tl, $('#op-q3'), T('a', 0.38), { s: 0.7 });
+      Kit.pose(tl, o, { n: 12 }, T('a', 0.28), 0.25); Kit.pose(tl, o, { n: -8 }, T('a', 0.42), 0.25);
+      const g = T('a', 0.54);
+      [$('#op-q3'), $('#op-q2'), $('#op-q')].forEach((e, i) => { tl.to(e, { scale: 0.8, opacity: 0, duration: 0.2, ease: 'power3.in' }, g + i * 0.06); });
+      Kit.pose(tl, o, { aF: -9, eF: -6, aB: 9, n: 0 }, g, 0.3);
+      Kit.dip(tl, o, g + 0.1);
+      const w0 = g + 0.36;
+      Kit.walk(tl, o, w0, T('a', 0.98) - w0, 1070, 690, { step: 0.32, A: 28 });
+      // he looks at the shelf, sees nothing wrong, and goes back
+      Kit.pose(tl, o, { n: 12, t: 4 }, T('a', 1) + 0.1, 0.25); Kit.pose(tl, o, { n: -10, t: 0 }, T('b', 0.02), 0.3);
+      Kit.turn(tl, o, T('b', 0.12), 1); Kit.pose(tl, o, { n: 0 }, T('b', 0.12), 0.2);
+      Kit.walk(tl, o, T('b', 0.16), T('b', 0.58) - T('b', 0.16), 690, 1070, { step: 0.32, A: 26 });
+      const m = T('b', 0.2);
+      tl.set($('#op-gap'), { opacity: 1 }, m); tl.fromTo($('#op-gap'), { scale: 1.16 }, { scale: 1, duration: 0.3, ease: 'power4.out', immediateRender: false }, m);
+      S.pop(tl, $('#op-z'), m + 0.14, { s: 0.6 });
+      S.say(tl, $('#op-h'), m + 0.05);
+      // then a customer comes for it
+      Kit.walk(tl, c, T('b', 0.36), T('b', 0.7) - T('b', 0.36), -90, 292, { step: 0.28, A: 30, keepArms: false });
+      Kit.pose(tl, c, { aF: -84, eF: -14, n: -4, t: 6 }, T('b', 0.72), 0.24, 'power3.out');
+      Kit.pose(tl, c, { aF: -30, eF: -110, t: 0, n: 14 }, T('b', 0.92), 0.26);
+      Kit.turn(tl, c, T('b', 1) + 0.08, -1);
+      Kit.pullOut(tl, $('#op-cam'), END);
+</script>

@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="ar">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=1920, height=1080" />
+    <title>Everwake for supermarkets</title>
+    <script src="https://cdn.jsdelivr.net/npm/gsap@3.15.0/dist/gsap.min.js"></script>
+    <link rel="stylesheet" href="assets/lib/kit.css" />
+    <link rel="stylesheet" href="assets/lib/s.css" />
+    <script src="assets/lib/kit.js"></script>
+    <script src="assets/lib/s.js"></script>
+    <style>
+      * { margin: 0; padding: 0; box-sizing: border-box; }
+      html, body { width: 1920px; height: 1080px; overflow: hidden; background: #0B222E; }
+      #root { position: relative; width: 1920px; height: 1080px; background: #0B222E; overflow: hidden; }
+    </style>
+  </head>
+  <body>
+    <div id="root" data-composition-id="main" data-start="0" data-duration="131.4" data-width="1920" data-height="1080">
+      <div id="open" data-composition-id="open" data-composition-src="compositions/open.html" data-start="0" data-duration="12.8" data-track-index="1" data-track-kind="graphics" data-width="1920" data-height="1080"></div>
+      <div id="title" data-composition-id="title" data-composition-src="compositions/title.html" data-start="12.8" data-duration="6.9" data-track-index="2" data-track-kind="graphics" data-width="1920" data-height="1080"></div>
+      <div id="qr" data-composition-id="qr" data-composition-src="compositions/qr.html" data-start="19.7" data-duration="6.3" data-track-index="1" data-track-kind="graphics" data-width="1920" data-height="1080"></div>
+      <div id="shop" data-composition-id="shop" data-composition-src="compositions/shop.html" data-start="26" data-duration="19.6" data-track-index="2" data-track-kind="graphics" data-width="1920" data-height="1080"></div>
+      <div id="get" data-composition-id="get" data-composition-src="compositions/get.html" data-start="45.6" data-duration="11" data-track-index="1" data-track-kind="graphics" data-width="1920" data-height="1080"></div>
+      <div id="prep" data-composition-id="prep" data-composition-src="compositions/prep.html" data-start="56.6" data-duration="10.7" data-track-index="2" data-track-kind="graphics" data-width="1920" data-height="1080"></div>
+      <div id="stock" data-composition-id="stock" data-composition-src="compositions/stock.html" data-start="67.3" data-duration="20.7" data-track-index="1" data-track-kind="graphics" data-width="1920" data-height="1080"></div>
+      <div id="two" data-composition-id="two" data-composition-src="compositions/two.html" data-start="88" data-duration="20.2" data-track-index="2" data-track-kind="graphics" data-width="1920" data-height="1080"></div>
+      <div id="dash" data-composition-id="dash" data-composition-src="compositions/dash.html" data-start="108.2" data-duration="15.9" data-track-index="1" data-track-kind="graphics" data-width="1920" data-height="1080"></div>
+      <div id="end" data-composition-id="end" data-composition-src="compositions/end.html" data-start="124.1" data-duration="7.3" data-track-index="2" data-track-kind="graphics" data-width="1920" data-height="1080"></div>
+    </div>
+    <script>
+      window.__timelines["main"] = gsap.timeline({ paused: true });
+    </script>
+  </body>
+</html>

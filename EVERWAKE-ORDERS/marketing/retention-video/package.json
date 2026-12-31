@@ -4,7 +4,6 @@
   "type": "module",
   "scripts": {
     "build": "node tools/build.mjs",
-    "pad": "node tools/pad.mjs",
     "dev": "npx --yes hyperframes@0.10.52 preview",
     "check": "npx --yes hyperframes@0.10.52 check",
     "render": "npx --yes hyperframes@0.10.52 render",

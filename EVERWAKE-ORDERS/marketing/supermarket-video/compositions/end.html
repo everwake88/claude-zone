@@ -1,0 +1,39 @@
+<template>
+<style>
+    #root { position: absolute; inset: 0; }
+    #en-l { position: absolute; left: 100px; top: 116px; width: 520px; } #en-l img { width: 520px; display: block; }
+    #en-m { right: auto; left: 100px; top: 236px; width: 520px; font-size: 86px; }
+    #en-h { top: 96px; font-size: 148px; line-height: 1.14; }
+    #en-s { left: 0; top: 520px; width: 1920px; height: 420px; border: 0; background: none; border-radius: 0; }
+    #en-s .srow { border-bottom-width: 66px; } #en-s .ntg { width: 138px; height: 82px; margin-left: -69px; bottom: -86px; font-size: 62px; line-height: 90px; border-radius: 16px; } #en-s .ptag { opacity: 0; }
+    #en-u { position: absolute; left: 0; right: 0; top: 940px; bottom: 0; background: #0F2B39; }
+</style>
+  <div id="root" data-composition-id="end" data-width="1920" data-height="1080">
+<div class="stage"><div id="en-u"></div><div id="en-s"></div>
+  <div id="en-l"><img src="assets/brand/everwake-lockup.svg" alt="Everwake" /></div><div data-h="*للسوبر ماركت*" id="en-m"></div>
+  <div data-h="كل اللي على الرف،|*قدام عينك*" id="en-h"></div></div>
+  </div>
+  <script>
+    (function () {
+      const B = {"w":[0.5,3.98]}, END = 7.3;
+      const T = (id, f) => B[id][0] + B[id][1] * (f || 0);
+      const R = document.querySelector('[data-composition-id="end"]');
+      const $ = (q) => R.querySelector(q), $$ = (q) => Array.from(R.querySelectorAll(q));
+      const tl = gsap.timeline({ paused: true });
+
+      S.shelf($('#en-s'), [[['milk', 1, 43], ['bread', 1, 28], ['eggs', 1, 19], ['oil', 1, 18], ['rice', 1, 30], ['yogurt', 1, 29], ['pasta', 1, 12], ['tea', 1, 12], ['juice', 1, 36]]], 262);
+      S.mount(R);
+      $$('#en-s .ntg').forEach((e) => e.setAttribute('data-layout-allow-overflow', ''));
+      const it = $$('#en-s .its'), tg = $$('#en-s .ntg');
+      Kit.pullIn(tl, $('#en-l'), 0, { blur: 10 });
+      S.say(tl, $('#en-m'), T('w', 0.16), { y: 60 });
+      gsap.set(it, { opacity: 0 });
+      it.forEach((e, i) => { const t = 0.12 + i * 0.05; tl.set(e, { opacity: 1 }, t); tl.fromTo(e, { y: -260 }, { y: 0, duration: 0.34, ease: 'power3.in', immediateRender: false }, t); tl.to(e, { scaleY: 0.94, transformOrigin: '50% 100%', duration: 0.05 }, t + 0.34); tl.to(e, { scaleY: 1, duration: 0.18, ease: 'back.out(3)' }, t + 0.39); });
+      const w = $$('#en-h .wd'); gsap.set(w, { opacity: 0 });
+      Kit.cascade(tl, w.slice(0, 4), T('w', 0.46), { y: 70, gap: 0.13, dur: 0.32 }); Kit.cascade(tl, w.slice(4), T('w', 0.76), { y: 70, gap: 0.16, dur: 0.32 });
+      // and every product shows its number
+      tg.forEach((e, i) => { const t = T('w', 0.8) + (8 - i) * 0.07; tl.set(e, { opacity: 1 }, t); tl.fromTo(e, { y: 56, scale: 0.7 }, { y: 0, scale: 1, duration: 0.32, ease: 'back.out(1.7)', immediateRender: false }, t); });
+      window.__timelines["end"] = tl;
+    })();
+  </script>
+</template>

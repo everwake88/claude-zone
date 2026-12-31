@@ -1,0 +1,88 @@
+<template>
+<style>
+    #root { position: absolute; inset: 0; }
+    #ge-c { left: 120px; top: 120px; width: 700px; height: 800px; padding: 40px 46px; }
+    #ge-c h4 { font-size: 64px; line-height: 1.15; }
+    #ge-c h4 small { float: left; font-family: 'EW Text', sans-serif; font-weight: 600; font-size: 28px; color: var(--ink-2); margin-top: 26px; }
+    #ge-sg { position: relative; display: grid; grid-template-columns: 1fr 1fr; height: 92px; margin-top: 28px; border-radius: 20px; background: #EDF0EE; }
+    #ge-sg b { position: relative; z-index: 2; display: grid; place-items: center; font-size: 34px; font-weight: 700; }
+    #ge-k { position: absolute; right: 8px; top: 8px; width: 296px; height: 76px; border-radius: 14px; background: var(--mk); }
+    .gp-a, .gp-b { position: absolute; left: 46px; right: 46px; top: 292px; }
+    .fl label { display: block; font-size: 28px; font-weight: 600; color: var(--ink-2); margin-bottom: 8px; }
+    .fl div { height: 92px; border-radius: 18px; border: 4px solid #C9D2CD; font-size: 34px; font-weight: 600; display: flex; align-items: center; padding: 0 26px; }
+    .ln { display: flex; justify-content: space-between; align-items: center; font-size: 34px; font-weight: 600; height: 78px; }
+    .ln em { font-style: normal; font-family: 'EW Board', sans-serif; font-size: 50px; line-height: 1; }
+    #ge-fee { border-radius: 16px; margin: 20px -18px 0; padding: 0 18px; }
+    #ge-t { position: absolute; left: 46px; right: 46px; bottom: 172px; }
+    #ge-bt { position: absolute; left: 46px; right: 46px; bottom: 44px; height: 108px; border-radius: 22px; background: var(--navy); color: #fff; font-size: 38px; font-weight: 700; display: grid; place-items: center; }
+    #ge-w1, #ge-w2 { position: absolute; inset: 0; }
+    #ge-fr { position: absolute; left: 928px; top: -270px; }
+    #ge-hm { position: absolute; left: 618px; top: -262px; } #ge-hm svg { height: 262px; }
+    #ge-tg { position: absolute; left: 1156px; top: 398px; font-family: 'EW Board', sans-serif; font-size: 62px; line-height: 1.25; background: var(--gold-b); color: var(--navy-deep); padding: 2px 26px; border-radius: 16px; direction: rtl; white-space: nowrap; }
+    #ge-ct { left: 1080px; top: -112px; width: 190px; height: 112px; border-radius: 6px 6px 0 0; background: var(--navy-soft); border: 3px solid var(--hair); }
+    #ge-st { position: absolute; left: 604px; top: -96px; width: 130px; height: 96px; border: 4px solid #9FB3BC; border-bottom: 0; border-radius: 8px 8px 0 0; background: #16384A; box-sizing: border-box; }
+    #ge-bg { position: absolute; left: 620px; top: -200px; width: 92px; height: 105px; }
+    #ge-nm { position: absolute; left: 16px; top: 46px; width: 60px; text-align: center; font-family: 'EW Board', sans-serif; font-size: 27px; line-height: 1.3; border-radius: 6px; background: #fff; color: var(--ink); }
+</style>
+  <div id="root" data-composition-id="get" data-width="1920" data-height="1080">
+<div class="stage"><div class="cam" id="ge-cam">
+  <div class="floor"></div>
+  <div id="ge-w1"><div class="w"><div id="ge-fr" data-front></div>
+    <svg id="ge-hm" width="190" height="262" viewBox="0 38 190 262"><rect x="0" y="38" width="190" height="262" fill="#16384A"/><path d="M-8 38h206" stroke="#9FB3BC" stroke-width="8" stroke-linecap="round"/><g fill="#F6F0E2"><rect x="24" y="62" width="54" height="40" rx="4"/><rect x="112" y="62" width="54" height="40" rx="4" fill="#0B222E"/><rect x="24" y="122" width="54" height="40" rx="4" fill="#0B222E"/><rect x="112" y="122" width="54" height="40" rx="4" class="lit"/></g><rect x="66" y="196" width="58" height="104" rx="4" fill="#0B222E" stroke="#9FB3BC" stroke-width="4"/><circle cx="76" cy="252" r="4" fill="#D4A94B"/></svg></div>
+    <div id="ge-tg">20 ج</div></div>
+  <div id="ge-w2"><div class="w"><div class="fig dim" id="ge-k1" data-fig="acc:cap"></div><div class="prop" id="ge-ct"></div>
+    <div class="fig dim" id="ge-q1" data-fig="acc:hair; propB:bag"></div><div class="fig dim" id="ge-q2" data-fig="acc:pony"></div><div class="fig dim" id="ge-q3" data-fig="acc:beard; propB:bag"></div>
+    <div id="ge-st"></div><div class="fig" id="ge-m" data-fig="acc:hijab; smile:1"></div><div id="ge-bg"><div data-bag style="width:92px;height:105px"></div><div id="ge-nm">منى</div></div></div></div>
+  <div class="wc" id="ge-c"><h4>طلبك<small>4 أصناف</small></h4>
+    <div id="ge-sg"><i id="ge-k"></i><b id="ge-s1">توصيل</b><b id="ge-s2">استلام</b></div>
+    <div class="gp-a"><div class="fl"><label>العنوان</label><div id="ge-ad"></div></div><div class="ln" id="ge-fee"><span>التوصيل</span><em id="ge-fv">—</em></div></div>
+    <div class="gp-b"><div class="fl"><label>هتستلم من</label><div>ماركت العيلة، المعادي</div></div><div class="ln" style="margin-top:20px"><span>جاهز الساعة</span><em>6:20</em></div></div>
+    <div class="ln" id="ge-t"><span>الإجمالي</span><em id="ge-n">135 ج</em></div><div id="ge-bt">أكد الطلب</div></div>
+  <div data-h="لحد البيت،|*والسعر قدامها*" id="ge-h1"></div>
+  <div data-h="جاهزة تستلمها،|*من غير طابور*" id="ge-h2"></div>
+</div></div>
+  </div>
+  <script>
+    (function () {
+      const B = {"h":[0.3,4.56],"i":[5.26,5.21]}, END = 11;
+      const T = (id, f) => B[id][0] + B[id][1] * (f || 0);
+      const R = document.querySelector('[data-composition-id="get"]');
+      const $ = (q) => R.querySelector(q), $$ = (q) => Array.from(R.querySelectorAll(q));
+      const tl = gsap.timeline({ paused: true });
+
+      S.mount(R);
+      const cam = $('#ge-cam');
+      Kit.enter(tl, cam, 0);
+      gsap.set($$('#ge-cam .gp-b, #ge-w2'), { opacity: 0 }); gsap.set($('#ge-tg'), { opacity: 0 });
+      gsap.set($('#ge-s1'), { color: '#fff' });
+      S.say(tl, $('#ge-h1'), T('h', 0.06));
+      S.type(tl, $('#ge-ad'), 'شارع 9، عمارة 12، الدور 3', T('h', 0.3), 1.1);
+      const f = T('h', 0.62);
+      S.arc(tl, $('#ge-w1'), [1380, 640], [1090, 500], 40, 13, f - 0.1, 0.55);
+      S.pop(tl, $('#ge-tg'), f + 0.4, { s: 0.7 });
+      tl.to($('#ge-fee'), { backgroundColor: '#F6F0E2', duration: 0.2 }, f); S.tick(tl, $('#ge-fv'), '20 ج', f, 'up'); tl.set($('#ge-n'), { textContent: '155 ج' }, f + 0.35); tl.fromTo($('#ge-n'), { y: 16 }, { y: 0, duration: 0.24, ease: 'back.out(2.4)', immediateRender: false }, f + 0.35);
+      // or she collects it
+      const c = T('i', 0.26);
+      S.tap(tl, cam, 318, 344, c);
+      tl.to($('#ge-k'), { x: -304, duration: 0.26, ease: 'power3.out' }, c); tl.set($('#ge-s1'), { color: '#1D1C1A' }, c + 0.08); tl.set($('#ge-s2'), { color: '#fff' }, c + 0.08);
+      tl.to($('#ge-c .gp-a'), { opacity: 0, x: 60, duration: 0.16, ease: 'power2.in' }, c); tl.set($('#ge-c .gp-b'), { opacity: 1 }, c + 0.14); tl.fromTo($('#ge-c .gp-b'), { x: -60 }, { x: 0, duration: 0.3, ease: 'power4.out', immediateRender: false }, c + 0.14);
+      tl.set($('#ge-n'), { textContent: '135 ج' }, c + 0.2);
+      S.hush(tl, $('#ge-h1'), T('i', 0) - 0.1); S.say(tl, $('#ge-h2'), T('i', 0.44));
+      tl.to($('#ge-w1'), { x: 900, duration: 0.4, ease: 'power3.in' }, c + 0.06); tl.to($('#ge-w1'), { opacity: 0, duration: 0.1 }, c + 0.4);
+      tl.set($('#ge-w2'), { opacity: 1 }, c + 0.3); tl.fromTo($('#ge-w2'), { x: 1100 }, { x: 0, duration: 0.5, ease: 'power4.out', immediateRender: false }, c + 0.3);
+      Kit.place(tl, $('#ge-k1'), { x: 1190, f: -1 });
+      [['#ge-q1', 1038], ['#ge-q2', 952], ['#ge-q3', 868]].forEach(([q, x], i) => { Kit.place(tl, $(q), { x, f: 1, pose: 'stand' }); Kit.pose(tl, $(q), { n: [6, 14, 2][i] }, 0.01, 0.01); });
+      const m = $('#ge-m'); Kit.place(tl, m, { x: 1360, f: -1 });
+      const w0 = T('i', 0.46), w1 = T('i', 0.76);
+      Kit.walk(tl, m, w0, w1 - w0, 1360, 752, { step: 0.24, A: 32 });
+      Kit.pose(tl, m, { aF: -46, eF: -22 }, w1, 0.18);
+      const bg = $('#ge-bg');
+      tl.to(bg, { x: 44, y: 22, duration: 0.2, ease: 'power2.inOut' }, w1 + 0.2); tl.to(bg, { scaleX: 1.04, duration: 0.1 }, w1 + 0.2);
+      const e0 = w1 + 0.44;
+      Kit.pose(tl, m, { n: -6 }, e0, 0.2);
+      Kit.pose(tl, $('#ge-q3'), { n: 10 }, e0, 0.25); Kit.turn(tl, $('#ge-q3'), e0, -1);
+      Kit.exit(tl, cam, END);
+      window.__timelines["get"] = tl;
+    })();
+  </script>
+</template>

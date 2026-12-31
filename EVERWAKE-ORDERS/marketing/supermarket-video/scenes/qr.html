@@ -1,0 +1,42 @@
+<style>
+    .qo { position: absolute; left: 0; top: 0; width: 1100px; height: 900px; }
+    #qr-c { position: absolute; left: 470px; top: 510px; width: 260px; height: 260px; border-radius: 26px; background: var(--paper); color: var(--navy); }
+    #qr-c .vq { inset: 28px; }
+    #qr-b { position: absolute; left: 300px; top: 220px; width: 600px; height: 682px; }
+    #qr-bp { position: absolute; left: 350px; top: 160px; width: 500px; height: 250px; }
+    #qr-bp span { position: absolute; bottom: 0; }
+    #qr-bn { position: absolute; left: 300px; width: 600px; top: 398px; text-align: center; font-family: 'EW Board', sans-serif; font-size: 68px; line-height: 1.2; color: #fff; direction: rtl; }
+    .br { position: absolute; border-style: solid; border-color: var(--gold-b); border-width: 0; width: 64px; height: 64px; }
+    .l { font-size: 84px; } #qr-1 { top: 330px; } #qr-2 { top: 450px; } #qr-3 { top: 570px; }
+</style>
+<div class="stage"><div class="cam" id="qr-cam">
+  <div class="floor"></div>
+  <div class="qo" id="qr-o1"><div id="qr-bp"><span style="left:20px" data-prod="milk:250"></span><span style="left:178px;bottom:20px" data-prod="oil:260"></span><span style="left:320px" data-prod="pasta:240"></span></div><div id="qr-b" data-bag></div><div id="qr-bn">ماركت العيلة</div></div>
+  <div class="qo" id="qr-o2"><svg viewBox="0 0 1100 900" width="1100" height="900"><path d="M130 120h860v780H130z" fill="#16384A"/><path d="M130 120h860" stroke="#2B4A59" stroke-width="10"/><g transform="translate(14 0)"><rect x="800" y="330" width="170" height="570" fill="#0B222E" stroke="#9FB3BC" stroke-width="6"/><path d="M826 356h118v330H826z" fill="#F6F0E2"/><path d="M885 356v330M826 520h118" stroke="#9FB3BC" stroke-width="5"/><circle cx="822" cy="744" r="8" fill="#D4A94B"/></g><rect x="410" y="430" width="380" height="400" rx="14" fill="#237A4B"/><text x="600" y="488" text-anchor="middle" direction="rtl" font-family="EW Board" font-size="50" fill="#fff">اطلب من هنا</text><g fill="#9FB3BC"><rect x="210" y="430" width="120" height="200" rx="12" fill="#2B4A59"/><circle cx="246" cy="474" r="11"/><circle cx="294" cy="474" r="11"/><circle cx="246" cy="516" r="11"/><circle cx="294" cy="516" r="11"/><circle cx="246" cy="558" r="11"/><circle cx="294" cy="558" r="11"/><rect x="236" y="590" width="68" height="10" rx="5"/></g><path d="M740 306h290v24H740z" fill="#9FB3BC"/><text x="560" y="250" text-anchor="middle" direction="rtl" font-family="EW Board" font-size="92" fill="#9FB3BC">عمارة 12</text></svg></div>
+  <div class="qo" id="qr-o3"><svg viewBox="0 0 1100 900" width="1100" height="900"><rect x="330" y="60" width="540" height="830" rx="34" fill="#DCE4E8"/><path d="M330 340h540" stroke="#9FB3BC" stroke-width="8"/><path d="M838 94v760q0 36-30 36h28q34 0 34-34V94q0-34-34-34h-28q30 0 30 34z" fill="#0B222E" opacity=".1"/><rect x="372" y="160" width="22" height="130" rx="11" fill="#7F96A1"/><rect x="372" y="400" width="22" height="240" rx="11" fill="#7F96A1"/><rect x="360" y="888" width="60" height="14" fill="#7F96A1"/><rect x="780" y="888" width="60" height="14" fill="#7F96A1"/><g transform="rotate(-5 560 200)"><rect x="470" y="120" width="170" height="170" fill="#F6E3A6"/><path d="M494 170h122M494 206h122M494 242h76" stroke="#B8913F" stroke-width="8" stroke-linecap="round"/><circle cx="555" cy="128" r="14" fill="#C2412F"/></g><circle cx="752" cy="180" r="34" fill="#E5822B"/><path d="M752 146q4-14 18-16" stroke="#3F7F3A" stroke-width="8" fill="none" stroke-linecap="round"/><rect x="455" y="495" width="290" height="290" rx="34" fill="#237A4B"/></svg></div>
+  <div id="qr-c"><div data-vq></div></div>
+  <div id="qr-br" style="position:absolute;left:440px;top:480px;width:320px;height:320px"><i class="br" style="left:0;top:0;border-width:10px 0 0 10px"></i><i class="br" style="right:0;top:0;border-width:10px 10px 0 0"></i><i class="br" style="left:0;bottom:0;border-width:0 0 10px 10px"></i><i class="br" style="right:0;bottom:0;border-width:0 10px 10px 0"></i></div>
+  <div data-h="*QR* واحد بس" id="qr-h"></div>
+  <div data-h="على شنطة المشتريات" class="l" id="qr-1"></div><div data-h="وفي مدخل العمارة" class="l" id="qr-2"></div><div data-h="وعلى باب التلاجة" class="l" id="qr-3"></div>
+</div></div>
+<script>
+      S.mount(R);
+      const c = $('#qr-c'), O = [1, 2, 3].map((i) => $('#qr-o' + i)), L = [1, 2, 3].map((i) => $('#qr-' + i));
+      gsap.set($('#qr-h'), { fontSize: 150 });
+      Kit.enter(tl, c, 0); S.say(tl, $('#qr-h'), T('d', 0.02), { y: 70 });
+      const at = [T('d', 0.22), T('d', 0.48), T('d', 0.74)];
+      // the code stays where it is; the place around it changes
+      O.forEach((o, i) => {
+        gsap.set(o, { opacity: 0 });
+        tl.set(o, { opacity: 1 }, at[i] - 0.12);
+        tl.fromTo(o, { x: -1250 }, { x: 0, duration: 0.5, ease: 'power4.out', immediateRender: false }, at[i] - 0.12);
+        if (i < 2) { tl.to(o, { x: 420, duration: 0.24, ease: 'power3.in' }, at[i + 1] - 0.34); tl.to(o, { opacity: 0, duration: 0.14, ease: 'none' }, at[i + 1] - 0.24); }
+        tl.to(c, { scale: 1.09, duration: 0.12, ease: 'power2.out' }, at[i] - 0.12); tl.to(c, { scale: 1, duration: 0.22, ease: 'back.out(2)' }, at[i] + 0.04);
+        S.say(tl, L[i], at[i]);
+        if (i < 2) tl.to(L[i].querySelectorAll('.wd'), { color: '#9FB3BC', duration: 0.2 }, at[i + 1]);
+      });
+      const b = $('#qr-br'); gsap.set(b, { opacity: 0 });
+      tl.set(b, { opacity: 1 }, END - 0.95); tl.fromTo(b, { scale: 1.5 }, { scale: 1, duration: 0.3, ease: 'power4.out', immediateRender: false }, END - 0.95);
+      gsap.set($('#qr-cam'), { transformOrigin: '600px 640px' });
+      Kit.zoomOut(tl, $('#qr-cam'), END);
+</script>

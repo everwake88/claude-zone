@@ -1,0 +1,89 @@
+<template>
+<style>
+    #root { position: absolute; inset: 0; }
+    #pr-c { left: 120px; top: 96px; width: 720px; height: 830px; padding: 34px 44px; box-shadow: inset 0 0 0 6px var(--gold); }
+    #pr-c .id { display: flex; align-items: center; justify-content: space-between; }
+    #pr-c .id b { font-family: 'EW Board', sans-serif; font-weight: 400; font-size: 70px; line-height: 1.1; direction: ltr; }
+    #pr-c .id span { font-size: 30px; font-weight: 700; color: var(--gold-ink); background: var(--gold-wash); border-radius: 14px; padding: 8px 26px; }
+    #pr-who { font-size: 38px; font-weight: 700; margin: 6px -14px 12px; padding: 4px 14px; border-radius: 12px; } #pr-who small { font-size: 28px; font-weight: 500; color: var(--ink-2); margin-inline-start: 16px; }
+    .pi { display: flex; align-items: center; gap: 24px; height: 108px; border-top: 3px solid #EDF0EE; font-size: 38px; font-weight: 600; }
+    .pi .th { width: 88px; height: 88px; border-radius: 16px; background: #EEF2EE; display: grid; place-items: center; }
+    .pi em { font-style: normal; margin-inline-start: auto; font-family: 'EW Board', sans-serif; font-size: 48px; line-height: 1.2; padding: 0 16px; border-radius: 12px; }
+    #pr-ok { position: absolute; left: 44px; right: 44px; bottom: 36px; height: 100px; border-radius: 22px; background: var(--ok); color: #fff; font-size: 38px; font-weight: 700; display: grid; place-items: center; }
+    #pr-ct { left: 880px; top: -112px; width: 320px; height: 112px; border-radius: 6px 6px 0 0; background: var(--navy-soft); border: 3px solid var(--hair); }
+    #pr-bg { position: absolute; left: 912px; top: -254px; width: 128px; height: 144px; }
+    #pr-A, #pr-B { position: absolute; inset: 0; }
+    #pr-hm { position: absolute; left: 60px; top: -330px; }
+    #pr-sc { position: absolute; left: 0; top: 0; width: 0; height: 0; }
+    #pr-sc > svg { position: absolute; left: -128px; top: -136px; }
+    #pr-t { left: 120px; top: 100px; width: 900px; height: 206px; }
+    .st { position: absolute; top: 38px; width: 180px; text-align: center; font-size: 30px; font-weight: 600; color: var(--ink-2); }
+    .st i { display: block; width: 70px; height: 70px; margin: 0 auto 10px; border-radius: 50%; background: #DDE3DF; color: #fff; padding: 16px; box-sizing: border-box; }
+    .st .f { position: absolute; left: 55px; top: 0; background: var(--ok); margin: 0; }
+    #pr-l0, #pr-l1 { position: absolute; left: 115px; top: 69px; width: 670px; height: 8px; border-radius: 4px; background: #DDE3DF; } #pr-l1 { background: var(--ok); transform-origin: 100% 50%; }
+    #pr-j { left: 1120px; top: 290px; width: 470px; height: 190px; padding: 22px 30px; }
+    #pr-j b { font-size: 34px; display: block; } #pr-j span { font-size: 28px; color: var(--ink-2); font-weight: 500; }
+    #pr-j em { position: absolute; left: 30px; right: 30px; bottom: 20px; height: 64px; border-radius: 14px; background: var(--navy); color: #fff; font-style: normal; font-size: 29px; font-weight: 700; display: grid; place-items: center; }
+</style>
+  <div id="root" data-composition-id="prep" data-width="1920" data-height="1080">
+<div class="stage"><div class="cam" id="pr-cam">
+  <div class="floor"></div>
+  <div id="pr-A"><div class="w"><div class="fig hero" id="pr-o" data-fig="acc:beard; smile:1"></div><div class="prop" id="pr-ct"></div><div id="pr-bg" data-bag></div></div>
+    <div class="wc" id="pr-c"><div class="id"><b>MK-214</b><span>توصيل</span></div><div id="pr-who">منى أحمد<small>دلوقتي</small></div>
+      <div class="pi" data-i="milk"><span class="th" data-prod="milk:76"></span>لبن<em>×1</em></div><div class="pi" data-i="bread"><span class="th" data-prod="bread:76"></span>عيش بلدي<em>×1</em></div><div class="pi" data-i="eggs"><span class="th" data-prod="eggs:76"></span>بيض<em>×1</em></div><div class="pi" data-i="tomato"><span class="th" data-prod="tomato:76"></span>طماطم<em>1 كيلو</em></div>
+      <div id="pr-ok">قبول الطلب</div></div></div>
+  <div id="pr-B"><div class="w">
+      <svg id="pr-hm" width="300" height="330" viewBox="0 0 300 330"><rect width="300" height="330" fill="#16384A"/><path d="M-10 0h320" stroke="#9FB3BC" stroke-width="8" stroke-linecap="round"/><g fill="#F6F0E2"><rect x="34" y="40" width="70" height="56" rx="4"/><rect x="196" y="40" width="70" height="56" rx="4" fill="#0B222E"/></g><rect x="196" y="150" width="84" height="180" rx="4" fill="#F6F0E2" stroke="#9FB3BC" stroke-width="4"/><rect x="34" y="150" width="70" height="56" rx="4" fill="#0B222E"/><path d="M180 140h116" stroke="#9FB3BC" stroke-width="8" stroke-linecap="round"/></svg>
+      <div class="fig" id="pr-m" data-fig="acc:hijab; propB:phone; smile:1"></div>
+      <div id="pr-sc"><svg width="230" height="140" viewBox="0 0 230 140"><rect x="150" y="6" width="74" height="62" rx="8" fill="#237A4B"/><text x="187" y="46" text-anchor="middle" direction="rtl" font-family="EW Board" font-size="24" fill="#fff">ماركت</text><path d="M48 22L36 106M34 18l22 6" stroke="#9FB3BC" stroke-width="8" stroke-linecap="round" fill="none"/><path d="M54 46q-20 4-20 36l8 24h56l22-28h84q14 10 12 32h-34a26 26 0 0 0-52 0h-34" fill="#F3F5F6"/><rect x="112" y="68" width="92" height="14" rx="7" fill="#0B222E"/><circle cx="36" cy="116" r="20" fill="#0B222E" stroke="#9FB3BC" stroke-width="8"/><circle cx="184" cy="116" r="20" fill="#0B222E" stroke="#9FB3BC" stroke-width="8"/></svg><div class="fig hero" id="pr-d" data-fig="acc:helmet"></div></div></div>
+    <div class="wc" id="pr-t"><i id="pr-l0"></i><i id="pr-l1"></i></div>
+    <div class="wc" id="pr-j"><b>طلب MK-214</b><span>شارع 9، عمارة 12</span><em>استلمت الطلب</em></div></div>
+  <div data-h="الطلب *قدامك*|في نفس اللحظة" id="pr-h1"></div><div data-h="خطوة بخطوة|*لحد الباب*" id="pr-h2"></div>
+</div></div>
+  </div>
+  <script>
+    (function () {
+      const B = {"j":[0.3,4.84],"k":[5.54,4.56]}, END = 10.7;
+      const T = (id, f) => B[id][0] + B[id][1] * (f || 0);
+      const R = document.querySelector('[data-composition-id="prep"]');
+      const $ = (q) => R.querySelector(q), $$ = (q) => Array.from(R.querySelectorAll(q));
+      const tl = gsap.timeline({ paused: true });
+
+      ['اتأكد', 'بيتجهز', 'في الطريق', 'وصل'].forEach((n, i) => { const e = document.createElement('div'); e.className = 'st'; e.style.right = 26 + i * 222 + 'px'; e.innerHTML = `<i data-icon="${['check', 'bag', 'scooter', 'pin'][i]}"></i><i class="f" data-icon="${['check', 'bag', 'scooter', 'pin'][i]}"></i>${n}`; $('#pr-t').appendChild(e); });
+      S.mount(R);
+      const cam = $('#pr-cam'), o = $('#pr-o');
+      Kit.enter(tl, cam, 0); S.say(tl, $('#pr-h1'), T('j', 0.04));
+      gsap.set($('#pr-B'), { opacity: 0 });
+      Kit.place(tl, o, { x: 1110, f: -1 });
+      S.slide(tl, $('#pr-c'), T('j', 0.06), { x: -860 }); Kit.pose(tl, o, { n: -8, aF: -40, eF: -60 }, T('j', 0.16), 0.25);
+      const rows = $$('.pi'); gsap.set(rows, { opacity: 0 }); Kit.cascade(tl, rows, T('j', 0.42), { y: 40, gap: 0.12, dur: 0.26 });
+      const on = (e, t, c) => { tl.to(e, { backgroundColor: c || '#F6E8C2', duration: 0.16 }, t); tl.to(e, { backgroundColor: 'rgba(246,232,194,0)', duration: 0.3 }, t + 0.7); };
+      rows.forEach((r, i) => on(r.querySelector('em'), T('j', 0.64) + i * 0.06)); on($('#pr-who'), T('j', 0.82));
+      S.tap(tl, cam, 480, 840, T('j', 0.92), $('#pr-ok'));
+      // he packs it, row by row
+      rows.forEach((r, i) => { const t = T('j', 0.96) + i * 0.17; tl.to(r, { opacity: 0.3, duration: 0.15 }, t); S.throw(tl, $('#pr-A'), S.prod(r.dataset.i, 110), [732, 322 + i * 111], [1464, 610], t, { d: 0.42, lift: 120, r: -340 }); tl.to($('#pr-bg'), { scaleY: 0.95, transformOrigin: '50% 100%', duration: 0.06 }, t + 0.42); tl.to($('#pr-bg'), { scaleY: 1, duration: 0.16, ease: 'back.out(3)' }, t + 0.48); });
+      // the driver takes it on the phone
+      const g = T('k', 0.17);
+      tl.to($('#pr-A'), { x: 460, duration: 0.3, ease: 'power4.in' }, g - 0.32); tl.to($('#pr-A'), { opacity: 0, duration: 0.2, ease: 'none' }, g - 0.22); S.hush(tl, $('#pr-h1'), g - 0.3);
+      tl.set($('#pr-B'), { opacity: 1 }, g); tl.fromTo($('#pr-B'), { x: -300 }, { x: 0, duration: 0.45, ease: 'power4.out', immediateRender: false }, g);
+      const m = $('#pr-m'), d = $('#pr-d'), sc = $('#pr-sc');
+      Kit.place(tl, m, { x: 296, f: 1, pose: { aB: -36, eB: -96, pB: 132, aF: 8 } });
+      Kit.place(tl, d, { x: 6, f: -1, pose: { lB: -88, kB: 84, lF: -80, kF: 80, t: 6, aB: -58, eB: -20, aF: -62, eF: -16 } }); gsap.set(d, { y: 52 });
+      gsap.set(sc, { x: 1000 });
+      S.pop(tl, $('#pr-j'), g + 0.12, { s: 0.8 }); S.tap(tl, cam, 1355, 428, T('k', 0.44), $('#pr-j em'));
+      tl.to($('#pr-j'), { opacity: 0, scale: 0.9, duration: 0.18, ease: 'power3.in' }, T('k', 0.52));
+      S.say(tl, $('#pr-h2'), T('k', 0.57));
+      const F = $$('.st .f'), l1 = $('#pr-l1'); gsap.set(F, { opacity: 0 }); gsap.set(l1, { scaleX: 0 });
+      const step = (i, t) => { tl.set(F[i], { opacity: 1 }, t); tl.fromTo(F[i], { scale: 0.6 }, { scale: 1, duration: 0.28, ease: 'back.out(1.8)', immediateRender: false }, t); };
+      step(0, g + 0.2); tl.to(l1, { scaleX: 0.333, duration: 0.25, ease: 'power2.inOut' }, g + 0.24); step(1, g + 0.46);
+      const r0 = T('k', 0.55), r1 = T('k', 0.94);
+      tl.to(l1, { scaleX: 0.666, duration: 0.25, ease: 'power2.inOut' }, r0 - 0.1); step(2, r0 + 0.12);
+      tl.to(sc, { x: 1012, duration: 0.12, ease: 'power2.out' }, r0 - 0.12); tl.to(sc, { x: 520, duration: r1 - r0, ease: 'power2.inOut' }, r0);
+      for (let i = 0; i < 9; i++) tl.to(sc, { y: i % 2 ? 0 : -3, duration: 0.1 }, r0 + 0.35 + i * 0.13);
+      tl.to(l1, { scaleX: 1, duration: 0.5, ease: 'power2.inOut' }, r1 - 0.42); step(3, r1 + 0.04);
+      Kit.pose(tl, m, { aF: -150, eF: -20, n: -8 }, r1 + 0.02, 0.25);
+      Kit.pullOut(tl, cam, END);
+      window.__timelines["prep"] = tl;
+    })();
+  </script>
+</template>

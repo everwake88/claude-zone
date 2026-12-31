@@ -1,0 +1,52 @@
+/* The supermarket film's layer over kit.css (1920 x 1080). Figures live in a "world" whose origin
+   is the floor's left edge, 1 unit = 1.5 px. The shop's own colour is --mk. */
+:root { --floor-y: 900px; --mk: #237A4B; --mk-d: #1A5E39; }
+.w { position: absolute; left: 0; top: 900px; width: 1280px; height: 0; transform: scale(1.5); transform-origin: 0 0; }
+.w .fig { left: 0; top: -126px; }
+.w .prop { border-width: 3px; }
+.fig .leg::before, .fig .knee::before, .fig .elbow::before, .fig .torso::before { content: ''; position: absolute; left: -4px; top: -4px; width: 8px; height: 8px; border-radius: 50%; background: currentColor; }
+.sh { position: absolute; right: 100px; top: 92px; direction: rtl; text-align: right; font-family: 'EW Board', 'EW Text', sans-serif; font-size: 112px; line-height: 1.16; color: var(--paper); white-space: nowrap; }
+.sh > div { height: 1.16em; }
+.sh .g { color: var(--gold-b); }
+.sh .en { direction: ltr; unicode-bidi: isolate; }
+.tapr { position: absolute; width: 84px; height: 84px; margin: -42px 0 0 -42px; border-radius: 50%; border: 8px solid var(--gold-b); opacity: 0; z-index: 30; box-sizing: border-box; }
+.pt { position: absolute; width: 8px; height: 8px; margin: -4px 0 0 -4px; border-radius: 50%; background: var(--gold-b); opacity: 0; }
+.fly { position: absolute; left: 0; top: 0; z-index: 20; }
+.pr { display: block; overflow: visible; }
+.vq { position: absolute; display: grid; }
+.vq i { display: block; background: currentColor; } .vq i.o { visibility: hidden; }
+/* the shelf */
+.shelf { position: absolute; background: #0F2B39; border: 6px solid #3A5A69; border-bottom: 0; border-radius: 10px 10px 0 0; box-sizing: border-box; display: flex; flex-direction: column; }
+.srow { flex: 1; display: flex; position: relative; border-bottom: 38px solid #C7D2D7; }
+.grp { flex: 1; position: relative; }
+.grp .its { position: absolute; left: 0; right: 0; bottom: 0; display: flex; justify-content: center; gap: 2px; }
+.grp .it { display: block; }
+.ptag { position: absolute; left: 50%; bottom: -37px; transform: translateX(-50%); font-style: normal; font-family: 'EW Text', sans-serif; font-weight: 700; font-size: 28px; line-height: 35px; padding: 0 14px; border-radius: 6px; background: #fff; color: var(--ink); direction: rtl; white-space: nowrap; }
+.ntg { position: absolute; left: 50%; bottom: -45px; width: 100px; height: 52px; margin-left: -50px; border-radius: 12px; background: var(--gold-b); color: var(--navy-deep); font-family: 'EW Board', sans-serif; font-weight: 400; font-size: 46px; line-height: 58px; text-align: center; opacity: 0; box-shadow: 0 6px 0 rgba(7,24,34,.28); z-index: 3; }
+.ntg.low { background: #D9563F; color: #fff; }
+/* the phone page */
+.mkp { position: absolute; inset: 0; direction: rtl; font-family: 'EW Text', sans-serif; color: var(--ink); background: var(--porc); }
+.mkp .mh { height: 158px; background: var(--mk); color: #fff; padding: 66px 24px 0; }
+.mkp .mh b { font-family: 'EW Board', sans-serif; font-weight: 400; font-size: 44px; line-height: 1.15; display: inline-block; }
+.mkp .mh span { float: left; font-size: 19px; font-weight: 600; margin-top: 16px; opacity: .92; }
+.mkp .mt { height: 66px; display: flex; align-items: center; gap: 6px; padding: 0 14px; background: #fff; white-space: nowrap; position: relative; z-index: 2; }
+.mkp .mt i { font-style: normal; font-size: 19px; font-weight: 600; padding: 7px 13px; border-radius: 10px; color: var(--ink-2); }
+.mkp .mt i.on { background: #E4F1E9; color: var(--mk-d); }
+.mkp .mv { position: absolute; left: 0; right: 0; top: 224px; bottom: 0; overflow: hidden; }
+.mkp .mg { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; padding: 14px 14px 150px; }
+.pc { position: relative; background: #fff; border-radius: 18px; height: 250px; padding: 0 14px; }
+.pc .pa { height: 134px; margin: 12px -2px 0; border-radius: 12px; background: #EEF2EE; display: grid; place-items: end center; padding-bottom: 8px; }
+.pc b { font-size: 23px; font-weight: 700; line-height: 1.25; display: block; margin-top: 8px; }
+.pc span { font-size: 18px; color: var(--ink-2); display: block; line-height: 1.2; }
+.pc em { font-style: normal; font-family: 'EW Board', sans-serif; font-size: 30px; line-height: 1.1; position: absolute; right: 14px; bottom: 8px; }
+.pc .pl { position: absolute; left: 12px; bottom: 12px; width: 46px; height: 46px; border-radius: 12px; background: var(--mk); color: #fff; display: block; font-style: normal; }
+.pc .pl s, .pc .pl u { position: absolute; inset: 0; display: grid; place-items: center; text-decoration: none; font-size: 32px; font-weight: 600; line-height: 1; }
+.pc .pl u { font-size: 25px; font-weight: 700; opacity: 0; border-radius: 12px; background: var(--gold-b); color: var(--navy-deep); }
+.pc .out { position: absolute; left: 12px; bottom: 14px; font-size: 21px; font-weight: 700; color: #fff; background: var(--bad); border-radius: 10px; padding: 5px 16px; }
+.mkp .mc { position: absolute; left: 14px; right: 14px; bottom: 22px; height: 78px; border-radius: 20px; background: var(--navy); color: #fff; display: flex; align-items: center; gap: 14px; padding: 0 20px; z-index: 3; }
+.mkp .mc .n { width: 42px; height: 42px; border-radius: 12px; background: #fff; color: var(--navy); display: grid; place-items: center; font-weight: 700; font-size: 23px; }
+.mkp .mc b { font-size: 24px; } .mkp .mc em { font-style: normal; margin-inline-start: auto; font-family: 'EW Board', sans-serif; font-size: 34px; }
+/* white working cards, as in the dashboard */
+.wc { position: absolute; background: #fff; color: var(--ink); border-radius: 26px; direction: rtl; font-family: 'EW Text', sans-serif; box-sizing: border-box; }
+.wc h4 { font-family: 'EW Board', sans-serif; font-weight: 400; }
+.ph { position: absolute; transform-origin: 0 0; }

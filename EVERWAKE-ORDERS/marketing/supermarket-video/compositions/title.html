@@ -1,0 +1,44 @@
+<template>
+<style>
+    #root { position: absolute; inset: 0; }
+    #ti-l { position: absolute; right: 100px; top: 150px; width: 700px; }
+    #ti-l img { width: 700px; display: block; }
+    #ti-m { top: 300px; font-size: 168px; line-height: 1.1; }
+    #ti-1, #ti-2 { font-size: 72px; } #ti-1 { top: 566px; } #ti-2 { top: 672px; }
+    #ti-p { left: 110px; top: 196px; transform: scale(.84); }
+    #ti-s { left: 520px; top: 508px; width: 470px; height: 392px; }
+</style>
+  <div id="root" data-composition-id="title" data-width="1920" data-height="1080">
+<div class="stage"><div class="cam" id="ti-cam">
+  <div class="floor" id="ti-f"></div>
+  <div class="ph" id="ti-p"><div id="ti-pi"><div class="phone"><div class="scr" data-page></div><i class="island"></i></div></div></div>
+  <div id="ti-s"></div>
+  <div id="ti-l"><img src="assets/brand/everwake-lockup.svg" alt="Everwake" /></div>
+  <div data-h="*للسوبر ماركت*" id="ti-m"></div>
+  <div data-h="زباينك تطلب من موبايلها،" id="ti-1"></div>
+  <div data-h="وإنت شايف مخزنك كله" id="ti-2"></div>
+</div></div>
+  </div>
+  <script>
+    (function () {
+      const B = {"c":[0.5,5.84]}, END = 6.9;
+      const T = (id, f) => B[id][0] + B[id][1] * (f || 0);
+      const R = document.querySelector('[data-composition-id="title"]');
+      const $ = (q) => R.querySelector(q), $$ = (q) => Array.from(R.querySelectorAll(q));
+      const tl = gsap.timeline({ paused: true });
+
+      S.shelf($('#ti-s'), [[['milk', 2, 24], ['oil', 2, 18]], [['rice', 2, 30], ['tea', 2, 12]]], 124);
+      S.mount(R);
+      Kit.pullIn(tl, $('#ti-l'), 0, { blur: 10 });
+      S.say(tl, $('#ti-m'), T('c', 0.14), { y: 80 });
+      S.slide(tl, $('#ti-pi'), T('c', 0.38), { x: -620 }); S.say(tl, $('#ti-1'), T('c', 0.4));
+      const p = $('#ti-p');
+      S.tap(tl, $('#ti-pi'), 249, 625, T('c', 0.56), $$('#ti-p .pc .pl')[0]);
+      S.plus(tl, $$('#ti-p .pc')[0], T('c', 0.56)); tl.set($('#ti-p .mc .n'), { textContent: '1' }, T('c', 0.56)); tl.set($('#ti-p .mc em'), { textContent: '45 ج' }, T('c', 0.56));
+      S.slide(tl, $('#ti-s'), T('c', 0.62), { x: 0, y: 460 }); S.say(tl, $('#ti-2'), T('c', 0.68));
+      $$('#ti-s .ntg').forEach((e, i) => S.num(tl, e, T('c', 0.78) + i * 0.13));
+      Kit.exit(tl, $('#ti-cam'), END);
+      window.__timelines["title"] = tl;
+    })();
+  </script>
+</template>

@@ -1,0 +1,96 @@
+<template>
+<style>
+    #root { position: absolute; inset: 0; }
+    #da-m { left: 80px; top: 84px; width: 1200px; height: 890px; }
+    #da-m .scr { background: #ECEBE4; }
+    .sd { position: absolute; right: 10px; top: 10px; bottom: 10px; width: 262px; border-radius: 22px; background: var(--navy); color: #C5D1D6; direction: rtl; font-family: 'EW Text', sans-serif; }
+    .sd .lg { height: 104px; display: grid; place-items: center; font-family: 'EW Board', sans-serif; font-size: 34px; color: #fff; }
+    .sd i { font-style: normal; display: flex; align-items: center; gap: 12px; height: 66px; margin: 0 12px; padding: 0 16px; border-radius: 14px; font-size: 24px; font-weight: 600; white-space: nowrap; }
+    .sd i u { width: 28px; height: 28px; text-decoration: none; flex: none; }
+    .pgs { position: absolute; left: 10px; right: 282px; top: 10px; bottom: 10px; border-radius: 22px; background: #FBFBF9; overflow: hidden; }
+    .pg { position: absolute; inset: 0; direction: rtl; font-family: 'EW Text', sans-serif; color: var(--ink); }
+    .tl { position: absolute; background: #fff; border-radius: 22px; box-shadow: inset 0 0 0 3px #E7EAE5; padding: 20px 26px; box-sizing: border-box; overflow: hidden; }
+    .gh { position: absolute; border-radius: 22px; background: #F1F2EE; box-sizing: border-box; }
+    .tl h5 { font-size: 27px; font-weight: 700; color: var(--ink-2); } .tl .n { font-family: 'EW Board', sans-serif; font-size: 92px; line-height: 1.1; }
+    .spl { display: flex; gap: 4px; height: 26px; margin-top: 22px; } .spl b { border-radius: 6px; } .spk { display: flex; justify-content: space-between; margin-top: 12px; font-size: 25px; font-weight: 600; }
+    .dr { display: flex; justify-content: space-between; align-items: center; height: 82px; border-top: 3px solid #EDF0EE; font-size: 25px; font-weight: 700; white-space: nowrap; } .dr small { font-size: 24px; font-weight: 600; } .tl h5 + .dr { border: 0; margin-top: 8px; }
+    .bx { display: flex; align-items: center; height: 64px; font-size: 27px; font-weight: 600; } .bx span { width: 140px; white-space: nowrap; } .bx i { height: 34px; border-radius: 6px 4px 4px 6px; background: var(--gold); display: block; transform-origin: 100% 50%; } .bx em { font-style: normal; font-weight: 700; margin-inline-start: 14px; }
+    .hr { position: absolute; left: 26px; right: 26px; bottom: 60px; height: 200px; display: flex; align-items: flex-end; gap: 7px; direction: ltr; } .hr i { flex: 1; background: #DCCB9F; border-radius: 6px 6px 0 0; transform-origin: 50% 100%; display: block; } .hr i.pk { background: var(--gold-ink); }
+    .hx { position: absolute; left: 26px; right: 26px; bottom: 16px; font-size: 24px; font-weight: 600; color: var(--ink-2); display: flex; justify-content: space-between; direction: ltr; } .hx span { direction: rtl; }
+    .dh { font-size: 78px; }
+    #da-of { position: absolute; left: 26px; right: 26px; top: 26px; bottom: 26px; padding: 34px 40px; }
+    #da-of h4 { font-family: 'EW Board', sans-serif; font-weight: 400; font-size: 66px; line-height: 1.15; } #da-of p { font-size: 32px; font-weight: 600; color: var(--bad); margin-top: 6px; }
+    #da-pk { position: absolute; left: 40px; right: 40px; top: 184px; display: flex; justify-content: space-between; align-items: flex-end; }
+    #da-ds { position: absolute; right: 40px; left: 40px; top: 390px; height: 120px; border-radius: 20px; border: 4px solid #C9D2CD; display: flex; align-items: center; justify-content: space-between; padding: 0 30px; font-size: 34px; font-weight: 600; } #da-ds b { font-family: 'EW Board', sans-serif; font-weight: 400; font-size: 66px; line-height: 1; }
+    #da-pb { position: absolute; right: 40px; left: 40px; bottom: 60px; height: 124px; border-radius: 22px; background: var(--navy); color: #fff; font-size: 40px; font-weight: 700; display: grid; place-items: center; }
+    .mp { position: absolute; top: 470px; } .mp.c { top: 400px; } .mp > div { transform: scale(.46); transform-origin: 0 0; width: 430px; height: 900px; position: relative; } .mp.c > div { transform: scale(.56); }
+    .of { position: absolute; left: 14px; right: 14px; top: 236px; height: 290px; border-radius: 24px; background: var(--gold-b); color: var(--navy-deep); z-index: 6; font-family: 'EW Board', sans-serif; direction: rtl; } .of b { position: absolute; right: 24px; top: 36px; font-weight: 400; font-size: 60px; line-height: 1.1; } .of span { position: absolute; right: 24px; top: 106px; font-size: 108px; line-height: 1.1; direction: ltr; } .of small { position: absolute; right: 24px; bottom: 22px; font-size: 40px; line-height: 1.1; } .of div { position: absolute; left: 18px; top: 44px; }
+</style>
+  <div id="root" data-composition-id="dash" data-width="1920" data-height="1080">
+<div class="stage"><div class="cam" id="da-cam">
+  <div class="floor"></div><div class="w"><div class="fig hero" id="da-o" data-fig="acc:beard; propF:phone; smile:1"></div></div>
+  <div class="monitor" id="da-m"><div class="scr"><div class="sd" id="da-sd"><div class="lg">ماركت العيلة</div></div><div class="pgs">
+    <div class="pg" id="da-1">
+      <div class="tl" data-t="1" style="right:24px;top:24px;width:424px;height:344px"><h5>طلبات النهارده</h5><div class="n">48</div><div class="spl"><b style="flex:31;background:#B8913F"></b><b style="flex:17;background:#16384A"></b></div><div class="spk"><span>توصيل 31</span><span>استلام 17</span></div></div>
+      <div class="tl" data-t="3" style="left:24px;top:24px;width:384px;height:344px"><h5>الأصناف</h5><div class="n">1,240</div><div id="da-ps" style="position:absolute;left:26px;right:26px;bottom:20px;display:flex;justify-content:space-between;align-items:flex-end"></div></div>
+      <div class="tl" data-t="5" style="right:24px;top:390px;width:280px;height:424px;padding:0"><svg width="290" height="424" viewBox="0 0 290 424"><rect width="290" height="424" fill="#EEF1EC"/><path d="M0 120h290M0 300h290M90 0v424M206 0v424M0 380L290 200" stroke="#fff" stroke-width="12"/><path d="M144 92l92 34 24 94-54 96-112 14-66-86 24-104z" fill="#B8913F" opacity=".28" stroke="#B8913F" stroke-width="4"/><path d="M146 150l54 22 12 52-32 46-62 4-34-46 16-56z" fill="#B8913F" opacity=".5"/><circle cx="146" cy="214" r="17" fill="#237A4B" stroke="#fff" stroke-width="6"/><g font-family="EW Board" font-size="34" fill="#1D1C1A" text-anchor="middle"><text x="146" y="180">15 ج</text><text x="146" y="126">20 ج</text></g><text x="266" y="52" text-anchor="start" direction="rtl" font-family="EW Text" font-weight="700" font-size="27" fill="#6E6A64">مناطق التوصيل</text></svg></div>
+      <div class="tl" data-t="6" style="right:324px;top:390px;width:256px;height:424px"><h5>الطيارين</h5><div class="dr">كريم<small style="color:#8A6B23">في الطريق</small></div><div class="dr">محمود<small style="color:#8A6B23">في الطريق</small></div><div class="dr">علاء<small style="color:#2E7D5B">جاهز</small></div></div>
+      <div class="tl" data-t="4" style="left:24px;top:390px;width:252px;height:424px"><h5>العملاء</h5><div class="n">860</div><div class="dr">منى أحمد<small>12 طلب</small></div><div class="dr">أم كريم<small>31 طلب</small></div></div>
+    </div>
+    <div class="pg" id="da-2">
+      <div class="tl" style="right:24px;left:24px;top:24px;height:400px"><h5>أكتر حاجة بتتباع</h5><div id="da-bars" style="margin-top:10px"></div></div>
+      <div class="tl" style="right:24px;top:446px;width:456px;height:368px"><h5>الزحمة على مدار اليوم</h5><div class="hr" id="da-hr"></div><div class="hx"><span>9 ص</span><span id="da-pk1" style="color:#8A6B23;font-weight:700">8 م</span><span>11 م</span></div></div>
+      <div class="tl" style="left:24px;top:446px;width:352px;height:368px"><h5>بيشتروا كل أسبوع</h5><div class="dr" style="height:88px">أم كريم<small>كل خميس</small></div><div class="dr" style="height:88px">منى أحمد<small>كل اتنين</small></div><div class="dr" style="height:88px">عم سمير<small>كل جمعة</small></div></div>
+    </div>
+    <div class="pg" id="da-3"><div class="tl" id="da-of"><h4>مكرونة</h4><p>فاضل 40، وما اتباعتش من 12 يوم</p><div id="da-pk"></div><div id="da-ds"><span>خصم على الصنف</span><b id="da-pc">0%</b></div><div id="da-pb">انشر العرض</div></div></div>
+  </div></div></div>
+  <div data-h="الماركت كله|*من شاشة واحدة*" class="dh" id="da-h1"></div><div data-h="إيه بيتباع،|*وإمتى، ولمين*" class="dh" id="da-h2"></div><div data-h="صنف راكد؟|*اعمله عرض*" class="dh" id="da-h3"></div>
+  <div class="mp" data-layout-ignore style="left:1624px"><div class="ph3"></div></div><div class="mp" data-layout-ignore style="left:1318px"><div class="ph3"></div></div><div class="mp c" data-layout-ignore style="left:1450px"><div class="ph3"></div></div>
+</div></div>
+  </div>
+  <script>
+    (function () {
+      const B = {"t":[0.3,4.43],"u":[5.13,4.93],"v":[10.46,4.93]}, END = 15.9;
+      const T = (id, f) => B[id][0] + B[id][1] * (f || 0);
+      const R = document.querySelector('[data-composition-id="dash"]');
+      const $ = (q) => R.querySelector(q), $$ = (q) => Array.from(R.querySelectorAll(q));
+      const tl = gsap.timeline({ paused: true });
+
+      const NAV = [['نظرة عامة', 'chart'], ['الطلبات', 'bag'], ['المخزن', 'store'], ['الأصناف', 'qr'], ['العملاء', 'users'], ['مناطق التوصيل', 'pin'], ['الطيارين', 'scooter'], ['العروض', 'gift'], ['التقارير', 'chart'], ['الإعدادات', 'lock']];
+      NAV.pop();
+      NAV.forEach(([n, ic]) => { const e = document.createElement('i'); e.innerHTML = `<u data-icon="${ic}"></u>${n}`; $('#da-sd').appendChild(e); });
+      $('#da-ps').innerHTML = ['milk', 'oil', 'rice', 'tea', 'soap'].map((p) => S.prod(p, 84)).join('');
+      $('#da-bars').innerHTML = [['لبن', 126], ['عيش بلدي', 118], ['بيض', 74], ['زيت', 41], ['رز', 38]].map(([n, v]) => `<div class="bx"><span>${n}</span><i style="width:${v * 4.2}px"></i><em>${v}</em></div>`).join('');
+      $('#da-hr').innerHTML = [22, 30, 34, 40, 52, 48, 38, 42, 58, 74, 88, 100, 82, 60, 34].map((h, i) => `<i style="height:${h}%"${i === 11 ? ' class="pk"' : ''}></i>`).join('');
+      $('#da-pk').innerHTML = Array.from({ length: 6 }, () => S.prod('pasta', 172)).join('');
+      $$('.ph3').forEach((e) => { e.className = 'phone'; e.innerHTML = '<div class="scr"><div data-page style="position:absolute;inset:0"></div><div class="of"><b>خصم</b><span>25%</span><small>على المكرونة</small><div>' + S.prod('pasta', 204) + '</div></div></div><i class="island"></i>'; });
+      S.mount(R);
+      const cam = $('#da-cam'), nav = $$('.sd i'), pg = [1, 2, 3].map((i) => $('#da-' + i));
+      Kit.enter(tl, cam, 0);
+      const go = (k, t) => nav.forEach((e, i) => { tl.set(e, { backgroundColor: i === k ? '#fff' : 'rgba(255,255,255,0)', color: i === k ? '#0B222E' : '#C5D1D6' }, t); });
+      gsap.set(nav[0], { backgroundColor: '#fff', color: '#0B222E' });
+      const ow = $('#da-o'); Kit.place(tl, ow, { x: 1060, f: -1, pose: 'stand' });
+      Kit.pose(tl, ow, { aF: -42, eF: -58, n: -4 }, T('t', 0.2), 0.3); Kit.pose(tl, ow, { n: 8 }, T('t', 0.6), 0.3); Kit.pose(tl, ow, { n: -8 }, T('u', 0.1), 0.3); Kit.pose(tl, ow, { n: 10 }, T('u', 0.5), 0.3);
+      S.say(tl, $('#da-h1'), T('t', 0.06));
+      const tiles = $$('#da-1 .tl'); tiles.forEach((e) => { const g = document.createElement('div'); g.className = 'gh'; g.style.cssText = e.style.cssText; $('#da-1').prepend(g); }); gsap.set(tiles, { opacity: 0 });
+      [[1, 0.24], [3, 0.4], [5, 0.56], [6, 0.76], [4, 0.9]].forEach(([k, f]) => { const e = $(`[data-t="${k}"]`), t = T('t', f); go(k, t); S.pop(tl, e, t, { y: 60, s: 0.96, d: 0.34, e: 'power4.out' }); });
+      const turn = (a, b, t) => { tl.to(pg[a], { x: 500, duration: 0.24, ease: 'power4.in' }, t - 0.24); tl.to(pg[a], { opacity: 0, duration: 0.14, ease: 'none' }, t - 0.14); tl.set(pg[b], { opacity: 1 }, t); tl.fromTo(pg[b], { x: -500 }, { x: 0, duration: 0.4, ease: 'power4.out', immediateRender: false }, t); };
+      gsap.set([pg[1], pg[2]], { opacity: 0 });
+      // what sells, when, to whom
+      const u = T('u', 0.03); turn(0, 1, u); go(8, u); S.hush(tl, $('#da-h1'), u - 0.2); S.say(tl, $('#da-h2'), u + 0.05);
+      const r = $$('#da-2 .tl'); gsap.set([r[1], r[2]], { opacity: 0 });
+      $$('.bx').forEach((e, i) => { tl.fromTo(e.querySelector('i'), { scaleX: 0 }, { scaleX: 1, duration: 0.5, ease: 'power3.out', immediateRender: false }, u + 0.2 + i * 0.07); gsap.set(e.querySelector('i'), { scaleX: 0 }); });
+      S.pop(tl, r[1], T('u', 0.44), { y: 60, s: 0.96, e: 'power4.out' }); $$('#da-hr i').forEach((e, i) => { gsap.set(e, { scaleY: 0 }); tl.fromTo(e, { scaleY: 0 }, { scaleY: 1, duration: 0.36, ease: 'power3.out', immediateRender: false }, T('u', 0.46) + i * 0.025); });
+      S.pop(tl, r[2], T('u', 0.7), { y: 60, s: 0.96, e: 'power4.out' });
+      // the one that isn't moving gets an offer
+      const v = T('v', 0.02); turn(1, 2, v); go(7, v); S.hush(tl, $('#da-h2'), v - 0.2); S.say(tl, $('#da-h3'), v + 0.05);
+      Kit.turn(tl, ow, v - 0.1, 1); Kit.walk(tl, ow, v + 0.02, 1, 1060, 1400, { step: 0.25, A: 32 });
+      Kit.count(tl, $('#da-pc'), T('v', 0.44), 0, 25, 0.5, (x) => Math.round(x) + '%');
+      S.tap(tl, cam, 514, 834, T('v', 0.62), $('#da-pb')); tl.set($('#da-pb'), { backgroundColor: '#2E7D5B', textContent: 'العرض اتنشر' }, T('v', 0.62) + 0.1);
+      $$('.mp').forEach((e, i) => { const t = T('v', 0.3) + i * 0.08; S.slide(tl, e, t, { x: 0, y: 640, d: 0.5 }); });
+      $$('.of').forEach((e, i) => { const t = T('v', 0.7) + i * 0.1; gsap.set(e, { opacity: 0 }); tl.set(e, { opacity: 1 }, t); tl.fromTo(e, { y: -330, scale: 0.9 }, { y: 0, scale: 1, duration: 0.34, ease: 'back.out(1.4)', immediateRender: false }, t); });
+      Kit.pullOut(tl, cam, END);
+      window.__timelines["dash"] = tl;
+    })();
+  </script>
+</template>

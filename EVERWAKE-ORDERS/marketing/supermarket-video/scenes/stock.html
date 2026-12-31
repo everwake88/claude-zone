@@ -1,0 +1,72 @@
+<style>
+    #sk-s { left: 90px; top: 306px; width: 800px; height: 594px; }
+    #sk-h { top: 60px; font-size: 190px; }
+    #sk-p { left: 960px; top: 300px; width: 860px; height: 690px; padding: 14px 32px 0; }
+    .tr { position: relative; display: grid; grid-template-columns: 280px 190px 140px 1fr; align-items: center; height: 96px; border-top: 3px solid #EDF0EE; font-size: 36px; font-weight: 600; margin: 0 -14px; padding: 0 14px; }
+    .tr.hd { height: 74px; border: 0; font-size: 30px; font-weight: 700; color: var(--ink-2); }
+    .tr.hd span { justify-self: start; padding: 4px 14px; margin-inline-start: -14px; border-radius: 12px; }
+    .tr .nm { display: flex; align-items: center; gap: 20px; } .tr .nm i { width: 72px; height: 76px; border-radius: 14px; background: #EEF2EE; display: grid; place-items: center; }
+    .tr .q { font-family: 'EW Board', sans-serif; font-weight: 400; font-size: 56px; line-height: 1; display: inline-block; min-width: 74px; }
+    .tr .so { font-family: 'EW Board', sans-serif; font-weight: 400; font-size: 42px; line-height: 1; color: var(--ink-2); }
+    .tr .rd { justify-self: end; font-size: 28px; font-weight: 700; color: #fff; background: var(--bad); border-radius: 12px; padding: 7px 18px; white-space: nowrap; }
+    #sk-ad { position: absolute; left: 32px; top: 104px; height: 68px; border-radius: 16px; background: var(--ok); color: #fff; font-size: 32px; font-weight: 700; padding: 0 26px; display: flex; align-items: center; gap: 12px; z-index: 4; }
+    #sk-ad b { direction: ltr; font-family: 'EW Board', sans-serif; font-weight: 400; font-size: 42px; line-height: 1; }
+    #sk-bx { position: absolute; left: 130px; top: 700px; width: 300px; height: 226px; z-index: 6; }
+    #sk-n { left: 90px; top: 62px; width: 800px; height: 200px; padding: 34px 40px; z-index: 8; }
+    #sk-n .bl { position: absolute; right: 36px; top: 40px; width: 118px; height: 118px; border-radius: 28px; background: var(--bad); color: #fff; padding: 26px; box-sizing: border-box; }
+    #sk-n b { position: absolute; right: 186px; top: 32px; font-family: 'EW Board', sans-serif; font-weight: 400; font-size: 66px; line-height: 1.15; white-space: nowrap; } #sk-n span { position: absolute; right: 186px; top: 120px; font-size: 34px; font-weight: 600; color: var(--ink-2); white-space: nowrap; }
+    #sk-rg { position: absolute; left: 488px; top: 332px; width: 396px; height: 178px; border: 7px solid var(--gold-b); border-radius: 18px; box-sizing: border-box; z-index: 5; }
+</style>
+<div class="stage"><div class="cam" id="sk-cam">
+  <div class="floor"></div>
+  <div id="sk-s"></div><div id="sk-rg"></div>
+  <svg id="sk-bx" data-layout-allow-overlap viewBox="0 0 300 226"><rect x="0" y="40" width="300" height="186" rx="6" fill="#C08A4E"/><path d="M0 40L34 6h232l34 34z" fill="#DDAE72"/><path d="M130 6h40v34h-40zM130 40h40v44h-40z" fill="#EBD0A2"/><text x="150" y="162" text-anchor="middle" direction="rtl" font-family="EW Board" font-size="66" fill="#5A3714">توريد</text></svg>
+  <div data-h="*المخزن*" id="sk-h"></div>
+  <div class="wc" id="sk-p"><div class="tr hd"><span>الصنف</span><span id="sk-c1">فاضل</span><span id="sk-c2">اتباع</span><span id="sk-c3" style="justify-self:end">محتاج</span></div><div id="sk-ad">توريد <b>+24</b></div></div>
+  <div class="wc" id="sk-n"><div class="bl" data-icon="bell"></div><b>الزبادي قرب يخلص</b><span>فاضل 5 بس، اطلب من المورد النهارده</span></div>
+</div></div>
+<script>
+      const D = [['milk', 24, 18], ['yogurt', 6, 22], ['oil', 18, 5], ['rice', 30, 9], ['pasta', 40, 0], ['tea', 12, 4]];
+      S.shelf($('#sk-s'), [[['milk', 3, 24], ['yogurt', 3, 6]], [['oil', 3, 18], ['rice', 3, 30]], [['pasta', 3, 40], ['tea', 3, 12]]], 134);
+      D.forEach(([id, q, so]) => { const e = document.createElement('div'); e.className = 'tr'; e.dataset.r = id; e.innerHTML = `<span class="nm"><i>${S.prod(id, 66)}</i>${S.INFO[id][0]}</span><b class="q">${q}</b><b class="so">${so}</b>${q < 10 ? '<em class="rd" style="font-style:normal">اطلب 24</em>' : ''}`; $('#sk-p').appendChild(e); });
+      S.mount(R);
+      const cam = $('#sk-cam'), tag = (id) => $(`#sk-s [data-g="${id}"] .ntg`), row = (id) => $(`[data-r="${id}"]`), its = (id) => $$(`#sk-s [data-g="${id}"] .it`);
+      Kit.pullIn(tl, $('#sk-s'), 0, { blur: 10 });
+      S.say(tl, $('#sk-h'), T('l', 0.66), { y: 90 });
+      S.slide(tl, $('#sk-p'), T('m', 0.02), { x: 0, y: 760 });
+      gsap.set($$('.tr .q, .tr .so, .tr .rd'), { opacity: 0 });
+      const hd = (e, t, d) => { tl.to(e, { backgroundColor: '#D4A94B', color: '#071822', duration: 0.14 }, t); tl.to(e, { backgroundColor: 'rgba(212,169,75,0)', color: '#6E6A64', duration: 0.3 }, t + d); };
+      const c1 = T('m', 0.43), c2 = T('m', 0.62), c3 = T('m', 0.8);
+      hd($('#sk-c1'), c1, 0.9); hd($('#sk-c2'), c2, 0.9); hd($('#sk-c3'), c3, 1);
+      // the same number lands on the shelf and on the screen
+      D.forEach(([id], i) => {
+        const t = c1 + 0.06 + i * 0.09, g = tag(id);
+        S.pop(tl, row(id).querySelector('.q'), t, { y: 24, s: 0.9 });
+        S.num(tl, g, t);
+        S.pop(tl, row(id).querySelector('.so'), c2 + 0.06 + i * 0.07, { y: 24, s: 0.9 });
+      });
+      S.pop(tl, $('.rd'), c3 + 0.1, { s: 0.7 });
+      tl.set(tag('yogurt'), { backgroundColor: '#D9563F', color: '#fff' }, c3 + 0.1); tl.to(row('yogurt').querySelector('.q'), { color: '#A33B32', duration: 0.15 }, c3 + 0.1);
+      const both = (id, v, t, c) => { S.tick(tl, tag(id), String(v), t, c); S.tick(tl, row(id).querySelector('.q'), String(v), t, c); };
+      const flash = (id, t, c) => { tl.to(row(id), { backgroundColor: c || '#F6E8C2', duration: 0.12 }, t); tl.to(row(id), { backgroundColor: 'rgba(255,255,255,0)', duration: 0.4 }, t + 0.5); };
+      const take = (e, t) => { tl.to(e, { y: -34, duration: 0.16, ease: 'power2.out' }, t - 0.16); tl.to(e, { x: -1040, rotation: -10, duration: 0.5, ease: 'power3.in' }, t); tl.set(e, { opacity: 0 }, t + 0.5); };
+      // sold: it leaves the shelf, the number follows
+      const m = its('milk');
+      take(m[0], T('n', 0.1)); both('milk', 23, T('n', 0.12)); S.tick(tl, row('milk').querySelector('.so'), '19', T('n', 0.12), 'up'); flash('milk', T('n', 0.12));
+      take(m[1], T('n', 0.29)); both('milk', 22, T('n', 0.31)); S.tick(tl, row('milk').querySelector('.so'), '20', T('n', 0.31), 'up'); flash('milk', T('n', 0.31));
+      // a delivery: he records it, the number climbs and the shelf fills
+      const bx = $('#sk-bx'), v = T('n', 0.5); gsap.set([bx, $('#sk-ad')], { opacity: 0 });
+      tl.set(bx, { opacity: 1 }, v); tl.fromTo(bx, { x: -560 }, { x: 0, duration: 0.5, ease: 'power3.out', immediateRender: false }, v);
+      S.pop(tl, $('#sk-ad'), T('n', 0.64), { s: 0.7 }); S.tap(tl, cam, 1096, 440, T('n', 0.78), $('#sk-ad'));
+      const u = T('n', 0.8); tl.to($('#sk-ad'), { opacity: 0, duration: 0.15 }, u + 0.24);
+      [tag('milk'), row('milk').querySelector('.q')].forEach((e) => Kit.count(tl, e, u, 22, 46, 0.7)); flash('milk', u, '#D9EEDF');
+      [m[1], m[0]].forEach((e, i) => { const t = u + 0.06 + i * 0.2; tl.set(e, { x: i ? 40 : -60, y: 300, rotation: 0, opacity: 0 }, t - 0.02); tl.set(e, { opacity: 1 }, t); tl.to(e, { x: 0, duration: 0.42, ease: 'none' }, t); tl.to(e, { y: -30, duration: 0.28, ease: 'power2.out' }, t); tl.to(e, { y: 0, duration: 0.14, ease: 'power2.in' }, t + 0.28); });
+      tl.to(bx, { x: -560, duration: 0.36, ease: 'power3.in' }, T('o', 0.02));
+      // low: the alert comes while there is still some on the shelf
+      const y = its('yogurt'), a = T('o', 0.4); gsap.set([$('#sk-n'), $('#sk-rg')], { opacity: 0 });
+      take(y[2], T('o', 0.18)); both('yogurt', 5, T('o', 0.2)); S.tick(tl, row('yogurt').querySelector('.so'), '23', T('o', 0.2), 'up'); flash('yogurt', T('o', 0.2), '#F6D9D3');
+      tl.set($('#sk-n'), { opacity: 1 }, a); tl.fromTo($('#sk-n'), { y: -320 }, { y: 0, duration: 0.42, ease: 'power4.out', immediateRender: false }, a);
+      Kit.shake(tl, $('#sk-n .bl svg'), a + 0.2, 0.7, 14);
+      tl.set($('#sk-rg'), { opacity: 1 }, T('o', 0.66)); tl.fromTo($('#sk-rg'), { scale: 1.14 }, { scale: 1, duration: 0.28, ease: 'power4.out', immediateRender: false }, T('o', 0.66));
+      Kit.exit(tl, cam, END);
+</script>
