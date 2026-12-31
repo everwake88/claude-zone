@@ -141,13 +141,13 @@ const labelEvery = (labels: string[], width: number) => Math.max(1, Math.ceil(la
 // the scale's labels start inside the chart, however long the highest one is
 const axisRoom = (label: string) => Math.max(34, Math.ceil(label.length * 6.6) + 14);
 
-export function Columns({ bars, format, axis = format, height = 200, now }: {
+export function Columns({ bars, format, axis = format, height = 208, now }: {
   bars: { label: string; long: string; value: number; usual?: number }[]; format: (v: number) => string; axis?: (v: number) => string; height?: number; now?: number;
 }) {
   const [ref, w] = useWidth<HTMLDivElement>();
   const [hover, setHover] = useState<number | null>(null);
   const { top, step } = niceScale(Math.max(...bars.map(b => Math.max(b.value, b.usual || 0)), 0), 3);
-  const pad = { l: axisRoom(axis(top)), r: 6, t: 10, b: 26 };
+  const pad = { l: axisRoom(axis(top)), r: 6, t: 10, b: 34 };
   const iw = w - pad.l - pad.r, ih = height - pad.t - pad.b;
   const slot = iw / Math.max(1, bars.length), bw = Math.max(4, Math.min(22, slot * 0.62));
   const y = (v: number) => pad.t + ih - (v / top) * ih;
@@ -372,13 +372,13 @@ export function Funnel({ steps, format }: { steps: { label: string; value: numbe
 }
 
 // ---- per slot, split in parts (new and returning customers), parts stacked with a seam ---------
-export function StackColumns({ bars, colors, names, format, height = 190 }: {
+export function StackColumns({ bars, colors, names, format, height = 198 }: {
   bars: { label: string; long: string; parts: number[] }[]; colors: string[]; names: string[]; format: (v: number) => string; height?: number;
 }) {
   const [ref, w] = useWidth<HTMLDivElement>();
   const [hover, setHover] = useState<number | null>(null);
   const { top, step } = niceScale(Math.max(...bars.map(b => b.parts.reduce((a, c) => a + c, 0)), 0), 3);
-  const pad = { l: axisRoom(format(top)), r: 6, t: 10, b: 26 };
+  const pad = { l: axisRoom(format(top)), r: 6, t: 10, b: 34 };
   const iw = w - pad.l - pad.r, ih = height - pad.t - pad.b;
   const slot = iw / Math.max(1, bars.length), bw = Math.max(3, Math.min(20, slot * 0.62));
   const y = (v: number) => pad.t + ih - (v / top) * ih;

@@ -40,6 +40,7 @@ rows in the database, not a copy of the workflows.
 - **Ordering in the branch.** A QR code on the counter and each table: the branch's menu on the customer's phone, pay by card or at the counter, then a waiting page that counts down and rings when it's ready (and WhatsApp, if they want). The kitchen gets it on its own screen with a hold-to-talk button ("123 ready", "the kofta is finished"), and a TV shows the numbers that are ready. Loyalty ("every 10th order") works there and on WhatsApp.
 - **Order online.** Each restaurant gets its own page for delivery and pickup, a place in the Everwake directory, and orders from ChatGPT and other assistants.
 - **Their own system stays.** Foodics, Odoo and Loyverse connect from the settings, without a developer. Any other POS, ERP or CRM gets every order by signed webhook, and can mark dishes sold out and move orders here with an API key.
+- **Supermarkets too.** Chosen at sign-up: products with barcodes in thousands, the stock per branch, a till that reads barcodes with the phone, low-stock alerts, and online ordering for delivery and pickup, without the AI agent. Their cashier program can keep the stock, or Everwake can.
 - **The agent switch.** Turn it OFF when the kitchen is full: everyone who writes gets one warm apology and is remembered. Turn it ON and they all get "we're back, order now".
 
 Every save in the dashboard reaches the agent on its very next message.

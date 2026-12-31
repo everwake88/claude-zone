@@ -112,7 +112,7 @@ export default function StockPage() {
                 <button key={s} type="button" aria-pressed={state === s} onClick={() => setState(state === s ? null : s)} disabled={!by[s] && state !== s}
                   className={cx('flex min-h-11 items-center gap-2 rounded-[var(--ui-radius-inner)] px-3 py-2 text-start transition-[background-color,transform] duration-150 active:scale-[.98] disabled:opacity-55 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold/60', state === s ? 'bg-paper-sunk' : 'hover:bg-paper')}>
                   <span className={cx('size-2.5 shrink-0 rounded-full', STATE[s].dot)} aria-hidden />
-                  <span className="min-w-0 flex-1 truncate text-sm text-ink">{t(STATE[s].label)}</span>
+                  <span className="min-w-0 flex-1 text-sm leading-tight text-ink">{t(STATE[s].label)}</span>
                   <b className="tabular-nums text-ink">{by[s]}</b>
                 </button>
               ))}

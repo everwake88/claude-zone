@@ -169,6 +169,32 @@ server calls the database with the service role:
   through the same functions as the board (`set_order_status`,
   `set_item_availability`), so the customer hears it the same way.
 
+## Supermarkets (021)
+
+`tenants.kind` is `restaurant` or `supermarket`, chosen at sign-up. It decides the
+sections, the words (`dashboard/src/lib/i18n-shop.ts` over the shared texts) and
+the rules. There is one codebase and one database for both.
+
+**One number per product and branch** (`stock_levels.qty`). It only changes
+through `stock_move()`, which writes why in `stock_moves`: an online order
+(`order`, `order_back`), the till (`till`, `till_back`), a delivery, a count,
+damaged goods, or the cashier program (`pos`, `pos_in`). Orders move it by
+trigger, so every way of ordering counts the same. A product nobody has counted
+has no row: it sells freely until the first count.
+
+**When the cashier program counts** (`settings.stock.cashier = 'program'`):
+
+- Odoo and Loyverse say how many are left. An online order they don't know yet
+  is taken off what they say (`pos_pending`), so it is never counted twice.
+- Foodics has no stock to read, so its closed bills are read one after the other
+  by reference (`pos_sales`). A bill counts once, and ours are skipped.
+- Any other program sends sales (`api_sale`) or quantities (`api_set_stock`).
+
+**Size.** A shop has thousands of products: the stock and product pages draw only
+the rows on screen, the ordering page loads its products once and searches on the
+phone, and an import refreshes the tables' statistics itself, because the pages
+opened right after it would otherwise be planned for an empty shop.
+
 ## Reports and live boards (017)
 
 - `analytics(tenant, from, to)` is the report for a period. On top of the
@@ -291,6 +317,7 @@ Sensitive actions go through `SECURITY DEFINER` functions that check the role fi
 | Orders | `orders` (one draft per customer, then placed), `order_items`, `order_events` |
 | Bookings | `reservations` (one draft per customer, then requested → confirmed / declined → arrived / did not come) |
 | In the branch | `qr_codes` (counter or table), `qr_checkouts` (a priced cart waiting for its money; `ticket` per branch per day); `orders.source = 'qr'`, `table_label`, `ready_by` |
+| A supermarket's stock | `stock_levels` (how many, per product and branch), `stock_moves` (each change and why), `stock_docs` (a delivery, count or damaged entry), `till_sales`, `till_sale_lines`; `menu_items.barcodes`, `low_at`, `case_size` |
 | Their systems | `integration_endpoints` (address, events, signing secret), `integration_events` (each delivery and its tries), `api_keys` (hash and last 4 only) |
 | Paying | `payment_accounts` (each restaurant's Paymob keys; the two secrets encrypted in Supabase Vault, only their ids here), `payments` (each link: pending → paid / expired / replaced / refunded); `orders.payment_status` |
 | Switch | `agent_pauses`, `pause_contacts` |

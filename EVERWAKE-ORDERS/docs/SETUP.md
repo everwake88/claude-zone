@@ -29,6 +29,8 @@ You need:
    database/migrations/010_reservations.sql
    database/migrations/011_payments.sql
    database/migrations/012_branch_differences.sql
+   … every file after it, in order, up to
+   database/migrations/021_supermarket.sql
    database/migrations/090_supabase.sql      ← storage buckets + live updates (Supabase only)
    ```
    Or paste `everwake_supabase_setup.sql` (all of them in one file) and run it once.
@@ -168,6 +170,42 @@ installs) and a dated file in `database/patches/` (for databases that are
 already running). After pulling an update, run each new patch once, oldest
 first, in Supabase → SQL Editor. `everwake_supabase_setup.sql` already
 contains every patch, so a fresh install needs none of them.
+
+## Supermarkets
+
+A supermarket is its own type of business in the same dashboard: choose
+**A supermarket or shop** when signing up. It has no AI agent, kitchen, inbox or
+table bookings. It gets products with barcodes, **Stock**, **Till**, orders,
+customers, delivery zones, drivers, offers and reports, and one ordering page
+for delivery and pickup with search and sections. A database that is already
+running needs `database/patches/2026-12-31_supermarket.sql` once.
+
+To open one:
+
+1. **Products → From an Excel sheet.** The export of his cashier program works as
+   it is (`.xlsx` or `.csv`, up to 20,000 products): name, barcode, price, section
+   and how many are left. Or connect the program and bring the products from it.
+2. **Settings → Stock and till:** who counts the stock.
+   - **His cashier program does** (Foodics, Odoo, Loyverse, or any other over the
+     API): what the till sells comes off the stock here within five minutes.
+   - **Everwake does:** he sells on the **Till** page. The phone's camera or a
+     barcode reader plugged into the computer reads the barcode, and deliveries
+     and counts are entered on **Stock**.
+3. **Branches, Delivery zones**, then **Settings → Online ordering**.
+4. The checklist on the overview opens the shop to customers.
+
+Good to know:
+
+- An online order takes its products off the stock the moment it is placed, and
+  puts them back if it is cancelled. Nobody can order more than is left.
+- The low-stock message goes to the WhatsApp number of the branch, from the
+  shop's own number, so that number must be connected (step 4 above) and the
+  **Outbox + Housekeeping** workflow running. Without it, the same list is still on
+  the overview and under **Stock → To order**.
+- The camera needs `https` (or `localhost`). iPhones read barcodes with a small
+  reader the page loads by itself.
+- The till records sales and stock. It is not a tax register: it does not send
+  e-receipts to the tax authority.
 
 ## Drivers
 
@@ -378,6 +416,17 @@ in the sandbox (`FOODICS_SANDBOX=1`) before the first restaurant: Foodics and
 Loyverse were built from their documentation and tested against a stand-in,
 Odoo against real 18 and 19 servers.
 
+**For a supermarket** the same connection also carries the stock:
+
+| | Foodics | Odoo | Loyverse |
+| --- | --- | --- | --- |
+| Products come in with | Barcode, price, section, piece or kilo | The same | The same |
+| The stock here | Every bill sold there comes off it; deliveries and counts are entered here | Is Odoo's own, per till's warehouse; also when Odoo moves stock only at closing | Is Loyverse's own, per store |
+| Prices there → here | Every 3 hours, or with "Update" (can be switched off) | The same | The same |
+| Largest shop | About 4,250 products (their limit of 90 calls a minute) | 20,000 | 20,000 |
+
+Products are matched by barcode first, then by name.
+
 ## Connecting the restaurant's own system (POS, ERP, CRM)
 
 A restaurant that already runs a cashier system keeps it: Everwake sends every
@@ -395,6 +444,9 @@ else, a developer uses **Settings → Other systems**:
 - **API in.** "Make a key" (shown once) and the system calls with
   `Authorization: Bearer ew_…`:
   - `POST /api/v1/stock` `{"item_code","available","branch_code?","until?"}` (or `{"items":[…]}`)
+  - `POST /api/v1/stock` in a supermarket also takes `barcode` instead of `item_code`, and `quantity`: how many are left
+  - `POST /api/v1/sales` (supermarkets) `{"branch_code","ref","lines":[{"barcode" or "item_code","quantity"}]}` or `{"sales":[…]}`, up to 100:
+    each sale at the till. The same `ref` counts once; a return is a minus quantity. Send sales or quantities, not both
   - `POST /api/v1/orders/<order_no>/status` `{"status","note?"}` — the customer is told as from the board
   - `GET /api/v1/orders?since=<until>` — for a system that cannot receive webhooks
   - `GET /api/v1/menu?branch=<code>` — the item codes, to map once to the POS's own items

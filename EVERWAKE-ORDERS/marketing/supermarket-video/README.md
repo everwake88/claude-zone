@@ -21,20 +21,16 @@ node tools/mix.mjs out/film.mp4 out/final.mp4 [voice.wav]
 
 **With the recorded voice:** measure each line, write the lengths to `script/voice.json` (`{"a": 5.9, ...}`), run the commands above, and lay each take at its line's start from `timing.json`.
 
-## What the film shows that isn't built yet
+## What the film shows, and where it is in the product
 
-Agree on scope and dates with the client before promising these:
+All of it is built (migration 021, December 2026):
 
-- The stock section: quantities per product, what sold, what to reorder
-- Recording a supplier delivery
-- Low-stock alerts
-- Scanning a barcode with the phone at the till
-- Quantities from his till program. The Foodics, Odoo and Loyverse connectors only exchange whether a product is available
+- Stock per product, what sold and what to reorder: **Stock**
+- A supplier's delivery: **Stock → Record a delivery**
+- Low-stock alerts: on the dashboard, and on WhatsApp once the shop's number is connected
+- Reading a barcode with the phone: **Till**
+- Quantities from his cashier program: Foodics, Odoo and Loyverse in **Settings → Cashier system**, any other over the API
 
-Not shown, but a big catalogue will need it: product search on the ordering page.
-
-## What exists today
-
-Online ordering by QR for delivery and pickup, delivery fee before confirming, sold-out products marked "خلص", the orders board, drivers, order steps for the customer, delivery zones, offers, customers and reports.
+Ask the client which cashier program he uses before promising a date: Foodics needs its approval of Everwake's app first.
 
 ماركت العيلة, its prices and its numbers are made up for the demo.

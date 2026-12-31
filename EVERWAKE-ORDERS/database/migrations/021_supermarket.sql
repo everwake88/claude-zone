@@ -497,8 +497,9 @@ returns numeric language sql stable as $$
 $$;
 
 -- p_branch null = every branch the caller sees, added up
+-- never one product at a time: a shop that has just come in with thousands is still a guess of 1 to the planner
 create or replace function everwake.stock_board(p_tenant uuid, p_branch uuid default null, p_days int default 7)
-returns jsonb language plpgsql stable security definer set search_path = everwake, pg_temp as $$
+returns jsonb language plpgsql stable security definer set search_path = everwake, pg_temp set enable_nestloop = off as $$
 declare v_s jsonb; v_br uuid[]; v_low numeric; v_cover numeric; v_days int := least(greatest(coalesce(p_days, 7), 1), 90); v_age numeric := everwake.stock_days(p_tenant);
 begin
   perform everwake.require_role(p_tenant, array['owner', 'manager', 'staff']);
@@ -620,7 +621,7 @@ end $$;
 -- ---------------------------------------------------------------------
 create or replace function everwake.products_import(p_tenant uuid, p_rows jsonb, p_branch uuid default null)
 returns jsonb language plpgsql security definer set search_path = everwake, pg_temp as $$
-declare n_new int; n_upd int; n_cat int; n_counted int := 0; v_seq int; v_doc bigint; r record;
+declare n_new int; n_upd int; n_cat int; n_counted int := 0; v_seq int; v_sort int; v_doc bigint; r record;
 begin
   perform everwake.require_role(p_tenant, array['owner', 'manager']);
   if p_branch is not null then perform everwake.stock_access(p_tenant, p_branch); end if;
@@ -676,12 +677,14 @@ begin
   update imp set item_id = gen_random_uuid(), is_new = true where item_id is null;
   get diagnostics n_new = row_count;
   if n_new > 0 then
+    -- after what is there: a big sheet comes in parts, and keeps its order
+    select coalesce(max(i.sort), 0) into v_sort from everwake.menu_items i where i.tenant_id = p_tenant;
     update everwake.tenants set item_seq = n_new + greatest(item_seq, (select coalesce(max(substr(i.code, 2)::int), 0) from everwake.menu_items i where i.tenant_id = p_tenant))
      where id = p_tenant returning item_seq - n_new into v_seq;
     insert into everwake.menu_items (id, tenant_id, code, category_id, name_ar, name_en, unit, qty_step, min_qty, price, barcodes, low_at, case_size, sort)
     select imp.item_id, p_tenant, 'M' || to_char(v_seq + row_number() over (order by imp.n), 'FM99000'), imp.cat_id, imp.name, imp.name_en, coalesce(imp.unit, 'piece'),
            case when imp.unit = 'kg' then 0.25 end, case when imp.unit = 'kg' then 0.25 end, imp.price,
-           case when imp.barcode is null then '{}'::text[] else array[imp.barcode] end, imp.low_at, imp.case_size, imp.n
+           case when imp.barcode is null then '{}'::text[] else array[imp.barcode] end, imp.low_at, imp.case_size, imp.n + v_sort
       from imp where imp.is_new;
   end if;
   perform set_config('everwake.barcodes_checked', '', true);
@@ -693,6 +696,8 @@ begin
       n_counted := n_counted + 1;
     end loop;
   end if;
+  -- thousands at once: the next page opens with what the tables hold now, not in a minute when autovacuum looks
+  if n_new + n_counted > 500 then analyze everwake.menu_items; analyze everwake.stock_levels; analyze everwake.stock_moves; end if;
   return jsonb_build_object('ok', true, 'created', n_new, 'updated', n_upd, 'categories', n_cat, 'counted', n_counted);
 end $$;
 

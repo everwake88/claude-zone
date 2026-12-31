@@ -1,3 +1,4 @@
+import { importProducts, MOST } from '@/lib/import-products';
 import { after, NextResponse, type NextRequest } from 'next/server';
 import { asMenu, asProducts, runPos } from '@/lib/pos';
 import { connect, mayConnect, why } from '@/lib/pos/connect';
@@ -35,13 +36,12 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
       }
       const rows = asProducts(c.catalog.filter(p => !there.has(p.id) && p.id !== c.options.charge_id));
       if (!rows.length) return NextResponse.json({ error: there.size ? 'Every product there is on your menu already' : 'It has no products with a price yet' }, { status: 400 });
-      const { data: r, error } = await (await serverClient()).rpc('products_import', { p_tenant: c.tenant_id, p_rows: rows, p_branch: null });
-      if (error) throw new Error(error.message);
-      if (!(r as { ok: boolean }).ok) return NextResponse.json({ error: 'More than 20,000 products at once. Bring them in from Excel sheets' }, { status: 400 });
+      if (rows.length > MOST) return NextResponse.json({ error: 'More than 20,000 products at once. Bring them in from Excel sheets' }, { status: 400 });
+      const r = await importProducts(await serverClient(), c.tenant_id, rows, null);
       await db.rpc('pos_match', { p_id: c.id });
       await db.from('pos_connections').update({ next_pull_at: new Date().toISOString() }).eq('id', c.id);
       if (c.status === 'on') after(() => runPos());
-      return NextResponse.json({ ok: true, count: (r as { created: number }).created + (r as { updated: number }).updated });
+      return NextResponse.json({ ok: true, count: r.created + r.updated });
     }
     if (b.action === 'menu') {
       // only what is not on the menu yet: a dish that is there keeps its section, unit and choices

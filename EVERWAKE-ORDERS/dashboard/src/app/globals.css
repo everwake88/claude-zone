@@ -38,6 +38,9 @@ body { font-family: var(--font-sans); -webkit-font-smoothing: antialiased; lette
 
 /* table headers start where the reading starts (left in English, right in Arabic) */
 @layer base { th { text-align: start; } }
+/* number boxes: our own plus and minus where they help, never the browser's tiny arrows */
+input[type='number'] { appearance: textfield; }
+input[type='number']::-webkit-inner-spin-button, input[type='number']::-webkit-outer-spin-button { appearance: none; margin: 0; }
 
 /* a small label above a value: sentence case, quiet */
 .label-caps { font-size: 0.8125rem; font-weight: 500; color: var(--color-muted); }

@@ -9,6 +9,7 @@ import { Button, Card, Field, PageHeader, Select, Spinner, useAction, useToast }
 import { cx, money } from '@/lib/format';
 import { useLang } from '@/lib/i18n';
 import { countsThere, stockChanged } from '@/lib/shop';
+import { importProducts, MOST, type Imported } from '@/lib/import-products';
 import { COLS, guess, readSheet, TEMPLATE, toRows, type Col } from '@/lib/sheet';
 import { sb } from '@/lib/supabase/client';
 
@@ -26,7 +27,7 @@ export default function ImportProducts() {
   const [branch, setBranch] = useState('');
   const [reading, setReading] = useState(false);
   const [over, setOver] = useState(false);
-  const [done, setDone] = useState<{ created: number; updated: number; categories: number; counted: number } | null>(null);
+  const [done, setDone] = useState<Imported | null>(null);
   const pick = useRef<HTMLInputElement>(null);
   const rows = useMemo(() => (raw ? toRows(raw, head, map) : []), [raw, head, map]);
   if (!can.edit) return <p className="text-sm text-muted">{t('Only owners and managers can add products.')}</p>;
@@ -48,10 +49,8 @@ export default function ImportProducts() {
   const noPrice = rows.filter(r => r.price == null).length, noCode = rows.filter(r => !r.barcode).length;
   const withQty = map.quantity != null && counts;
   const save = () => run(async () => {
-    const { data, error } = await sb().rpc('products_import', { p_tenant: tenant.id, p_rows: rows.map(r => ({ ...r, quantity: withQty ? r.quantity : null })), p_branch: withQty && at ? at : null });
-    if (error) throw new Error(error.message);
-    const r = data as { ok: boolean; created: number; updated: number; categories: number; counted: number };
-    if (!r.ok) throw new Error(t('One sheet can hold 20,000 products. Split it in two.'));
+    if (rows.length > MOST) throw new Error(t('One sheet can hold 20,000 products. Split it in two.'));
+    const r = await importProducts(sb(), tenant.id, rows.map(x => ({ ...x, quantity: withQty ? x.quantity : null })), withQty && at ? at : null);
     stockChanged(); await Promise.all([refresh(), refreshAround()]);
     setDone(r); setRaw(null);
   });
