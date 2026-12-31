@@ -1,0 +1,110 @@
+{
+  "name": "Everwake Travel — Email In (optional)",
+  "nodes": [
+    {
+      "name": "Sticky — Setup",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -300,
+        -260
+      ],
+      "parameters": {
+        "content": "## An agency's mailbox into the same inbox\nOne copy of this workflow for each mailbox.\n1. Pick the mailbox's IMAP credential on **New Email**.\n2. In **To The Agent**, put your n8n address and the token of the agency's email channel (dashboard → Settings → Channels).\n3. Activate. Replies go out from the Outbox workflow.",
+        "width": 760,
+        "height": 220,
+        "color": 3
+      },
+      "id": "b87e7670-7aa3-579c-a19f-3bd57036150f"
+    },
+    {
+      "name": "New Email",
+      "type": "n8n-nodes-base.emailReadImap",
+      "typeVersion": 2,
+      "position": [
+        -200,
+        0
+      ],
+      "parameters": {
+        "mailbox": "INBOX",
+        "postProcessAction": "read",
+        "format": "simple",
+        "downloadAttachments": false,
+        "options": {}
+      },
+      "id": "ab007c1e-8549-532b-a91d-36fec34827fb"
+    },
+    {
+      "name": "Read Email",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        0,
+        0
+      ],
+      "parameters": {
+        "jsCode": "// =====================================================================\n// EVERWAKE TRAVEL — Email In · NODE: Read Email\n// Each new email as the agent's webhook expects it. Newsletters, bounces\n// and automatic replies are left alone: answering one starts a loop.\n// =====================================================================\n// ---- shared: basics ----------------------------------------------------\nconst obj = (v) => (v && typeof v === 'object' && !Array.isArray(v)) ? v : {};\nconst arr = (v) => Array.isArray(v) ? v : (v ? [v] : []);\nconst str = (v) => String(v == null ? '' : v).trim();\nconst num = (v, d = 0) => { const n = Number(v); return Number.isFinite(n) ? n : d; };\nconst b64 = (o) => Buffer.from(JSON.stringify(o), 'utf8').toString('base64');\nconst parseJson = (v, d) => {\n  if (v && typeof v === 'object') return v;\n  try { const x = JSON.parse(v); return x == null ? d : x; } catch (e) { return d; }\n};\n// a Postgres node returns { r: <jsonb> }; a missing row returns {}\nconst row = (j) => obj(parseJson(obj(j).r, {}));\nreturn $input.all().map(i => i.json).map(m => {\n  const from = str(typeof m.from === 'object' && m.from ? obj(arr(obj(m.from).value)[0]).address : m.from);\n  const address = (from.match(/[^\\s<>\"]+@[^\\s<>\"]+/) || [''])[0].toLowerCase();\n  const name = str(typeof m.from === 'object' && m.from ? obj(arr(obj(m.from).value)[0]).name : from.replace(/<.*>/, '').replace(/\"/g, ''));\n  const headers = JSON.stringify(m.headers || m.metadata || {}).toLowerCase();\n  const automatic = /no-?reply|do-?not-?reply|mailer-daemon|postmaster|notifications?@/.test(address) || /auto-submitted\"?:\\s*\"?auto|list-unsubscribe|precedence\"?:\\s*\"?(bulk|junk)/.test(headers);\n  const text = str(m.textPlain || m.text) || str(m.textHtml || m.html).replace(/<(style|script)[\\s\\S]*?<\\/\\1>/gi, '').replace(/<br\\s*\\/?>|<\\/p>/gi, '\\n').replace(/<[^>]+>/g, ' ').replace(/[ \\t]+/g, ' ').trim();\n  return { automatic, json: { provider: 'email', from: address, name: name.includes('@') ? '' : name, subject: str(m.subject).replace(/^((re|fwd?|رد)\\s*:\\s*)+/i, ''), text: text.slice(0, 8000), message_id: str(obj(m.metadata)['message-id'] || m.messageId || m.uid) || `${address}-${str(m.date)}` } };\n}).filter(x => !x.automatic && x.json.from && x.json.text).map(x => ({ json: x.json }));\n"
+      },
+      "id": "98d7c4b5-871c-5a43-a002-02a00bbb981c"
+    },
+    {
+      "name": "To The Agent",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.4,
+      "position": [
+        220,
+        0
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "https://YOUR-N8N/webhook/everwake-travel?token=EMAIL-CHANNEL-TOKEN",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify($json) }}",
+        "options": {
+          "timeout": 20000
+        }
+      },
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 3000,
+      "id": "95a607e9-351a-52eb-af6a-aea331b021a9"
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "New Email": {
+      "main": [
+        [
+          {
+            "node": "Read Email",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read Email": {
+      "main": [
+        [
+          {
+            "node": "To The Agent",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate",
+    "saveDataSuccessExecution": "none",
+    "saveDataErrorExecution": "all"
+  },
+  "meta": {
+    "templateCredsSetupCompleted": false
+  },
+  "tags": []
+}

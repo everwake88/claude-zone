@@ -21,6 +21,11 @@ EVERWAKE-ORDERS/         WhatsApp ordering for restaurant chains — see its REA
   engine/                the n8n workflows, generated from src/ and prompts/
   dashboard/             the restaurant dashboard (Next.js + Supabase)
   docs/                  how it works, setup, signing up a restaurant, operations
+EVERWAKE-TRAVEL/         the operating system for travel agencies — see its README
+  database/              prices, offers, bookings and every rule, with tests
+  engine/                the AI travel consultant and the outbox (n8n), generated from src/
+  dashboard/             staff screens and customers' offer, trip and supplier pages (Next.js)
+  deploy/ docs/          Docker and backups; setup, signing up an agency, connectors, operations
 brand/                   logo and colours — shared by website, proposals, deck
 docs/ROADMAP.md          what is done and what is next
 templates/ deck/ social/ upcoming phases
@@ -54,6 +59,15 @@ The WhatsApp ordering platform: one AI ordering agent serving every
 restaurant, and a dashboard each restaurant runs it from. Start at
 **[EVERWAKE-ORDERS/README.md](EVERWAKE-ORDERS/README.md)**, then
 [docs/SETUP.md](EVERWAKE-ORDERS/docs/SETUP.md) to set it up.
+
+## Everwake Travel
+
+An AI travel consultant on WhatsApp, Instagram, Messenger, email and the agency's
+website, and the system the whole agency runs on: offers, bookings, hotels and
+prices, Umrah and Hajj groups, suppliers, papers, payments and reports, in Arabic
+and English. One installation serves many agencies. Start at
+**[EVERWAKE-TRAVEL/README.md](EVERWAKE-TRAVEL/README.md)**, then
+[docs/SETUP.md](EVERWAKE-TRAVEL/docs/SETUP.md).
 
 ## Everwake Salary
 

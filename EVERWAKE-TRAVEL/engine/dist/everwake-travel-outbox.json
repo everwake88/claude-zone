@@ -1,0 +1,647 @@
+{
+  "name": "Everwake Travel — Outbox & Clock",
+  "nodes": [
+    {
+      "name": "Sticky — Overview",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -900,
+        -460
+      ],
+      "parameters": {
+        "content": "## Everwake Travel — everything else that is sent, and the clock\n\nEvery minute: **The Clock** queues what is due (follow-ups, payment and document reminders, trip-day messages, expiring offers, campaigns), then the messages due now go out, each on its own channel. Staff replies wake it at once.\n\nNobody is written to at night (the agency's quiet hours) or after they said \"stop\"; the official WhatsApp channel uses an approved template outside its 24-hour window. A message that fails is tried three times, then the team is told.\n\n**Dashboard Jobs** lets the dashboard sync the agencies' own systems (Odoo, sheets, REST, databases).",
+        "width": 1300,
+        "height": 330,
+        "color": 4
+      },
+      "id": "4587b111-275c-5064-aa0c-9d4c0cf4ebf1"
+    },
+    {
+      "name": "Sticky — Setup",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        440,
+        -460
+      ],
+      "parameters": {
+        "content": "### After import\n1. Pick the **Everwake Travel DB** Postgres credential on every Postgres node.\n2. Pick an SMTP credential on **Send Email** (needed only for email).\n3. Activate.",
+        "width": 560,
+        "height": 170,
+        "color": 3
+      },
+      "id": "213f87a2-597b-594f-a2e4-f3dabe3d6aa2"
+    },
+    {
+      "name": "Every Minute",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        -800,
+        -40
+      ],
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "minutes",
+              "minutesInterval": 1
+            }
+          ]
+        }
+      },
+      "id": "30652eb7-14f2-5e5c-af65-626c6c5278ce"
+    },
+    {
+      "name": "Webhook (Something To Send)",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2.1,
+      "position": [
+        -800,
+        180
+      ],
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "everwake-travel-outbox",
+        "options": {}
+      },
+      "id": "34c54bdb-f139-5c1d-ac08-905a4b810ffe",
+      "webhookId": "6ee2b2fc-52f1-5d61-a72c-9d1f72b84f39"
+    },
+    {
+      "name": "The Clock",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.6,
+      "position": [
+        -600,
+        -40
+      ],
+      "credentials": {
+        "postgres": {
+          "id": "EVERWAKE_TRAVEL_DB",
+          "name": "Everwake Travel DB"
+        }
+      },
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "select travel.clock() as r;",
+        "options": {}
+      },
+      "retryOnFail": true,
+      "maxTries": 2,
+      "waitBetweenTries": 1000,
+      "onError": "continueRegularOutput",
+      "alwaysOutputData": true,
+      "id": "ad551a54-1355-56d2-a9f0-aa4c50344f18"
+    },
+    {
+      "name": "Due Now (Schedule)",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.6,
+      "position": [
+        -400,
+        -40
+      ],
+      "credentials": {
+        "postgres": {
+          "id": "EVERWAKE_TRAVEL_DB",
+          "name": "Everwake Travel DB"
+        }
+      },
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "select r from travel.outbox_due(null, true) r;",
+        "options": {}
+      },
+      "retryOnFail": true,
+      "maxTries": 2,
+      "waitBetweenTries": 1000,
+      "id": "72d56ada-2bc4-5f75-ad35-7a312ee2d922"
+    },
+    {
+      "name": "Due Now (Woken)",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.6,
+      "position": [
+        -400,
+        180
+      ],
+      "credentials": {
+        "postgres": {
+          "id": "EVERWAKE_TRAVEL_DB",
+          "name": "Everwake Travel DB"
+        }
+      },
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "select r from travel.outbox_due($1::text, false) r;",
+        "options": {
+          "queryReplacement": "={{ [ String(($json.headers || {})['x-engine-secret'] || '-') ] }}"
+        }
+      },
+      "retryOnFail": true,
+      "maxTries": 2,
+      "waitBetweenTries": 1000,
+      "id": "0dc007aa-d98f-53c6-a8e9-cfb02e7d4983"
+    },
+    {
+      "name": "Prepare Sends",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        -180,
+        60
+      ],
+      "parameters": {
+        "jsCode": "// =====================================================================\n// EVERWAKE TRAVEL — Outbox · NODE: Prepare Sends\n// Every message due now, each with the exact call its channel needs.\n// =====================================================================\n// ---- shared: basics ----------------------------------------------------\nconst obj = (v) => (v && typeof v === 'object' && !Array.isArray(v)) ? v : {};\nconst arr = (v) => Array.isArray(v) ? v : (v ? [v] : []);\nconst str = (v) => String(v == null ? '' : v).trim();\nconst num = (v, d = 0) => { const n = Number(v); return Number.isFinite(n) ? n : d; };\nconst b64 = (o) => Buffer.from(JSON.stringify(o), 'utf8').toString('base64');\nconst parseJson = (v, d) => {\n  if (v && typeof v === 'object') return v;\n  try { const x = JSON.parse(v); return x == null ? d : x; } catch (e) { return d; }\n};\n// a Postgres node returns { r: <jsonb> }; a missing row returns {}\nconst row = (j) => obj(parseJson(obj(j).r, {}));\n// ---- one message, as each provider wants it -------------------------------------------------------\n// The only place that knows how to send: Main (the agent's reply) and the Outbox (everything else)\n// both build their HTTP request here. Returns { url, headers, body } or { skip } when nothing is called:\n// the website chat reads the database, and email goes out through the SMTP node.\nconst GRAPH = 'https://graph.facebook.com/v23.0';\nfunction sendRequest(provider, config, to, m) {\n  const c = obj(config), json = { 'content-type': 'application/json' };\n  const kind = m.kind === 'image' || m.kind === 'document' ? m.kind : 'text';\n  if (provider === 'evolution') {\n    const base = str(c.base_url).replace(/\\/+$/, ''), inst = encodeURIComponent(str(c.instance));\n    if (!base || !inst) return { error: 'the WhatsApp connection is not filled in (Settings → Channels)' };\n    const headers = { ...json, apikey: str(c.api_key) };\n    if (kind === 'text') return { url: `${base}/message/sendText/${inst}`, headers, body: { number: to, text: m.text, delay: 600, linkPreview: true } };\n    return { url: `${base}/message/sendMedia/${inst}`, headers,\n             body: { number: to, mediatype: kind, media: m.media_url, ...(m.text ? { caption: m.text } : {}), ...(kind === 'document' ? { fileName: m.file_name || 'document.pdf' } : {}) } };\n  }\n  if (provider === 'cloud') {\n    if (!str(c.phone_number_id) || !str(c.token)) return { error: 'the WhatsApp Cloud API is not filled in (Settings → Channels)' };\n    const headers = { ...json, authorization: `Bearer ${str(c.token)}` }, url = `${GRAPH}/${str(c.phone_number_id)}/messages`;\n    const body = { messaging_product: 'whatsapp', recipient_type: 'individual', to };\n    // outside the 24 hours: the approved template, with the message as its one variable\n    if (m.template) {\n      const t = obj(m.template);\n      return { url, headers, body: { ...body, type: 'template', template: { name: str(t.name), language: { code: str(t.language) || 'ar' },\n        ...(t.no_variables ? {} : { components: [{ type: 'body', parameters: [{ type: 'text', text: str(m.text).replace(/\\s*\\n\\s*/g, ' · ').slice(0, 900) }] }] }) } } };\n    }\n    if (kind === 'image') return { url, headers, body: { ...body, type: 'image', image: { link: m.media_url, ...(m.text ? { caption: m.text } : {}) } } };\n    if (kind === 'document') return { url, headers, body: { ...body, type: 'document', document: { link: m.media_url, filename: m.file_name || 'document.pdf', ...(m.text ? { caption: m.text } : {}) } } };\n    return { url, headers, body: { ...body, type: 'text', text: { body: m.text, preview_url: true } } };\n  }\n  if (provider === 'meta') {\n    if (!str(c.token)) return { error: 'the Instagram / Messenger connection is not filled in (Settings → Channels)' };\n    const headers = { ...json, authorization: `Bearer ${str(c.token)}` };\n    const message = kind === 'image' ? { attachment: { type: 'image', payload: { url: m.media_url } } }\n      : kind === 'document' ? { text: [m.text, m.media_url].filter(Boolean).join('\\n') } : { text: m.text };\n    return { url: `${GRAPH}/me/messages`, headers, body: { recipient: { id: to }, messaging_type: 'RESPONSE', message } };\n  }\n  return { skip: provider || 'none' };\n}\n// \"typing…\" while the agent thinks. Never waited for\nfunction typingRequest(provider, config, to, externalId) {\n  const c = obj(config), json = { 'content-type': 'application/json' };\n  if (provider === 'evolution' && c.base_url) return { url: `${str(c.base_url).replace(/\\/+$/, '')}/chat/sendPresence/${encodeURIComponent(str(c.instance))}`, headers: { ...json, apikey: str(c.api_key) }, body: { number: to, delay: 30000, presence: 'composing' } };\n  if (provider === 'cloud' && c.phone_number_id) return { url: `${GRAPH}/${str(c.phone_number_id)}/messages`, headers: { ...json, authorization: `Bearer ${str(c.token)}` }, body: { messaging_product: 'whatsapp', status: 'read', message_id: externalId, typing_indicator: { type: 'text' } } };\n  if (provider === 'meta' && c.token) return { url: `${GRAPH}/me/messages`, headers: { ...json, authorization: `Bearer ${str(c.token)}` }, body: { recipient: { id: to }, sender_action: 'typing_on' } };\n  return null;\n}\n// the id the provider gave the message, and whether it took it\nfunction sendResult(res) {\n  const r = obj(res), body = obj(r.body !== undefined ? r.body : r), status = num(r.statusCode, r.error ? 0 : 200);\n  const id = str(obj(body.key).id || obj(arr(body.messages)[0]).id || body.message_id) || null;\n  const why = obj(body.error).message || obj(body.response).message || body.message || (r.error ? obj(r.error).message || r.error : '');\n  const ok = status >= 200 && status < 300 && !r.error;\n  return { ok, external_id: id, error: ok ? null : `not sent (${status || 'no answer'})${why ? ': ' + str(typeof why === 'string' ? why : JSON.stringify(why)).slice(0, 200) : ''}` };\n}\nreturn $input.all().map(i => row(i.json)).filter(m => m.id).map(m => {\n  const email = m.provider === 'smtp';\n  const r = email ? {} : sendRequest(str(m.provider), m.config, str(m.to), m);\n  return { json: { id: m.id, email, call: !!r.url, url: r.url || '', headers: r.headers || {}, body: r.body || {}, error: r.error || null,\n    to: str(m.to), subject: str(m.subject) || `${str(m.from_name)}`, text: str(m.text) + (email && m.media_url ? `\\n\\n${m.file_name || ''} ${m.media_url}` : ''), from_name: str(m.from_name), reply_to: str(m.reply_to) } };\n});\n"
+      },
+      "id": "ab49988d-7cb3-505d-a273-ca67a5d5643f"
+    },
+    {
+      "name": "Route: Call A Provider?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.3,
+      "position": [
+        20,
+        60
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 3
+          },
+          "conditions": [
+            {
+              "id": "e6820071-b514-5d55-a149-a9ce7291b013",
+              "leftValue": "={{ $json.call }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "looseTypeValidation": true,
+        "options": {}
+      },
+      "id": "e10656c4-1d2d-5eed-a6ed-e9d3b51714f1"
+    },
+    {
+      "name": "Send Message",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.4,
+      "position": [
+        240,
+        -80
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $json.url }}",
+        "sendHeaders": true,
+        "specifyHeaders": "json",
+        "jsonHeaders": "={{ JSON.stringify($json.headers) }}",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify($json.body) }}",
+        "options": {
+          "timeout": 45000,
+          "response": {
+            "response": {
+              "fullResponse": true,
+              "neverError": true,
+              "responseFormat": "json"
+            }
+          }
+        }
+      },
+      "onError": "continueRegularOutput",
+      "alwaysOutputData": true,
+      "id": "553b2ae1-d574-5fee-a77d-af2932b4c083"
+    },
+    {
+      "name": "Route: Email?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.3,
+      "position": [
+        240,
+        160
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 3
+          },
+          "conditions": [
+            {
+              "id": "33b57bf3-9c6f-5a02-a50d-3b77790d13ed",
+              "leftValue": "={{ $json.email }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "looseTypeValidation": true,
+        "options": {}
+      },
+      "id": "949471a0-e5b8-5722-aac5-96717d491c69"
+    },
+    {
+      "name": "Send Email",
+      "type": "n8n-nodes-base.emailSend",
+      "typeVersion": 2.1,
+      "position": [
+        460,
+        100
+      ],
+      "credentials": {
+        "smtp": {
+          "id": "EVERWAKE_TRAVEL_SMTP",
+          "name": "Everwake Travel SMTP"
+        }
+      },
+      "parameters": {
+        "fromEmail": "={{ $json.from_name.replace(/[<>\"]/g, '') }} <travel@example.com>",
+        "toEmail": "={{ $json.to }}",
+        "subject": "={{ $json.subject }}",
+        "emailFormat": "text",
+        "text": "={{ $json.text }}",
+        "options": {
+          "appendAttribution": false,
+          "replyTo": "={{ $json.reply_to }}"
+        }
+      },
+      "onError": "continueRegularOutput",
+      "alwaysOutputData": true,
+      "id": "af098089-d948-5635-a783-3fc5f69940b2"
+    },
+    {
+      "name": "Results: Providers",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        680,
+        -80
+      ],
+      "parameters": {
+        "jsCode": "// =====================================================================\n// EVERWAKE TRAVEL — Outbox · NODE: Record Results\n// Sent, or why not: the database tries again (three times) or tells the team.\n// Each result is matched with its message by position.\n// =====================================================================\n// ---- shared: basics ----------------------------------------------------\nconst obj = (v) => (v && typeof v === 'object' && !Array.isArray(v)) ? v : {};\nconst arr = (v) => Array.isArray(v) ? v : (v ? [v] : []);\nconst str = (v) => String(v == null ? '' : v).trim();\nconst num = (v, d = 0) => { const n = Number(v); return Number.isFinite(n) ? n : d; };\nconst b64 = (o) => Buffer.from(JSON.stringify(o), 'utf8').toString('base64');\nconst parseJson = (v, d) => {\n  if (v && typeof v === 'object') return v;\n  try { const x = JSON.parse(v); return x == null ? d : x; } catch (e) { return d; }\n};\n// a Postgres node returns { r: <jsonb> }; a missing row returns {}\nconst row = (j) => obj(parseJson(obj(j).r, {}));\n// ---- one message, as each provider wants it -------------------------------------------------------\n// The only place that knows how to send: Main (the agent's reply) and the Outbox (everything else)\n// both build their HTTP request here. Returns { url, headers, body } or { skip } when nothing is called:\n// the website chat reads the database, and email goes out through the SMTP node.\nconst GRAPH = 'https://graph.facebook.com/v23.0';\nfunction sendRequest(provider, config, to, m) {\n  const c = obj(config), json = { 'content-type': 'application/json' };\n  const kind = m.kind === 'image' || m.kind === 'document' ? m.kind : 'text';\n  if (provider === 'evolution') {\n    const base = str(c.base_url).replace(/\\/+$/, ''), inst = encodeURIComponent(str(c.instance));\n    if (!base || !inst) return { error: 'the WhatsApp connection is not filled in (Settings → Channels)' };\n    const headers = { ...json, apikey: str(c.api_key) };\n    if (kind === 'text') return { url: `${base}/message/sendText/${inst}`, headers, body: { number: to, text: m.text, delay: 600, linkPreview: true } };\n    return { url: `${base}/message/sendMedia/${inst}`, headers,\n             body: { number: to, mediatype: kind, media: m.media_url, ...(m.text ? { caption: m.text } : {}), ...(kind === 'document' ? { fileName: m.file_name || 'document.pdf' } : {}) } };\n  }\n  if (provider === 'cloud') {\n    if (!str(c.phone_number_id) || !str(c.token)) return { error: 'the WhatsApp Cloud API is not filled in (Settings → Channels)' };\n    const headers = { ...json, authorization: `Bearer ${str(c.token)}` }, url = `${GRAPH}/${str(c.phone_number_id)}/messages`;\n    const body = { messaging_product: 'whatsapp', recipient_type: 'individual', to };\n    // outside the 24 hours: the approved template, with the message as its one variable\n    if (m.template) {\n      const t = obj(m.template);\n      return { url, headers, body: { ...body, type: 'template', template: { name: str(t.name), language: { code: str(t.language) || 'ar' },\n        ...(t.no_variables ? {} : { components: [{ type: 'body', parameters: [{ type: 'text', text: str(m.text).replace(/\\s*\\n\\s*/g, ' · ').slice(0, 900) }] }] }) } } };\n    }\n    if (kind === 'image') return { url, headers, body: { ...body, type: 'image', image: { link: m.media_url, ...(m.text ? { caption: m.text } : {}) } } };\n    if (kind === 'document') return { url, headers, body: { ...body, type: 'document', document: { link: m.media_url, filename: m.file_name || 'document.pdf', ...(m.text ? { caption: m.text } : {}) } } };\n    return { url, headers, body: { ...body, type: 'text', text: { body: m.text, preview_url: true } } };\n  }\n  if (provider === 'meta') {\n    if (!str(c.token)) return { error: 'the Instagram / Messenger connection is not filled in (Settings → Channels)' };\n    const headers = { ...json, authorization: `Bearer ${str(c.token)}` };\n    const message = kind === 'image' ? { attachment: { type: 'image', payload: { url: m.media_url } } }\n      : kind === 'document' ? { text: [m.text, m.media_url].filter(Boolean).join('\\n') } : { text: m.text };\n    return { url: `${GRAPH}/me/messages`, headers, body: { recipient: { id: to }, messaging_type: 'RESPONSE', message } };\n  }\n  return { skip: provider || 'none' };\n}\n// \"typing…\" while the agent thinks. Never waited for\nfunction typingRequest(provider, config, to, externalId) {\n  const c = obj(config), json = { 'content-type': 'application/json' };\n  if (provider === 'evolution' && c.base_url) return { url: `${str(c.base_url).replace(/\\/+$/, '')}/chat/sendPresence/${encodeURIComponent(str(c.instance))}`, headers: { ...json, apikey: str(c.api_key) }, body: { number: to, delay: 30000, presence: 'composing' } };\n  if (provider === 'cloud' && c.phone_number_id) return { url: `${GRAPH}/${str(c.phone_number_id)}/messages`, headers: { ...json, authorization: `Bearer ${str(c.token)}` }, body: { messaging_product: 'whatsapp', status: 'read', message_id: externalId, typing_indicator: { type: 'text' } } };\n  if (provider === 'meta' && c.token) return { url: `${GRAPH}/me/messages`, headers: { ...json, authorization: `Bearer ${str(c.token)}` }, body: { recipient: { id: to }, sender_action: 'typing_on' } };\n  return null;\n}\n// the id the provider gave the message, and whether it took it\nfunction sendResult(res) {\n  const r = obj(res), body = obj(r.body !== undefined ? r.body : r), status = num(r.statusCode, r.error ? 0 : 200);\n  const id = str(obj(body.key).id || obj(arr(body.messages)[0]).id || body.message_id) || null;\n  const why = obj(body.error).message || obj(body.response).message || body.message || (r.error ? obj(r.error).message || r.error : '');\n  const ok = status >= 200 && status < 300 && !r.error;\n  return { ok, external_id: id, error: ok ? null : `not sent (${status || 'no answer'})${why ? ': ' + str(typeof why === 'string' ? why : JSON.stringify(why)).slice(0, 200) : ''}` };\n}\nconst res = $input.all().map(i => i.json);\nconst asked = $('Prepare Sends').all().map(i => i.json).filter(m => m.call);\nreturn [{ json: { b64_results: b64(asked.map((m, i) => {\n  if (m.error) return { id: m.id, ok: false, error: m.error, final: true };\n  if (!m.call && !m.email) return { id: m.id, ok: true };                        // the website chat: it is in the database already\n  if (m.email) { const e = obj(res[i]).error; return { id: m.id, ok: !e, external_id: str(obj(res[i]).messageId) || null, error: e ? str(obj(e).message || e).slice(0, 200) : null }; }\n  return { id: m.id, ...sendResult(res[i]) };\n})) } }];\n"
+      },
+      "id": "15ea7021-b837-5bdb-a903-734e4f27b18f"
+    },
+    {
+      "name": "Results: Email",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        680,
+        80
+      ],
+      "parameters": {
+        "jsCode": "// =====================================================================\n// EVERWAKE TRAVEL — Outbox · NODE: Record Results\n// Sent, or why not: the database tries again (three times) or tells the team.\n// Each result is matched with its message by position.\n// =====================================================================\n// ---- shared: basics ----------------------------------------------------\nconst obj = (v) => (v && typeof v === 'object' && !Array.isArray(v)) ? v : {};\nconst arr = (v) => Array.isArray(v) ? v : (v ? [v] : []);\nconst str = (v) => String(v == null ? '' : v).trim();\nconst num = (v, d = 0) => { const n = Number(v); return Number.isFinite(n) ? n : d; };\nconst b64 = (o) => Buffer.from(JSON.stringify(o), 'utf8').toString('base64');\nconst parseJson = (v, d) => {\n  if (v && typeof v === 'object') return v;\n  try { const x = JSON.parse(v); return x == null ? d : x; } catch (e) { return d; }\n};\n// a Postgres node returns { r: <jsonb> }; a missing row returns {}\nconst row = (j) => obj(parseJson(obj(j).r, {}));\n// ---- one message, as each provider wants it -------------------------------------------------------\n// The only place that knows how to send: Main (the agent's reply) and the Outbox (everything else)\n// both build their HTTP request here. Returns { url, headers, body } or { skip } when nothing is called:\n// the website chat reads the database, and email goes out through the SMTP node.\nconst GRAPH = 'https://graph.facebook.com/v23.0';\nfunction sendRequest(provider, config, to, m) {\n  const c = obj(config), json = { 'content-type': 'application/json' };\n  const kind = m.kind === 'image' || m.kind === 'document' ? m.kind : 'text';\n  if (provider === 'evolution') {\n    const base = str(c.base_url).replace(/\\/+$/, ''), inst = encodeURIComponent(str(c.instance));\n    if (!base || !inst) return { error: 'the WhatsApp connection is not filled in (Settings → Channels)' };\n    const headers = { ...json, apikey: str(c.api_key) };\n    if (kind === 'text') return { url: `${base}/message/sendText/${inst}`, headers, body: { number: to, text: m.text, delay: 600, linkPreview: true } };\n    return { url: `${base}/message/sendMedia/${inst}`, headers,\n             body: { number: to, mediatype: kind, media: m.media_url, ...(m.text ? { caption: m.text } : {}), ...(kind === 'document' ? { fileName: m.file_name || 'document.pdf' } : {}) } };\n  }\n  if (provider === 'cloud') {\n    if (!str(c.phone_number_id) || !str(c.token)) return { error: 'the WhatsApp Cloud API is not filled in (Settings → Channels)' };\n    const headers = { ...json, authorization: `Bearer ${str(c.token)}` }, url = `${GRAPH}/${str(c.phone_number_id)}/messages`;\n    const body = { messaging_product: 'whatsapp', recipient_type: 'individual', to };\n    // outside the 24 hours: the approved template, with the message as its one variable\n    if (m.template) {\n      const t = obj(m.template);\n      return { url, headers, body: { ...body, type: 'template', template: { name: str(t.name), language: { code: str(t.language) || 'ar' },\n        ...(t.no_variables ? {} : { components: [{ type: 'body', parameters: [{ type: 'text', text: str(m.text).replace(/\\s*\\n\\s*/g, ' · ').slice(0, 900) }] }] }) } } };\n    }\n    if (kind === 'image') return { url, headers, body: { ...body, type: 'image', image: { link: m.media_url, ...(m.text ? { caption: m.text } : {}) } } };\n    if (kind === 'document') return { url, headers, body: { ...body, type: 'document', document: { link: m.media_url, filename: m.file_name || 'document.pdf', ...(m.text ? { caption: m.text } : {}) } } };\n    return { url, headers, body: { ...body, type: 'text', text: { body: m.text, preview_url: true } } };\n  }\n  if (provider === 'meta') {\n    if (!str(c.token)) return { error: 'the Instagram / Messenger connection is not filled in (Settings → Channels)' };\n    const headers = { ...json, authorization: `Bearer ${str(c.token)}` };\n    const message = kind === 'image' ? { attachment: { type: 'image', payload: { url: m.media_url } } }\n      : kind === 'document' ? { text: [m.text, m.media_url].filter(Boolean).join('\\n') } : { text: m.text };\n    return { url: `${GRAPH}/me/messages`, headers, body: { recipient: { id: to }, messaging_type: 'RESPONSE', message } };\n  }\n  return { skip: provider || 'none' };\n}\n// \"typing…\" while the agent thinks. Never waited for\nfunction typingRequest(provider, config, to, externalId) {\n  const c = obj(config), json = { 'content-type': 'application/json' };\n  if (provider === 'evolution' && c.base_url) return { url: `${str(c.base_url).replace(/\\/+$/, '')}/chat/sendPresence/${encodeURIComponent(str(c.instance))}`, headers: { ...json, apikey: str(c.api_key) }, body: { number: to, delay: 30000, presence: 'composing' } };\n  if (provider === 'cloud' && c.phone_number_id) return { url: `${GRAPH}/${str(c.phone_number_id)}/messages`, headers: { ...json, authorization: `Bearer ${str(c.token)}` }, body: { messaging_product: 'whatsapp', status: 'read', message_id: externalId, typing_indicator: { type: 'text' } } };\n  if (provider === 'meta' && c.token) return { url: `${GRAPH}/me/messages`, headers: { ...json, authorization: `Bearer ${str(c.token)}` }, body: { recipient: { id: to }, sender_action: 'typing_on' } };\n  return null;\n}\n// the id the provider gave the message, and whether it took it\nfunction sendResult(res) {\n  const r = obj(res), body = obj(r.body !== undefined ? r.body : r), status = num(r.statusCode, r.error ? 0 : 200);\n  const id = str(obj(body.key).id || obj(arr(body.messages)[0]).id || body.message_id) || null;\n  const why = obj(body.error).message || obj(body.response).message || body.message || (r.error ? obj(r.error).message || r.error : '');\n  const ok = status >= 200 && status < 300 && !r.error;\n  return { ok, external_id: id, error: ok ? null : `not sent (${status || 'no answer'})${why ? ': ' + str(typeof why === 'string' ? why : JSON.stringify(why)).slice(0, 200) : ''}` };\n}\nconst res = $input.all().map(i => i.json);\nconst asked = $('Prepare Sends').all().map(i => i.json).filter(m => m.email);\nreturn [{ json: { b64_results: b64(asked.map((m, i) => {\n  if (m.error) return { id: m.id, ok: false, error: m.error, final: true };\n  if (!m.call && !m.email) return { id: m.id, ok: true };                        // the website chat: it is in the database already\n  if (m.email) { const e = obj(res[i]).error; return { id: m.id, ok: !e, external_id: str(obj(res[i]).messageId) || null, error: e ? str(obj(e).message || e).slice(0, 200) : null }; }\n  return { id: m.id, ...sendResult(res[i]) };\n})) } }];\n"
+      },
+      "id": "066907a5-b9d5-5ba8-a294-159edd978a5f"
+    },
+    {
+      "name": "Results: No Call Needed",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        680,
+        240
+      ],
+      "parameters": {
+        "jsCode": "// =====================================================================\n// EVERWAKE TRAVEL — Outbox · NODE: Record Results\n// Sent, or why not: the database tries again (three times) or tells the team.\n// Each result is matched with its message by position.\n// =====================================================================\n// ---- shared: basics ----------------------------------------------------\nconst obj = (v) => (v && typeof v === 'object' && !Array.isArray(v)) ? v : {};\nconst arr = (v) => Array.isArray(v) ? v : (v ? [v] : []);\nconst str = (v) => String(v == null ? '' : v).trim();\nconst num = (v, d = 0) => { const n = Number(v); return Number.isFinite(n) ? n : d; };\nconst b64 = (o) => Buffer.from(JSON.stringify(o), 'utf8').toString('base64');\nconst parseJson = (v, d) => {\n  if (v && typeof v === 'object') return v;\n  try { const x = JSON.parse(v); return x == null ? d : x; } catch (e) { return d; }\n};\n// a Postgres node returns { r: <jsonb> }; a missing row returns {}\nconst row = (j) => obj(parseJson(obj(j).r, {}));\n// ---- one message, as each provider wants it -------------------------------------------------------\n// The only place that knows how to send: Main (the agent's reply) and the Outbox (everything else)\n// both build their HTTP request here. Returns { url, headers, body } or { skip } when nothing is called:\n// the website chat reads the database, and email goes out through the SMTP node.\nconst GRAPH = 'https://graph.facebook.com/v23.0';\nfunction sendRequest(provider, config, to, m) {\n  const c = obj(config), json = { 'content-type': 'application/json' };\n  const kind = m.kind === 'image' || m.kind === 'document' ? m.kind : 'text';\n  if (provider === 'evolution') {\n    const base = str(c.base_url).replace(/\\/+$/, ''), inst = encodeURIComponent(str(c.instance));\n    if (!base || !inst) return { error: 'the WhatsApp connection is not filled in (Settings → Channels)' };\n    const headers = { ...json, apikey: str(c.api_key) };\n    if (kind === 'text') return { url: `${base}/message/sendText/${inst}`, headers, body: { number: to, text: m.text, delay: 600, linkPreview: true } };\n    return { url: `${base}/message/sendMedia/${inst}`, headers,\n             body: { number: to, mediatype: kind, media: m.media_url, ...(m.text ? { caption: m.text } : {}), ...(kind === 'document' ? { fileName: m.file_name || 'document.pdf' } : {}) } };\n  }\n  if (provider === 'cloud') {\n    if (!str(c.phone_number_id) || !str(c.token)) return { error: 'the WhatsApp Cloud API is not filled in (Settings → Channels)' };\n    const headers = { ...json, authorization: `Bearer ${str(c.token)}` }, url = `${GRAPH}/${str(c.phone_number_id)}/messages`;\n    const body = { messaging_product: 'whatsapp', recipient_type: 'individual', to };\n    // outside the 24 hours: the approved template, with the message as its one variable\n    if (m.template) {\n      const t = obj(m.template);\n      return { url, headers, body: { ...body, type: 'template', template: { name: str(t.name), language: { code: str(t.language) || 'ar' },\n        ...(t.no_variables ? {} : { components: [{ type: 'body', parameters: [{ type: 'text', text: str(m.text).replace(/\\s*\\n\\s*/g, ' · ').slice(0, 900) }] }] }) } } };\n    }\n    if (kind === 'image') return { url, headers, body: { ...body, type: 'image', image: { link: m.media_url, ...(m.text ? { caption: m.text } : {}) } } };\n    if (kind === 'document') return { url, headers, body: { ...body, type: 'document', document: { link: m.media_url, filename: m.file_name || 'document.pdf', ...(m.text ? { caption: m.text } : {}) } } };\n    return { url, headers, body: { ...body, type: 'text', text: { body: m.text, preview_url: true } } };\n  }\n  if (provider === 'meta') {\n    if (!str(c.token)) return { error: 'the Instagram / Messenger connection is not filled in (Settings → Channels)' };\n    const headers = { ...json, authorization: `Bearer ${str(c.token)}` };\n    const message = kind === 'image' ? { attachment: { type: 'image', payload: { url: m.media_url } } }\n      : kind === 'document' ? { text: [m.text, m.media_url].filter(Boolean).join('\\n') } : { text: m.text };\n    return { url: `${GRAPH}/me/messages`, headers, body: { recipient: { id: to }, messaging_type: 'RESPONSE', message } };\n  }\n  return { skip: provider || 'none' };\n}\n// \"typing…\" while the agent thinks. Never waited for\nfunction typingRequest(provider, config, to, externalId) {\n  const c = obj(config), json = { 'content-type': 'application/json' };\n  if (provider === 'evolution' && c.base_url) return { url: `${str(c.base_url).replace(/\\/+$/, '')}/chat/sendPresence/${encodeURIComponent(str(c.instance))}`, headers: { ...json, apikey: str(c.api_key) }, body: { number: to, delay: 30000, presence: 'composing' } };\n  if (provider === 'cloud' && c.phone_number_id) return { url: `${GRAPH}/${str(c.phone_number_id)}/messages`, headers: { ...json, authorization: `Bearer ${str(c.token)}` }, body: { messaging_product: 'whatsapp', status: 'read', message_id: externalId, typing_indicator: { type: 'text' } } };\n  if (provider === 'meta' && c.token) return { url: `${GRAPH}/me/messages`, headers: { ...json, authorization: `Bearer ${str(c.token)}` }, body: { recipient: { id: to }, sender_action: 'typing_on' } };\n  return null;\n}\n// the id the provider gave the message, and whether it took it\nfunction sendResult(res) {\n  const r = obj(res), body = obj(r.body !== undefined ? r.body : r), status = num(r.statusCode, r.error ? 0 : 200);\n  const id = str(obj(body.key).id || obj(arr(body.messages)[0]).id || body.message_id) || null;\n  const why = obj(body.error).message || obj(body.response).message || body.message || (r.error ? obj(r.error).message || r.error : '');\n  const ok = status >= 200 && status < 300 && !r.error;\n  return { ok, external_id: id, error: ok ? null : `not sent (${status || 'no answer'})${why ? ': ' + str(typeof why === 'string' ? why : JSON.stringify(why)).slice(0, 200) : ''}` };\n}\nconst res = $input.all().map(i => i.json);\nconst asked = $('Prepare Sends').all().map(i => i.json).filter(m => !m.call && !m.email);\nreturn [{ json: { b64_results: b64(asked.map((m, i) => {\n  if (m.error) return { id: m.id, ok: false, error: m.error, final: true };\n  if (!m.call && !m.email) return { id: m.id, ok: true };                        // the website chat: it is in the database already\n  if (m.email) { const e = obj(res[i]).error; return { id: m.id, ok: !e, external_id: str(obj(res[i]).messageId) || null, error: e ? str(obj(e).message || e).slice(0, 200) : null }; }\n  return { id: m.id, ...sendResult(res[i]) };\n})) } }];\n"
+      },
+      "id": "97c193e6-912b-5aa7-a54e-490e6ad1db3c"
+    },
+    {
+      "name": "Record Results",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.6,
+      "position": [
+        900,
+        60
+      ],
+      "credentials": {
+        "postgres": {
+          "id": "EVERWAKE_TRAVEL_DB",
+          "name": "Everwake Travel DB"
+        }
+      },
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "select travel.outbox_done((x ->> 'id')::bigint, (x ->> 'ok')::boolean, x ->> 'external_id', x ->> 'error', coalesce((x ->> 'final')::boolean, false)) from jsonb_array_elements(convert_from(decode($1::text, 'base64'), 'UTF8')::jsonb) x;",
+        "options": {
+          "queryReplacement": "={{ [ $json.b64_results ] }}"
+        }
+      },
+      "retryOnFail": true,
+      "maxTries": 2,
+      "waitBetweenTries": 1000,
+      "id": "f0da1f95-69d0-5c09-a882-0e95dccc3c4a"
+    },
+    {
+      "name": "Dashboard Address",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.6,
+      "position": [
+        -600,
+        -240
+      ],
+      "credentials": {
+        "postgres": {
+          "id": "EVERWAKE_TRAVEL_DB",
+          "name": "Everwake Travel DB"
+        }
+      },
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "select rtrim(dashboard_url, '/') as url, engine_secret as secret from travel.platform where dashboard_url <> '';",
+        "options": {}
+      },
+      "retryOnFail": true,
+      "maxTries": 2,
+      "waitBetweenTries": 1000,
+      "id": "454187c9-bacf-5634-a65b-443bb21a89b4"
+    },
+    {
+      "name": "Route: Is It Set?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.3,
+      "position": [
+        -400,
+        -240
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 3
+          },
+          "conditions": [
+            {
+              "id": "704531f5-b491-543c-ac56-a4c32062edc2",
+              "leftValue": "={{ !!$json.url }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "looseTypeValidation": true,
+        "options": {}
+      },
+      "id": "7f0fa2e3-038e-5eb1-a4a2-4968dc45fad4"
+    },
+    {
+      "name": "Dashboard Jobs",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.4,
+      "position": [
+        -180,
+        -240
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $json.url + '/api/cron' }}",
+        "sendHeaders": true,
+        "specifyHeaders": "json",
+        "jsonHeaders": "={{ JSON.stringify({ 'content-type': 'application/json', 'x-engine-secret': $json.secret }) }}",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({}) }}",
+        "options": {
+          "timeout": 55000,
+          "response": {
+            "response": {
+              "fullResponse": true,
+              "neverError": true,
+              "responseFormat": "json"
+            }
+          }
+        }
+      },
+      "onError": "continueRegularOutput",
+      "alwaysOutputData": true,
+      "id": "9ee2285a-0855-58d6-a7ea-269d6938dd75"
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "Every Minute": {
+      "main": [
+        [
+          {
+            "node": "The Clock",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Dashboard Address",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Dashboard Address": {
+      "main": [
+        [
+          {
+            "node": "Route: Is It Set?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Route: Is It Set?": {
+      "main": [
+        [
+          {
+            "node": "Dashboard Jobs",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "The Clock": {
+      "main": [
+        [
+          {
+            "node": "Due Now (Schedule)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Due Now (Schedule)": {
+      "main": [
+        [
+          {
+            "node": "Prepare Sends",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Prepare Sends": {
+      "main": [
+        [
+          {
+            "node": "Route: Call A Provider?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Webhook (Something To Send)": {
+      "main": [
+        [
+          {
+            "node": "Due Now (Woken)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Due Now (Woken)": {
+      "main": [
+        [
+          {
+            "node": "Prepare Sends",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Route: Call A Provider?": {
+      "main": [
+        [
+          {
+            "node": "Send Message",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Route: Email?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Route: Email?": {
+      "main": [
+        [
+          {
+            "node": "Send Email",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Results: No Call Needed",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Send Message": {
+      "main": [
+        [
+          {
+            "node": "Results: Providers",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Results: Providers": {
+      "main": [
+        [
+          {
+            "node": "Record Results",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Send Email": {
+      "main": [
+        [
+          {
+            "node": "Results: Email",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Results: Email": {
+      "main": [
+        [
+          {
+            "node": "Record Results",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Results: No Call Needed": {
+      "main": [
+        [
+          {
+            "node": "Record Results",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate",
+    "saveDataSuccessExecution": "none",
+    "saveDataErrorExecution": "all"
+  },
+  "meta": {
+    "templateCredsSetupCompleted": false
+  },
+  "tags": []
+}

@@ -1,0 +1,38 @@
+{
+  "name": "everwake-travel-dashboard",
+  "private": true,
+  "version": "1.0.0",
+  "description": "Everwake Travel: the operating system for travel agencies. Inbox, customers, offers, bookings, catalog, Umrah groups, suppliers, payments, documents, reports, the AI agent's control room, and the pages customers and suppliers open by a link.",
+  "scripts": {
+    "dev": "next dev -p 3400",
+    "build": "next build",
+    "start": "next start -p 3400",
+    "typecheck": "tsc --noEmit",
+    "test": "node --experimental-strip-types --no-warnings --test test/*.test.mts",
+    "create-user": "node scripts/create-user.mjs",
+    "demo-papers": "node scripts/demo-papers.mjs",
+    "check-sql": "node scripts/check-sql.mjs",
+    "crawl": "node scripts/crawl.mjs"
+  },
+  "dependencies": {
+    "bcryptjs": "3.0.3",
+    "exceljs": "4.4.0",
+    "jose": "6.2.13",
+    "lucide-react": "1.52.0",
+    "next": "16.5.3",
+    "pg": "8.23.1",
+    "react": "19.3.1",
+    "react-dom": "19.3.1",
+    "server-only": "0.0.1"
+  },
+  "devDependencies": {
+    "@tailwindcss/postcss": "4.3.3",
+    "@types/node": "22.20.5",
+    "@types/pg": "8.23.1",
+    "@types/react": "19.3.4",
+    "@types/react-dom": "19.2.7",
+    "postcss": "8.5.28",
+    "tailwindcss": "4.3.3",
+    "typescript": "5.9.3"
+  }
+}

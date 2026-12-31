@@ -1,0 +1,52 @@
+# Everwake Travel on your own server: PostgreSQL and the dashboard.
+# https comes from the proxy you already run (Caddy, Traefik, Coolify) in front of port 3400.
+#   docker network create everwake      once; n8n joins the same network and reaches the database as "db"
+#   cp env.example .env                 and fill it in
+#   docker compose run --rm migrate     builds or updates the database
+#   docker compose up -d --build
+name: everwake-travel
+x-logging: &logging { driver: json-file, options: { max-size: 10m, max-file: "3" } }
+services:
+  db:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment: { POSTGRES_DB: everwake, POSTGRES_USER: everwake_travel, POSTGRES_PASSWORD: "${DB_PASSWORD:?set DB_PASSWORD in .env}" }
+    command: postgres -c shared_buffers=256MB -c effective_cache_size=1GB -c work_mem=8MB -c max_connections=80
+    volumes: ["db_data:/var/lib/postgresql/data"]
+    # no ports: never reachable from the internet
+    healthcheck: { test: ["CMD-SHELL", "pg_isready -U everwake_travel -d everwake"], interval: 10s, timeout: 5s, retries: 10 }
+    networks: [everwake]
+    shm_size: 128mb
+    logging: *logging
+
+  migrate:
+    image: postgres:16-alpine
+    profiles: [tools]
+    environment: { DATABASE_URL: "postgres://everwake_travel:${DB_PASSWORD}@db:5432/everwake" }
+    volumes: ["../database:/database:ro"]
+    command: bash /database/migrate.sh
+    depends_on: { db: { condition: service_healthy } }
+    networks: [everwake]
+
+  dashboard:
+    build: ../dashboard
+    restart: unless-stopped
+    environment:
+      DATABASE_URL: "postgres://everwake_travel:${DB_PASSWORD}@db:5432/everwake"
+      DATABASE_SSL: disable                # the private network between the two containers
+      SESSION_SECRET: "${SESSION_SECRET:?set SESSION_SECRET in .env}"
+      FILE_KEY: "${FILE_KEY:?set FILE_KEY in .env}"
+      OPENAI_API_KEY: "${OPENAI_API_KEY:-}"
+      AI_MODEL: "${AI_MODEL:-gpt-6-luna}"
+      TRANSCRIBE_MODEL: "${TRANSCRIBE_MODEL:-gpt-transcribe}"
+      ALLOW_PRIVATE_HOSTS: "${ALLOW_PRIVATE_HOSTS:-}"
+    ports: ["127.0.0.1:3400:3400"]         # only the proxy on this server reaches it
+    depends_on: { db: { condition: service_healthy } }
+    networks: [everwake]
+    mem_limit: 1g
+    logging: *logging
+
+networks:
+  everwake: { external: true, name: "${SHARED_NETWORK:-everwake}" }
+volumes:
+  db_data:
